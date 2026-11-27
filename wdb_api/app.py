@@ -1,36 +1,21 @@
-"""The local FastAPI bridge over :func:`wdb_router.answer` — the read UI's backend.
+"""FastAPI app for the WDB read API — thin HTTP bridge over :func:`wdb_router.answer`
+and read-only :class:`~wdb_paths.KnowledgeBase` graph/source reads.
 
-A **thin, faithful** HTTP wrapper, nothing more: ``POST /answer`` routes a question through
-the production router and returns the full §6 :class:`~wdb_router.contract.RouterAnswer`
-serialized to JSON (see :mod:`wdb_api.serialize`) — every claim with its mode tag and native
-citation, the merged associations, Mode-C figures, and the ``unanswered`` list, with no field
-flattened and **no synthesis of our own**. A mode's refusal surfaces as what it is (empty
-``claims`` + a populated ``unanswered`` + ``answered: false``), because the router already made
-it so and we only pass it through.
+Runs **locally** (``uv run uvicorn wdb_api.app:app --port 8000``).
 
-Backends are wired exactly like the router CLI (``wdb_router.cli``): **Live** (real Chroma +
-cross-encoder reranker + Opus 4.8 synthesis/resolver) when ``ANTHROPIC_API_KEY`` is set, else
-the **offline Replay** backends — so the service runs key-free and offline for tests and local
-use (degraded but honest, the same posture the modes take). The heavy Mode-B models (embedder +
-reranker) load **once on startup** via the lifespan, never per request: this is a persistent
-service (Cloud Run, per ``RUNNING.md``), not serverless, and a cold start per request would
-reload them.
+Endpoints:
 
-**Cost tracking.** When running Live (API key set, no injected factory), every LLM call is
-intercepted by a :class:`~cost_sim.tracker.TrackingClient` and recorded in a session-scoped
-:class:`~cost_sim.tracker.CostLog`. Two endpoints expose the data:
-
-* ``GET /cost``        — JSON breakdown (for programmatic use or the browser's JSON viewer)
-* ``GET /cost/report`` — human-readable ASCII table; open this in the browser or curl it
-  alongside the read UI to watch costs accumulate in real time.
-
-Run locally with::
-
-    uv run uvicorn wdb_api.app:app          # ANTHROPIC_API_KEY in the env → Live + tracked
+* ``GET  /health``        — liveness + active backend mode (``live`` / ``replay``) + reranker status.
+* ``POST /answer``        — ``{"question": "…"}`` → full §6 :class:`RouterAnswer` JSON.
+* ``GET  /graph``         — read-only parsed ``graphify-out/graph.json`` from ``KnowledgeBase``.
+* ``GET  /source?path=…`` — path-sandboxed read-only text source preview from ``KnowledgeBase``.
+* ``GET  /cost``          — JSON cost summary for the running session (live mode).
+* ``GET  /cost/report``   — human-readable ASCII cost report.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import time
 import traceback
@@ -38,78 +23,20 @@ from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from wdb_router import answer
-from wdb_router.backends import Backends, replay_backends
-
-from .serialize import serialize_answer
 from cost_sim.rates import label as _model_label
 from cost_sim.tracker import CostLog, TrackingClient
+from wdb_paths import DEFAULT_KB, KnowledgeBase
+from wdb_router import answer
+from wdb_router.backends import Backends, live_backends, replay_backends
 
+from .serialize import serialize_answer
 
-# ── Backend selection (public API, re-exported from __init__.py) ─────────── #
-
-def select_backends() -> Backends:
-    """The router CLI's exact gate: Live with an API key, Replay without.
-
-    Kept for backward compatibility — callers (tests, CLI) that import this name
-    still work. The API's own lifespan uses :func:`_live_backends_tracked` when
-    running live so cost tracking is wired in at startup.
-    """
-    from wdb_router.backends import live_backends
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        return live_backends()
-    return replay_backends()
-
-
-# ── Live backends with cost tracking injected ────────────────────────────── #
-
-def _live_backends_tracked(log: CostLog) -> Backends:
-    """Live backends with TrackingClient wired into every LLM slot.
-
-    Mirrors ``wdb_router.backends.live_backends()`` exactly, but injects a
-    ``TrackingClient`` wrapper around ``anthropic.Anthropic()`` for each LLM-calling
-    backend so every ``messages.create()`` call is recorded in ``log``. The Chroma
-    index, reranker, and graph load unchanged — only the three LLM seams are wrapped.
-    """
-    import anthropic as _anthropic
-    from mode_a import extract as a_extract
-    from mode_a.reasoner import LiveReasoner
-    from mode_b.corpus import walk_corpus
-    from mode_b.index import DEFAULT_INDEX_DIR, open_collection
-    from mode_b.pipeline import load_graph_default
-    from mode_b.retrieve import LiveRetriever
-    from mode_b.synth import LiveSynthesizer
-    from mode_c.catalog import load_catalog
-    from mode_c.resolver import LiveResolver
-    from wdb_router.backends import WDB_ROOT
-
-    real = _anthropic.Anthropic()
-    nodes, links = load_graph_default()
-    collection = open_collection(DEFAULT_INDEX_DIR)
-    catalog = load_catalog(WDB_ROOT)
-    known_initiatives = {f.split("/")[0] for f in walk_corpus(WDB_ROOT) if "/" in f}
-
-    return Backends(
-        a_reasoner=LiveReasoner(client=TrackingClient(real, log, "mode_a")),
-        a_graph=a_extract.get_graph(),
-        nodes=nodes,
-        links=links,
-        b_retriever=LiveRetriever(collection, use_reranker=True),
-        b_synth=LiveSynthesizer(client=TrackingClient(real, log, "mode_b")),
-        known_initiatives=known_initiatives,
-        catalog=catalog,
-        c_resolver=LiveResolver(catalog, client=TrackingClient(real, log, "mode_c")),
-    )
-
-
-# ── Helpers ───────────────────────────────────────────────────────────────── #
-
-def _backend_mode(backends: Backends) -> str:
-    return "live" if type(backends.b_retriever).__name__ == "LiveRetriever" else "replay"
+_TEXT_EXT = frozenset({".md", ".txt", ".csv", ".json", ".yml", ".yaml", ".py", ".sql"})
+_CSV_PREVIEW_CAP = 20_000
 
 
 def _fmt_usd(v: float) -> str:
@@ -120,101 +47,84 @@ def _monthly(avg: float, qpd: int) -> float:
     return avg * qpd * 30
 
 
-# ── Cost report formatting ────────────────────────────────────────────────── #
-
 def _render_report(state) -> str:
     log: CostLog = state.cost_log
     req_log: list[dict] = state.request_log
+    mode: str = state.backend_mode
     started: datetime = state.session_started
-
-    now = datetime.now(timezone.utc)
-    elapsed = int((now - started).total_seconds())
-    h, rem = divmod(elapsed, 3600)
-    m, s = divmod(rem, 60)
-    duration = f"{h}h {m:02d}m {s:02d}s" if h else f"{m}m {s:02d}s"
-
-    by_slot = log.by_slot()
-    total_cost = log.total_usd()
-    n_req = len(req_log)
-    avg_per_req = total_cost / n_req if n_req else 0.0
+    elapsed = int((datetime.now(timezone.utc) - started).total_seconds())
+    mins, secs = divmod(elapsed, 60)
 
     lines: list[str] = []
-    W = 80
+    w = 72
+    lines.append("=" * w)
+    lines.append("  WDB READ API — LIVE COST TRACKER")
+    lines.append("=" * w)
+    lines.append(f"  Backend mode    : {mode.upper()}" + (" (tracking active)" if mode == "live" else " (no LLM calls — offline Replay)"))
+    lines.append(f"  Session started : {started.strftime('%Y-%m-%d %H:%M:%S UTC')}  (uptime {mins}m {secs:02d}s)")
+    lines.append(f"  Questions served: {len(req_log)}")
+    lines.append(f"  LLM API calls   : {len(log.records)}")
+    lines.append(f"  Session total   : {_fmt_usd(log.total_usd())}")
+    lines.append("")
 
-    def rule(char="─"):
-        lines.append(char * W)
+    if not log.records:
+        if mode != "live":
+            lines.append("  No LLM calls recorded — server is running in offline REPLAY mode.")
+            lines.append("  Start with ANTHROPIC_API_KEY set to track live API costs.")
+        else:
+            lines.append("  No LLM calls yet — ask a question in the UI, then refresh this page.")
+        lines.append("=" * w)
+        return "\n".join(lines) + "\n"
 
-    def blank():
-        lines.append("")
-
-    lines.append("WDB Live Cost Tracker")
-    lines.append(f"Session started {started.strftime('%Y-%m-%d %H:%M:%S UTC')}  ·  running {duration}")
-    rule("═")
-    blank()
-
-    # ── Summary row ──────────────────────────────────────────────────────── #
-    lines.append(
-        f"  Requests: {n_req:<6}  Total: {_fmt_usd(total_cost):<12}  Avg/request: {_fmt_usd(avg_per_req)}"
-    )
-    if not by_slot:
-        blank()
-        lines.append("  No LLM calls recorded yet — ask a question in the read UI.")
-        blank()
-        lines.append(f"  JSON: GET /cost    Refresh: GET /cost/report")
-        return "\n".join(lines)
-
-    # ── By slot ───────────────────────────────────────────────────────────── #
-    blank()
-    lines.append("BY SLOT")
-    rule()
-    lines.append(
-        f"  {'Slot':<8}  {'Model':<26}  {'Calls':>5}  {'Avg in / out tok':>18}  {'Avg $/call':>10}"
-    )
-    rule()
-    for slot in ("mode_a", "mode_b", "mode_c"):
-        recs = by_slot.get(slot)
-        if not recs:
-            lines.append(f"  {slot:<8}  {'—':26}  {'—':>5}  {'—':>18}  {'—':>10}")
-            continue
+    # ── Per-slot breakdown ──────────────────────────────────────────────── #
+    by_slot = log.by_slot()
+    lines.append("  PER-SLOT BREAKDOWN")
+    lines.append("  " + "-" * (w - 2))
+    lines.append(f"  {'Slot':<10} {'Model':<14} {'Calls':>5} {'Avg in':>8} {'Avg out':>8} {'Avg $':>10} {'Total $':>10}")
+    lines.append("  " + "-" * (w - 2))
+    for slot, recs in by_slot.items():
         n = len(recs)
-        slot_cost = sum(r.cost_usd for r in recs)
         avg_in = sum(r.in_tok for r in recs) / n
         avg_out = sum(r.out_tok for r in recs) / n
+        tot = sum(r.cost_usd for r in recs)
         lines.append(
-            f"  {slot:<8}  {_model_label(recs[0].model):<26}  {n:>5}  "
-            f"{avg_in:>7,.0f} / {avg_out:>6,.0f}  {_fmt_usd(slot_cost / n):>10}"
+            f"  {slot:<10} {_model_label(recs[0].model):<14} {n:>5} "
+            f"{avg_in:>8.0f} {avg_out:>8.0f} {_fmt_usd(tot / n):>10} {_fmt_usd(tot):>10}"
         )
-    rule()
-    blank()
+    lines.append("  " + "-" * (w - 2))
+    total = log.total_usd()
+    n_q = len(req_log) or 1
+    avg_q = total / n_q
+    lines.append(f"  {'TOTAL':<10} {'':<14} {len(log.records):>5} {'':>8} {'':>8} {'':>10} {_fmt_usd(total):>10}")
+    lines.append(f"  Average per question ({len(req_log)} questions): {_fmt_usd(avg_q)}")
+    lines.append("")
 
-    # ── Recent requests ───────────────────────────────────────────────────── #
-    recent = req_log[-10:][::-1]
-    lines.append(f"RECENT REQUESTS  (last {len(recent)} of {n_req})")
-    rule()
-    lines.append(f"  {'#':>3}  {'Time (UTC)':>8}  {'Modes':<7}  {'Cost':>8}  Question")
-    rule()
-    for r in recent:
-        ts = datetime.fromtimestamp(r["ts"], tz=timezone.utc).strftime("%H:%M:%S")
-        modes = "+".join(r["modes"]) if r["modes"] else "—"
-        q = r["question"][:44] + ("…" if len(r["question"]) > 44 else "")
-        cost_str = _fmt_usd(r["cost_usd"]) if not r.get("error") else "ERROR"
-        lines.append(f"  {r['idx']:>3}  {ts:>8}  {modes:<7}  {cost_str:>8}  {q}")
-    rule()
-    blank()
+    # ── Recent questions ────────────────────────────────────────────────── #
+    lines.append(f"  RECENT QUESTIONS (last {min(len(req_log), 20)} of {len(req_log)})")
+    lines.append("  " + "-" * (w - 2))
+    for entry in reversed(req_log[-20:]):
+        q = entry["question"]
+        if len(q) > 44:
+            q = q[:41] + "..."
+        modes_str = "+".join(entry["modes"]) or "-"
+        cost_str = _fmt_usd(entry["cost_usd"])
+        tok_str = f"{entry['in_tok']:,}in/{entry['out_tok']:,}out"
+        lines.append(f"  #{entry['idx']:<3} [{modes_str:<5}] {cost_str:>9}  {tok_str:<16}  {q}")
+    lines.append("")
 
-    # ── Monthly projection ────────────────────────────────────────────────── #
-    lines.append(f"MONTHLY PROJECTION  (at avg {_fmt_usd(avg_per_req)}/request × 30 days)")
-    rule()
-    lines.append(f"  {'q/day':>7}    {'$/month':>10}")
-    rule()
-    for qpd in (10, 50, 100, 500, 1000):
-        lines.append(f"  {qpd:>7,}    ${_monthly(avg_per_req, qpd):>9,.2f}")
-    rule()
-    blank()
-    lines.append(f"  JSON: GET /cost    Refresh: GET /cost/report")
-    blank()
-
-    return "\n".join(lines)
+    # ── Monthly projections ─────────────────────────────────────────────── #
+    lines.append("  MONTHLY COST PROJECTION (at this session's average per question)")
+    lines.append("  " + "-" * (w - 2))
+    volumes = [10, 50, 100, 500, 1000]
+    header = "  " + "".join(f"{str(v) + ' q/day':>13}" for v in volumes)
+    vals = "  " + "".join(f"{'${:,.2f}/mo'.format(_monthly(avg_q, v)):>13}" for v in volumes)
+    lines.append(header)
+    lines.append(vals)
+    lines.append("")
+    lines.append("  Refresh this page after asking questions to see live updates.")
+    lines.append("  JSON endpoint: GET /cost")
+    lines.append("=" * w)
+    return "\n".join(lines) + "\n"
 
 
 # ── App factory ───────────────────────────────────────────────────────────── #
@@ -225,30 +135,38 @@ class AnswerRequest(BaseModel):
                           description="the natural-language question to route across Modes A/B/C")
 
 
-def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAPI:
+def create_app(
+    backends_factory: Callable[[], Backends] | None = None,
+    *,
+    kb: KnowledgeBase | None = None,
+) -> FastAPI:
     """Build the app. ``backends_factory`` is invoked **once** at startup (tests inject Replay).
 
-    When no factory is provided and ``ANTHROPIC_API_KEY`` is set, uses
-    :func:`_live_backends_tracked` so every LLM call is measured. Tests inject a Replay
-    factory, which bypasses tracking (the log stays empty, the cost endpoints still serve).
+    When no factory is provided and ``ANTHROPIC_API_KEY`` is set, constructs live backends
+    through :func:`wdb_router.backends.live_backends` with a tracking ``client_factory``
+    injected at the LLM seam.
     """
-    use_factory = backends_factory  # None = auto-detect Live vs Replay
+    use_factory = backends_factory
+    explicit_kb = kb
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         log = CostLog()
+        resolved_kb = explicit_kb or DEFAULT_KB
         if use_factory is None and os.environ.get("ANTHROPIC_API_KEY"):
-            # Live mode — wire in tracking at every LLM seam
-            app.state.backends = _live_backends_tracked(log)
-            app.state.backend_mode = "live"
+            import anthropic as _anthropic
+
+            real = _anthropic.Anthropic()
+            app.state.backends = live_backends(
+                kb=resolved_kb,
+                client_factory=lambda slot: TrackingClient(real, log, slot),
+            )
         elif use_factory is not None:
-            # Explicit factory (tests) — use as-is, no tracking
             app.state.backends = use_factory()
-            app.state.backend_mode = _backend_mode(app.state.backends)
         else:
-            # No API key — Replay
-            app.state.backends = replay_backends()
-            app.state.backend_mode = "replay"
+            app.state.backends = replay_backends(kb=resolved_kb)
+        app.state.kb = explicit_kb or getattr(app.state.backends, "kb", resolved_kb)
+        app.state.backend_mode = getattr(app.state.backends, "backend_mode", "replay")
         app.state.cost_log = log
         app.state.request_log = []
         app.state.session_started = datetime.now(timezone.utc)
@@ -256,7 +174,7 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
 
     app = FastAPI(
         title="WDB read API",
-        summary="HTTP bridge over the WDB router — the read UI's backend (local, not deployed)",
+        summary="HTTP bridge over the WDB router and KnowledgeBase (local, not deployed)",
         lifespan=lifespan,
     )
 
@@ -268,27 +186,81 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
             "status": "ok",
             "backend": request.app.state.backend_mode,
             "cost_tracking": request.app.state.backend_mode == "live",
-            # The adapter states which floor Mode B's gate is judging — read from the
-            # declared `Reranker.kind`, not sniffed from a private attribute. `rerank_kind`
-            # is the useful field ("rerank" | "cosine" | "replay"); `reranker_loaded` is kept
-            # because the UI header reads it.
             "rerank_kind": getattr(backends.b_retriever, "ranking_kind", "replay"),
             "reranker_loaded": getattr(backends.b_retriever, "ranking_kind", None) == "rerank",
         }
 
+    def _kb_missing_response(active_kb: KnowledgeBase) -> JSONResponse | None:
+        if not active_kb.kb_root.is_dir():
+            return JSONResponse(
+                {
+                    "error": f"Knowledge base directory not found: {active_kb.kb_root}. Set WDB_KB.",
+                    "kbMissing": True,
+                },
+                status_code=503,
+            )
+        return None
+
+    @app.get("/graph")
+    def get_graph(request: Request):
+        """Read-only parsed ``graphify-out/graph.json`` from the active :class:`KnowledgeBase`."""
+        active_kb: KnowledgeBase = request.app.state.kb
+        if err := _kb_missing_response(active_kb):
+            return err
+        if not active_kb.graph_json.is_file():
+            return JSONResponse(
+                {
+                    "error": f"Knowledge graph not found: {active_kb.graph_json}. Build the graph or set WDB_KB.",
+                    "kbMissing": True,
+                },
+                status_code=503,
+            )
+        try:
+            return active_kb.load_graph_raw()
+        except (json.JSONDecodeError, OSError) as exc:
+            return JSONResponse(
+                {"error": f"Could not read graphify-out/graph.json: {exc}"},
+                status_code=500,
+            )
+
+    @app.get("/source")
+    def get_source(request: Request, path: str = Query(..., min_length=1)):
+        """Read-only, path-sandboxed text source preview from the active :class:`KnowledgeBase`."""
+        active_kb: KnowledgeBase = request.app.state.kb
+        if err := _kb_missing_response(active_kb):
+            return err
+        target = active_kb.resolve_source(path)
+        if target is None:
+            return JSONResponse(
+                {"error": "Path escapes the knowledge-base root."},
+                status_code=403,
+            )
+        ext = target.suffix.lower()
+        if ext not in _TEXT_EXT:
+            return JSONResponse(
+                {
+                    "error": f"Not a viewable text source ({ext or 'no extension'}).",
+                    "viewable": False,
+                    "path": path,
+                },
+                status_code=415,
+            )
+        if not target.is_file():
+            return JSONResponse(
+                {"error": f"Source not found: {path}"},
+                status_code=404,
+            )
+        try:
+            text = target.read_text(encoding="utf-8")
+        except OSError as exc:
+            return JSONResponse({"error": f"Could not read source {path}: {exc}"}, status_code=500)
+        if ext == ".csv" and len(text) > _CSV_PREVIEW_CAP:
+            text = text[:_CSV_PREVIEW_CAP] + "\n…(truncated preview)…"
+        return {"path": path, "ext": ext, "text": text}
+
     @app.post("/answer")
     def post_answer(req: AnswerRequest, request: Request) -> dict:
-        """Route the question and return the full §6 answer contract, serialized faithfully.
-
-        Sync ``def`` on purpose: FastAPI runs it in a threadpool, so the blocking router call
-        (CPU, and a network LLM hop under Live) never blocks the event loop. Faithful
-        pass-through — we return exactly what the router grounded; refusals stay refusals,
-        ``unanswered`` stays ``unanswered``. No ``response_model``: a Pydantic model would
-        *filter* fields, and the whole point is to drop nothing the contract carries.
-
-        When cost tracking is active, the LLM calls made during this request are attributed
-        to it and appended to ``app.state.request_log`` (visible at ``GET /cost/report``).
-        """
+        """Route the question and return the full §6 answer contract, serialized faithfully."""
         ts = time.time()
         try:
             result = answer(req.question.strip(), request.app.state.backends)
@@ -359,17 +331,10 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
 
     @app.get("/cost/report", response_class=PlainTextResponse)
     def get_cost_report(request: Request) -> str:
-        """Human-readable ASCII cost report — open in browser or curl while using the read UI.
-
-        Refresh the page to see costs update after each question. The table shows:
-        per-slot breakdown (model, calls, avg tokens, avg cost), recent requests, and
-        a monthly projection at various query volumes.
-        """
+        """Human-readable ASCII cost report — open in browser or curl while using the read UI."""
         return _render_report(request.app.state)
 
     return app
 
 
-# The served entry point — `uv run uvicorn wdb_api.app:app`. Construction is cheap (the
-# backends build lazily in the lifespan, on startup), so importing this module loads no models.
 app = create_app()

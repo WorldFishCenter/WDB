@@ -25,15 +25,9 @@ question in the proof (``proof_a/FINDINGS.md``).
 
 from __future__ import annotations
 
-import sys
 from dataclasses import dataclass, field
-from pathlib import Path
 
-# Reuse the existing graph loader rather than reimplementing graph I/O (task constraint).
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mode_b.join import load_graph  # noqa: E402
-
-from wdb_paths import GRAPH_JSON  # noqa: E402  (after the sys.path insert above)
+from wdb_paths import GRAPH_JSON, KnowledgeBase, load_graph
 
 GRAPH_PATH = str(GRAPH_JSON)
 
@@ -324,6 +318,6 @@ def bridges(g: Graph, entity: str, max_per_initiative: int = 4) -> SubGraph:
     return sg
 
 
-def get_graph() -> Graph:
-    nodes, links = load_graph(GRAPH_PATH)
+def get_graph(kb: KnowledgeBase | None = None) -> Graph:
+    nodes, links = kb.load_graph() if kb is not None else load_graph(GRAPH_PATH)
     return Graph(nodes, links)

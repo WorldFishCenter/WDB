@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Header, type Health } from "@/components/Header";
 import { QueryForm } from "@/components/QueryForm";
 import { AnswerView } from "@/components/AnswerView";
 import { ModeBadge, ConfidenceTag } from "@/components/chips";
 import { SourceViewerProvider } from "@/components/source/SourceViewerProvider";
 import { GlobalGraphExplorer } from "@/components/GlobalGraphExplorer";
+import { GraphDataProvider } from "@/lib/graphStore";
 import { askQuestion, ApiError } from "@/lib/api";
 import type { RouterAnswer } from "@/lib/contract";
 import styles from "./page.module.scss";
@@ -16,42 +17,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [answer, setAnswer] = useState<RouterAnswer | null>(null);
   const [error, setError] = useState<{ message: string; unreachable: boolean } | null>(null);
-
-  // States for Global Graph Explorer
   const [globalGraphOpen, setGlobalGraphOpen] = useState(false);
-  const [rawGraphData, setRawGraphData] = useState<any | null>(null);
-
-  // Fetch full graph.json from local repository on mount
-  useEffect(() => {
-    fetch("/api/source?path=graphify-out/graph.json")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data && !data.error && data.text) {
-          try {
-            const parsed = JSON.parse(data.text);
-            setRawGraphData(parsed);
-          } catch (err) {
-            console.error("Failed to parse graph.json payload:", err);
-          }
-        }
-      })
-      .catch((err) => console.error("Error fetching graph.json:", err));
-  }, []);
-
-  // Compute a fast-lookup map of node details
-  const globalNodeMap = useMemo(() => {
-    const map = new Map<string, { label: string; community: number; file_type?: string }>();
-    if (rawGraphData?.nodes) {
-      rawGraphData.nodes.forEach((n: any) => {
-        map.set(n.id, {
-          label: n.label || n.id,
-          community: typeof n.community === "number" ? n.community : 9,
-          file_type: n.file_type,
-        });
-      });
-    }
-    return map;
-  }, [rawGraphData]);
 
   const handleAsk = useCallback(async (question: string) => {
     setLoading(true);
@@ -81,60 +47,56 @@ export default function Home() {
   }, [handleAsk]);
 
   return (
-    <SourceViewerProvider>
-      <Header health={health} onExploreGraph={() => setGlobalGraphOpen(true)} />
+    <GraphDataProvider>
+      <SourceViewerProvider>
+        <Header health={health} onExploreGraph={() => setGlobalGraphOpen(true)} />
 
-      <section className={styles.hero}>
-        <div className="wf-container">
-          <h1 className={styles.title}>Ask the knowledge base</h1>
-          <p className={styles.tagline}>
-            Every claim cites its source. What can&apos;t be grounded is stated, never invented.
-          </p>
-          <QueryForm onSubmit={handleAsk} loading={loading} />
-        </div>
-      </section>
-
-      <main className={`wf-container ${styles.main}`}>
-        {loading && <LoadingState />}
-
-        {error && (
-          <div className={`${styles.error} ${error.unreachable ? styles.errorUnreachable : ""}`}>
-            <strong className={styles.errorTitle}>
-              {error.unreachable ? "Can’t reach the local API" : "Something went wrong"}
-            </strong>
-            <p>{error.message}</p>
-            {error.unreachable && (
-              <p className={styles.errorHint}>
-                Start it from the repo root: <code>uv run uvicorn wdb_api.app:app</code>
-              </p>
-            )}
+        <section className={styles.hero}>
+          <div className="wf-container">
+            <h1 className={styles.title}>Ask the knowledge base</h1>
+            <p className={styles.tagline}>
+              Every claim cites its source. What can&apos;t be grounded is stated, never invented.
+            </p>
+            <QueryForm onSubmit={handleAsk} loading={loading} />
           </div>
-        )}
+        </section>
 
-        {!loading && !error && answer && (
-          <>
-            <Legend />
-            <AnswerView answer={answer} />
-          </>
-        )}
+        <main className={`wf-container ${styles.main}`}>
+          {loading && <LoadingState />}
 
-        {!loading && !error && !answer && (
-          <div className={styles.idle}>
-            <p>Enter a question or pick an example above.</p>
-          </div>
-        )}
-      </main>
+          {error && (
+            <div className={`${styles.error} ${error.unreachable ? styles.errorUnreachable : ""}`}>
+              <strong className={styles.errorTitle}>
+                {error.unreachable ? "Can’t reach the local API" : "Something went wrong"}
+              </strong>
+              <p>{error.message}</p>
+              {error.unreachable && (
+                <p className={styles.errorHint}>
+                  Start it from the repo root: <code>uv run uvicorn wdb_api.app:app</code>
+                </p>
+              )}
+            </div>
+          )}
 
-      {globalGraphOpen && (
-        <GlobalGraphExplorer
-          onClose={() => setGlobalGraphOpen(false)}
-          graphData={rawGraphData}
-        />
-      )}
-    </SourceViewerProvider>
+          {!loading && !error && answer && (
+            <>
+              <Legend />
+              <AnswerView answer={answer} />
+            </>
+          )}
+
+          {!loading && !error && !answer && (
+            <div className={styles.idle}>
+              <p>Enter a question or pick an example above.</p>
+            </div>
+          )}
+        </main>
+
+        {globalGraphOpen && <GlobalGraphExplorer onClose={() => setGlobalGraphOpen(false)} />}
+      </SourceViewerProvider>
+    </GraphDataProvider>
   );
 }
-
 
 /** Explains the at-a-glance honesty signals the answer view uses. */
 function Legend() {

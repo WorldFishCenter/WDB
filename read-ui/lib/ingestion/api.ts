@@ -1,10 +1,9 @@
 /**
- * Typed client for the ingestion service, via the same-origin `/api/ingest/*` proxy. The TS shapes
- * here are the SAME ones the UI already used for the mock (types.ts) — this is the swap the mock was
- * designed for. Role/identity ride along as headers the proxy forwards; the server enforces the gate.
+ * Typed client for the ingestion workflow (`wdb_ingest`), via the same-origin `/api/ingest/*`
+ * proxy. Role/identity ride along as headers the server enforces the two-stage gate against.
  */
 
-import type { DraftedNote, Submission, SubmissionInput } from "./types";
+import type { DraftedNote, Provenance, Submission, SubmissionInput } from "./types";
 
 export type Role = "contributor" | "curator";
 
@@ -15,6 +14,12 @@ export interface BuildState {
   model?: string;
   message?: string;
   handed_off_ids?: string[];
+}
+
+export interface IngestConfigResponse {
+  initiatives: string[];
+  pinned_model: string;
+  pinned_build_command: string;
 }
 
 const BASE = "/api/ingest";
@@ -37,13 +42,19 @@ async function json<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function health(): Promise<boolean> {
-  try {
-    const r = await fetch(`${BASE}/health`, { cache: "no-store" });
-    return r.ok;
-  } catch {
-    return false;
-  }
+export async function getConfig(): Promise<IngestConfigResponse> {
+  return json(await fetch(`${BASE}/config`, { cache: "no-store" }));
+}
+
+export async function previewNote(note: DraftedNote, provenance: Provenance): Promise<string> {
+  const data = await json<{ markdown: string }>(
+    await fetch(`${BASE}/preview`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ note, provenance }),
+    }),
+  );
+  return data.markdown;
 }
 
 export async function listSubmissions(role: Role, user: string): Promise<Submission[]> {

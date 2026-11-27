@@ -1,9 +1,8 @@
-"""Fixtures for the ingestion suite — hermetic: every test runs against a temp WDB_ROOT + temp
-SQLite store, so file/note writes and the build handoff never touch the real repo.
+"""Fixtures for the ingestion suite — hermetic, zero monkeypatching.
 
-The temp tree mirrors the real layout: ``tmp_path`` is the app repo root and
-``tmp_path/knowledge_base`` is the KB, so contributions land in a KB initiative folder exactly
-as they do in production (see :mod:`wdb_paths`)."""
+Every test builds an isolated :class:`~wdb_paths.KnowledgeBase` + :class:`IngestConfig` +
+:class:`SqliteWorkflowStore` + :class:`IngestionWorkflow` rooted in ``tmp_path``.
+"""
 
 import sys
 from pathlib import Path
@@ -15,50 +14,53 @@ WDB_ROOT = Path(__file__).resolve().parents[2]  # tests -> wdb_ingest -> WDB
 if str(WDB_ROOT) not in sys.path:
     sys.path.insert(0, str(WDB_ROOT))
 
-from wdb_ingest import config, service  # noqa: E402
 from wdb_ingest.app import create_app  # noqa: E402
+from wdb_ingest.config import IngestConfig  # noqa: E402
 from wdb_ingest.models import Role, SubmissionInput  # noqa: E402
+from wdb_ingest.service import IngestionWorkflow  # noqa: E402
 from wdb_ingest.store import SqliteWorkflowStore  # noqa: E402
+from wdb_paths import KnowledgeBase  # noqa: E402
 
 
 @pytest.fixture
-def tmp_env(tmp_path, monkeypatch):
-    kb = tmp_path / "knowledge_base"
-    kb.mkdir()
-    monkeypatch.setattr(config, "WDB_ROOT", tmp_path)
-    monkeypatch.setattr(config, "KB_ROOT", kb)
-    monkeypatch.setattr(config, "STATE_DIR", tmp_path / "_state")
-    monkeypatch.setattr(config, "STAGING_DIR", tmp_path / "_staging")
-    monkeypatch.setattr(config, "DB_PATH", tmp_path / "_state" / "workflow.db")
-    out = kb / "graphify-out"
-    out.mkdir()
-    monkeypatch.setattr(config, "GRAPHIFY_OUT", out)
-    monkeypatch.setattr(config, "GRAPH_JSON", out / "graph.json")
-    monkeypatch.setattr(config, "BUILD_INFO", out / "BUILD_INFO.md")
-    return tmp_path
+def ingest_config(tmp_path) -> IngestConfig:
+    kb_root = tmp_path / "knowledge_base"
+    (kb_root / "graphify-out").mkdir(parents=True)
+    kb = KnowledgeBase.from_root(kb_root, repo_root=tmp_path)
+    return IngestConfig.from_kb(
+        kb,
+        state_dir=tmp_path / "_state",
+        staging_dir=tmp_path / "_staging",
+        db_path=tmp_path / "_state" / "workflow.db",
+    )
 
 
 @pytest.fixture
-def store(tmp_env):
-    return SqliteWorkflowStore(config.DB_PATH)
+def store(ingest_config) -> SqliteWorkflowStore:
+    return SqliteWorkflowStore(ingest_config.db_path)
 
 
 @pytest.fixture
-def client(store):
-    c = TestClient(create_app(lambda: store))
+def workflow(ingest_config, store) -> IngestionWorkflow:
+    return IngestionWorkflow(ingest_config, store)
+
+
+@pytest.fixture
+def client(workflow):
+    c = TestClient(create_app(lambda: workflow))
     c.__enter__()
     yield c
     c.__exit__(None, None, None)
 
 
 @pytest.fixture
-def to_pending(store):
+def to_pending(workflow):
     """Drive a fresh doc submission to PENDING (deterministic — doc format, no subprocess)."""
 
     def _go(initiative: str = "ssf_research", filename: str = "ssf_notes.md"):
         inp = SubmissionInput(filename=filename, format="doc", sizeLabel="2 KB", initiative=initiative)
-        sub = service.submit(store, inp, b"# notes\n", contributor="amina", background=False)
-        sub = service.act(store, sub.id, "open_for_review", Role.CONTRIBUTOR)
-        return service.act(store, sub.id, "approve", Role.CONTRIBUTOR)
+        sub = workflow.submit(inp, b"# notes\n", contributor="amina", background=False)
+        sub = workflow.act(sub.id, "open_for_review", Role.CONTRIBUTOR)
+        return workflow.act(sub.id, "approve", Role.CONTRIBUTOR)
 
     return _go

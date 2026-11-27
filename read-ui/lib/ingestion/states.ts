@@ -1,7 +1,6 @@
 /**
- * State-machine metadata — the single source of truth for how each WorkflowState is labelled,
- * described, and coloured across both views. Mirrors the design §1.3 diagram. Keeping it here means
- * the contributor track and the curator queue speak the same language about where a contribution is.
+ * State-machine metadata — how each WorkflowState is labelled, described, and coloured across
+ * both ingestion views. Mirrors docs/ingestion-pipeline-design.md §1.3.
  */
 import type { WorkflowState } from "./types";
 
@@ -12,8 +11,8 @@ export type StateOwner = "contributor" | "curator" | "system" | "done";
 export type StateTone = "neutral" | "active" | "pending" | "queued" | "live" | "rejected";
 
 export interface StateMeta {
-  label: string; //       short pill label
-  short: string; //       one-line "what this means"
+  label: string;
+  short: string;
   owner: StateOwner;
   tone: StateTone;
 }
@@ -21,13 +20,13 @@ export interface StateMeta {
 export const STATE_META: Record<WorkflowState, StateMeta> = {
   SUBMITTED: {
     label: "Submitted",
-    short: "Uploaded — provenance stamped; the draft agents are about to run.",
+    short: "Uploaded — provenance stamped; the draft enricher is about to run.",
     owner: "system",
     tone: "neutral",
   },
   DRAFTED: {
     label: "Drafted",
-    short: "The curate/enrich agents produced a companion-note draft (mock).",
+    short: "The enricher produced a companion-note draft ready for review.",
     owner: "contributor",
     tone: "active",
   },
@@ -79,23 +78,3 @@ export const PIPELINE_ORDER: WorkflowState[] = [
   "BUILT",
   "LIVE",
 ];
-
-/** The two gates, by name, for the unmistakable "two-stage gate" labelling in the UI. */
-export const GATE = {
-  stage1: { after: "UNDER_REVIEW", to: "PENDING", who: "contributor" as const },
-  stage2: { after: "PENDING", to: "QUEUED", who: "curator" as const },
-};
-
-export function isContributorActionable(s: WorkflowState): boolean {
-  return s === "DRAFTED" || s === "UNDER_REVIEW" || s === "REJECTED";
-}
-
-/** A contribution the contributor has handed off — visible in the curator queue as awaiting review. */
-export function isAwaitingCurator(s: WorkflowState): boolean {
-  return s === "PENDING";
-}
-
-/** Past the stage-2 gate — the contributor can no longer touch it; the curator owns it. */
-export function isPastStage2(s: WorkflowState): boolean {
-  return s === "QUEUED" || s === "BUILT" || s === "LIVE";
-}

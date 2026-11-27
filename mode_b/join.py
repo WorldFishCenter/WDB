@@ -20,8 +20,9 @@ index and no model.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
+
+from wdb_paths import load_graph as _load_graph
 
 
 def doc_stem(source_file: str) -> str:
@@ -40,8 +41,7 @@ def doc_stem(source_file: str) -> str:
 
 
 def load_graph(graph_path: str) -> tuple[list[dict], list[dict]]:
-    g = json.loads(Path(graph_path).read_text(encoding="utf-8"))
-    return g["nodes"], g["links"]
+    return _load_graph(graph_path)
 
 
 def nodes_for_source(source_file: str, nodes: list[dict]) -> list[dict]:

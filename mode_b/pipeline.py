@@ -12,13 +12,15 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from wdb_contract import UnansweredCode
+
 from . import contract
 from .contract import Answer
 from .gate import refuse_when_thin
 from .join import load_graph
 from .model import RERANK_TOP_K
 from .retrieve import Retriever
-from .synth import Synthesizer
+from .synth import NoRecordedSynthesis, Synthesizer
 
 from wdb_paths import GRAPH_JSON, KB_ROOT
 
@@ -43,7 +45,14 @@ def answer_question(question: str, retriever: Retriever, synthesizer: Synthesize
     if not verdict.ok:
         return contract.refusal(question, f"not available: {verdict.reason}", verdict.code)
 
-    synthesis_text = synthesizer.synthesize(question, passages)
+    try:
+        synthesis_text = synthesizer.synthesize(question, passages)
+    except NoRecordedSynthesis:
+        return contract.refusal(
+            question,
+            "not available: no recorded offline synthesis for this question",
+            UnansweredCode.NO_RECORDED_REPLAY,
+        )
     return contract.assemble(question, passages, synthesis_text, nodes, links, root)
 
 

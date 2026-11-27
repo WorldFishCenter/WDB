@@ -1,38 +1,41 @@
 """The pre-constructed backends the router dispatches the three real modes through.
 
 :class:`Backends` bundles the heavy/stateful objects each mode needs (Mode A's reasoner +
-graph, Mode B's retriever/synthesizer + graph, Mode C's resolver + catalog) so
-:func:`wdb_router.composition.compose` stays pure dispatch + merge, and a caller can swap
-Replay for Live without touching routing or composition.
+graph, Mode B's retriever/synthesizer + graph, Mode C's resolver + catalog) together with the
+:class:`~wdb_paths.KnowledgeBase` they were built from, so :func:`wdb_router.composition.compose`
+stays pure dispatch + merge, and a caller can swap Replay for Live or inject tracking/test
+adapters without touching routing or composition.
 
-The router calls each mode's **own** library entry point — it reimplements none of them.
-In particular Mode A is now the **real** Mode A (``mode_a.answer_question`` over its
-reasoner + graph), not a stand-in: its enumeration path is fully offline (no model), its
-reasoning path is covered offline by the recorded fixtures, and an unrecorded reasoning
-question downgrades deterministically to enumeration — Mode A's own honesty behaviour.
-
-Live/Replay mirrors the modes' own split, so the suite runs offline and deterministically:
-
-* :func:`replay_backends` — Mode A's ``ReplayReasoner`` over recorded proof answers (graph
-  always real), Mode B's ``ReplayRetriever``/``ReplaySynthesizer`` over recorded passages,
-  Mode C's ``ReplayResolver`` over recorded resolutions. No model, no network.
-* :func:`live_backends` — Mode A's ``LiveReasoner`` (pinned Opus 4.8), Mode B's
-  ``LiveRetriever`` (+ cross-encoder reranker) over the real Chroma index, Mode C's
-  ``LiveResolver`` (pinned Opus 4.8). Without an API key the LLM-dependent arms fall back to
-  Replay (so the off-topic-refusal arm, which refuses *before* any model call, runs key-free).
+Both :func:`replay_backends` and :func:`live_backends` load ``graph.json`` and ``Catalog``
+**once** from the given :class:`~wdb_paths.KnowledgeBase` and feed the same graph to Mode A
+and Mode B. Model-backed adapters (Anthropic client, Mode B's cross-encoder reranker) sit at
+explicit seams accepted as parameters.
 """
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, Literal
 
-from wdb_paths import KB_ROOT
+from wdb_paths import DEFAULT_KB, KB_ROOT, KnowledgeBase
 
-# Kept as the public name the API and cost_sim already import; it is the KB root, which is
-# what every backend actually needs (corpus walk, catalog glob, graph load).
+# Kept as the public name cost_sim already imports; it is the default KB root.
 WDB_ROOT = str(KB_ROOT)
+
+
+def _coerce_kb(
+    root: KnowledgeBase | Path | str | None,
+    kb: KnowledgeBase | Path | str | None = None,
+) -> KnowledgeBase:
+    target = kb if kb is not None else root
+    if isinstance(target, KnowledgeBase):
+        return target
+    if target is None or str(target) == str(DEFAULT_KB.kb_root):
+        return DEFAULT_KB
+    return KnowledgeBase.from_root(target)
 
 
 @dataclass
@@ -51,29 +54,32 @@ class Backends:
     # Mode C — structured query
     catalog: object            # mode_c.catalog.Catalog
     c_resolver: object         # mode_c.resolver.Resolver
+    # Knowledge base & mode provenance (replaces global defaults and class-name sniffing)
+    kb: KnowledgeBase = field(default_factory=lambda: DEFAULT_KB)
+    backend_mode: Literal["live", "replay"] = "replay"
+
+    @property
+    def root(self) -> str:
+        return str(self.kb.kb_root)
 
 
-def _known_initiatives(root: str) -> set:
-    from mode_b.corpus import walk_corpus
-
-    return {f.split("/")[0] for f in walk_corpus(root) if "/" in f}
-
-
-def replay_backends(root: str = WDB_ROOT,
-                    recorded_passages: dict | None = None,
-                    recorded_synthesis: dict | None = None,
-                    recorded_resolutions: dict | None = None,
-                    recorded_reasoning: dict | None = None) -> Backends:
+def replay_backends(
+    root: KnowledgeBase | Path | str | None = None,
+    recorded_passages: dict | None = None,
+    recorded_synthesis: dict | None = None,
+    recorded_resolutions: dict | None = None,
+    recorded_reasoning: dict | None = None,
+    *,
+    kb: KnowledgeBase | Path | str | None = None,
+) -> Backends:
     """Deterministic, offline backends (the suite's + CLI's default).
 
-    The recorded dicts default to each mode's own proof fixtures ∪ the router's blended-demo
-    entries, so the CLI's default path answers every mode's proof question *and* the blended
-    demo. Tests pass their own dicts to isolate a case.
+    Loads ``graph.json`` and ``Catalog`` once from ``kb`` (or ``root``). Tests pass their own
+    recorded dicts or a temp :class:`~wdb_paths.KnowledgeBase` to isolate a case.
     """
-    from mode_a import extract as a_extract
+    from mode_a.extract import Graph
     from mode_a.fixtures import RECORDED as A_RECORDED
     from mode_a.reasoner import ReplayReasoner
-    from mode_b.pipeline import load_graph_default
     from mode_b.retrieve import ReplayRetriever
     from mode_b.synth import ReplaySynthesizer
     from mode_c.catalog import load_catalog
@@ -81,67 +87,88 @@ def replay_backends(root: str = WDB_ROOT,
 
     from .fixtures import ALL_PASSAGES, ALL_RESOLUTIONS, ALL_SYNTHESIS
 
-    nodes, links = load_graph_default()
+    resolved_kb = _coerce_kb(root, kb)
+    nodes, links = resolved_kb.load_graph()
     return Backends(
         a_reasoner=ReplayReasoner(recorded_reasoning or A_RECORDED),
-        a_graph=a_extract.get_graph(),
+        a_graph=Graph(nodes, links),
         nodes=nodes,
         links=links,
         b_retriever=ReplayRetriever(recorded_passages or ALL_PASSAGES),
         b_synth=ReplaySynthesizer(recorded_synthesis or ALL_SYNTHESIS),
-        known_initiatives=_known_initiatives(root),
-        catalog=load_catalog(root),
+        known_initiatives=resolved_kb.corpus_initiatives(),
+        catalog=load_catalog(str(resolved_kb.kb_root)),
         c_resolver=ReplayResolver(recorded_resolutions or ALL_RESOLUTIONS),
+        kb=resolved_kb,
+        backend_mode="replay",
     )
 
 
-def live_backends(root: str = WDB_ROOT, *, use_reranker: bool = True,
-                  index_dir: str | None = None) -> Backends:
+def live_backends(
+    root: KnowledgeBase | Path | str | None = None,
+    *,
+    kb: KnowledgeBase | Path | str | None = None,
+    use_reranker: bool = True,
+    reranker: Any | None = None,
+    index_dir: str | None = None,
+    client_factory: Callable[[str], Any] | None = None,
+) -> Backends:
     """Real backends — Mode A's Opus 4.8 reasoner, Mode B's Chroma + reranker, Mode C's
     Opus 4.8 resolver.
 
-    The LLM-dependent arms (Mode A reasoning, Mode B synthesis, Mode C resolution) need
-    ``ANTHROPIC_API_KEY``; without it they fall back to Replay so the model-free paths still
-    run. Mode A's enumeration path needs no model either way; the off-topic refusal arm
-    (Mode B) never reaches synthesis — the gate refuses first — so it runs key-free, which is
-    exactly the point.
+    ``client_factory`` (optional) receives the slot name (``"mode_a"``, ``"mode_b"``,
+    ``"mode_c"``) and returns an Anthropic-compatible client adapter (e.g. a cost-tracking
+    adapter). ``reranker`` (optional) injects Mode B's reranker adapter directly at the seam.
+    Without ``ANTHROPIC_API_KEY`` (and with no ``client_factory``) the LLM-dependent arms fall
+    back to Replay so key-free paths still run cleanly.
     """
-    from mode_a import extract as a_extract
+    from mode_a.extract import Graph
     from mode_a.fixtures import RECORDED as A_RECORDED
     from mode_a.reasoner import LiveReasoner, ReplayReasoner
-    from mode_b.index import DEFAULT_INDEX_DIR, open_collection
-    from mode_b.pipeline import load_graph_default
+    from mode_b.index import open_collection
+    from mode_b.rerank import NullReranker, load_reranker
     from mode_b.retrieve import LiveRetriever
     from mode_c.catalog import load_catalog
     from mode_c.resolver import LiveResolver, ReplayResolver
 
-    nodes, links = load_graph_default()
-    collection = open_collection(index_dir or DEFAULT_INDEX_DIR)
-    b_retriever = LiveRetriever(collection, use_reranker=use_reranker)
+    resolved_kb = _coerce_kb(root, kb)
+    nodes, links = resolved_kb.load_graph()
+    catalog = load_catalog(str(resolved_kb.kb_root))
+    collection = open_collection(index_dir or str(resolved_kb.index_dir))
 
-    if os.environ.get("ANTHROPIC_API_KEY"):
+    # Construct the reranker adapter here at the composition call site, never hidden inside
+    # LiveRetriever.__init__.
+    rr = reranker if reranker is not None else (
+        load_reranker(strict=False) if use_reranker else NullReranker()
+    )
+    b_retriever = LiveRetriever(collection, reranker=rr)
+
+    if client_factory is not None or os.environ.get("ANTHROPIC_API_KEY"):
         from mode_b.synth import LiveSynthesizer
 
-        a_reasoner = LiveReasoner()
-        b_synth = LiveSynthesizer()
-        c_resolver = LiveResolver(load_catalog(root))
+        c_a = client_factory("mode_a") if client_factory else None
+        c_b = client_factory("mode_b") if client_factory else None
+        c_c = client_factory("mode_c") if client_factory else None
+        a_reasoner = LiveReasoner(client=c_a)
+        b_synth = LiveSynthesizer(client=c_b)
+        c_resolver = LiveResolver(catalog, client=c_c)
     else:
         from mode_b.synth import ReplaySynthesizer
 
-        # Mode A enumeration still works; recorded reasoning replays; unrecorded reasoning
-        # downgrades cleanly (never fabricates). Mode B/C raise/refuse only if reached.
         a_reasoner = ReplayReasoner(A_RECORDED)
-        b_synth = ReplaySynthesizer({})       # raises if synthesis is actually reached
+        b_synth = ReplaySynthesizer({})       # caught cleanly -> NO_RECORDED_REPLAY refusal
         c_resolver = ReplayResolver({})       # refuses unrecorded questions cleanly
 
     return Backends(
         a_reasoner=a_reasoner,
-        a_graph=a_extract.get_graph(),
+        a_graph=Graph(nodes, links),
         nodes=nodes,
         links=links,
         b_retriever=b_retriever,
         b_synth=b_synth,
-        known_initiatives=_known_initiatives(root),
-        catalog=load_catalog(root),
+        known_initiatives=resolved_kb.corpus_initiatives(),
+        catalog=catalog,
         c_resolver=c_resolver,
+        kb=resolved_kb,
+        backend_mode="live",
     )

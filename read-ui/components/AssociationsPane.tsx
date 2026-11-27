@@ -6,7 +6,6 @@ import { ConfidenceTag } from "./chips";
 import { SourceLink } from "./source/SourceLink";
 import { Icon } from "./Icon";
 import { GraphView } from "./graph/GraphView";
-import type { GraphJson, NodeMeta } from "@/lib/graphData";
 import styles from "./panes.module.scss";
 
 /**
@@ -16,15 +15,7 @@ import styles from "./panes.module.scss";
  * edge carries its EXTRACTED/INFERRED provenance both in the list and in the map (solid vs dashed),
  * so the backend's honesty survives into the visualization.
  */
-export function AssociationsPane({
-  associations,
-  graph,
-  nodeMeta,
-}: {
-  associations: Association[];
-  graph: GraphJson | null;
-  nodeMeta: Map<string, NodeMeta>;
-}) {
+export function AssociationsPane({ associations }: { associations: Association[] }) {
   const [view, setView] = useState<"graph" | "list">("graph");
   const hasData = associations.length > 0;
 
@@ -76,7 +67,7 @@ export function AssociationsPane({
         </div>
       ) : view === "graph" ? (
         <div className={styles.stageBodyFlush}>
-          <GraphView associations={associations} graph={graph} nodeMeta={nodeMeta} />
+          <GraphView associations={associations} />
         </div>
       ) : (
         <div className={styles.stageBody}>

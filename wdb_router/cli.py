@@ -23,8 +23,8 @@ from wdb_contract import (
 )
 
 from .backends import live_backends, replay_backends
+from .composition import answer
 from .contract import RouterAnswer
-from .dispatch import answer
 from .routing import route
 
 

@@ -1,21 +1,15 @@
-"""One knowledge-base root, and an upload that cannot land outside it.
+"""One knowledge-base root, and an upload that cannot land outside it."""
 
-`wdb_ingest/config.py` used to re-derive both roots instead of importing :mod:`wdb_paths` — with
-a different empty-string behaviour and an extra override no reader knew about. And
-`config.INITIATIVES` carried a comment about a real past bug (a bogus initiative folder getting
-minted) while having zero uses: `initiative` and `filename` both arrived unvalidated on the path
-that calls ``mkdir(parents=True)``.
-"""
+import ast
 
 import pytest
 
 import wdb_paths
-from wdb_ingest import config, service
+from wdb_ingest import config
 from wdb_ingest.models import SubmissionInput
-from wdb_ingest.service import InvalidPlacement
+from wdb_ingest.service import InvalidPlacement, validate_placement
+from wdb_paths import KnowledgeBase
 
-
-# --- one derivation ------------------------------------------------------- #
 
 def test_the_service_uses_wdb_paths_roots():
     """Read side and write side cannot disagree about which KB this is."""
@@ -25,28 +19,15 @@ def test_the_service_uses_wdb_paths_roots():
 
 
 def test_config_does_not_derive_roots_itself():
-    """No `Path(__file__).parent.parent` climbing — the idiom wdb_paths exists to replace.
-
-    Checked over the parsed module, not its text: the docstring *describes* the old idiom.
-    """
-    import ast
-
+    """No `Path(__file__).parent.parent` climbing — wdb_paths is the single derivation."""
     tree = ast.parse((wdb_paths.REPO_ROOT / "wdb_ingest" / "config.py").read_text())
     assert not [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == "__file__"]
 
 
-def test_an_empty_env_override_falls_back_instead_of_becoming_the_cwd(monkeypatch):
-    """``WDB_KB=""`` used to resolve to ``Path("")`` — the current working directory — here."""
-    import importlib
-
-    monkeypatch.setenv("WDB_KB", "")
-    reloaded = importlib.reload(wdb_paths)
-    try:
-        assert reloaded.KB_ROOT == reloaded.REPO_ROOT / "knowledge_base"
-        assert str(reloaded.KB_ROOT) != ""
-    finally:
-        monkeypatch.delenv("WDB_KB", raising=False)
-        importlib.reload(wdb_paths)
+def test_an_empty_env_override_falls_back_instead_of_becoming_the_cwd():
+    kb = KnowledgeBase.from_env({"WDB_KB": ""})
+    assert kb.kb_root == kb.repo_root / "knowledge_base"
+    assert str(kb.kb_root) != ""
 
 
 def test_the_passage_index_location_is_single_sourced():
@@ -55,35 +36,30 @@ def test_the_passage_index_location_is_single_sourced():
     assert DEFAULT_INDEX_DIR == str(wdb_paths.INDEX_DIR)
 
 
-# --- an upload cannot escape the knowledge base --------------------------- #
-
 @pytest.mark.parametrize("initiative", ["civ-kb", "not_an_initiative", "", "../peskas"])
 def test_an_unknown_initiative_is_refused(initiative):
-    """The exact bug config.INITIATIVES' comment memorialises."""
     with pytest.raises(InvalidPlacement):
-        service.validate_placement(initiative, "notes.md")
+        validate_placement(initiative, "notes.md")
 
 
 @pytest.mark.parametrize("filename", ["../../etc/passwd", "sub/dir/x.csv", "", ".", ".."])
 def test_a_path_bearing_filename_is_refused(filename):
     with pytest.raises(InvalidPlacement):
-        service.validate_placement("peskas", filename)
+        validate_placement("peskas", filename)
 
 
 def test_a_real_placement_passes():
     for initiative in config.INITIATIVES:
-        service.validate_placement(initiative, "kenya_validated_trips.csv")
+        validate_placement(initiative, "kenya_validated_trips.csv")
 
 
-def test_submit_refuses_before_touching_the_filesystem(store, tmp_env):
-    """Validation runs first, so a refused upload leaves nothing staged."""
-    inp = SubmissionInput(filename="../escape.md", format="doc", sizeLabel="1 KB",
-                          initiative="peskas")
+def test_submit_refuses_before_touching_the_filesystem(workflow, ingest_config):
+    inp = SubmissionInput(filename="../escape.md", format="doc", sizeLabel="1 KB", initiative="peskas")
     with pytest.raises(InvalidPlacement):
-        service.submit(store, inp, b"x", contributor="ana", background=False)
+        workflow.submit(inp, b"x", contributor="ana", background=False)
 
-    assert not any(config.STAGING_DIR.glob("**/*")) if config.STAGING_DIR.exists() else True
-    assert store.list_submissions() == []
+    assert not any(ingest_config.staging_dir.glob("**/*")) if ingest_config.staging_dir.exists() else True
+    assert workflow.store.list_submissions() == []
 
 
 def test_submit_over_http_refuses_with_400(client):
@@ -97,34 +73,20 @@ def test_submit_over_http_refuses_with_400(client):
     assert "civ-kb" in r.json()["error"]
 
 
-# --- the index follows the knowledge base it indexes ---------------------- #
-
-def test_the_index_is_kb_rooted_not_package_rooted(monkeypatch):
-    """Pointing WDB_KB at another KB must move the passage index with it.
-
-    The index used to live at ``mode_b/.index`` — inside the installed package — so a second
-    knowledge base silently reused the first one's index: Mode B retrieved KB-A's passages and
-    joined them against KB-B's ``graph.json``.
-    """
-    import importlib
-
-    monkeypatch.setenv("WDB_KB", "/tmp/some-other-kb")
-    reloaded = importlib.reload(wdb_paths)
-    try:
-        assert reloaded.INDEX_DIR == reloaded.KB_ROOT / ".index"
-        assert "mode_b" not in reloaded.INDEX_DIR.parts
-    finally:
-        monkeypatch.delenv("WDB_KB", raising=False)
-        importlib.reload(wdb_paths)
+def test_the_index_is_kb_rooted_not_package_rooted():
+    kb = KnowledgeBase.from_env({"WDB_KB": "/tmp/some-other-kb"})
+    assert kb.index_dir == kb.kb_root / ".index"
+    assert "mode_b" not in kb.index_dir.parts
 
 
-def test_the_index_location_is_overridable_on_its_own(monkeypatch):
-    import importlib
+def test_the_index_location_is_overridable_on_its_own():
+    kb = KnowledgeBase.from_env({"WDB_INDEX": "/tmp/an-explicit-index"})
+    assert str(kb.index_dir) == "/tmp/an-explicit-index"
 
-    monkeypatch.setenv("WDB_INDEX", "/tmp/an-explicit-index")
-    reloaded = importlib.reload(wdb_paths)
-    try:
-        assert str(reloaded.INDEX_DIR) == "/tmp/an-explicit-index"
-    finally:
-        monkeypatch.delenv("WDB_INDEX", raising=False)
-        importlib.reload(wdb_paths)
+
+def test_ingest_config_from_kb_ignores_ambient_db_env(tmp_path, monkeypatch):
+    monkeypatch.setenv("WDB_INGEST_DB", "/tmp/ambient.db")
+    kb = KnowledgeBase.from_root(tmp_path / "kb", repo_root=tmp_path)
+    cfg = config.IngestConfig.from_kb(kb)
+    assert cfg.db_path == tmp_path / "wdb_ingest" / "_state" / "workflow.db"
+    assert isinstance(config.INITIATIVES, tuple)

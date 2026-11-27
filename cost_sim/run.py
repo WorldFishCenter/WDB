@@ -37,8 +37,8 @@ from mode_b.model import SYNTH_MODEL
 from mode_b.synth import LiveSynthesizer
 from mode_c.model import RESOLVER_MODEL
 from mode_c.resolver import LiveResolver
+from wdb_router import answer
 from wdb_router.backends import WDB_ROOT, Backends
-from wdb_router.dispatch import answer
 
 from .questions import QUESTIONS
 from .rates import LABELS, PROVIDER, RATES, cost_usd, label

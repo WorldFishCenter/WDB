@@ -1,18 +1,6 @@
 /**
- * Ingestion ("write-side") prototype — data shapes.
- *
- * ⚠️ MOCK / PROTOTYPE. These types model the contribution pipeline as a *frontend fixture*.
- * There is NO ingestion backend yet (the read UI was fixtures-first before Live; this is the same
- * stage for the write side). Every shape here MIRRORS the eventual ingestion API described in
- * docs/ingestion-pipeline-design.md so wiring a real backend later is a swap, not a rewrite:
- *
- *   • A `Submission` mirrors a row of the **ingestion workflow state** the design parks in Atlas
- *     (design §6/§8): the state machine, the draft-while-in-review, provenance index, audit trail.
- *   • A `DraftedNote` mirrors the **companion note** the `wdb-curator`/`dict-enricher` agents draft
- *     (PROTOCOL §6 Template A/B). In the real pipeline this is a transient DB working copy until
- *     curator sign-off, at which point it is written to **git** (design §5 — the hard handoff).
- *   • `Provenance` mirrors the four PROTOCOL §8 frontmatter fields graphify carries onto nodes,
- *     stamped at SUBMITTED (design §4).
+ * Ingestion ("write-side") wire shapes — TypeScript mirror of `wdb_ingest/models.py`
+ * (camelCase aliases on the wire).
  */
 
 /**
@@ -95,7 +83,7 @@ export interface Submission {
   id: string;
   filename: string; //          the uploaded source file
   format: ContributionFormat;
-  sizeLabel: string; //         human size, e.g. "2.4 MB" (display only in the mock)
+  sizeLabel: string; //         human size, e.g. "2.4 MB"
   initiative: string; //        target initiative folder (Project-First placement)
   targetPlacement: string; //   where the file + note land, e.g. "peskas/kenya_yield_2025.csv"
   state: WorkflowState;
@@ -106,7 +94,7 @@ export interface Submission {
   history: HistoryEntry[]; //    append-only audit trail, newest last
 }
 
-/** Input the contributor fills on the submit form (mock — the real API would take multipart). */
+/** Input metadata the contributor fills on the submit form. */
 export interface SubmissionInput {
   filename: string;
   format: Phase1Format;

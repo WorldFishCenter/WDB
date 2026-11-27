@@ -74,10 +74,14 @@ class LiveRetriever:
 
     def __init__(self, collection, embedder: Embedder | None = None,
                  use_reranker: bool = True, reranker: Reranker | None = None):
-        # query-model lock: refuse to query an index built with another embedder (#3)
-        verify_collection_model(getattr(collection, "metadata", None))
         self.collection = collection
         self.embedder = embedder or Embedder()
+        # query-model lock: refuse to query an index built with another embedder (#3)
+        expected = getattr(self.embedder, "name", None) or getattr(self.embedder, "model_name", None)
+        if expected:
+            verify_collection_model(getattr(collection, "metadata", None), expected=expected)
+        else:
+            verify_collection_model(getattr(collection, "metadata", None))
         if reranker is not None:
             self.reranker = reranker
         else:

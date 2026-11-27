@@ -1,468 +1,264 @@
 "use client";
 
-import { useEffect, useRef, useState, useMemo } from "react";
-import type { Confidence } from "@/lib/contract";
-import { COMMUNITY_COLORS, type Node, type Link } from "./GraphViewer";
+/**
+ * Full-graph modal explorer powered by the shared Cytoscape + fcose engine and the session-level
+ * `GraphDataProvider` (`useGraphData`). Replaces the forked SVG Verlet physics loop.
+ */
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import cytoscape, { type Core, type ElementDefinition } from "cytoscape";
+import {
+  communityColor,
+  communityName,
+  computeDegrees,
+  prettifyId,
+} from "@/lib/graphData";
+import { useGraphData } from "@/lib/graphStore";
 import { useSourceViewer } from "./source/SourceViewerProvider";
+import { ensureFcose, fcoseOptions, GLOBAL_CY_STYLE } from "./graph/cyConfig";
 import styles from "./graph.module.scss";
+
+ensureFcose();
 
 interface GlobalGraphExplorerProps {
   onClose: () => void;
-  graphData: {
-    nodes: any[];
-    links: any[];
-    graph?: { hyperedges?: any[] };
-  } | null;
 }
 
-export const COMMUNITY_NAMES: Record<number, string> = {
-  0: "Peskas Platform & Scaling",
-  1: "Digital Transformation Accelerator",
-  2: "SSF Data Harmonization Framework",
-  3: "WIO Harmonized Catch/Effort Data",
-  4: "FASA Global Scaling",
-  5: "FASA Feed Formulation",
-  6: "Timor-Leste Nutrition RCT",
-  7: "PondCube Water-Quality Data",
-  8: "CGIAR Data Ecosystem & FAIR",
-  9: "General Knowledge",
-};
-
-export function GlobalGraphExplorer({ onClose, graphData }: GlobalGraphExplorerProps) {
+export function GlobalGraphExplorer({ onClose }: GlobalGraphExplorerProps) {
+  const { graph, nodeMeta, graphError } = useGraphData();
   const { openSource } = useSourceViewer();
-  const svgRef = useRef<SVGSVGElement>(null);
 
-  // States
-  const [transform, setTransform] = useState({ x: 0, y: 0, k: 0.6 });
+  const containerRef = useRef<HTMLDivElement>(null);
+  const cyRef = useRef<Core | null>(null);
+
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
-  const [draggedNodeId, setDraggedNodeId] = useState<string | null>(null);
-  const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
+  const [centerTargetId, setCenterTargetId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
-
-  // Community visibility states
   const [hiddenCommunities, setHiddenCommunities] = useState<Set<number>>(new Set());
 
-  // Refs for dragging
-  const dragStart = useRef({ x: 0, y: 0 });
-  const dragTranslateStart = useRef({ x: 0, y: 0 });
+  const degrees = useMemo(() => computeDegrees(graph), [graph]);
 
-  // 1. Process Raw Data from graph.json
-  const { initialNodes, initialLinks, hyperedges } = useMemo(() => {
-    if (!graphData) return { initialNodes: [], initialLinks: [], hyperedges: [] };
-
-    // Compute degrees
-    const degrees: Record<string, number> = {};
-    graphData.nodes.forEach((n) => {
-      degrees[n.id] = 0;
-    });
-    graphData.links.forEach((l) => {
-      if (degrees[l.source] !== undefined) degrees[l.source]++;
-      if (degrees[l.target] !== undefined) degrees[l.target]++;
-    });
-
-    const width = 800;
-    const height = 600;
-
-    // Map raw nodes
-    const parsedNodes: Node[] = graphData.nodes.map((n, index) => {
-      // Circle layout to distribute nodes
-      const angle = (index / graphData.nodes.length) * 2 * Math.PI;
-      const radius = 220 + Math.random() * 80;
-      
-      return {
-        id: n.id,
-        label: n.label || n.id,
-        x: width / 2 + Math.cos(angle) * radius,
-        y: height / 2 + Math.sin(angle) * radius,
-        vx: 0,
-        vy: 0,
-        community: typeof n.community === "number" ? n.community : 9,
-        file_type: n.file_type || "concept",
-        degree: degrees[n.id] || 0,
-      };
-    });
-
-    // Map links
-    const parsedLinks: Link[] = graphData.links.map((l) => ({
-      source: l.source,
-      target: l.target,
-      relation: l.relation || "connected",
-      confidence: l.confidence || "EXTRACTED",
-    }));
-
-    // Hyperedges
-    const parsedHyperedges = graphData.graph?.hyperedges || [];
-
-    return { initialNodes: parsedNodes, initialLinks: parsedLinks, hyperedges: parsedHyperedges };
-  }, [graphData]);
-
-  const [nodes, setNodes] = useState<Node[]>([]);
-  const nodesRef = useRef<Node[]>([]);
-  const [links, setLinks] = useState<Link[]>([]);
-  const [simTicks, setSimTicks] = useState(0);
-  const [isSimulationRunning, setIsSimulationRunning] = useState(true);
-
-  // Initialize nodes
-  useEffect(() => {
-    if (initialNodes.length > 0) {
-      setNodes(initialNodes);
-      nodesRef.current = initialNodes;
-      setLinks(initialLinks);
-      setSimTicks(0);
-      setIsSimulationRunning(true);
+  // Adjacency index (O(1) neighbor lookup instead of O(N²) scans).
+  const neighborsById = useMemo(() => {
+    const adj = new Map<string, Set<string>>();
+    if (!graph) return adj;
+    for (const l of graph.links) {
+      if (!adj.has(l.source)) adj.set(l.source, new Set());
+      if (!adj.has(l.target)) adj.set(l.target, new Set());
+      adj.get(l.source)!.add(l.target);
+      adj.get(l.target)!.add(l.source);
     }
-  }, [initialNodes, initialLinks]);
+    return adj;
+  }, [graph]);
 
-  // Verlet integration with stabilization
+  // Community breakdown with counts, sorted by size.
+  const communities = useMemo(() => {
+    if (!graph) return [];
+    const counts = new Map<number, number>();
+    for (const n of graph.nodes) {
+      const c = typeof n.community === "number" ? n.community : 9;
+      counts.set(c, (counts.get(c) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([id, count]) => ({
+        id,
+        name: communityName(id),
+        color: communityColor(id),
+        count,
+      }));
+  }, [graph]);
+
+  // Escape closes the modal.
   useEffect(() => {
-    if (nodes.length === 0 || !isSimulationRunning) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
-    let animFrameId: number;
-    const maxTicks = 180; // Stop physics after 180 frames (stabilization)
-    
-    const kRepulsion = 2600;
-    const kAttraction = 0.045;
-    const restLength = 85;
-    const kGravity = 0.025;
-    const damping = 0.8;
-    const width = 800;
-    const height = 600;
+  // Mount & populate Cytoscape once per modal open / graph load.
+  useEffect(() => {
+    if (!containerRef.current || !graph) return;
 
-    const tick = () => {
-      const currentNodes = [...nodesRef.current];
-      if (currentNodes.length === 0) return;
+    const els: ElementDefinition[] = [];
+    for (const n of graph.nodes) {
+      const comm = typeof n.community === "number" ? n.community : 9;
+      const deg = degrees.get(n.id) ?? 0;
+      els.push({
+        data: {
+          id: n.id,
+          label: n.label || prettifyId(n.id),
+          community: comm,
+          color: communityColor(comm),
+          deg: Math.min(deg, 14),
+        },
+        classes: deg >= 5 ? "hub" : undefined,
+      });
+    }
+    graph.links.forEach((l, i) => {
+      els.push({
+        data: {
+          id: `g${i}:${l.source}->${l.target}`,
+          source: l.source,
+          target: l.target,
+          relation: l.relation || "connected",
+          confidence: l.confidence || "EXTRACTED",
+        },
+      });
+    });
 
-      const nodeMap = new Map<string, Node>();
-      currentNodes.forEach((n) => nodeMap.set(n.id, n));
+    const cy = cytoscape({
+      container: containerRef.current,
+      elements: els,
+      style: GLOBAL_CY_STYLE,
+      minZoom: 0.15,
+      maxZoom: 3.5,
+    });
+    cyRef.current = cy;
 
-      // 1. Repulsion
-      for (let i = 0; i < currentNodes.length; i++) {
-        const n1 = currentNodes[i];
-        if (hiddenCommunities.has(n1.community)) continue;
+    cy.on("tap", "node", (evt) => setSelectedNodeId(evt.target.id()));
+    cy.on("tap", (evt) => {
+      if (evt.target === cy) setSelectedNodeId(null);
+    });
+    cy.on("mouseover", "node", (evt) => evt.target.closedNeighborhood().addClass("showlabel"));
+    cy.on("mouseout", "node", (evt) => evt.target.closedNeighborhood().removeClass("showlabel"));
 
-        for (let j = i + 1; j < currentNodes.length; j++) {
-          const n2 = currentNodes[j];
-          if (hiddenCommunities.has(n2.community)) continue;
+    cy.layout(fcoseOptions("global", false)).run();
 
-          const dx = n2.x - n1.x;
-          const dy = n2.y - n1.y;
-          const distSq = dx * dx + dy * dy + 1;
-          const dist = Math.sqrt(distSq);
+    const ro = new ResizeObserver(() => cy.resize());
+    ro.observe(containerRef.current);
 
-          if (dist < 280) {
-            const force = (kRepulsion / distSq) * (dist < 35 ? 4 : 1);
-            const fx = (dx / dist) * force;
-            const fy = (dy / dist) * force;
+    return () => {
+      ro.disconnect();
+      cy.destroy();
+      cyRef.current = null;
+    };
+  }, [graph, degrees]);
 
-            n1.vx -= fx;
-            n1.vy -= fy;
-            n2.vx += fx;
-            n2.vy += fy;
-          }
+  // Apply community visibility filter, selection highlight, and deferred camera center in order
+  // so unhiding a community always precedes centering and hiding a selected node never leaves the
+  // rest of the graph faded.
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy) return;
+    cy.batch(() => {
+      cy.nodes().forEach((n) => {
+        const hidden = hiddenCommunities.has(n.data("community"));
+        n.toggleClass("hidden", hidden);
+      });
+      cy.edges().forEach((e) => {
+        const hidden = e.source().hasClass("hidden") || e.target().hasClass("hidden");
+        e.toggleClass("hidden", hidden);
+      });
+      cy.elements().unselect().removeClass("faded").removeClass("hl");
+      if (selectedNodeId) {
+        const node = cy.getElementById(selectedNodeId);
+        if (!node.empty() && !node.hasClass("hidden")) {
+          node.select();
+          const hood = node.closedNeighborhood();
+          cy.elements().addClass("faded");
+          hood.removeClass("faded");
+          node.connectedEdges().removeClass("faded").addClass("hl");
         }
       }
+    });
 
-      // 2. Attraction
-      initialLinks.forEach((link) => {
-        const sNode = nodeMap.get(link.source);
-        const tNode = nodeMap.get(link.target);
-        if (sNode && tNode) {
-          if (hiddenCommunities.has(sNode.community) || hiddenCommunities.has(tNode.community)) return;
+    if (centerTargetId) {
+      const node = cy.getElementById(centerTargetId);
+      if (!node.empty() && !node.hasClass("hidden")) {
+        cy.animate({ center: { eles: node }, zoom: Math.max(cy.zoom(), 1.35) }, { duration: 240 });
+      }
+      setCenterTargetId(null);
+    }
+  }, [hiddenCommunities, selectedNodeId, centerTargetId]);
 
-          const dx = tNode.x - sNode.x;
-          const dy = tNode.y - sNode.y;
-          const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-          const force = kAttraction * (dist - restLength);
-          const fx = (dx / dist) * force;
-          const fy = (dy / dist) * force;
-
-          sNode.vx += fx;
-          sNode.vy += fy;
-          tNode.vx -= fx;
-          tNode.vy -= fy;
-        }
-      });
-
-      // 3. Gravity pulling nodes towards center
-      const cx = width / 2;
-      const cy = height / 2;
-      currentNodes.forEach((node) => {
-        const dx = cx - node.x;
-        const dy = cy - node.y;
-        node.vx += dx * kGravity;
-        node.vy += dy * kGravity;
-      });
-
-      // 4. Update coordinates
-      let totalVelocity = 0;
-      const updatedNodes = currentNodes.map((node) => {
-        if (node.fx !== undefined && node.fy !== undefined) {
-          return {
-            ...node,
-            x: node.fx,
-            y: node.fy,
-            vx: 0,
-            vy: 0,
-          };
-        } else {
-          let vx = node.vx * damping;
-          let vy = node.vy * damping;
-          
-          const speed = Math.sqrt(vx * vx + vy * vy);
-          if (speed > 12) {
-            vx = (vx / speed) * 12;
-            vy = (vy / speed) * 12;
-          }
-
-          totalVelocity += Math.abs(vx) + Math.abs(vy);
-
-          return {
-            ...node,
-            x: node.x + vx,
-            y: node.y + vy,
-            vx,
-            vy,
-          };
-        }
-      });
-
-      nodesRef.current = updatedNodes;
-      setNodes(updatedNodes);
-
-      setSimTicks((prev) => {
-        const next = prev + 1;
-        // Stop physics if maximum iterations reached, or nodes have stopped moving (stabilized)
-        if (next >= maxTicks || totalVelocity < 0.8) {
-          setIsSimulationRunning(false);
-          return next;
-        }
+  function focusNode(id: string) {
+    const meta = nodeMeta.get(id);
+    if (meta && hiddenCommunities.has(meta.community)) {
+      setHiddenCommunities((prev) => {
+        const next = new Set(prev);
+        next.delete(meta.community);
         return next;
       });
-
-      if (simTicks < maxTicks && totalVelocity >= 0.8) {
-        animFrameId = requestAnimationFrame(tick);
-      }
-    };
-
-    animFrameId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(animFrameId);
-  }, [initialLinks, isSimulationRunning, simTicks, hiddenCommunities, nodes.length]);
-
-  // Wake up physics on action (e.g. node drag or community filter toggle)
-  const wakeSimulation = () => {
-    setSimTicks(0);
-    setIsSimulationRunning(true);
-  };
-
-  // Pan canvas
-  const handleMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
-    if ((e.target as SVGElement).closest(".node-group")) return;
-    setIsDraggingCanvas(true);
-    dragStart.current = { x: e.clientX, y: e.clientY };
-    dragTranslateStart.current = { x: transform.x, y: transform.y };
-  };
-
-  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (isDraggingCanvas) {
-      const dx = e.clientX - dragStart.current.x;
-      const dy = e.clientY - dragStart.current.y;
-      setTransform((prev) => ({
-        ...prev,
-        x: dragTranslateStart.current.x + dx,
-        y: dragTranslateStart.current.y + dy,
-      }));
-    } else if (draggedNodeId) {
-      const svg = svgRef.current;
-      if (!svg) return;
-
-      const rect = svg.getBoundingClientRect();
-      const mX = e.clientX - rect.left;
-      const mY = e.clientY - rect.top;
-
-      const graphX = (mX - transform.x) / transform.k;
-      const graphY = (mY - transform.y) / transform.k;
-
-      nodesRef.current = nodesRef.current.map((n) => {
-        if (n.id === draggedNodeId) {
-          return { ...n, fx: graphX, fy: graphY, x: graphX, y: graphY };
-        }
-        return n;
-      });
-      wakeSimulation();
     }
-  };
-
-  const handleMouseUp = () => {
-    setIsDraggingCanvas(false);
-    if (draggedNodeId) {
-      nodesRef.current = nodesRef.current.map((n) => {
-        if (n.id === draggedNodeId) {
-          const { fx, fy, ...rest } = n;
-          return rest as Node;
-        }
-        return n;
-      });
-      setDraggedNodeId(null);
-    }
-  };
-
-  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
-    e.preventDefault();
-    const svg = svgRef.current;
-    if (!svg) return;
-
-    const rect = svg.getBoundingClientRect();
-    const mX = e.clientX - rect.left;
-    const mY = e.clientY - rect.top;
-
-    const zoomFactor = 1.05;
-    const nextK = e.deltaY < 0 ? transform.k * zoomFactor : transform.k / zoomFactor;
-    const k = Math.max(0.15, Math.min(4, nextK));
-
-    const dx = mX - transform.x;
-    const dy = mY - transform.y;
-    const x = mX - dx * (k / transform.k);
-    const y = mY - dy * (k / transform.k);
-
-    setTransform({ x, y, k });
-  };
-
-  // Node focus helper
-  const focusNode = (nodeId: string) => {
-    const node = nodes.find((n) => n.id === nodeId);
-    if (!node || !svgRef.current) return;
-
-    const rect = svgRef.current.getBoundingClientRect();
-    const width = rect.width;
-    const height = rect.height;
-
-    // Zoom scale to 1.3
-    const scale = 1.2;
-    // Translate node position to the center of the canvas viewport
-    const x = width / 2 - node.x * scale;
-    const y = height / 2 - node.y * scale;
-
-    setTransform({ x, y, k: scale });
-    setSelectedNodeId(nodeId);
-    setSearchQuery("");
+    setSelectedNodeId(id);
+    setCenterTargetId(id);
     setShowSuggestions(false);
-  };
+    setSearchQuery(meta?.label || prettifyId(id));
+  }
 
-  // Autocomplete search matching
   const searchMatches = useMemo(() => {
-    if (!searchQuery.trim()) return [];
-    const q = searchQuery.toLowerCase().trim();
-    return nodes
-      .filter((n) => !hiddenCommunities.has(n.community) && n.label.toLowerCase().includes(q))
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || !graph) return [];
+    return graph.nodes
+      .map((n) => ({ id: n.id, label: n.label || prettifyId(n.id) }))
+      .filter((n) => n.label.toLowerCase().includes(q) || n.id.toLowerCase().includes(q))
       .slice(0, 10);
-  }, [searchQuery, nodes, hiddenCommunities]);
+  }, [graph, searchQuery]);
 
-  // Selected Node Details
-  const selectedNode = useMemo(() => {
-    return nodes.find((n) => n.id === selectedNodeId) || null;
-  }, [nodes, selectedNodeId]);
-
-  const selectedNodeMetadata = useMemo(() => {
-    if (!selectedNodeId || !graphData) return null;
-    return graphData.nodes.find((n) => n.id === selectedNodeId) || null;
-  }, [selectedNodeId, graphData]);
-
-  // Node neighbors lookup
-  const selectedNodeNeighbors = useMemo(() => {
+  const selectedMeta = selectedNodeId ? nodeMeta.get(selectedNodeId) : undefined;
+  const selectedNeighbors = useMemo(() => {
     if (!selectedNodeId) return [];
-    const ids = new Set<string>();
-    
-    links.forEach((l) => {
-      if (l.source === selectedNodeId) ids.add(l.target);
-      if (l.target === selectedNodeId) ids.add(l.source);
-    });
-
-    return nodes
-      .filter((n) => ids.has(n.id) && !hiddenCommunities.has(n.community))
-      .slice(0, 15);
-  }, [selectedNodeId, links, nodes, hiddenCommunities]);
-
-  // List of connected node IDs (hover highlighting)
-  const connectedNodeIds = useMemo(() => {
-    if (!hoveredNodeId && !selectedNodeId) return null;
-    const activeId = hoveredNodeId || selectedNodeId;
-    const ids = new Set<string>([activeId!]);
-    links.forEach((l) => {
-      if (l.source === activeId) ids.add(l.target);
-      if (l.target === activeId) ids.add(l.source);
-    });
-    return ids;
-  }, [hoveredNodeId, selectedNodeId, links]);
-
-  // Communities list with counts
-  const communities = useMemo(() => {
-    const counts: Record<number, number> = {};
-    nodes.forEach((n) => {
-      counts[n.community] = (counts[n.community] || 0) + 1;
-    });
-
-    return Object.keys(counts)
-      .map((cidStr) => {
-        const cid = parseInt(cidStr, 10);
+    const ids = neighborsById.get(selectedNodeId);
+    if (!ids) return [];
+    return [...ids]
+      .map((id) => {
+        const m = nodeMeta.get(id);
         return {
-          id: cid,
-          name: COMMUNITY_NAMES[cid] || `Community ${cid}`,
-          color: COMMUNITY_COLORS[cid % COMMUNITY_COLORS.length],
-          count: counts[cid],
+          id,
+          label: m?.label || prettifyId(id),
+          community: m?.community ?? 9,
         };
       })
-      .sort((a, b) => b.count - a.count);
-  }, [nodes]);
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [selectedNodeId, neighborsById, nodeMeta]);
 
-  // Toggle community visibility
-  const toggleCommunity = (cid: number) => {
-    const next = new Set(hiddenCommunities);
-    if (next.has(cid)) {
-      next.delete(cid);
-    } else {
-      next.add(cid);
-      if (selectedNode?.community === cid) {
-        setSelectedNodeId(null);
-      }
+  const { visibleNodeCount, visibleLinkCount } = useMemo(() => {
+    if (!graph) return { visibleNodeCount: 0, visibleLinkCount: 0 };
+    const visNodes = new Set<string>();
+    for (const n of graph.nodes) {
+      const c = typeof n.community === "number" ? n.community : 9;
+      if (!hiddenCommunities.has(c)) visNodes.add(n.id);
     }
-    setHiddenCommunities(next);
-    wakeSimulation();
-  };
-
-  const toggleAllCommunities = (checked: boolean) => {
-    if (checked) {
-      setHiddenCommunities(new Set());
-    } else {
-      setHiddenCommunities(new Set(communities.map((c) => c.id)));
-      setSelectedNodeId(null);
+    let links = 0;
+    for (const l of graph.links) {
+      if (visNodes.has(l.source) && visNodes.has(l.target)) links++;
     }
-    wakeSimulation();
+    return { visibleNodeCount: visNodes.size, visibleLinkCount: links };
+  }, [graph, hiddenCommunities]);
+
+  function toggleCommunity(id: number) {
+    setHiddenCommunities((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllCommunities(checked: boolean) {
+    if (checked) setHiddenCommunities(new Set());
+    else setHiddenCommunities(new Set(communities.map((c) => c.id)));
+  }
+
+  const zoomBy = (factor: number) => {
+    const cy = cyRef.current;
+    if (!cy) return;
+    cy.zoom({ level: cy.zoom() * factor, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
   };
-
-  // Filter links for visible nodes
-  const visibleLinks = useMemo(() => {
-    return links.filter(
-      (l) => !hiddenCommunities.has(nodes.find((n) => n.id === l.source)?.community ?? -1) &&
-             !hiddenCommunities.has(nodes.find((n) => n.id === l.target)?.community ?? -1)
-    );
-  }, [links, nodes, hiddenCommunities]);
-
-  // Filter nodes
-  const visibleNodes = useMemo(() => {
-    return nodes.filter((n) => !hiddenCommunities.has(n.community));
-  }, [nodes, hiddenCommunities]);
+  const fit = () => cyRef.current?.fit(undefined, 40);
 
   return (
     <div className={styles.modalOverlay} onClick={onClose}>
       <div className={styles.modalContainer} onClick={(e) => e.stopPropagation()}>
-        {/* Modal Header */}
         <header className={styles.modalHeader}>
           <div className={styles.modalBrand}>
             <span className={styles.modalTitle}>WDB Knowledge Graph Explorer</span>
             <span className={styles.modalSubtitle}>
-              Interactive network visualization of WDB initiatives & concepts
+              Interactive network visualization of WDB initiatives &amp; concepts
             </span>
           </div>
           <button className={styles.modalCloseBtn} onClick={onClose} aria-label="Close explorer">
@@ -471,174 +267,23 @@ export function GlobalGraphExplorer({ onClose, graphData }: GlobalGraphExplorerP
         </header>
 
         <div className={styles.modalMain}>
-          {/* Main Visualizer Area */}
           <div className={styles.modalGraphWrap}>
-            <svg
-              ref={svgRef}
-              className={styles.modalSvg}
-              onMouseDown={handleMouseDown}
-              onMouseMove={handleMouseMove}
-              onMouseUp={handleMouseUp}
-              onMouseLeave={handleMouseUp}
-              onWheel={handleWheel}
-            >
-              {/* Grid backdrop */}
-              <defs>
-                <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255, 255, 255, 0.02)" strokeWidth="1" />
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#grid)" pointerEvents="all" />
+            {graphError ? (
+              <div className={styles.emptyInfo} style={{ padding: 32 }}>
+                <strong>Knowledge graph unavailable.</strong> {graphError}
+              </div>
+            ) : (
+              <div ref={containerRef} className={styles.modalCanvas} />
+            )}
 
-              <g transform={`translate(${transform.x}, ${transform.y}) scale(${transform.k})`}>
-                {/* Hyperedges (shaded boundary circles/regions if available) */}
-                {hyperedges.map((h, i) => {
-                  const positions = h.nodes
-                    .map((nid: string) => nodes.find((n) => n.id === nid))
-                    .filter((n: any) => n !== undefined && !hiddenCommunities.has(n.community));
-
-                  if (positions.length < 2) return null;
-
-                  // Find centroid and radius to draw hyperedge bounds
-                  const cx = positions.reduce((s: number, p: any) => s + p.x, 0) / positions.length;
-                  const cy = positions.reduce((s: number, p: any) => s + p.y, 0) / positions.length;
-                  
-                  // Compute max distance from centroid
-                  let maxR = 40;
-                  positions.forEach((p: any) => {
-                    const dx = p.x - cx;
-                    const dy = p.y - cy;
-                    const d = Math.sqrt(dx * dx + dy * dy);
-                    if (d > maxR) maxR = d;
-                  });
-
-                  return (
-                    <g key={`hyperedge-${h.id}-${i}`}>
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={maxR * 1.2}
-                        className={styles.hyperedgeRegion}
-                      />
-                      <text
-                        x={cx}
-                        y={cy - maxR * 1.2 - 6}
-                        fill="rgba(99, 102, 241, 0.6)"
-                        fontSize="9"
-                        fontWeight="bold"
-                        textAnchor="middle"
-                        pointerEvents="none"
-                      >
-                        {h.label}
-                      </text>
-                    </g>
-                  );
-                })}
-
-                {/* Edges */}
-                {visibleLinks.map((link, i) => {
-                  const sNode = nodes.find((n) => n.id === link.source);
-                  const tNode = nodes.find((n) => n.id === link.target);
-                  if (!sNode || !tNode) return null;
-
-                  const isActive =
-                    connectedNodeIds &&
-                    connectedNodeIds.has(link.source) &&
-                    connectedNodeIds.has(link.target);
-
-                  return (
-                    <line
-                      key={`global-edge-${link.source}-${link.target}-${i}`}
-                      x1={sNode.x}
-                      y1={sNode.y}
-                      x2={tNode.x}
-                      y2={tNode.y}
-                      className={`${styles.modalLink} ${isActive ? styles.active : ""}`}
-                      strokeDasharray={link.confidence === "INFERRED" ? "3,3" : undefined}
-                    />
-                  );
-                })}
-
-                {/* Nodes */}
-                {visibleNodes.map((node) => {
-                  const isSelected = selectedNodeId === node.id;
-                  const isHovered = hoveredNodeId === node.id;
-                  const isDimmed = connectedNodeIds && !connectedNodeIds.has(node.id);
-
-                  // Compute sizing based on node degree
-                  const r = 5 + Math.min(node.degree * 1.5, 12);
-                  const color = COMMUNITY_COLORS[node.community % COMMUNITY_COLORS.length];
-
-                  return (
-                    <g
-                      key={`global-node-${node.id}`}
-                      className={`${styles.nodeGroup} ${isSelected ? styles.nodeSelected : ""} ${
-                        isHovered ? styles.nodeHover : ""
-                      } ${isDimmed ? styles.nodeDimmed : ""}`}
-                      transform={`translate(${node.x}, ${node.y})`}
-                      onMouseEnter={() => setHoveredNodeId(node.id)}
-                      onMouseLeave={() => setHoveredNodeId(null)}
-                      onMouseDown={(e) => {
-                        e.stopPropagation();
-                        setDraggedNodeId(node.id);
-                      }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedNodeId(node.id);
-                      }}
-                    >
-                      {isSelected && (
-                        <circle
-                          r={r + 5}
-                          fill="none"
-                          stroke="var(--wf-accent)"
-                          strokeWidth={1.5}
-                          className={styles.pulse}
-                        />
-                      )}
-                      <circle
-                        r={r}
-                        fill={color}
-                        className={styles.modalNodeCircle}
-                      />
-                      
-                      {/* Node text label (always show if selected/hovered or if node is highly connected) */}
-                      {(isSelected || isHovered || (transform.k > 0.6 && node.degree > 4) || transform.k > 1) && (
-                        <text
-                          y={r + 13}
-                          textAnchor="middle"
-                          fill="var(--wf-text-slate-200)"
-                          fontSize="9"
-                          fontWeight={node.degree > 6 ? "700" : "500"}
-                          style={{
-                            paintOrder: "stroke",
-                            stroke: "var(--wf-surface-deep)",
-                            strokeWidth: 3,
-                            strokeLinecap: "round",
-                            strokeLinejoin: "round",
-                            pointerEvents: "none"
-                          }}
-                        >
-                          {node.label}
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-              </g>
-            </svg>
-
-            {/* View navigation buttons */}
             <div className={styles.globalControls}>
-              <button onClick={() => setTransform((prev) => ({ ...prev, k: Math.min(4, prev.k * 1.2) }))} title="Zoom In">+</button>
-              <button onClick={() => setTransform((prev) => ({ ...prev, k: Math.max(0.15, prev.k / 1.2) }))} title="Zoom Out">-</button>
-              <button onClick={() => setTransform({ x: 120, y: 100, k: 0.6 })} title="Reset View">⟲</button>
+              <button onClick={() => zoomBy(1.25)} title="Zoom In" aria-label="Zoom In">+</button>
+              <button onClick={() => zoomBy(0.8)} title="Zoom Out" aria-label="Zoom Out">−</button>
+              <button onClick={fit} title="Fit View" aria-label="Fit View">⟲</button>
             </div>
           </div>
 
-          {/* Right Sidebar Control Panel */}
           <div className={styles.modalSidebar}>
-            {/* Search autocomplete input */}
             <div className={styles.searchSection}>
               <input
                 type="text"
@@ -666,54 +311,51 @@ export function GlobalGraphExplorer({ onClose, graphData }: GlobalGraphExplorerP
               )}
             </div>
 
-            {/* Node Info Inspector */}
             <div className={styles.infoSection}>
               <h3>Node Info</h3>
-              {!selectedNode ? (
+              {!selectedNodeId || !selectedMeta ? (
                 <div className={styles.emptyInfo}>Click a node to inspect it</div>
               ) : (
                 <div className={styles.infoContent}>
-                  <div className={styles.nodeName}>{selectedNode.label}</div>
+                  <div className={styles.nodeName}>{selectedMeta.label}</div>
                   <div className={styles.infoField}>
                     <strong>Type:</strong>{" "}
                     <span
                       className={styles.infoBadge}
                       style={{
-                        backgroundColor: `${COMMUNITY_COLORS[selectedNode.community % COMMUNITY_COLORS.length]}22`,
-                        color: COMMUNITY_COLORS[selectedNode.community % COMMUNITY_COLORS.length],
+                        backgroundColor: `${communityColor(selectedMeta.community)}22`,
+                        color: communityColor(selectedMeta.community),
                       }}
                     >
-                      {selectedNodeMetadata?.file_type || "concept"}
+                      {selectedMeta.file_type || "concept"}
                     </span>
                   </div>
                   <div className={styles.infoField}>
-                    <strong>Community:</strong>{" "}
-                    {COMMUNITY_NAMES[selectedNode.community] || `Community ${selectedNode.community}`}
+                    <strong>Community:</strong> {communityName(selectedMeta.community)}
                   </div>
                   <div className={styles.infoField}>
-                    <strong>Degree:</strong> {selectedNode.degree} connections
+                    <strong>Degree:</strong> {degrees.get(selectedNodeId) ?? 0} connections
                   </div>
-                  {selectedNodeMetadata?.source_file && (
+                  {selectedMeta.source_file && (
                     <div className={styles.infoField}>
                       <strong>Source file:</strong>{" "}
                       <span
                         className={styles.viewDocLink}
-                        onClick={() => openSource(selectedNodeMetadata.source_file)}
+                        onClick={() => openSource(selectedMeta.source_file!)}
                       >
                         Open Note
                       </span>
                     </div>
                   )}
-                  {/* Neighbors list */}
-                  {selectedNodeNeighbors.length > 0 && (
+                  {selectedNeighbors.length > 0 && (
                     <div className={styles.neighborField}>
-                      <strong>Neighbors ({selectedNodeNeighbors.length}):</strong>
+                      <strong>Neighbors ({selectedNeighbors.length}):</strong>
                       <div className={styles.neighborsList}>
-                        {selectedNodeNeighbors.map((nb) => (
+                        {selectedNeighbors.map((nb) => (
                           <span
                             key={nb.id}
                             className={styles.neighborLink}
-                            style={{ borderLeftColor: COMMUNITY_COLORS[nb.community % COMMUNITY_COLORS.length] }}
+                            style={{ borderLeftColor: communityColor(nb.community) }}
                             onClick={() => focusNode(nb.id)}
                           >
                             {nb.label}
@@ -726,7 +368,6 @@ export function GlobalGraphExplorer({ onClose, graphData }: GlobalGraphExplorerP
               )}
             </div>
 
-            {/* Community visibility control list */}
             <div className={styles.legendSection}>
               <h3>Initiatives / Communities</h3>
               <div className={styles.legendControls}>
@@ -759,7 +400,7 @@ export function GlobalGraphExplorer({ onClose, graphData }: GlobalGraphExplorerP
                         type="checkbox"
                         className={styles.customCheckbox}
                         checked={isChecked}
-                        onChange={() => {}} // handled by legendItem click
+                        onChange={() => {}}
                       />
                       <div className={styles.legendDot} style={{ backgroundColor: c.color }} />
                       <span className={styles.legendLabel} title={c.name}>
@@ -772,9 +413,8 @@ export function GlobalGraphExplorer({ onClose, graphData }: GlobalGraphExplorerP
               </div>
             </div>
 
-            {/* Stats Footer */}
             <div className={styles.statsSection}>
-              {visibleNodes.length} nodes &middot; {visibleLinks.length} edges &middot; {communities.length} communities
+              {visibleNodeCount} nodes &middot; {visibleLinkCount} edges &middot; {communities.length} communities
             </div>
           </div>
         </div>

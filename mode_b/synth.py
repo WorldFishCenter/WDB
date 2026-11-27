@@ -77,6 +77,10 @@ class LiveSynthesizer:
         return next(b.text for b in resp.content if getattr(b, "type", None) == "text")
 
 
+class NoRecordedSynthesis(KeyError):
+    """Raised by :class:`ReplaySynthesizer` when a question has no offline fixture."""
+
+
 class ReplaySynthesizer:
     """Offline synthesizer — recorded answers keyed by normalised question."""
 
@@ -90,5 +94,5 @@ class ReplaySynthesizer:
     def synthesize(self, question: str, passages: list[Passage]) -> str:
         key = self._norm(question)
         if key not in self.recorded:
-            raise KeyError(f"no recorded synthesis for {question!r} (offline replay)")
+            raise NoRecordedSynthesis(f"no recorded synthesis for {question!r} (offline replay)")
         return self.recorded[key]

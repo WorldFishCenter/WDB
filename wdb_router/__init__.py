@@ -22,9 +22,8 @@ Public surface:
 """
 
 from .backends import Backends, live_backends, replay_backends
-from .composition import compose
+from .composition import answer, compose
 from .contract import Route, RouterAnswer, RoutingDecision, add_associations
-from .dispatch import answer
 from .routing import route
 
 __all__ = [

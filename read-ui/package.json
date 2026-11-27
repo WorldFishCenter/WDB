@@ -10,7 +10,9 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
-    "lint": "next lint"
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --module commonjs --moduleResolution node --target es2022 --esModuleInterop --outDir .tmp-test lib/graphData.test.ts && node --test .tmp-test/graphData.test.js && rm -rf .tmp-test"
   },
   "dependencies": {
     "cytoscape": "^3.34.0",

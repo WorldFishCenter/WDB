@@ -7,29 +7,17 @@ modes the decision names by calling their real library entry points
 merges their §6 fragments into one :class:`~wdb_router.contract.RouterAnswer`. It
 reimplements no mode.
 
-Honesty carries over from the modes; the router must not weaken it:
-
-* Every claim a mode returns already carries its citation (§6 r1) — the router only
-  concatenates, it never synthesizes a claim of its own.
-* A mode that returns nothing / "not available" contributes its part to ``unanswered``; the
-  router **never** back-fills that gap with another mode's content (§5, §6 r4).
-* Each mode's own refusal (Mode B's reranker-gated thin refusal, Mode C's vetted-band gate,
-  Mode A's cite-check downgrade) happens *inside* its entry point — the router calls the
-  entry point and surfaces whatever it returns, refusal included. It never routes around a
-  refusal.
-
-The seam: because :func:`compose` consumes a decision rather than deriving one, an agentic
-router could call ``route`` again from a returned :class:`RouterAnswer` and call
-:func:`compose` once more — accumulating into the contract — without any change here, to the
-modes, or to the contract. Today the dispatcher (``dispatch.py``) calls this exactly once.
+:func:`answer` is the one-pass tie-point between :func:`~wdb_router.routing.route` and
+:func:`compose`.
 """
 
 from __future__ import annotations
 
 from wdb_contract import merge
 
-from .backends import Backends
+from .backends import Backends, replay_backends
 from .contract import RouterAnswer, RoutingDecision
+from .routing import route
 
 
 def _run_mode_a(question: str, b: Backends):
@@ -41,8 +29,15 @@ def _run_mode_a(question: str, b: Backends):
 def _run_mode_b(question: str, b: Backends):
     from mode_b.pipeline import answer_question
 
-    return answer_question(question, b.b_retriever, b.b_synth, b.nodes, b.links,
-                           known_initiatives=b.known_initiatives)
+    return answer_question(
+        question,
+        b.b_retriever,
+        b.b_synth,
+        b.nodes,
+        b.links,
+        root=b.root,
+        known_initiatives=b.known_initiatives,
+    )
 
 
 def _run_mode_c(question: str, b: Backends):
@@ -58,11 +53,6 @@ def compose(question: str, decision: RoutingDecision, backends: Backends) -> Rou
     order signals fired in. Each mode already returns the §6 shape and enforces "no claim
     without a citation"; merging is :func:`wdb_contract.merge` — concatenate, de-dup
     associations by edge triple, and carry every field.
-
-    The merge is a single shared function on purpose. This used to be three hand-written
-    blocks, one per mode, each reading a different subset of the fragment's fields — which is
-    how a verified not-connected verdict and Mode C's disambiguation candidates were silently
-    dropped on the way to the UI.
     """
     ra = RouterAnswer(question=question, routes=list(decision.routes))
     fired = set(decision.modes)
@@ -75,3 +65,18 @@ def compose(question: str, decision: RoutingDecision, backends: Backends) -> Rou
         merge(ra, _run_mode_c(question, backends))
 
     return ra
+
+
+def answer(
+    question: str,
+    backends: Backends | None = None,
+    decision: RoutingDecision | None = None,
+) -> RouterAnswer:
+    """Route, dispatch, and compose — one pass.
+
+    ``decision`` is normally derived from the question; tests/callers may pass an explicit
+    one to force a mode set. ``backends`` defaults to the deterministic Replay backends.
+    """
+    backends = backends or replay_backends()
+    decision = decision if decision is not None else route(question)
+    return compose(question, decision, backends)

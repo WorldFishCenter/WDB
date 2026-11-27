@@ -2,24 +2,11 @@
 
 import { useMemo } from "react";
 import { ConfidenceTag } from "./chips";
-import { SourceLink } from "./source/SourceLink";
 import { Icon } from "./Icon";
 import { useExploration } from "@/lib/exploration";
-import { type GraphJson, type NodeMeta, prettifyId } from "@/lib/graphData";
+import { communityName, prettifyId } from "@/lib/graphData";
+import { useGraphData } from "@/lib/graphStore";
 import styles from "./entity.module.scss";
-
-const COMMUNITY_NAMES: Record<number, string> = {
-  0: "Peskas Platform & Scaling",
-  1: "Digital Transformation Accelerator",
-  2: "SSF Data Harmonization",
-  3: "WIO Harmonized Catch/Effort",
-  4: "FASA Global Scaling",
-  5: "FASA Feed Formulation",
-  6: "Timor-Leste Nutrition",
-  7: "PondCube Water Quality",
-  8: "CGIAR Data Ecosystem",
-  9: "General knowledge",
-};
 
 interface Rel {
   other: string;
@@ -31,19 +18,10 @@ interface Rel {
 
 /**
  * The reframed view: what the knowledge graph *records* about the clicked entity — its committed
- * relationships, grouped by relation, each with its EXTRACTED/INFERRED provenance and source. This
- * is deliberately NOT a generated answer: clicking a node reads the graph, it never fabricates
- * prose. Each related entity is itself clickable, so you navigate the brain by reading it.
+ * relationships, grouped by relation, each with its EXTRACTED/INFERRED provenance and source.
  */
-export function EntityView({
-  entityId,
-  graph,
-  nodeMeta,
-}: {
-  entityId: string;
-  graph: GraphJson | null;
-  nodeMeta: Map<string, NodeMeta>;
-}) {
+export function EntityView({ entityId }: { entityId: string }) {
+  const { graph, nodeMeta } = useGraphData();
   const { clearReframe, reframeTo, highlightNodes, clearHighlight } = useExploration();
   const meta = nodeMeta.get(entityId);
   const label = meta?.label || prettifyId(entityId);
@@ -80,7 +58,7 @@ export function EntityView({
       <h2 className={styles.name}>{label}</h2>
       <div className={styles.metaRow}>
         <span className={styles.metaChip}>{meta?.file_type || "concept"}</span>
-        <span className={styles.metaText}>{COMMUNITY_NAMES[meta?.community ?? 9] || "—"}</span>
+        <span className={styles.metaText}>{communityName(meta?.community ?? 9)}</span>
         {graph && (
           <span className={styles.metaText}>
             · {total} {total === 1 ? "relationship" : "relationships"}

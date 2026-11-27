@@ -6,21 +6,15 @@ import { AssociationsPane } from "./AssociationsPane";
 import { EntityView } from "./EntityView";
 import { Refusal } from "./Refusal";
 import { ExplorationProvider, useExploration } from "@/lib/exploration";
-import { useGraphData } from "@/lib/graphData";
+import { useGraphData } from "@/lib/graphStore";
 import styles from "./answerview.module.scss";
 
 /**
  * The balanced dual-view: the question echoes full-width, then the answer (left) and the
- * knowledge-graph stage (right) sit as co-equal, co-primary panes that drive each other through
- * shared state (ExplorationProvider). Hovering a citation lights its nodes in the graph; clicking
- * a node reframes the left pane to that entity. The answer column scrolls; the graph stays in view.
- *
- * An answer that grounded nothing renders as a full-width panel instead — but WHICH panel
- * depends on `verdict`, not on counting empty lists. A VERIFIED_NEGATIVE ("the graph records no
- * connection") is a correct answer and says so; only UNGROUNDED is a coverage refusal.
+ * knowledge-graph stage (right) sit as co-equal, co-primary panes driven through shared state
+ * (`ExplorationProvider` + session-level `GraphDataProvider`).
  */
 export function AnswerView({ answer }: { answer: RouterAnswer }) {
-  // Branch on the verdict the router computed — never re-infer it from empty payloads.
   const nothingRendered = answer.claims.length === 0 && answer.figures.length === 0;
 
   if (nothingRendered && answer.verdict !== "GROUNDED") {
@@ -35,7 +29,8 @@ export function AnswerView({ answer }: { answer: RouterAnswer }) {
   return (
     <div className={styles.wrap}>
       <QuestionEcho question={answer.question} />
-      {/* key by question: a new answer is a fresh exploration (focus + graph reset). */}
+      {/* key by question: a new answer is a fresh exploration; GraphDataProvider lives above so
+          graph.json is never re-fetched on new questions. */}
       <ExplorationProvider key={answer.question}>
         <Workspace answer={answer} />
       </ExplorationProvider>
@@ -43,16 +38,12 @@ export function AnswerView({ answer }: { answer: RouterAnswer }) {
   );
 }
 
-/** The two co-equal panes. The left swaps to the entity view when a graph node is in focus. */
 function Workspace({ answer }: { answer: RouterAnswer }) {
   const { focusEntity } = useExploration();
-  const { graph, nodeMeta, graphError } = useGraphData();
+  const { graphError } = useGraphData();
 
   return (
     <>
-      {/* A graph that failed to load is stated, not shown as an empty stage. The commonest
-          cause is a knowledge base the server could not locate (WDB_KB) — see lib/kbRoot.ts.
-          It sits ABOVE the two-column grid so it spans the full width. */}
       {graphError && (
         <div role="status" className={styles.graphNotice}>
           <strong>Knowledge graph unavailable.</strong> {graphError} The answer and its citations
@@ -61,14 +52,10 @@ function Workspace({ answer }: { answer: RouterAnswer }) {
       )}
       <div className={styles.workspace}>
         <div className={styles.answerCol}>
-          {focusEntity ? (
-            <EntityView entityId={focusEntity} graph={graph} nodeMeta={nodeMeta} />
-          ) : (
-            <AnswerPane answer={answer} />
-          )}
+          {focusEntity ? <EntityView entityId={focusEntity} /> : <AnswerPane answer={answer} />}
         </div>
         <div className={styles.graphCol}>
-          <AssociationsPane associations={answer.associations} graph={graph} nodeMeta={nodeMeta} />
+          <AssociationsPane associations={answer.associations} />
         </div>
       </div>
     </>

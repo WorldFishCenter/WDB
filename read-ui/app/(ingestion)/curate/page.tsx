@@ -227,6 +227,7 @@ function CuratorDetail({ submission }: { submission: Submission }) {
   const { editDraft, curatorApprove, reject } = useIngestion();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
+  const [draftDirty, setDraftDirty] = useState(false);
   const isPending = submission.state === "PENDING";
 
   return (
@@ -264,14 +265,20 @@ function CuratorDetail({ submission }: { submission: Submission }) {
               note={submission.draft}
               provenance={submission.provenance}
               editable={isPending}
-              onChange={(next) => editDraft(submission.id, next)}
+              onSave={(next) => editDraft(submission.id, next)}
+              onDirtyChange={setDraftDirty}
             />
 
             {isPending && (
               <div className={s.blockGap}>
                 {!rejecting ? (
                   <div className={s.btnRow}>
-                    <button className={`${s.btn} ${s.btnPrimary}`} onClick={() => curatorApprove(submission.id)}>
+                    <button
+                      className={`${s.btn} ${s.btnPrimary}`}
+                      disabled={draftDirty}
+                      title={draftDirty ? "Save or discard your draft edits first" : undefined}
+                      onClick={() => curatorApprove(submission.id)}
+                    >
                       Sign off → write to git &amp; queue
                     </button>
                     <button className={`${s.btn} ${s.btnDanger}`} onClick={() => setRejecting(true)}>

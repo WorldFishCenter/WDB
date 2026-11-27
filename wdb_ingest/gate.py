@@ -11,9 +11,13 @@ unbypassable here, not merely in the UI.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from .models import HistoryEntry, Role, Submission, WorkflowState
-from .ops import now_iso
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 S = WorkflowState
 

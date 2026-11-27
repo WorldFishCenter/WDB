@@ -11,6 +11,7 @@
 import { useEffect, useState } from "react";
 import { SourceViewerProvider } from "@/components/source/SourceViewerProvider";
 import { AnswerView } from "@/components/AnswerView";
+import { GraphDataProvider } from "@/lib/graphStore";
 import type { RouterAnswer } from "@/lib/contract";
 
 import single_mode_a from "@/fixtures/single_mode_a.json";
@@ -51,7 +52,8 @@ export default function PreviewPage() {
   const fixture = FIXTURES[active];
 
   return (
-    <SourceViewerProvider>
+    <GraphDataProvider>
+      <SourceViewerProvider>
       <div
         style={{
           position: "sticky",
@@ -103,5 +105,6 @@ export default function PreviewPage() {
         <AnswerView answer={fixture.data} />
       </main>
     </SourceViewerProvider>
+    </GraphDataProvider>
   );
 }

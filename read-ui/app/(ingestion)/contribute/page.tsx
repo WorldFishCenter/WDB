@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IngestionHeader } from "@/components/ingestion/IngestionHeader";
 import { GateBanner } from "@/components/ingestion/GateBanner";
 import { OfflineBanner } from "@/components/ingestion/OfflineBanner";
@@ -11,17 +11,6 @@ import { ProvenancePanel, HistoryTimeline } from "@/components/ingestion/Provena
 import { useIngestion } from "@/lib/ingestion/store";
 import type { Phase1Format, Submission, SubmissionInput } from "@/lib/ingestion/types";
 import s from "@/components/ingestion/ingestion.module.scss";
-
-// The five initiative folders that exist in the knowledge base. Keep in sync with
-// wdb_ingest/config.py INITIATIVES ("civ-kb" was a stale entry — a separate project, never a
-// WDB initiative).
-const INITIATIVES = [
-  "peskas",
-  "fasa",
-  "data_harmonization",
-  "digital_transformation_accelerator",
-  "ssf_research",
-];
 
 // Demo samples carry REAL bytes so the live pipeline actually runs (the tabular one is a tidy CSV
 // the enricher fills with real value domains).
@@ -54,7 +43,7 @@ function humanSize(bytes: number): string {
 }
 
 export default function ContributePage() {
-  const { submissions, backendOnline, error, submit } = useIngestion();
+  const { submissions, initiatives, backendOnline, error, submit } = useIngestion();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // The server already scopes the list to this contributor.
@@ -91,6 +80,7 @@ export default function ContributePage() {
         <div className={s.split}>
           <div className={s.col}>
             <SubmitCard
+              initiatives={initiatives}
               disabled={!backendOnline}
               onSubmit={async (input, bytes) => {
                 const sub = await submit(input, bytes);
@@ -119,18 +109,26 @@ export default function ContributePage() {
 
 // ───────────────────────────────────────────────────────────── submit card
 function SubmitCard({
+  initiatives,
   onSubmit,
   disabled,
 }: {
+  initiatives: string[];
   onSubmit: (input: SubmissionInput, bytes: Blob) => void;
   disabled?: boolean;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ filename: string; format: Phase1Format; sizeLabel: string; blob: Blob } | null>(null);
   const [unsupported, setUnsupported] = useState<string | null>(null);
-  const [initiative, setInitiative] = useState(INITIATIVES[0]);
+  const [initiative, setInitiative] = useState(initiatives[0] ?? "");
   const [author, setAuthor] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
+
+  useEffect(() => {
+    if (initiatives.length > 0 && !initiatives.includes(initiative)) {
+      setInitiative(initiatives[0]);
+    }
+  }, [initiatives, initiative]);
 
   function chooseBlob(filename: string, blob: Blob) {
     const fmt = inferFormat(filename);
@@ -230,7 +228,7 @@ function SubmitCard({
         <div className={s.field}>
           <label className={s.label}>Initiative</label>
           <select className={s.select} value={initiative} onChange={(e) => setInitiative(e.target.value)}>
-            {INITIATIVES.map((i) => (
+            {initiatives.map((i) => (
               <option key={i} value={i}>{i}</option>
             ))}
           </select>
@@ -248,7 +246,7 @@ function SubmitCard({
 
         <button
           className={`${s.btn} ${s.btnPrimary}`}
-          disabled={!file || disabled}
+          disabled={!file || !initiative || disabled}
           onClick={doSubmit}
           style={{ width: "100%", justifyContent: "center" }}
         >
@@ -307,6 +305,7 @@ function SubmissionList({
 // ───────────────────────────────────────────────────────────── detail panel
 function DetailPanel({ submission }: { submission: Submission }) {
   const { openForReview, editDraft, approve, resubmit } = useIngestion();
+  const [draftDirty, setDraftDirty] = useState(false);
   const editable = submission.state === "UNDER_REVIEW" || submission.state === "REJECTED";
 
   return (
@@ -344,10 +343,17 @@ function DetailPanel({ submission }: { submission: Submission }) {
                 note={submission.draft}
                 provenance={submission.provenance}
                 editable={editable}
-                onChange={(next) => editDraft(submission.id, next)}
+                onSave={(next) => editDraft(submission.id, next)}
+                onDirtyChange={setDraftDirty}
               />
               <div className={`${s.btnRow} ${s.blockGap}`}>
-                <ContributorActions submission={submission} openForReview={openForReview} approve={approve} resubmit={resubmit} />
+                <ContributorActions
+                  submission={submission}
+                  draftDirty={draftDirty}
+                  openForReview={openForReview}
+                  approve={approve}
+                  resubmit={resubmit}
+                />
               </div>
             </div>
           </div>
@@ -378,11 +384,13 @@ function DetailPanel({ submission }: { submission: Submission }) {
 
 function ContributorActions({
   submission,
+  draftDirty,
   openForReview,
   approve,
   resubmit,
 }: {
   submission: Submission;
+  draftDirty: boolean;
   openForReview: (id: string) => void;
   approve: (id: string) => void;
   resubmit: (id: string) => void;
@@ -397,7 +405,12 @@ function ContributorActions({
     case "UNDER_REVIEW":
       return (
         <>
-          <button className={`${s.btn} ${s.btnPrimary}`} onClick={() => approve(submission.id)}>
+          <button
+            className={`${s.btn} ${s.btnPrimary}`}
+            disabled={draftDirty}
+            title={draftDirty ? "Save or discard your draft edits first" : undefined}
+            onClick={() => approve(submission.id)}
+          >
             Approve → submit for curator review
           </button>
           <span className={s.muted} style={{ fontSize: "var(--wf-text-caption)" }}>
@@ -407,7 +420,12 @@ function ContributorActions({
       );
     case "REJECTED":
       return (
-        <button className={`${s.btn} ${s.btnPrimary}`} onClick={() => resubmit(submission.id)}>
+        <button
+          className={`${s.btn} ${s.btnPrimary}`}
+          disabled={draftDirty}
+          title={draftDirty ? "Save or discard your draft edits first" : undefined}
+          onClick={() => resubmit(submission.id)}
+        >
           Re-submit for curator review
         </button>
       );
