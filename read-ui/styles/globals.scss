@@ -13,19 +13,16 @@ body {
 }
 
 body {
-  font-family: var(--wf-font-body);
+  font-family: var(--wf-font-sans);
   font-size: var(--wf-text-body);
   line-height: var(--wf-leading-normal);
-  color: var(--wf-text);
-  background: var(--wf-bg);
-  // The dark space the brain lives in — a faint accent aurora, never noisy.
-  background-image:
-    radial-gradient(1100px 620px at 78% -8%, rgba(87, 179, 209, 0.07), transparent 60%),
-    radial-gradient(900px 540px at 8% 4%, rgba(80, 143, 218, 0.05), transparent 55%);
-  background-attachment: fixed;
+  color: var(--wf-ink);
+  background: var(--wf-paper);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  caret-color: var(--wf-doc);
   // Long graph ids / paths must never blow out a container.
   overflow-wrap: break-word;
 }
@@ -36,16 +33,18 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: var(--wf-font-heading);
-  color: var(--wf-text);
-  font-weight: 700;
+  font-family: var(--wf-font-sans);
+  color: var(--wf-ink);
+  font-weight: 650;
   line-height: var(--wf-leading-tight);
   margin: 0;
+  text-wrap: balance;
 }
 
 a {
-  color: var(--wf-accent);
-  text-decoration: none;
+  color: var(--wf-doc);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
   transition: color 0.15s ease;
 
   &:hover {
@@ -54,57 +53,81 @@ a {
 }
 
 button {
-  font-family: var(--wf-font-body);
+  font-family: inherit;
   cursor: pointer;
   color: inherit;
+}
+
+button:disabled {
+  cursor: not-allowed;
 }
 
 code,
 pre,
 kbd {
   font-family: var(--wf-font-mono);
+  font-size: 0.9em;
+}
+
+table {
+  font-variant-numeric: tabular-nums;
 }
 
 ::selection {
-  background: var(--wf-border-accent-medium);
-  color: var(--wf-text);
+  background: #d6e0f2;
+  color: var(--wf-ink);
 }
 
-// Shared focus ring (accessibility — keyboard users see where they are)
+::placeholder {
+  color: var(--wf-ink-faint);
+  opacity: 1;
+}
+
 :focus-visible {
-  outline: 2px solid var(--wf-accent);
+  outline: 2px solid var(--wf-doc);
   outline-offset: 2px;
   border-radius: 2px;
 }
 
-// Custom scrollbars in the dark theme — recede until needed.
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--wf-border-medium) transparent;
+  scrollbar-color: var(--wf-rule-strong) transparent;
 }
 *::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 *::-webkit-scrollbar-thumb {
-  background: var(--wf-border-medium);
+  background: var(--wf-rule-strong);
   border-radius: var(--wf-radius-pill);
   border: 2px solid transparent;
-  background-clip: padding-box;
-}
-*::-webkit-scrollbar-thumb:hover {
-  background: var(--wf-border-strong);
   background-clip: padding-box;
 }
 
 .wf-container {
   width: 100%;
-  max-width: 1320px;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: 0 var(--wf-space-6);
+  padding: 0 var(--wf-space-7);
+
+  @media (max-width: 640px) {
+    padding: 0 var(--wf-space-5);
+  }
 }
 
-// Respect reduced-motion — the immersion is in the focus, never the motion.
+// Visually hidden but read by assistive tech.
+.wf-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

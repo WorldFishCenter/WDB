@@ -1,138 +1,197 @@
-// ---- SourceLink: an inline, clickable citation source ----
-.link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--wf-space-1);
-  max-width: 100%;
-  min-width: 0;
-  padding: 2px var(--wf-space-2);
-  background: var(--wf-surface-inset);
-  border: 1px solid var(--wf-border);
-  border-radius: var(--wf-radius-sm);
-  color: var(--wf-text-3);
-  font-size: var(--wf-text-caption);
-  font-family: var(--wf-font-mono);
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+// The source drawer: a read-only view of a cited note or document, sliding in from the right.
 
-  &:hover {
-    border-color: var(--wf-border-accent-medium);
-    color: var(--wf-accent);
-    background: var(--wf-surface-inset-strong);
-  }
-}
-
-.icon {
-  flex: none;
-  display: inline-flex;
-  color: var(--wf-text-muted);
-}
-
-.linkText {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-// ---- Modal viewer (read-only source note) ----
 .overlay {
   position: fixed;
   inset: 0;
   z-index: 2000;
-  background: rgba(0, 3, 10, 0.62);
-  backdrop-filter: blur(6px);
+  background: rgba(29, 33, 37, 0.32);
   display: flex;
   justify-content: flex-end;
+  animation: fade 0.18s ease-out;
 }
 
 .panel {
   width: min(720px, 100%);
   height: 100%;
-  background: var(--wf-surface-1);
-  border-left: 1px solid var(--wf-border-strong);
   display: flex;
   flex-direction: column;
+  background: var(--wf-paper);
   box-shadow: var(--wf-shadow-3);
-  animation: slideIn 0.18s ease-out;
+  animation: slideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes slideIn {
   from {
-    transform: translateX(24px);
-    opacity: 0.6;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
+    transform: translateX(32px);
   }
 }
 
 .head {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
   gap: var(--wf-space-4);
-  padding: var(--wf-space-5) var(--wf-space-6);
-  border-bottom: 1px solid var(--wf-border);
-  background: var(--wf-surface-2);
+  padding: var(--wf-space-5) var(--wf-space-7);
+  border-bottom: 1px solid var(--wf-rule);
 }
 
-.eyebrow {
-  font-size: var(--wf-text-micro);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--wf-text-muted);
-  margin-bottom: var(--wf-space-1);
+.title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--wf-text-h4);
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 
 .path {
+  display: block;
+  margin-top: 2px;
   font-family: var(--wf-font-mono);
-  font-size: var(--wf-text-meta);
-  color: var(--wf-text-2);
+  font-size: var(--wf-text-caption);
+  color: var(--wf-ink-muted);
   word-break: break-all;
 }
 
 .close {
   flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--wf-radius-sm);
-  border: 1px solid var(--wf-border);
-  background: var(--wf-surface-inset);
-  color: var(--wf-text-muted);
-  font-size: var(--wf-text-body);
+  padding: 6px 12px;
+  border: 1px solid var(--wf-rule-input);
+  border-radius: var(--wf-radius-md);
+  background: var(--wf-paper);
+  font-size: var(--wf-text-meta);
+  font-weight: 600;
+  color: var(--wf-ink-2);
 
   &:hover {
-    background: var(--wf-surface-inset-strong);
-    color: var(--wf-text);
+    background: var(--wf-ground);
   }
 }
 
 .body {
   flex: 1;
   overflow: auto;
-  padding: var(--wf-space-6);
+  padding: var(--wf-space-6) var(--wf-space-7) var(--wf-space-10);
 }
 
 .text {
   margin: 0;
   font-family: var(--wf-font-mono);
   font-size: var(--wf-text-meta);
-  line-height: var(--wf-leading-normal);
-  color: var(--wf-text-3);
+  line-height: 1.6;
+  color: var(--wf-ink-2);
   white-space: pre-wrap;
   word-break: break-word;
 }
 
+// A Markdown note, rendered as the reading voice.
+.md {
+  font-family: var(--wf-font-serif);
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--wf-ink);
+  max-width: 64ch;
+
+  > :first-child {
+    margin-top: 0;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--wf-font-sans);
+    margin: 1.6em 0 0.5em;
+  }
+
+  h1 {
+    font-size: var(--wf-text-h3);
+  }
+
+  h2,
+  h3,
+  h4 {
+    font-size: var(--wf-text-body-lg);
+  }
+
+  p,
+  ul,
+  ol {
+    margin: 0 0 0.9em;
+  }
+
+  ul,
+  ol {
+    padding-left: 1.25em;
+  }
+
+  li {
+    margin: 0.25em 0;
+  }
+
+  code {
+    font-size: 0.82em;
+    padding: 0.05em 0.35em;
+    background: var(--wf-ground);
+    border: 1px solid var(--wf-rule);
+    border-radius: var(--wf-radius-sm);
+  }
+
+  pre {
+    padding: var(--wf-space-3);
+    background: var(--wf-ground);
+    border-radius: var(--wf-radius-md);
+    overflow-x: auto;
+
+    code {
+      border: 0;
+      padding: 0;
+    }
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 1em;
+    font-family: var(--wf-font-sans);
+    font-size: var(--wf-text-meta);
+  }
+
+  th,
+  td {
+    padding: 5px 8px;
+    border-bottom: 1px solid var(--wf-rule);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    color: var(--wf-ink-muted);
+    font-weight: 600;
+  }
+}
+
 .notice {
-  padding: var(--wf-space-4);
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-surface-2);
-  border: 1px solid var(--wf-border);
+  padding: var(--wf-space-4) var(--wf-space-5);
+  border: 1px solid var(--wf-rule);
+  border-radius: var(--wf-radius-lg);
+  background: var(--wf-ground);
+  color: var(--wf-ink-2);
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-top: var(--wf-space-2);
+  }
 }
 
 .muted {
-  color: var(--wf-text-muted);
+  color: var(--wf-ink-muted);
   font-size: var(--wf-text-meta);
 }

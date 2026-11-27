@@ -1,0 +1,497 @@
+---
+name: WorldFish Digital Brain
+description: An answer set as an annotated research note, every part carrying its source.
+colors:
+  paper: "#ffffff"
+  ground: "#f6f7f8"
+  ink: "#1d2125"
+  ink-2: "#343a40"
+  ink-3: "#4a5158"
+  ink-muted: "#5b636b"
+  ink-faint: "#6b737b"
+  rule: "#e4e6e8"
+  rule-strong: "#cdd2d7"
+  rule-input: "#aab2bb"
+  doc: "#2b4c8c"
+  doc-bg: "#eef2f9"
+  doc-rule: "#c5d1e8"
+  data: "#2e6b4f"
+  data-bg: "#edf5f0"
+  data-rule: "#bfd8ca"
+  graph: "#5a4e8c"
+  graph-bg: "#f1eff8"
+  graph-rule: "#d3cde8"
+  inferred: "#81631a"
+  inferred-bg: "#fbf6e9"
+  inferred-line: "#b8963e"
+  missing-bg: "#f3f4f6"
+  accent-strong: "#1f3a6e"
+  success: "#2e7d4f"
+  danger: "#b42318"
+  danger-bg: "#fdf1ef"
+  danger-rule: "#f1c8c2"
+typography:
+  display:
+    fontFamily: "Source Serif 4, Georgia, serif"
+    fontSize: "40px"
+    fontWeight: 650
+    lineHeight: 1.15
+    letterSpacing: "-0.018em"
+  headline:
+    fontFamily: "Source Serif 4, Georgia, serif"
+    fontSize: "32px"
+    fontWeight: 650
+    lineHeight: 1.25
+    letterSpacing: "-0.012em"
+  figure:
+    fontFamily: "Source Serif 4, Georgia, serif"
+    fontSize: "48px"
+    fontWeight: 650
+    lineHeight: 1
+    letterSpacing: "-0.02em"
+    fontFeature: "tnum, lnum"
+  statement:
+    fontFamily: "Source Serif 4, Georgia, serif"
+    fontSize: "22px"
+    fontWeight: 400
+    lineHeight: 1.45
+  reading:
+    fontFamily: "Source Serif 4, Georgia, serif"
+    fontSize: "18px"
+    fontWeight: 400
+    lineHeight: 1.65
+  title:
+    fontFamily: "Public Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "17px"
+    fontWeight: 650
+    lineHeight: 1.2
+  body:
+    fontFamily: "Public Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.55
+  label:
+    fontFamily: "Public Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 600
+    lineHeight: 1.5
+  caption:
+    fontFamily: "Public Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "12px"
+    fontWeight: 400
+    lineHeight: 1.4
+  marker:
+    fontFamily: "Public Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "11px"
+    fontWeight: 700
+    lineHeight: 1.55
+    fontFeature: "tnum"
+  mono:
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    fontSize: "12.5px"
+    lineHeight: 1.6
+rounded:
+  sm: "4px"
+  md: "6px"
+  lg: "8px"
+  xl: "10px"
+  pill: "999px"
+spacing:
+  "1": "4px"
+  "2": "8px"
+  "3": "12px"
+  "4": "16px"
+  "5": "20px"
+  "6": "24px"
+  "7": "32px"
+  "8": "40px"
+  "9": "48px"
+  "10": "64px"
+  "11": "80px"
+components:
+  button-primary:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    padding: "11px 26px"
+  button-primary-hover:
+    backgroundColor: "{colors.doc}"
+    textColor: "{colors.paper}"
+  button-primary-compact:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    typography: "{typography.label}"
+    rounded: "{rounded.md}"
+    padding: "5px 14px"
+  button-secondary:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink-2}"
+    typography: "{typography.label}"
+    rounded: "{rounded.md}"
+    padding: "7px 14px"
+  button-secondary-hover:
+    backgroundColor: "{colors.ground}"
+  question-field-large:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.xl}"
+    padding: "12px 12px 12px 20px"
+  question-field-compact:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.lg}"
+    padding: "3px 3px 3px 12px"
+  cite-marker:
+    backgroundColor: "{colors.doc-bg}"
+    textColor: "{colors.doc}"
+    typography: "{typography.marker}"
+    rounded: "{rounded.sm}"
+    padding: "0 0.35em"
+  cite-marker-active:
+    backgroundColor: "{colors.doc}"
+    textColor: "{colors.paper}"
+  inferred-tag:
+    backgroundColor: "{colors.inferred-bg}"
+    textColor: "{colors.inferred}"
+    rounded: "{rounded.sm}"
+    padding: "0 6px"
+  segmented-on:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    padding: "4px 12px"
+  not-found-box:
+    backgroundColor: "{colors.missing-bg}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.lg}"
+    padding: "16px 20px"
+  nav-link:
+    textColor: "{colors.ink-muted}"
+    typography: "{typography.label}"
+    height: "60px"
+  nav-link-active:
+    textColor: "{colors.ink}"
+  button-write-primary:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    padding: "9px 16px"
+  button-write-primary-hover:
+    backgroundColor: "{colors.doc}"
+    textColor: "{colors.paper}"
+  button-write-secondary:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink-2}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    padding: "9px 16px"
+  button-write-secondary-hover:
+    backgroundColor: "{colors.ground}"
+  button-write-danger:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.danger}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    padding: "9px 16px"
+  button-write-danger-hover:
+    backgroundColor: "{colors.danger-bg}"
+    textColor: "{colors.danger}"
+  button-write-small:
+    typography: "{typography.label}"
+    rounded: "{rounded.md}"
+    padding: "6px 12px"
+  button-text:
+    textColor: "{colors.doc}"
+    typography: "{typography.label}"
+    padding: "0"
+  button-text-hover:
+    textColor: "{colors.accent-strong}"
+  board-column:
+    backgroundColor: "{colors.ground}"
+    rounded: "{rounded.lg}"
+    padding: "16px"
+  contribution-card:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "12px 16px"
+  your-turn-pill:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.pill}"
+    padding: "1px 8px"
+  journey-step:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink-muted}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.pill}"
+    padding: "3px 10px"
+  journey-step-done:
+    textColor: "{colors.success}"
+  journey-step-now:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+  journey-step-back:
+    backgroundColor: "{colors.danger-bg}"
+    textColor: "{colors.danger}"
+  gap-tag:
+    backgroundColor: "{colors.inferred-bg}"
+    textColor: "{colors.inferred}"
+    rounded: "{rounded.sm}"
+    padding: "0 6px"
+  gap-field:
+    backgroundColor: "{colors.inferred-bg}"
+    textColor: "{colors.ink}"
+    typography: "{typography.reading}"
+    rounded: "{rounded.md}"
+    padding: "9px 12px"
+  notice:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.ink-2}"
+    typography: "{typography.body}"
+    rounded: "{rounded.lg}"
+    padding: "16px 20px"
+  notice-danger:
+    backgroundColor: "{colors.danger-bg}"
+    textColor: "{colors.ink-2}"
+  notice-gap:
+    backgroundColor: "{colors.inferred-bg}"
+    textColor: "{colors.ink-2}"
+  drop-zone:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.ink-3}"
+    rounded: "{rounded.lg}"
+    padding: "32px 20px"
+  drawer:
+    backgroundColor: "{colors.paper}"
+    width: "min(760px, 100vw)"
+---
+
+# Design System: WorldFish Digital Brain
+
+## Overview
+
+**Creative North Star: "The Annotated Paper"**
+
+An answer is set as a short research note: a white page, near-black ink, hairline rules, a serif reading column, and a margin that holds each cited passage's verbatim quote beside the line that cites it. The reader reads it like a paper and checks any sentence without leaving the line. The shell around it (top bar, outline rail, labels, data, controls) works quietly in a sans, so the reading voice is never mistaken for the machinery.
+
+Colour carries meaning, not mood. Three evidence colours mark where a claim came from (a document passage, a computed figure, a graph link), each always paired with its words; inferred links are ochre and dashed; what the knowledge base could not answer is marked with a grey ellipsis. Everything else is ink on paper. Depth comes from rules and the pale ground shelf, not from cards. The density is that of a well-set report: generous line-height in the reading column, compact 13px working type in the rails.
+
+This world replaces the earlier dark "AI brain" dashboard, which the owner rejected as too dark, too techy and overwhelming. Contribute and Curate, the write side, live in the same world: a board of contributions by stage on the Ground tone, and a right-hand drawer that opens one contribution's note to check. The board works in the sans; the note reads in the serif; the only colour on it marks what a person still has to fill in.
+
+**Key Characteristics:**
+- White paper (#ffffff) and near-black ink; no dark theme.
+- Two voices: Source Serif 4 reads, Public Sans works.
+- Three evidence colours, each always next to its words; inferred is dashed ochre; not-found is a grey ellipsis.
+- A three-column sheet: outline rail, 680px reading column, 300px margin of quotes.
+- Flat page built from 1px hairlines; shadows only on what floats above the page.
+- Sentence-case labels throughout; no uppercase eyebrows.
+- The write side is a four-stage board and a right-hand drawer; ochre and dashed marks the gaps a person still has to fill.
+
+## Colors
+
+Ink on paper, with three quiet evidence hues that each mean one thing.
+
+### Primary
+- **Reference Blue** (doc): document passages. The citation marker, the margin note's rule and number, the evidence-key square, links, the focus outline, the loading sweep. Doubles as the interactive accent (links, hover on the ink button). Its pale tint (doc-bg) fills the citation marker and an active margin note; its rule tint (doc-rule) draws the margin note's left hairline. Deepens to **Night Reference Blue** (accent-strong) on link hover.
+
+### Secondary
+- **Table Green** (data): computed from data. The big computed figure, inline numbers, chart bars on a data-bg track, the data side-note rule.
+- **Slate Violet** (graph): graph links. The relation word in a connection, graph nodes' seed border, the graph side-note rule.
+
+### Tertiary
+- **Lead Ochre** (inferred): not yet a stated fact. On the Ask page, the text of an inferred relation and the inferred tag; on the write side, a gap the draft left for a person to fill (the "To fill in" and "Check this" tags, the dashed gap field, the gap notice, a card's "N gaps" status and the drawer's "N gaps left" count). Its brighter line tone (inferred-line) is always drawn dashed. Also the Replay status dot.
+
+### Neutral
+- **Paper** (paper): the page, the top bar, panels, inputs.
+- **Ground** (ground): the one shelf tone. Code, SQL, table heads, outline-link hover, the graph frame, skeleton bars.
+- **Ink** (ink): titles, reading prose, the primary button, the active segmented option and nav underline.
+- **Ink 2 / Ink 3** (ink-2, ink-3): secondary prose, quotes, captions, side notes.
+- **Muted Ink** (ink-muted, 6.2:1 on paper): labels, counts, nav links, metadata.
+- **Faint Ink** (ink-faint, 4.8:1): placeholders and list markers only.
+- **Hairline** (rule): section rules, list dividers, table rows, panel borders.
+- **Strong Hairline** (rule-strong): table head rules, blockquote and side-note rules, scrollbar thumb.
+- **Control Edge** (rule-input, 3:1 on paper): borders of fields and secondary buttons.
+- **Not-found Grey** (missing-bg): the fill of the "not found" box; its border is rule-strong.
+- State: **success** (Live dot; on the write side a done journey step and a card's done status, with a check), **danger** with **danger-bg** (error box, Down dot, the danger button's hover, a sent-back journey step and card status) and **Error Rule** (danger-rule), the border of error notices on both sides.
+
+### Named Rules
+**The Three Jobs Rule.** Colour does three jobs only (document blue, data green, graph violet), and never alone: every evidence colour sits next to the words that name it. A coloured square, rule or number without its label is a defect.
+
+**The Dashed Lead Rule.** Ochre and dashed means "not yet a stated fact", and carries exactly two meanings: on the Ask page, an inferred link (a lead, not a stated fact); on the write side, a gap the draft left that a person still has to fill. Either way it is drawn dashed (dashed underline, key line, tag border, field border, notice border, graph edge), and a solid line never carries it. An empty gap field shows its prompt in Faint Ink placeholder, not ochre, so an empty gap looks empty.
+
+## Typography
+
+**Display Font:** Source Serif 4 (with Georgia, serif)
+**Body Font:** Public Sans (with ui-sans-serif, system-ui)
+**Label/Mono Font:** Public Sans for labels; ui-monospace stack for SQL and code
+
+**Character:** A scholarly serif for everything a person reads (the question, the answer, quotes, the computed statement) against a plain civic sans for everything a person operates. Both are loaded through next/font and exposed as `--font-serif` / `--font-sans`.
+
+### Hierarchy
+- **Display** (serif, 650, 40px, 1.15; 31px on phones): the start-page title only.
+- **Headline** (serif, 650, 32px, 1.25; 26px on phones): the question set as the answer's title. Refusal titles use the same voice at 24px.
+- **Figure** (serif, 650, 48px, 1, tabular lining numerals, Table Green): the one number a computed section leads with, under a 2px ink rule.
+- **Statement** (serif, 400, 22px, 1.45; 19px on phones): a computed claim written as a sentence.
+- **Reading** (serif, 400, 18px, 1.65, 680px measure): the written answer. Headings inside it switch to the sans at 16px/650. The start page's standfirst sits between at 19px/1.6, 62ch.
+- **Title** (sans, 650, 17px): section heads ("Computed from data", "Written answer", "How it connects"), each with its evidence square and a 13px muted count.
+- **Body** (sans, 400, 15px, 1.55): shell text, connection facts, captions of figures.
+- **Label** (sans, 600, 13px): small heads, nav, buttons, outline links, margin notes (notes at 400).
+- **Caption** (sans, 12px): note locations, outline block titles, key descriptions.
+- **Marker** (sans, 700, 11px, tabular): the raised `[n]` passage marker.
+
+### Named Rules
+**The Two Voices Rule.** Serif reads, sans works. Questions, answers, quotes and computed statements are serif; every label, control, count, table and piece of chrome is sans. A serif button or a sans answer paragraph breaks the world.
+
+**The Sentence Case Rule.** Labels are sentence case at 12-13px in Muted Ink, weight 600. No uppercase, no tracked-out small caps, no eyebrow above a heading.
+
+**The Write-Side Voices Rule.** On Contribute and Curate, Public Sans works the board, cards, column heads, journey pills, buttons, labels, tables and notices; Source Serif 4 carries the page titles (32px/650), the page lead (17px/1.55), the drawer title (26px/650), the one-sentence "to do" (18px/1.55) and the note's prose and fields (17px/1.6; the field drops to 17px/1.5). Fields that hold a filename, a column description or a pick-list switch to the sans. Copy is sentence-case plain words: no system vocabulary ("enricher", "template", "pinned model", "git") in what a contributor reads.
+
+## Layout
+
+The answer page is a centred grid (max 1440px, padding 48px 32px 80px): a 196px sticky outline rail (top 92px), a 56px gap, then the sheet. Every row of the sheet is its own two-column grid of a 680px reading column, a 48px gutter and a 300px margin, so the margin lines up from section to section. Sections are separated by 64px and open with a 1px hairline and 16px of air above their title.
+
+Margin notes are absolutely positioned in the margin column at the height of the marker that cites them. `stackNotes` (read-ui/lib/answerFormat.ts) pushes each note down to clear the previous one with a 16px gap, then pulls the stack back up under the section's bottom, so notes stay in order, never overlap and never spill past their section. A passage's first marker carries the full note; its first marker in a later section gets a compact pointer back.
+
+Responsive behaviour:
+- **Below 1340px** the outline rail leaves the side and moves under the sheet as an auto-fit row of blocks (min 220px) above a hairline; the sheet becomes the single column (max 1028px).
+- **Below 1080px** the margin column disappears: notes become inline, opened by tapping their marker, and side notes follow their section. The column is max 680px.
+- **Below 1000px** the top bar drops its compact question field; **below 900px** the wordmark shortens to "WDB".
+- **Below 640px** page padding drops to 20px, titles shrink, the status shows only its dot.
+
+The start page reuses the row grid with a 64px gutter: serif title, standfirst, the large question field and a ruled list of example questions in the column; the "what you get" key in the margin, which moves under the column below 1080px.
+
+Spacing is a 4px base (4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80). The top bar is 60px tall and sticky.
+
+### Write side (Contribute, Curate)
+The page is the same centred 1440px frame (padding 48px 32px 80px; 32px 20px 64px on phones) with a head row: serif title and lead left, the page's one action right (stacked below 760px). Under it the stage board: four columns of equal width, 16px apart, one per stage, each a Ground column (8px, 16px padding, min 240px tall) headed by its sans title, a tabular count and a one-line hint, then an 8px-gapped stack of contribution cards (six shown, then "Show all N").
+
+Responsive behaviour:
+- **Below 1100px** the board runs two columns; **below 640px** one, with no minimum column height.
+- **The viewer's own column comes first in the page order at every width** (Board.tsx), so reading and keyboard order start where their work is and nothing moves after loading. On phones the columns stack in that order; on wider screens grid placement (`--c4`, or `--c2`/`--r2` in the two-by-two grid) puts each column back in its stage slot.
+- The drawer is min(760px, 100vw): a full-screen sheet on phones, its padding dropping from 24px 40px to 20px.
+
+### Named Rules
+**The Shared Row Rule.** Anything that sits beside the reading column uses the sheet's row grid (680 / 48 / 300), never its own columns, so margin content aligns across the whole answer.
+
+## Elevation & Depth
+
+The page itself is flat: structure comes from 1px hairlines, a 2px ink rule over computed figures, and the Ground shelf for code, table heads and hovered outline links. Shadows exist only for what floats above the page or invites input.
+
+### Shadow Vocabulary
+- **Soft** (`box-shadow: 0 1px 2px rgba(16,24,40,0.05), 0 2px 6px rgba(16,24,40,0.05)`): the large question field, graph overlay panels, and a contribution card on hover only (state, not rest).
+- **Card** (`box-shadow: 0 4px 14px rgba(16,24,40,0.08)`): dropdowns such as graph search results.
+- **Overlay** (`box-shadow: 0 12px 40px rgba(16,24,40,0.16)`): the source drawer, the contribution drawer and the full-graph modal, over an ink scrim (rgba(29,33,37,0.28-0.36); 0.28 on the write side).
+- **Focus ring** (`box-shadow: 0 0 0 3px rgba(43,76,140,0.22)`): fields on focus-within; elsewhere focus is a 2px Reference Blue outline offset 2px.
+
+### Named Rules
+**The Flat Paper Rule.** Nothing on the sheet casts a shadow. If a block needs separation, give it a hairline or the Ground tone; shadow is reserved for drawers, modals, dropdowns and the field that asks to be typed in.
+
+## Shapes
+
+Gentle, small corners and hairline borders. Markers, tags and inline code use 4px; buttons, SQL blocks, tables, segmented controls and outline links 6px; compact fields, the not-found box, the error box and the graph frame 8px; the large question field and the graph modal 10px; status dots and scrollbar thumbs are round. Evidence-key squares are 9px with a 2px corner; the inferred key is a 14px dashed line; the not-found key is an ellipsis glyph. Notes and side notes have no box at all, only a 1px left rule in their evidence tint. On the write side, cards, buttons and fields are 6px; board columns, notices and the drop zone 8px; the "Your turn" pill and journey steps are full pills; the gap tag is 4px. Gaps and the drop zone are the only dashed borders (1px dashed ochre for gaps, 1.5px dashed Control Edge for the drop zone).
+
+## Components
+
+### Buttons
+Quiet and inky.
+- **Shape:** gently rounded (6px).
+- **Primary:** Ink fill with Paper text, weight 600; 11px 26px at 15px in the large field, 5px 14px at 13px in the compact one.
+- **Hover / Focus:** fill turns Reference Blue (0.15s ease); focus is the 2px blue outline. Disabled at 35% opacity.
+- **Secondary:** Paper fill, Control Edge border, Ink 2 text at 13px/600, 7px 14px; hover darkens the border to Ink 3 and fills Ground.
+- **Link buttons:** 12-13px/600 Reference Blue, underlined 1px at 0.2em offset ("Show full passage", "How this was computed" with a rotating chevron drawn in CSS).
+
+### Segmented control
+A 2px-padded Paper track with a Strong Hairline border (6px). Options are 13px/600 Muted Ink; the selected one is filled Ink with Paper text (4px corners). Used for the list / graph switch on connections.
+
+### Inputs / Fields
+- **Style:** Paper fill, 1px Control Edge border, no inner outline. The large start-page field is 10px-rounded with a soft shadow and sets the question in the serif at 19px over two lines; the compact top-bar field is 8px-rounded, 13px sans.
+- **Focus:** border turns Reference Blue and gains the 3px blue focus ring (0.15s).
+
+### Navigation
+A sticky 60px Paper bar with a bottom hairline: wordmark left (graph glyph in Muted Ink, "WorldFish Digital Brain" 16px/650), then Ask / Contribute / Curate / Explore the graph as 13px/500 Muted Ink links whose hover draws a 2px Strong Hairline underline and whose active state is Ink, 600, with a 2px Ink underline (inset shadow, no layout shift). The compact question field and a status dot (Live green, Replay ochre, Down red) sit right. Phones keep a shorter nav label set.
+
+### Passage marker and margin note (signature)
+The raised `[n]` marker is an 11px/700 Reference Blue numeral on a doc-bg chip (4px). Hover or an active note inverts it to blue with white. Its margin note is sans 13px Ink 2 with a 1px doc-rule left rule: a blue number, the source filename (600, underlined in Strong Hairline), its location in caption size, then the quote in serif italic 14px, clamped to three lines until opened (scrolls past 22em). The active note fills doc-bg and its rule turns Reference Blue. Notes glide to their position with `top 0.2s cubic-bezier(0.22, 1, 0.36, 1)`.
+
+### Computed figure
+A 2px Ink rule, the 48px Table Green figure, a 15px Ink 3 caption with numbers in 600, then a "How this was computed" reveal holding the SQL (Ground, 6px, mono 12.5px) and a result table (13px, Ground head, hairline rows). Bar charts use 14px Table Green bars on a data-bg track (2px corners). Its source sits beside it as a data-tinted side note.
+
+### Connections
+Facts are a list of hairline-separated rows at 15px: entity in Ink 500, the relation in Slate Violet, the source as a muted 12px link at the row's end. An inferred relation is ochre with a 1.5px dashed underline and carries an "inferred" tag (11px/600, dashed inferred-line border, inferred-bg). The graph view sits in an 8px-rounded Ground frame (540px, 420px on phones); its Cytoscape colours mirror these tokens in read-ui/components/graph/cyConfig.ts.
+
+### Not found and refusal
+What could not be answered sits in an 8px Not-found Grey box with a Strong Hairline border, its title led by the ellipsis key and each part in serif 16px with a muted 13px reason. A refusal is a serif 24px title and an 18px serif lead, not an error colour.
+
+### Source drawer
+A read-only panel (up to 720px) sliding in from the right over an ink scrim (0.22s, same easing), Paper, Overlay shadow.
+
+### Outline rail
+"In this answer" (section links with tabular counts), "How to read it" (the evidence key: each square with its words and a 12px muted description) and "Where WDB looked", each a 12px/600 muted title over 13px items; links get a Ground fill on hover.
+
+### Write side: buttons
+Same ink-and-paper pair as the Ask page, sized for working: 15px/600, 9px 16px, 6px corners, 1px border (0.15s).
+- **Primary:** Ink fill and border, Paper text; hover turns Reference Blue.
+- **Secondary:** Paper, Control Edge border, Ink 2 text; hover darkens the border to Ink 3 and fills Ground.
+- **Danger:** the secondary shape with Error Red text; hover gives a red border on danger-bg. Used for "Send back" and the drawer's discard.
+- **Small:** 13px, 6px 12px (the maintainer's handoff).
+- **Text button:** 13px/600 Reference Blue, underlined at 0.2em, deepening to Night Reference Blue ("Show all N", sample files).
+- Disabled at 45% opacity.
+
+### Stage board and contribution card (signature)
+Four Ground columns, one per stage, with no border. The column head is a 15px/650 Ink 2 title (Ink in the viewer's own column), a 13px/600 tabular Muted Ink count pushed right, and a 13px muted hint. A card is a full-width Paper button (6px, 1px Hairline, 12px 16px): the filename at 15px/600 Ink on one line with an ellipsis, a 12px muted meta line, then an 8px-spaced 13px/500 Ink 3 status line toned four ways: plain; gap (Lead Ochre, 600, "N gaps"); back (Error Red, 600); done (Live Green with a check icon). Hover sharpens the border to Control Edge and lifts the soft shadow; the card whose drawer is open has an Ink border.
+
+### "Your turn" pill
+The one ink element on the board: an 11px/600 Paper-on-Ink pill (1px 8px) beside the title of the viewer's own column. Nothing else on the board is filled ink.
+
+### Contribution drawer
+A right-hand panel (min(760px, 100vw)) of Paper with the Overlay shadow over a 0.28 ink scrim, sliding in 40px with `0.24s cubic-bezier(0.22, 1, 0.36, 1)` as the scrim fades in 0.18s. Header: the serif 26px/650 title (the filename) with a 13px sans muted meta line and the close control. A scrolling body (0 40px 40px). A sticky footer above a Hairline: the 13px muted footnote on the left ("Unsaved changes", "No gaps left", or the ochre "N gaps left"), the actions on the right.
+
+### Journey pills
+Four steps in a wrapping row, 6px apart: 12px/600 pills (3px 10px) with a Strong Hairline border in Muted Ink. Done is Live Green text on a data-rule border with a check; current is filled Ink with Paper text; a sent-back current step reads "Sent back to you" in Error Red on danger-bg with a red border. Under it, the one-sentence "to do" in serif 18px Ink 2.
+
+### Note sections, gap tag and gap field
+Each section opens on a Hairline with 16px of air, a 15px/650 Ink head and a 13px muted help line. A gap's head carries the gap tag: 11px/600 Lead Ochre on inferred-bg, 1px dashed inferred-line border, 4px, reading "To fill in" or "Check this". Fields are Paper, 1px Control Edge, 6px, 9px 12px, serif 17px/1.5 (sans 15px for names and lists); focus turns the border Reference Blue with the 3px focus ring. A gap field keeps the shape but is dashed inferred-line on inferred-bg, and its placeholder prompt stays Faint Ink.
+
+### Column table
+On a table's note, a 13px sans table: Muted Ink 600 heads over a Strong Hairline, Hairline rows, 6px 8px cells. Columns are the column name (mono 12.5px, no wrap), a description field (sans 13px, 6px 8px, min 200px, about half the width) and "Values found" in Ink 3. Scrolls sideways on phones.
+
+### "More about…" disclosure
+A `details` block opened on a Hairline: its 15px/650 Ink 2 summary is led by a 6px CSS chevron that turns 90° (0.15s) when open, with an optional 12px muted hint pushed right. It holds the secondary facts (a 140px muted-term list), the history (time in tabular muted, then the event) and the raw note in a Ground, 6px, 12.5px pre block (max 420px tall).
+
+### Notices
+A block of 15px Ink 2 text, 16px 20px, 8px corners, with an Ink bold first line. Default: Ground on a Strong Hairline. Danger: danger-bg on an Error Rule border with an Error Red head (also the offline notice and Ask-side errors). Gap: inferred-bg on a dashed inferred-line border, for "the draft left gaps".
+
+### Add-file drop zone
+A centred Ground well (8px, 32px 20px) with a 1.5px dashed Control Edge border, a muted upload icon, a 16px/600 Ink title and a 13px muted hint; hover or drag-over turns the border Ink 3 and the fill Paper. A chosen file replaces it with an Ink-bordered 8px row (name 600, muted size, remove at the end). Above the form, "What happens next" is four 13px steps on 2px top rules, the first in Ink (two columns on phones).
+
+### Maintainer's handoff panel
+At the head of the "Being published" column on Curate: a Paper panel (6px, 1px Strong Hairline, 12px 16px) of 13px Ink 3 text, the command in a 12px mono Ground block (4px), and one small button.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** set every question, answer, quote and computed statement in Source Serif 4, and every control, label and table in Public Sans.
+- **Do** pair every evidence colour with its words: a square, rule or number in Reference Blue, Table Green or Slate Violet always has its label beside it.
+- **Do** draw anything inferred in ochre and dashed, and mark anything not found with the grey ellipsis.
+- **Do** keep the reading column at 680px with 18px/1.65 serif, and put side content in the 300px margin of the shared row grid.
+- **Do** separate blocks with 1px hairlines (#e4e6e8) or the Ground tone, not cards and shadows.
+- **Do** keep ochre and dashed for exactly two meanings: an inferred link on the Ask page, and a gap a person still has to fill on the write side.
+- **Do** set write-side titles, the "to do" sentence and note prose and fields in the serif, and the board, cards, pills, buttons and tables in the sans.
+- **Do** put the viewer's own column first in the page order, and let grid placement return each column to its stage slot on wider screens.
+- **Do** honour reduced motion; transitions are 0.15-0.22s and the note glide uses cubic-bezier(0.22, 1, 0.36, 1).
+
+### Don't:
+- **Don't** bring back a dark theme, glowing accents or a dashboard of panels; the owner rejected the dark "AI brain" look.
+- **Don't** let colour alone carry an honesty signal (source type, inferred, not found).
+- **Don't** add uppercase eyebrows or kickers above headings; labels are sentence case.
+- **Don't** put shadows on blocks that sit on the page; shadows are for drawers, modals, dropdowns and the large question field.
+- **Don't** use an evidence colour decoratively or for a fourth meaning.
+- **Don't** set an answer as chat bubbles or show sources as a carousel; quotes live in the margin beside their line.
+- **Don't** colour an empty gap's prompt ochre; the dashed ochre box marks the gap and the prompt stays placeholder ink.
+- **Don't** fill anything on the board with Ink except the "Your turn" pill.
+- **Don't** show contributors system words ("enricher", "template", "pinned model", "git"); write sentence-case plain words.

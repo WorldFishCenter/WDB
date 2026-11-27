@@ -1,25 +1,28 @@
-# `read-ui` — WDB read query UI (dual-pane)
+# `read-ui` — WDB read query UI
 
 A local **Next.js + SCSS** read interface over the Phase-A1 API ([`wdb_api`](../wdb_api)). You ask
-a question; it shows a **grounded answer with its sources** next to the **graph associations** around
-it — the "passage + associations" dual view. It is **read-only** (it queries, it never adds or edits
+a question; it sets the answer as a short **annotated paper**: the written answer in a reading
+column, each numbered reference's verbatim quote in the margin beside the line that cites it, any
+computed figure with its query and rows, and the graph links behind the answer, with the
+interactive graph one toggle away. It is **read-only** (it queries, it never adds or edits
 knowledge) and **local** (it talks to the local API; nothing is deployed).
 
 Its whole job is to make the system's **honesty legible** — exactly what the API returns, nothing
 added:
 
-- **Every claim shows its source TYPE** at a glance — `A` graph fact, `B` grounded passage,
-  `C` computed figure — each with its native citation (the edge triple, the verbatim quote, or the
-  SQL + result rows).
-- **EXTRACTED vs INFERRED** is marked distinctly — an inferred graph edge never reads as a hard fact.
-- **`unanswered` is shown as first-class** — what the system could not ground is displayed as such,
-  never hidden.
-- A **full refusal** renders as an honest "the knowledge base doesn't cover this", never a blank
-  screen or a fabricated-looking answer.
+- **Every part shows its evidence type** in plain words and one colour each — *from documents*
+  (a quoted passage), *computed from data* (the SQL + result rows), *graph link* (the relationship
+  and the note that states it).
+- **Inferred links are marked distinctly** (ochre, dashed, the word "Inferred") — an inferred edge
+  never reads as a stated fact.
+- **What was not found comes first** — `unanswered` parts sit above the answer, never in a footer.
+- A **full refusal** renders as an honest "the knowledge base doesn't cover this", and a verified
+  negative as a checked "no", never a blank screen or a fabricated-looking answer.
 
-It matches the [worldfish.digital](https://github.com/WorldFishCenter/worldfish.digital) visual
-identity — the same palette, Noto Sans / Chivo type, dark hero, and component feel — using the real
-extracted tokens in [`styles/tokens.scss`](styles/tokens.scss).
+Mode B's Markdown is rendered (headings, lists, tables) and its `[n]` markers become passage
+markers; the reformatting helpers in [`lib/answerFormat.ts`](lib/answerFormat.ts) only re-shape
+text and fall back to the raw claim when the shape is unexpected. The visual system lives in
+[`styles/tokens.scss`](styles/tokens.scss) and is documented in [`DESIGN.md`](../DESIGN.md).
 
 ## Run it (local)
 
@@ -56,6 +59,7 @@ The renderer targets the **actual** JSON captured from the running API in STEP 0
 
 | Fixture | Exercises |
 | --- | --- |
+| `markdown_blend.json` | a live answer: Mode B Markdown with `[n]` markers, a computed figure, 104 associations |
 | `single_mode_a.json` | Mode A only — graph-fact claims + associations |
 | `quantitative_c.json` | Mode C — a scalar claim **and a figure** (bar chart + SQL + rows) |
 | `blended_abc.json` | all three citation shapes at once + EXTRACTED/INFERRED edges |
@@ -103,6 +107,6 @@ to the pinned build (surfacing the exact command) and detects completion. See
 
 ## Scope
 
-The read side is the dual-pane query page; the write side is the real `wdb_ingest` service above. Local,
+The read side is the Ask page; the write side is the real `wdb_ingest` service above. Local,
 production-shaped: the workflow store (SQLite) and blob staging are swap-in seams for Atlas/GCS, and
 auth/deploy are deferred — see [`../wdb_ingest/README.md`](../wdb_ingest/README.md).

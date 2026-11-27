@@ -3,91 +3,69 @@
 import { useState } from "react";
 import styles from "./queryform.module.scss";
 
-/** The example questions captured in STEP 0 — one per honesty state, so the dual-pane behaviour
- * is one click away (graph-only, computed+figure, full blend, partial blend, honest refusal). */
-const EXAMPLES: { label: string; question: string; tag: string }[] = [
-  { tag: "A", label: "Projects in Kenya", question: "What projects operate in Kenya?" },
-  {
-    tag: "C",
-    label: "Catch per trip by county",
-    question: "Average total catch per trip by county in Kenya?",
-  },
-  {
-    tag: "A+B+C",
-    label: "Peskas — datasets, validation & Kwale catch",
-    question:
-      "Which datasets feed Peskas, how does Peskas validate catch survey data, and what is the average total catch per trip in Kwale?",
-  },
-  {
-    tag: "partial",
-    label: "Kenya projects + Mombasa total (partly ungrounded)",
-    question: "Which projects operate in Kenya, and what is the total catch landed in Mombasa?",
-  },
-  {
-    tag: "refusal",
-    label: "Off-topic (Norway salmon)",
-    question: "What is the impact of salmon cage farming on fjord water quality in Norway?",
-  },
-];
-
+/**
+ * The question field. `large` is the start page's field (Enter asks, Shift+Enter adds a line);
+ * the compact one sits in the header once an answer is on screen.
+ */
 export function QueryForm({
   onSubmit,
   loading,
+  initial = "",
+  large = false,
 }: {
   onSubmit: (question: string) => void;
   loading: boolean;
+  initial?: string;
+  large?: boolean;
 }) {
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initial);
 
-  function submit(q: string) {
-    const trimmed = q.trim();
-    if (!trimmed || loading) return;
-    onSubmit(trimmed);
+  function submit() {
+    const q = value.trim();
+    if (q && !loading) onSubmit(q);
   }
 
   return (
-    <div className={styles.form}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit(value);
-        }}
-      >
-        <div className={styles.inputRow}>
-          <input
-            className={styles.input}
-            type="text"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            placeholder="Ask the knowledge base a question…"
-            aria-label="Question"
-            autoFocus
-          />
-          <button className={styles.submit} type="submit" disabled={loading || !value.trim()}>
-            {loading ? "Asking…" : "Ask"}
-          </button>
-        </div>
-      </form>
-
-      <div className={styles.examples}>
-        <span className={styles.examplesLabel}>Try:</span>
-        {EXAMPLES.map((ex) => (
-          <button
-            key={ex.question}
-            type="button"
-            className={styles.chip}
-            disabled={loading}
-            onClick={() => {
-              setValue(ex.question);
-              submit(ex.question);
-            }}
-            title={ex.question}
-          >
-            <span className={styles.chipTag}>{ex.tag}</span>
-            {ex.label}
-          </button>
-        ))}
-      </div>
-    </div>
+    <form
+      className={`${styles.form} ${large ? styles.large : styles.compact}`}
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <label htmlFor={large ? "q-large" : "q-compact"} className="wf-sr-only">
+        Your question
+      </label>
+      {large ? (
+        <textarea
+          id="q-large"
+          className={styles.field}
+          value={value}
+          rows={2}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          placeholder="Ask about a project, dataset, place or method"
+          autoFocus
+        />
+      ) : (
+        <input
+          id="q-compact"
+          className={styles.field}
+          type="search"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="Ask another question"
+        />
+      )}
+      <button className={styles.submit} type="submit" disabled={loading || !value.trim()}>
+        {loading ? "Asking…" : "Ask"}
+      </button>
+    </form>
   );
 }

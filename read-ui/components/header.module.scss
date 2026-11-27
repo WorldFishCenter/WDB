@@ -1,131 +1,187 @@
 .bar {
   position: sticky;
   top: 0;
-  z-index: var(--wf-header-z, 1000);
-  background: var(--wf-surface-header);
-  backdrop-filter: var(--wf-surface-header-blur);
-  -webkit-backdrop-filter: var(--wf-surface-header-blur);
-  border-bottom: 1px solid var(--wf-border-header);
+  z-index: 100;
+  background: var(--wf-paper);
+  border-bottom: 1px solid var(--wf-rule);
 }
 
 .inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  height: 60px;
+  padding: 0 var(--wf-space-7);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: 60px;
+  gap: var(--wf-space-7);
+
+  @media (max-width: 640px) {
+    padding: 0 var(--wf-space-4);
+    gap: var(--wf-space-4);
+  }
 }
 
 .brand {
-  display: flex;
-  align-items: center;
-  gap: var(--wf-space-3);
-}
-
-.mark {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 30px;
-  border-radius: var(--wf-radius-sm);
-  background: var(--wf-accent);
-  color: var(--wf-surface-deep);
-  font-family: var(--wf-font-heading);
-  font-weight: 700;
-  font-size: var(--wf-text-meta);
-  letter-spacing: 0.04em;
-  box-shadow: var(--wf-glow-soft);
+  gap: var(--wf-space-2);
+  color: var(--wf-ink);
+  text-decoration: none;
+  flex: none;
+
+  &:hover {
+    color: var(--wf-ink);
+  }
+}
+
+.brandMark {
+  display: inline-flex;
+  color: var(--wf-ink-muted);
 }
 
 .brandText {
-  font-family: var(--wf-font-heading);
-  font-weight: 600;
+  font-weight: 650;
   font-size: var(--wf-text-body-lg);
-  color: var(--wf-text);
+  letter-spacing: -0.01em;
+
+  @media (max-width: 900px) {
+    display: none;
+  }
+}
+
+.brandShort {
+  display: none;
+  font-weight: 700;
+  font-size: var(--wf-text-meta);
+  letter-spacing: 0.02em;
+
+  @media (max-width: 900px) {
+    display: inline;
+  }
+}
+
+.nav {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  gap: var(--wf-space-5);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  @media (max-width: 640px) {
+    gap: var(--wf-space-4);
+  }
+}
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-size: var(--wf-text-meta);
+  font-weight: 500;
+  color: var(--wf-ink-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: inset 0 -2px 0 transparent;
+  transition: color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    color: var(--wf-ink);
+    box-shadow: inset 0 -2px 0 var(--wf-rule-strong);
+  }
+}
+
+.navActive {
+  color: var(--wf-ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--wf-ink);
+
+  &:hover {
+    box-shadow: inset 0 -2px 0 var(--wf-ink);
+  }
+}
+
+.center {
+  flex: 1;
+  min-width: 0;
+  max-width: 560px;
+  margin-left: auto;
+
+  @media (max-width: 1000px) {
+    display: none;
+  }
 }
 
 .status {
+  margin-left: auto;
   display: flex;
   align-items: center;
-  gap: var(--wf-space-3);
+  gap: var(--wf-space-4);
+  flex: none;
+
+  .center + & {
+    margin-left: 0;
+  }
 }
 
-.metaLabel {
-  font-size: var(--wf-text-micro);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--wf-text-muted);
-}
-
-.pill {
+.statusItem {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: var(--wf-space-1) var(--wf-space-3);
-  border-radius: var(--wf-radius-pill);
-  background: var(--wf-surface-inset-strong);
-  border: 1px solid var(--wf-border-medium);
+  gap: var(--wf-space-2);
   font-size: var(--wf-text-caption);
-  font-weight: 600;
-  color: var(--wf-text-2);
+  font-weight: 500;
+  color: var(--wf-ink-muted);
+  white-space: nowrap;
+}
+
+// On phones the status keeps its dot; the words stay for screen readers.
+.statusLabel {
+  @media (max-width: 640px) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
 }
 
 .dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  flex: none;
 }
 
-.dotOk {
-  background: var(--wf-color-success);
-  box-shadow: 0 0 0 3px rgba(6, 214, 160, 0.2);
+.dot_ok {
+  background: var(--wf-success);
 }
 
-.dotDown {
-  background: var(--wf-color-danger);
-  box-shadow: 0 0 0 3px rgba(239, 71, 111, 0.2);
+.dot_replay {
+  background: var(--wf-inferred-line);
 }
 
-.dotUnknown {
-  background: var(--wf-text-slate-400);
+.dot_down {
+  background: var(--wf-danger);
 }
 
-.contributeLink {
-  font-size: var(--wf-font-xxs);
-  font-weight: 700;
-  color: var(--wf-text-muted);
-  padding: 6px 12px;
-  border-radius: var(--wf-radius-sm);
-  border: 1px solid transparent;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+.dot_idle {
+  background: var(--wf-rule-strong);
+}
 
-  &:hover {
-    color: var(--wf-accent);
-    border-color: var(--wf-border-accent-soft);
-    background: rgba(87, 179, 209, 0.08);
+// A shorter label on phones so the whole nav fits.
+.wide {
+  @media (max-width: 640px) {
+    display: none;
   }
 }
 
-.exploreBtn {
-  background: rgba(87, 179, 209, 0.1);
-  border: 1px solid var(--wf-border-accent-medium);
-  color: var(--wf-accent);
-  padding: 6px 14px;
-  font-size: var(--wf-font-xxs);
-  font-weight: 700;
-  border-radius: var(--wf-radius-sm);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  margin-right: 8px;
+.narrow {
+  display: none;
 
-  &:hover {
-    background: rgba(87, 179, 209, 0.25);
-    border-color: var(--wf-accent);
-    color: var(--wf-color-white);
-    box-shadow: 0 0 12px var(--wf-glow-accent);
+  @media (max-width: 640px) {
+    display: inline;
   }
 }
-

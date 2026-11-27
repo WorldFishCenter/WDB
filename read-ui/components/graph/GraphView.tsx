@@ -292,33 +292,37 @@ export function GraphView({ associations }: { associations: Association[] }) {
 
       <div className={styles.legend} aria-hidden>
         <div className={styles.legendRow}>
-          <span className={`${styles.legendSwatch} ${styles.swatchExtracted}`} /> Extracted edge
+          <span className={styles.legendSwatch} /> Stated in a source
         </div>
         <div className={styles.legendRow}>
-          <span className={`${styles.legendSwatch} ${styles.swatchInferred}`} /> Inferred — a lead
+          <span className={`${styles.legendSwatch} ${styles.swatchInferred}`} /> Inferred: a lead
         </div>
       </div>
 
       <div className={styles.controls}>
-        <button onClick={() => zoomBy(1.25)} title="Zoom in" aria-label="Zoom in">+</button>
-        <button onClick={() => zoomBy(0.8)} title="Zoom out" aria-label="Zoom out">−</button>
-        <button onClick={fit} title="Fit to view" aria-label="Fit to view">⤢</button>
+        <button type="button" onClick={() => zoomBy(1.25)} title="Zoom in" aria-label="Zoom in">
+          <Icon name="plus" size={16} />
+        </button>
+        <button type="button" onClick={() => zoomBy(0.8)} title="Zoom out" aria-label="Zoom out">
+          <Icon name="minus" size={16} />
+        </button>
+        <button type="button" onClick={fit} title="Fit to view" aria-label="Fit to view">
+          <Icon name="fit" size={16} />
+        </button>
       </div>
 
-      {!selected && <div className={styles.hint}>Click a node to inspect · expand its connections</div>}
+      {!selected && <div className={styles.hint}>Click a node to see what the graph records about it</div>}
 
       {selected && (
         <div className={styles.inspector} role="region" aria-label="Selected node">
           <div className={styles.inspectorHead}>
             <span className={styles.inspectorTitle}>{selected.label}</span>
-            <button className={styles.inspectorClose} onClick={() => clearReframe()} aria-label="Clear selection">
-              ✕
+            <button type="button" className={styles.inspectorClose} onClick={() => clearReframe()}>
+              Clear selection
             </button>
           </div>
           <div className={styles.inspectorMeta}>
-            <span className={styles.metaChip}>{selected.fileType || "concept"}</span>
-            <span className={styles.metaText}>{communityName(selected.community)}</span>
-            <span className={styles.metaText}>· {selected.degree} shown</span>
+            {selected.fileType || "concept"} · {communityName(selected.community)} · {selected.degree} links shown
           </div>
           <div className={styles.inspectorActions}>
             <button
@@ -328,12 +332,12 @@ export function GraphView({ associations }: { associations: Association[] }) {
               title={selected.expandable === 0 ? "All connections already shown" : "Add this node's connections"}
             >
               <Icon name="graph" size="0.95em" />
-              {selected.expandable > 0 ? `Expand (+${selected.expandable})` : "Fully expanded"}
+              {selected.expandable > 0 ? `Show ${selected.expandable} more neighbours` : "All neighbours shown"}
             </button>
             {selected.sourceFile && (
               <button className={`${styles.action} ${styles.actionGhost}`} onClick={() => openSource(selected.sourceFile!)}>
                 <Icon name="doc" size="0.95em" />
-                Source note
+                Open its note
               </button>
             )}
           </div>

@@ -21,19 +21,19 @@ export function ensureFcose(): void {
 
 // Cytoscape paints to canvas and can't read CSS variables — mirror the design tokens here.
 export const CY_COLORS = {
-  bgNode: "#1c2f3b",
-  bgNodeSeed: "#103a48",
-  borderNode: "rgba(255,255,255,0.18)",
-  borderSeed: "rgba(87,179,209,0.55)",
-  accent: "#57b3d1",
-  accentStrong: "#8fd1e4",
-  textNode: "#cbd5e1",
-  textSeed: "#dbe4ee",
-  outline: "#00050a",
-  edge: "rgba(255,255,255,0.16)",
-  edgeArrow: "rgba(255,255,255,0.30)",
-  inferred: "#f3bd5e",
-  inferredLine: "rgba(243,189,94,0.5)",
+  bgNode: "#ffffff",
+  bgNodeSeed: "#f1eff8", //    graph-bg
+  borderNode: "#aab2bb", //    rule-input
+  borderSeed: "#5a4e8c", //    graph violet
+  accent: "#5a4e8c",
+  accentStrong: "#3f3570",
+  textNode: "#343a40", //      ink-2
+  textSeed: "#1d2125", //      ink
+  outline: "#f6f7f8", //       ground, so labels stay legible over lines
+  edge: "#c3c9d0",
+  edgeArrow: "#8f98a2",
+  inferred: "#81631a",
+  inferredLine: "#b8963e", //  --wf-inferred-line
 } as const;
 
 export const SUBGRAPH_CY_STYLE = ([
@@ -79,7 +79,7 @@ export const SUBGRAPH_CY_STYLE = ([
       "background-color": CY_COLORS.accent,
       "border-color": CY_COLORS.accentStrong,
       "border-width": 3,
-      color: "#f6f9fc",
+      color: CY_COLORS.textSeed,
       "text-outline-color": CY_COLORS.outline,
       "z-index": 999,
     },
@@ -143,11 +143,11 @@ export const GLOBAL_CY_STYLE = ([
     style: {
       "background-color": "data(color)",
       "border-width": 1.5,
-      "border-color": "rgba(2, 8, 19, 0.9)",
+      "border-color": "#ffffff",
       width: "mapData(deg, 0, 14, 12, 36)",
       height: "mapData(deg, 0, 14, 12, 36)",
       label: "",
-      color: "#e2e8f0",
+      color: CY_COLORS.textSeed,
       "font-size": 9,
       "font-weight": 600,
       "text-valign": "bottom",
@@ -183,7 +183,7 @@ export const GLOBAL_CY_STYLE = ([
     selector: "edge",
     style: {
       width: 1.1,
-      "line-color": "rgba(255,255,255,0.12)",
+      "line-color": CY_COLORS.edge,
       "curve-style": "straight",
       opacity: 0.8,
       "transition-property": "line-color, opacity, width",

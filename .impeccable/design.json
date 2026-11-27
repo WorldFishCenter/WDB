@@ -1,0 +1,769 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-27T20:00:00+00:00",
+  "title": "Design System: WorldFish Digital Brain",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#f6f7f8",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262627",
+          "#444546",
+          "#656667",
+          "#88898a",
+          "#adaeaf",
+          "#d0d1d2",
+          "#edeeef"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1d2125",
+        "tonalRamp": [
+          "#090b0e",
+          "#23272b",
+          "#41464a",
+          "#62676b",
+          "#858a8f",
+          "#a9afb4",
+          "#cdd1d6",
+          "#ebeff3"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "#343a40",
+        "tonalRamp": [
+          "#080c0f",
+          "#22272c",
+          "#40464c",
+          "#60676e",
+          "#838a91",
+          "#a8afb5",
+          "#ccd2d7",
+          "#ebeff3"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Ink 3",
+        "canonical": "#4a5158",
+        "tonalRamp": [
+          "#080c0f",
+          "#22272c",
+          "#3f464c",
+          "#60676e",
+          "#838a91",
+          "#a9afb5",
+          "#ccd2d7",
+          "#ebeff3"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#5b636b",
+        "tonalRamp": [
+          "#080c0f",
+          "#22272c",
+          "#3f464c",
+          "#5f676f",
+          "#838a91",
+          "#a8afb5",
+          "#ccd2d7",
+          "#ebeff3"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Faint Ink",
+        "canonical": "#6b737b",
+        "tonalRamp": [
+          "#080c0f",
+          "#22272c",
+          "#3f464d",
+          "#5f676f",
+          "#838a92",
+          "#a8afb5",
+          "#ccd2d7",
+          "#ebeff3"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e4e6e8",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#252728",
+          "#444547",
+          "#646668",
+          "#87898b",
+          "#acaeb0",
+          "#cfd1d3",
+          "#edeff0"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "#cdd2d7",
+        "tonalRamp": [
+          "#080c0f",
+          "#23272b",
+          "#41464a",
+          "#62676b",
+          "#858a8e",
+          "#aaaeb3",
+          "#cdd2d7",
+          "#ebeff3"
+        ]
+      },
+      "rule-input": {
+        "role": "neutral",
+        "displayName": "Control Edge",
+        "canonical": "#aab2bb",
+        "tonalRamp": [
+          "#070c11",
+          "#21272e",
+          "#3f464d",
+          "#60676f",
+          "#828a93",
+          "#a7afb8",
+          "#cbd2d9",
+          "#e9eff5"
+        ]
+      },
+      "doc": {
+        "role": "primary",
+        "displayName": "Reference Blue",
+        "canonical": "#2b4c8c",
+        "tonalRamp": [
+          "#000729",
+          "#0c2351",
+          "#23427e",
+          "#4164a6",
+          "#6689c9",
+          "#90aee6",
+          "#b8d2ff",
+          "#daefff"
+        ]
+      },
+      "doc-bg": {
+        "role": "primary",
+        "displayName": "Reference Blue Tint",
+        "canonical": "#eef2f9",
+        "tonalRamp": [
+          "#090b10",
+          "#24272c",
+          "#42454b",
+          "#63666c",
+          "#868990",
+          "#aaaeb5",
+          "#cdd1d8",
+          "#ebeff6"
+        ]
+      },
+      "doc-rule": {
+        "role": "primary",
+        "displayName": "Reference Blue Rule",
+        "canonical": "#c5d1e8",
+        "tonalRamp": [
+          "#050b1a",
+          "#1e2638",
+          "#3b4558",
+          "#5c667a",
+          "#7e899f",
+          "#a3aec5",
+          "#c5d1e8",
+          "#e5efff"
+        ]
+      },
+      "data": {
+        "role": "secondary",
+        "displayName": "Table Green",
+        "canonical": "#2e6b4f",
+        "tonalRamp": [
+          "#001105",
+          "#012f1d",
+          "#1b5039",
+          "#377458",
+          "#63967c",
+          "#8fbaa3",
+          "#b8dbc8",
+          "#daf7e7"
+        ]
+      },
+      "data-bg": {
+        "role": "secondary",
+        "displayName": "Table Green Tint",
+        "canonical": "#edf5f0",
+        "tonalRamp": [
+          "#080d09",
+          "#222824",
+          "#404743",
+          "#616864",
+          "#848b87",
+          "#a9b0ab",
+          "#cbd3ce",
+          "#e9f1ec"
+        ]
+      },
+      "data-rule": {
+        "role": "secondary",
+        "displayName": "Table Green Rule",
+        "canonical": "#bfd8ca",
+        "tonalRamp": [
+          "#000f07",
+          "#172b21",
+          "#354b3f",
+          "#566c60",
+          "#789083",
+          "#9db5a7",
+          "#bfd8ca",
+          "#e0f4e9"
+        ]
+      },
+      "graph": {
+        "role": "secondary",
+        "displayName": "Slate Violet",
+        "canonical": "#5a4e8c",
+        "tonalRamp": [
+          "#0c0522",
+          "#271e48",
+          "#463b71",
+          "#675b9a",
+          "#8980ba",
+          "#ada6d9",
+          "#d0cbf5",
+          "#eeeaff"
+        ]
+      },
+      "graph-bg": {
+        "role": "secondary",
+        "displayName": "Slate Violet Tint",
+        "canonical": "#f1eff8",
+        "tonalRamp": [
+          "#0c0a10",
+          "#27252c",
+          "#45444b",
+          "#66656c",
+          "#8a8890",
+          "#aeacb5",
+          "#d1cfd8",
+          "#efedf6"
+        ]
+      },
+      "graph-rule": {
+        "role": "secondary",
+        "displayName": "Slate Violet Rule",
+        "canonical": "#d3cde8",
+        "tonalRamp": [
+          "#0d0719",
+          "#282337",
+          "#464157",
+          "#68627a",
+          "#8b859e",
+          "#afaac4",
+          "#d3cde8",
+          "#f0ebff"
+        ]
+      },
+      "inferred": {
+        "role": "tertiary",
+        "displayName": "Lead Ochre",
+        "canonical": "#81631a",
+        "tonalRamp": [
+          "#160800",
+          "#362200",
+          "#5a4000",
+          "#7f6117",
+          "#a0854d",
+          "#c2ab7c",
+          "#e2cfa8",
+          "#fcedcd"
+        ]
+      },
+      "inferred-bg": {
+        "role": "tertiary",
+        "displayName": "Lead Ochre Tint",
+        "canonical": "#fbf6e9",
+        "tonalRamp": [
+          "#0e0b04",
+          "#2a261c",
+          "#49453a",
+          "#6a665b",
+          "#8d897d",
+          "#b2aea1",
+          "#d6d1c4",
+          "#f3eee1"
+        ]
+      },
+      "inferred-line": {
+        "role": "tertiary",
+        "displayName": "Lead Ochre Line",
+        "canonical": "#b8963e",
+        "tonalRamp": [
+          "#190500",
+          "#3c2000",
+          "#5e3f00",
+          "#816100",
+          "#a68429",
+          "#c9aa5e",
+          "#e8ce92",
+          "#ffedbb"
+        ]
+      },
+      "missing-bg": {
+        "role": "neutral",
+        "displayName": "Not-found Grey",
+        "canonical": "#f3f4f6",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262628",
+          "#444547",
+          "#656668",
+          "#88898b",
+          "#adaeb0",
+          "#d0d1d3",
+          "#edeef0"
+        ]
+      },
+      "accent-strong": {
+        "role": "primary",
+        "displayName": "Night Reference Blue",
+        "canonical": "#1f3a6e",
+        "tonalRamp": [
+          "#000827",
+          "#0e244f",
+          "#274378",
+          "#47659d",
+          "#6989c4",
+          "#92afe2",
+          "#bad2fd",
+          "#dbefff"
+        ]
+      },
+      "success": {
+        "role": "state",
+        "displayName": "Live Green",
+        "canonical": "#2e7d4f",
+        "tonalRamp": [
+          "#001201",
+          "#003113",
+          "#03532d",
+          "#28774a",
+          "#599a70",
+          "#87bd98",
+          "#b2debf",
+          "#d5f9e0"
+        ]
+      },
+      "danger": {
+        "role": "state",
+        "displayName": "Error Red",
+        "canonical": "#b42318",
+        "tonalRamp": [
+          "#2a0000",
+          "#560000",
+          "#860300",
+          "#b7291d",
+          "#d65f4f",
+          "#f48d7e",
+          "#ffb7a9",
+          "#ffdace"
+        ]
+      },
+      "danger-bg": {
+        "role": "state",
+        "displayName": "Error Tint",
+        "canonical": "#fdf1ef",
+        "tonalRamp": [
+          "#100908",
+          "#2d2423",
+          "#4c4241",
+          "#6e6362",
+          "#918685",
+          "#b6aba9",
+          "#dacecc",
+          "#f7ebe9"
+        ]
+      },
+      "danger-rule": {
+        "role": "state",
+        "displayName": "Error Rule",
+        "canonical": "#f1c8c2",
+        "tonalRamp": [
+          "#1c0503",
+          "#3d1c19",
+          "#5f3833",
+          "#835651",
+          "#a87871",
+          "#cc9c95",
+          "#f1c8c2",
+          "#ffe5e0"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Start-page title only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The question set as the answer title."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "The one number a computed section leads with, in Table Green."
+      },
+      "statement": {
+        "displayName": "Statement",
+        "purpose": "A computed claim written as a sentence."
+      },
+      "reading": {
+        "displayName": "Reading",
+        "purpose": "The written answer, 680px measure."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section heads with their evidence square."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Shell text, connection facts, figure captions."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Small heads, nav, buttons, outline links, margin notes."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Note locations, outline block titles, key descriptions."
+      },
+      "marker": {
+        "displayName": "Marker",
+        "purpose": "The raised [n] passage marker."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "SQL and code."
+      }
+    },
+    "shadows": [
+      {
+        "name": "soft",
+        "value": "0 1px 2px rgba(16, 24, 40, 0.05), 0 2px 6px rgba(16, 24, 40, 0.05)",
+        "purpose": "The large question field, graph overlay panels, and a contribution card on hover only."
+      },
+      {
+        "name": "card",
+        "value": "0 4px 14px rgba(16, 24, 40, 0.08)",
+        "purpose": "Dropdowns such as graph search results."
+      },
+      {
+        "name": "overlay",
+        "value": "0 12px 40px rgba(16, 24, 40, 0.16)",
+        "purpose": "Source drawer, contribution drawer and full-graph modal, over an ink scrim rgba(29, 33, 37, 0.28-0.36)."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 3px rgba(43, 76, 140, 0.22)",
+        "purpose": "Fields on focus-within; elsewhere focus is a 2px Reference Blue outline, offset 2px."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state",
+        "value": "0.15s ease",
+        "purpose": "Colour, border and background changes on links, buttons, markers."
+      },
+      {
+        "name": "note-glide",
+        "value": "0.2s cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Margin notes moving to their marker height; also the note highlight."
+      },
+      {
+        "name": "drawer",
+        "value": "0.22s cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Source drawer slide-in from the right."
+      },
+      {
+        "name": "scrim-fade",
+        "value": "0.18s ease-out",
+        "purpose": "Overlay scrims fading in."
+      },
+      {
+        "name": "progress-sweep",
+        "value": "1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite",
+        "purpose": "The 2px loading line; all motion collapses under prefers-reduced-motion."
+      },
+      {
+        "name": "write-drawer",
+        "value": "0.24s cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Contribution drawer sliding in 40px from the right."
+      },
+      {
+        "name": "disclosure",
+        "value": "0.15s ease",
+        "purpose": "The More about chevron turning open."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "640px"
+      },
+      {
+        "name": "head-stack",
+        "value": "760px"
+      },
+      {
+        "name": "brand-short",
+        "value": "900px"
+      },
+      {
+        "name": "header-field",
+        "value": "1000px"
+      },
+      {
+        "name": "inline-notes",
+        "value": "1080px"
+      },
+      {
+        "name": "board-two",
+        "value": "1100px"
+      },
+      {
+        "name": "outline-under",
+        "value": "1340px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The ink Ask button; turns Reference Blue on hover.",
+      "html": "<button class=\"ds-btn-primary\">Ask</button>",
+      "css": ".ds-btn-primary{font-family:var(--wf-font-sans);font-size:15px;font-weight:600;padding:11px 26px;border:0;border-radius:6px;background:#1d2125;color:#fff;cursor:pointer;transition:background .15s ease}.ds-btn-primary:hover{background:#2b4c8c}.ds-btn-primary:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-btn-primary:disabled{opacity:.35;cursor:not-allowed}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Paper button with a control-edge border, e.g. \"Explore in the graph\".",
+      "html": "<button class=\"ds-btn-secondary\">Open the graph</button>",
+      "css": ".ds-btn-secondary{font-family:var(--wf-font-sans);font-size:13px;font-weight:600;padding:7px 14px;border:1px solid #aab2bb;border-radius:6px;background:#fff;color:#343a40;cursor:pointer;transition:border-color .15s ease,background .15s ease}.ds-btn-secondary:hover{border-color:#4a5158;background:#f6f7f8}.ds-btn-secondary:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}"
+    },
+    {
+      "name": "Question Field",
+      "kind": "input",
+      "refersTo": "question-field-large",
+      "description": "The start-page question field: serif input, ink submit, soft shadow.",
+      "html": "<form class=\"ds-q\"><textarea class=\"ds-q-field\" rows=\"2\" placeholder=\"Ask a question about WorldFish's work\"></textarea><button class=\"ds-q-submit\" type=\"button\">Ask</button></form>",
+      "css": ".ds-q{display:flex;align-items:flex-end;gap:8px;max-width:680px;padding:12px 12px 12px 20px;background:#fff;border:1px solid #aab2bb;border-radius:10px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 2px 6px rgba(16,24,40,.05);transition:border-color .15s ease,box-shadow .15s ease}.ds-q:focus-within{border-color:#2b4c8c;box-shadow:0 0 0 3px rgba(43,76,140,.22)}.ds-q-field{flex:1;border:0;outline:none;resize:none;background:transparent;padding:8px 0;font-family:\"Source Serif 4\",Georgia,serif;font-size:19px;line-height:1.5;color:#1d2125}.ds-q-field::placeholder{color:#6b737b}.ds-q-submit{border:0;border-radius:6px;background:#1d2125;color:#fff;font-family:\"Public Sans\",system-ui,sans-serif;font-weight:600;font-size:15px;padding:11px 26px;cursor:pointer;transition:background .15s ease}.ds-q-submit:hover{background:#2b4c8c}"
+    },
+    {
+      "name": "Top Bar Navigation",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Sticky 60px paper bar; active link is ink with a 2px ink underline.",
+      "html": "<nav class=\"ds-nav\"><span class=\"ds-nav-brand\">WorldFish Digital Brain</span><a class=\"ds-nav-link ds-nav-active\" href=\"#\">Ask</a><a class=\"ds-nav-link\" href=\"#\">Contribute</a><a class=\"ds-nav-link\" href=\"#\">Curate</a><a class=\"ds-nav-link\" href=\"#\">Explore the graph</a><span class=\"ds-nav-status\"><i></i>Live</span></nav>",
+      "css": ".ds-nav{display:flex;align-items:stretch;gap:20px;height:60px;padding:0 32px;background:#fff;border-bottom:1px solid #e4e6e8;font-family:\"Public Sans\",system-ui,sans-serif}.ds-nav-brand{display:flex;align-items:center;margin-right:12px;font-size:16px;font-weight:650;letter-spacing:-.01em;color:#1d2125}.ds-nav-link{display:inline-flex;align-items:center;padding:0 2px;font-size:13px;font-weight:500;color:#5b636b;text-decoration:none;box-shadow:inset 0 -2px 0 transparent;transition:color .15s ease,box-shadow .15s ease}.ds-nav-link:hover{color:#1d2125;box-shadow:inset 0 -2px 0 #cdd2d7}.ds-nav-link:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-nav-active,.ds-nav-active:hover{color:#1d2125;font-weight:600;box-shadow:inset 0 -2px 0 #1d2125}.ds-nav-status{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:#5b636b}.ds-nav-status i{width:8px;height:8px;border-radius:50%;background:#2e7d4f}"
+    },
+    {
+      "name": "Passage Marker and Margin Note",
+      "kind": "custom",
+      "refersTo": "cite-marker",
+      "description": "Serif prose with a raised [n] marker and its quote in the margin, rule-led, never boxed.",
+      "html": "<div class=\"ds-row\"><p class=\"ds-prose\">Peskas integrates digital catch surveys collected from fishers as they return to shore<a class=\"ds-cite\" href=\"#\">3</a></p><aside class=\"ds-note ds-note-active\"><b>3</b> <u>peskas_automated_analytics_2025.pdf</u><small>page 3 [part 1/2]</small><em>“Data collection and integration. A key functionality of Peskas is its capability to automate the retrieval of data…”</em><a href=\"#\">Show full passage</a></aside></div>",
+      "css": ".ds-row{display:grid;grid-template-columns:minmax(0,420px) 240px;column-gap:48px;align-items:start}.ds-prose{margin:0;font-family:\"Source Serif 4\",Georgia,serif;font-size:18px;line-height:1.65;color:#1d2125}.ds-cite{display:inline-block;min-width:1.45em;margin:0 1px 0 2px;padding:0 .35em;border-radius:4px;background:#eef2f9;color:#2b4c8c;font-family:\"Public Sans\",system-ui,sans-serif;font-size:11px;font-weight:700;line-height:1.55;text-align:center;vertical-align:.42em;text-decoration:none;font-variant-numeric:tabular-nums;transition:background .15s ease,color .15s ease}.ds-cite:hover{background:#2b4c8c;color:#fff}.ds-cite:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-note{display:block;padding:2px 0 2px 12px;border-left:1px solid #c5d1e8;font-family:\"Public Sans\",system-ui,sans-serif;font-size:13px;line-height:1.5;color:#343a40;transition:background .2s ease,border-color .2s ease}.ds-note-active{background:#eef2f9;border-left-color:#2b4c8c}.ds-note b{color:#2b4c8c;font-variant-numeric:tabular-nums}.ds-note u{font-weight:600;color:#1d2125;text-decoration-color:#cdd2d7;text-underline-offset:.2em}.ds-note small{display:block;font-size:12px;color:#5b636b}.ds-note em{display:block;margin-top:8px;font-family:\"Source Serif 4\",Georgia,serif;font-size:14px;line-height:1.55;color:#343a40}.ds-note a{display:inline-block;margin-top:8px;font-size:12px;font-weight:600;color:#2b4c8c;text-underline-offset:.2em}.ds-note a:hover{color:#1f3a6e}"
+    },
+    {
+      "name": "Evidence Key",
+      "kind": "chip",
+      "description": "The plain-words symbol key: a colour mark always beside its words.",
+      "html": "<ul class=\"ds-key\"><li><i class=\"ds-sq\" style=\"background:#2b4c8c\"></i>From documents<span>a quoted passage, numbered</span></li><li><i class=\"ds-sq\" style=\"background:#2e6b4f\"></i>Computed from data<span>with its query and rows</span></li><li><i class=\"ds-sq\" style=\"background:#5a4e8c\"></i>Graph link<span>a recorded relationship</span></li><li><i class=\"ds-sq ds-sq-inf\"></i>Inferred<span>a lead, not a stated fact</span></li><li><i class=\"ds-sq-miss\">…</i>Not found<span>not in the knowledge base</span></li></ul>",
+      "css": ".ds-key{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-family:\"Public Sans\",system-ui,sans-serif;font-size:13px;line-height:1.4;color:#343a40}.ds-key span{display:block;padding-left:15px;font-size:12px;color:#5b636b}.ds-sq{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}.ds-sq-inf{width:14px;height:0;border-radius:0;border-top:2px dashed #b8963e;vertical-align:3px}.ds-sq-miss{font-style:normal;font-weight:700;margin-right:5px;color:#4a5158}"
+    },
+    {
+      "name": "Inferred Connection",
+      "kind": "chip",
+      "refersTo": "inferred-tag",
+      "description": "A connection row whose relation is inferred: ochre, dashed, tagged.",
+      "html": "<div class=\"ds-fact\"><span><b>Peskas</b> <em>likely informs</em> <b>Kwale fisheries plan</b></span><span class=\"ds-inf\">inferred</span></div>",
+      "css": ".ds-fact{display:flex;justify-content:space-between;align-items:baseline;gap:16px;max-width:560px;padding:9px 0;border-top:1px solid #e4e6e8;font-family:\"Public Sans\",system-ui,sans-serif;font-size:15px;line-height:1.45}.ds-fact b{font-weight:500;color:#1d2125}.ds-fact em{font-style:normal;margin:0 .35em;color:#81631a;text-decoration:underline dashed #b8963e;text-decoration-thickness:1.5px;text-underline-offset:.25em}.ds-inf{padding:0 6px;border:1px dashed #b8963e;border-radius:4px;background:#fbf6e9;color:#81631a;font-size:11px;font-weight:600;line-height:1.6;white-space:nowrap}"
+    },
+    {
+      "name": "Computed Figure",
+      "kind": "card",
+      "description": "A computed claim set as a ruled figure in Table Green, flat on the page.",
+      "html": "<figure class=\"ds-fig\"><div class=\"ds-fig-n\">31.88</div><figcaption>Average total catch per trip in Kwale is <b>31.88</b> kg (computed over <b>50,422</b> trips).</figcaption></figure>",
+      "css": ".ds-fig{margin:0;max-width:560px;padding-top:16px;border-top:2px solid #1d2125}.ds-fig-n{margin:0 0 8px;font-family:\"Source Serif 4\",Georgia,serif;font-size:48px;line-height:1;font-weight:650;letter-spacing:-.02em;color:#2e6b4f;font-variant-numeric:tabular-nums lining-nums}.ds-fig figcaption{font-family:\"Public Sans\",system-ui,sans-serif;font-size:15px;line-height:1.5;color:#4a5158}.ds-fig b{font-weight:600;color:#343a40}"
+    },
+    {
+      "name": "Write-side Buttons",
+      "kind": "button",
+      "refersTo": "button-write-primary",
+      "description": "Primary, secondary, danger and text buttons as the drawer footer uses them.",
+      "html": "<div class=\"ds-wrow\"><button class=\"ds-wbtn ds-wbtn-primary\">Send for review</button><button class=\"ds-wbtn\">Save</button><button class=\"ds-wbtn ds-wbtn-danger\">Send back</button><button class=\"ds-wtext\">Show all 9</button></div>",
+      "css": ".ds-wrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.ds-wbtn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border:1px solid #aab2bb;border-radius:6px;background:#fff;color:#343a40;font-family:\"Public Sans\",system-ui,sans-serif;font-size:15px;font-weight:600;line-height:1.2;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}.ds-wbtn:hover{border-color:#4a5158;background:#f6f7f8}.ds-wbtn:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-wbtn:disabled{opacity:.45;cursor:not-allowed}.ds-wbtn-primary{border-color:#1d2125;background:#1d2125;color:#fff}.ds-wbtn-primary:hover{border-color:#2b4c8c;background:#2b4c8c}.ds-wbtn-danger{color:#b42318}.ds-wbtn-danger:hover{border-color:#b42318;background:#fdf1ef}.ds-wtext{padding:0;border:0;background:none;font-family:\"Public Sans\",system-ui,sans-serif;font-size:13px;font-weight:600;color:#2b4c8c;text-decoration:underline;text-underline-offset:.2em;cursor:pointer}.ds-wtext:hover{color:#1f3a6e}.ds-wtext:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}"
+    },
+    {
+      "name": "Stage Board",
+      "kind": "custom",
+      "refersTo": "board-column",
+      "description": "Ground columns by stage; the viewer's column carries the ink Your turn pill; cards carry a toned status line.",
+      "html": "<div class=\"ds-board\"><section class=\"ds-col ds-col-mine\"><div class=\"ds-col-head\"><h3>Check your notes</h3><span class=\"ds-turn\">Your turn</span><span class=\"ds-count\">2</span></div><p class=\"ds-hint\">Fill the gaps, then send for review.</p><button class=\"ds-card ds-card-open\"><b>kwale_landings_2024.csv</b><small>Peskas · added today</small><span class=\"ds-st ds-st-gap\">2 gaps</span></button><button class=\"ds-card\"><b>pondcube_report.pdf</b><small>Aquaculture · 3 days ago</small><span class=\"ds-st ds-st-back\">Sent back to you</span></button></section><section class=\"ds-col\"><div class=\"ds-col-head\"><h3>Being reviewed</h3><span class=\"ds-count\">1</span></div><p class=\"ds-hint\">A curator checks each note.</p><button class=\"ds-card\"><b>fish_nutrients.xlsx</b><small>Nutrition · last week</small><span class=\"ds-st\">Waiting for a curator</span></button></section><section class=\"ds-col\"><div class=\"ds-col-head\"><h3>Published</h3><span class=\"ds-count\">1</span></div><p class=\"ds-hint\">In the knowledge base.</p><button class=\"ds-card\"><b>trips.csv</b><small>Peskas · in May</small><span class=\"ds-st ds-st-done\"><svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg>Published</span></button></section></div>",
+      "css": ".ds-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start;font-family:\"Public Sans\",system-ui,sans-serif}@media (max-width:640px){.ds-board{grid-template-columns:minmax(0,1fr)}}.ds-col{padding:16px;border-radius:8px;background:#f6f7f8;min-height:200px}.ds-col-head{display:flex;align-items:baseline;gap:8px}.ds-col-head h3{margin:0;font-size:15px;font-weight:650;color:#343a40}.ds-col-mine .ds-col-head h3{color:#1d2125}.ds-turn{padding:1px 8px;border-radius:999px;background:#1d2125;color:#fff;font-size:11px;font-weight:600}.ds-count{margin-left:auto;font-size:13px;font-weight:600;color:#5b636b;font-variant-numeric:tabular-nums}.ds-hint{margin:2px 0 16px;font-size:13px;line-height:1.4;color:#5b636b}.ds-card{display:block;width:100%;margin-top:8px;padding:12px 16px;border:1px solid #e4e6e8;border-radius:6px;background:#fff;text-align:left;font-family:inherit;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease}.ds-card:hover{border-color:#aab2bb;box-shadow:0 1px 2px rgba(16,24,40,.05),0 2px 6px rgba(16,24,40,.05)}.ds-card:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-card-open,.ds-card-open:hover{border-color:#1d2125}.ds-card b{display:block;font-size:15px;font-weight:600;color:#1d2125;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-card small{display:block;margin-top:1px;font-size:12px;color:#5b636b}.ds-st{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:500;color:#4a5158}.ds-st-gap{color:#81631a;font-weight:600}.ds-st-back{color:#b42318;font-weight:600}.ds-st-done{color:#2e7d4f}"
+    },
+    {
+      "name": "Contribution Drawer",
+      "kind": "custom",
+      "refersTo": "drawer",
+      "description": "Header with serif title, journey pills, the serif to-do, a scrolling body and a sticky footer counting gaps.",
+      "html": "<div class=\"ds-drawer\"><header class=\"ds-dh\"><h3>kwale_landings_2024.csv<small>Peskas · added today by you</small></h3><button class=\"ds-x\" aria-label=\"Close\">×</button></header><div class=\"ds-db\"><ol class=\"ds-journey\"><li class=\"ds-step ds-step-done\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg>Added</li><li class=\"ds-step ds-step-now\">Check the note</li><li class=\"ds-step\">Reviewed</li><li class=\"ds-step\">Published</li></ol><p class=\"ds-todo\">Fill in the two gaps the draft left, then send it for review.</p></div><footer class=\"ds-df\"><span class=\"ds-fn ds-fn-gap\">2 gaps left</span><button class=\"ds-fbtn\">Save</button><button class=\"ds-fbtn ds-fbtn-p\">Send for review</button></footer></div>",
+      "css": ".ds-drawer{display:flex;flex-direction:column;max-width:760px;height:360px;background:#fff;box-shadow:0 12px 40px rgba(16,24,40,.16);font-family:\"Public Sans\",system-ui,sans-serif}.ds-dh{display:flex;align-items:flex-start;gap:16px;padding:24px 40px 16px}.ds-dh h3{flex:1;margin:0;font-family:\"Source Serif 4\",Georgia,serif;font-size:26px;line-height:1.25;font-weight:650;color:#1d2125;overflow-wrap:anywhere}.ds-dh small{display:block;margin-top:4px;font-family:\"Public Sans\",system-ui,sans-serif;font-size:13px;font-weight:400;color:#5b636b}.ds-x{border:0;background:none;font-size:22px;line-height:1;color:#5b636b;cursor:pointer}.ds-x:hover{color:#1d2125}.ds-db{flex:1;overflow-y:auto;padding:0 40px 24px}.ds-journey{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 20px;padding:0;list-style:none}.ds-step{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border:1px solid #cdd2d7;border-radius:999px;font-size:12px;font-weight:600;color:#5b636b}.ds-step-done{border-color:#bfd8ca;color:#2e7d4f}.ds-step-now{border-color:#1d2125;background:#1d2125;color:#fff}.ds-step-back{border-color:#b42318;background:#fdf1ef;color:#b42318}.ds-todo{margin:0;font-family:\"Source Serif 4\",Georgia,serif;font-size:18px;line-height:1.55;color:#343a40}.ds-df{display:flex;align-items:center;gap:12px;padding:16px 40px;border-top:1px solid #e4e6e8;background:#fff}.ds-fn{margin-right:auto;font-size:13px;color:#5b636b}.ds-fn-gap{color:#81631a;font-weight:600}.ds-fbtn{padding:9px 16px;border:1px solid #aab2bb;border-radius:6px;background:#fff;color:#343a40;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:background .15s ease,border-color .15s ease}.ds-fbtn:hover{border-color:#4a5158;background:#f6f7f8}.ds-fbtn-p{border-color:#1d2125;background:#1d2125;color:#fff}.ds-fbtn-p:hover{border-color:#2b4c8c;background:#2b4c8c}.ds-fbtn:focus-visible,.ds-x:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}"
+    },
+    {
+      "name": "Gap Tag and Gap Field",
+      "kind": "input",
+      "refersTo": "gap-field",
+      "description": "A note section with a dashed ochre To fill in tag and a dashed gap field whose prompt stays placeholder ink.",
+      "html": "<section class=\"ds-ns\"><div class=\"ds-nh\">What one row means<span class=\"ds-gap\">To fill in</span></div><p class=\"ds-help\">Say what a single row of the table records.</p><textarea class=\"ds-fld ds-fld-gap\" rows=\"2\" placeholder=\"For example: one catch item from one fishing trip\"></textarea></section>",
+      "css": ".ds-ns{max-width:620px;padding-top:16px;border-top:1px solid #e4e6e8;font-family:\"Public Sans\",system-ui,sans-serif}.ds-nh{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:15px;font-weight:650;color:#1d2125}.ds-gap{padding:0 6px;border:1px dashed #b8963e;border-radius:4px;background:#fbf6e9;color:#81631a;font-size:11px;font-weight:600;line-height:1.7;white-space:nowrap}.ds-help{margin:0 0 12px;font-size:13px;line-height:1.5;color:#5b636b}.ds-fld{display:block;width:100%;box-sizing:border-box;min-height:84px;padding:9px 12px;border:1px solid #aab2bb;border-radius:6px;background:#fff;font-family:\"Source Serif 4\",Georgia,serif;font-size:17px;line-height:1.5;color:#1d2125;resize:vertical;transition:border-color .15s ease,box-shadow .15s ease}.ds-fld:focus{outline:none;border-color:#2b4c8c;box-shadow:0 0 0 3px rgba(43,76,140,.22)}.ds-fld-gap{border-style:dashed;border-color:#b8963e;background:#fbf6e9}.ds-fld-gap::placeholder{color:#6b737b}"
+    },
+    {
+      "name": "Column Table",
+      "kind": "custom",
+      "description": "The tabular note's columns: name, a description field, and the values found.",
+      "html": "<table class=\"ds-ct\"><thead><tr><th>Column</th><th>What it means</th><th>Values found</th></tr></thead><tbody><tr><td><code>catch_kg</code></td><td><input class=\"ds-ct-f\" value=\"Weight of the catch item, in kilograms\"></td><td class=\"ds-ct-v\">0.1 to 412</td></tr><tr><td><code>gear</code></td><td><input class=\"ds-ct-f\" placeholder=\"Describe this column\"></td><td class=\"ds-ct-v\">gill net, hand line, seine net</td></tr></tbody></table>",
+      "css": ".ds-ct{width:100%;max-width:700px;border-collapse:collapse;font-family:\"Public Sans\",system-ui,sans-serif;font-size:13px;color:#1d2125}.ds-ct th{padding:6px 8px;text-align:left;font-weight:600;color:#5b636b;border-bottom:1px solid #cdd2d7}.ds-ct th:nth-child(2){width:48%}.ds-ct td{padding:6px 8px;vertical-align:middle;border-bottom:1px solid #e4e6e8}.ds-ct td:first-child{white-space:nowrap}.ds-ct code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;color:#343a40}.ds-ct-f{width:100%;box-sizing:border-box;min-width:200px;padding:6px 8px;border:1px solid #aab2bb;border-radius:6px;font-family:inherit;font-size:13px;color:#1d2125}.ds-ct-f::placeholder{color:#6b737b}.ds-ct-f:focus{outline:none;border-color:#2b4c8c;box-shadow:0 0 0 3px rgba(43,76,140,.22)}.ds-ct-v{color:#4a5158;overflow-wrap:anywhere}"
+    },
+    {
+      "name": "More About Disclosure",
+      "kind": "custom",
+      "description": "A ruled details block with a CSS chevron, holding the secondary facts.",
+      "html": "<details class=\"ds-more\" open><summary>More about this note<span>file, history, raw note</span></summary><dl class=\"ds-facts\"><dt>File</dt><dd>peskas/kwale_landings_2024.csv</dd><dt>Added by</dt><dd>You, today</dd></dl></details>",
+      "css": ".ds-more{max-width:620px;border-top:1px solid #e4e6e8;font-family:\"Public Sans\",system-ui,sans-serif}.ds-more>summary{display:flex;align-items:center;gap:8px;padding:16px 0;cursor:pointer;list-style:none;font-size:15px;font-weight:650;color:#343a40}.ds-more>summary::-webkit-details-marker{display:none}.ds-more>summary::before{content:\"\";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s ease}.ds-more[open]>summary::before{transform:rotate(45deg)}.ds-more>summary:hover{color:#1d2125}.ds-more>summary:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-more>summary span{margin-left:auto;font-size:12px;font-weight:500;color:#5b636b}.ds-facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px 16px;margin:0 0 16px;font-size:13px}.ds-facts dt{color:#5b636b}.ds-facts dd{margin:0;color:#1d2125}"
+    },
+    {
+      "name": "Notices",
+      "kind": "card",
+      "refersTo": "notice",
+      "description": "Default, danger and gap notices: ground, error rule and dashed ochre.",
+      "html": "<div class=\"ds-ntc\"><strong>Waiting for a curator</strong><p>You will see it here once it is reviewed.</p></div><div class=\"ds-ntc ds-ntc-danger\"><strong>The server is not answering</strong><p>Your changes are kept; try again in a minute.</p></div><div class=\"ds-ntc ds-ntc-gap\"><strong>The draft left 2 gaps</strong><p>They are marked To fill in below.</p></div>",
+      "css": ".ds-ntc{max-width:620px;margin-bottom:12px;padding:16px 20px;border:1px solid #cdd2d7;border-radius:8px;background:#f6f7f8;color:#343a40;font-family:\"Public Sans\",system-ui,sans-serif;font-size:15px}.ds-ntc strong{display:block;margin-bottom:2px;color:#1d2125}.ds-ntc p{margin:0}.ds-ntc-danger{border-color:#f1c8c2;background:#fdf1ef}.ds-ntc-danger strong{color:#b42318}.ds-ntc-gap{border-color:#b8963e;border-style:dashed;background:#fbf6e9}"
+    },
+    {
+      "name": "Add-file Drop Zone",
+      "kind": "input",
+      "refersTo": "drop-zone",
+      "description": "A dashed ground well for choosing or dropping a file.",
+      "html": "<button class=\"ds-drop\" type=\"button\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 16V4M7 9l5-5 5 5M5 20h14\"/></svg><span class=\"ds-drop-t\">Choose a file or drop it here</span><span class=\"ds-drop-h\">A table (CSV, Excel) or a document (PDF, Word, text)</span></button>",
+      "css": ".ds-drop{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:620px;padding:32px 20px;border:1.5px dashed #aab2bb;border-radius:8px;background:#f6f7f8;text-align:center;color:#4a5158;font-family:\"Public Sans\",system-ui,sans-serif;cursor:pointer;transition:border-color .15s ease,background .15s ease}.ds-drop:hover{border-color:#4a5158;background:#fff}.ds-drop:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-drop svg{color:#5b636b}.ds-drop-t{font-size:16px;font-weight:600;color:#1d2125}.ds-drop-h{font-size:13px;color:#5b636b}"
+    },
+    {
+      "name": "Maintainer Handoff Panel",
+      "kind": "card",
+      "description": "Paper panel at the head of Being published: a line of text, the command, one small button.",
+      "html": "<div class=\"ds-ho\"><p>3 signed off and waiting. Only the maintainer runs the graph build that publishes them.</p><button class=\"ds-ho-b\">Hand off to the graph build</button></div>",
+      "css": ".ds-ho{max-width:320px;padding:12px 16px;border:1px solid #cdd2d7;border-radius:6px;background:#fff;font-family:\"Public Sans\",system-ui,sans-serif;font-size:13px;color:#4a5158}.ds-ho p{margin:0 0 12px;line-height:1.5}.ds-ho-b{padding:6px 12px;border:1px solid #aab2bb;border-radius:6px;background:#fff;color:#343a40;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s ease,border-color .15s ease}.ds-ho-b:hover{border-color:#4a5158;background:#f6f7f8}.ds-ho-b:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Annotated Paper",
+    "overview": "An answer is set as a short research note: a white page, near-black ink, hairline rules, a serif reading column, and a margin that holds each cited passage's verbatim quote beside the line that cites it. The reader reads it like a paper and checks any sentence without leaving the line. The shell around it (top bar, outline rail, labels, data, controls) works quietly in a sans, so the reading voice is never mistaken for the machinery.\n\nColour carries meaning, not mood. Three evidence colours mark where a claim came from (a document passage, a computed figure, a graph link), each always paired with its words; inferred links are ochre and dashed; what the knowledge base could not answer is marked with a grey ellipsis. Everything else is ink on paper. Depth comes from rules and the pale ground shelf, not from cards. The density is that of a well-set report: generous line-height in the reading column, compact 13px working type in the rails.\n\nThis world replaces the earlier dark \"AI brain\" dashboard, which the owner rejected as too dark, too techy and overwhelming. Contribute and Curate, the write side, live in the same world: a board of contributions by stage on the Ground tone, and a right-hand drawer that opens one contribution's note to check. The board works in the sans; the note reads in the serif; the only colour on it marks what a person still has to fill in.",
+    "keyCharacteristics": [
+      "White paper (#ffffff) and near-black ink; no dark theme.",
+      "Two voices: Source Serif 4 reads, Public Sans works.",
+      "Three evidence colours, each always next to its words; inferred is dashed ochre; not-found is a grey ellipsis.",
+      "A three-column sheet: outline rail, 680px reading column, 300px margin of quotes.",
+      "Flat page built from 1px hairlines; shadows only on what floats above the page.",
+      "Sentence-case labels throughout; no uppercase eyebrows.",
+      "The write side is a four-stage board and a right-hand drawer; ochre and dashed marks the gaps a person still has to fill."
+    ],
+    "rules": [
+      {
+        "name": "The Three Jobs Rule",
+        "body": "Colour does three jobs only (document blue, data green, graph violet), and never alone: every evidence colour sits next to the words that name it. A coloured square, rule or number without its label is a defect.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dashed Lead Rule",
+        "body": "Ochre and dashed means \"not yet a stated fact\", and carries exactly two meanings: on the Ask page, an inferred link (a lead, not a stated fact); on the write side, a gap the draft left that a person still has to fill. Either way it is drawn dashed (dashed underline, key line, tag border, field border, notice border, graph edge), and a solid line never carries it. An empty gap field shows its prompt in Faint Ink placeholder, not ochre, so an empty gap looks empty.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Voices Rule",
+        "body": "Serif reads, sans works. Questions, answers, quotes and computed statements are serif; every label, control, count, table and piece of chrome is sans. A serif button or a sans answer paragraph breaks the world.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Labels are sentence case at 12-13px in Muted Ink, weight 600. No uppercase, no tracked-out small caps, no eyebrow above a heading.",
+        "section": "typography"
+      },
+      {
+        "name": "The Write-Side Voices Rule",
+        "body": "On Contribute and Curate, Public Sans works the board, cards, column heads, journey pills, buttons, labels, tables and notices; Source Serif 4 carries the page titles (32px/650), the page lead (17px/1.55), the drawer title (26px/650), the one-sentence \"to do\" (18px/1.55) and the note's prose and fields (17px/1.6; the field drops to 17px/1.5). Fields that hold a filename, a column description or a pick-list switch to the sans. Copy is sentence-case plain words: no system vocabulary (\"enricher\", \"template\", \"pinned model\", \"git\") in what a contributor reads.",
+        "section": "typography"
+      },
+      {
+        "name": "The Shared Row Rule",
+        "body": "Anything that sits beside the reading column uses the sheet's row grid (680 / 48 / 300), never its own columns, so margin content aligns across the whole answer.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Paper Rule",
+        "body": "Nothing on the sheet casts a shadow. If a block needs separation, give it a hairline or the Ground tone; shadow is reserved for drawers, modals, dropdowns and the field that asks to be typed in.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do set every question, answer, quote and computed statement in Source Serif 4, and every control, label and table in Public Sans.",
+      "Do pair every evidence colour with its words: a square, rule or number in Reference Blue, Table Green or Slate Violet always has its label beside it.",
+      "Do draw anything inferred in ochre and dashed, and mark anything not found with the grey ellipsis.",
+      "Do keep the reading column at 680px with 18px/1.65 serif, and put side content in the 300px margin of the shared row grid.",
+      "Do separate blocks with 1px hairlines (#e4e6e8) or the Ground tone, not cards and shadows.",
+      "Do keep ochre and dashed for exactly two meanings: an inferred link on the Ask page, and a gap a person still has to fill on the write side.",
+      "Do set write-side titles, the \"to do\" sentence and note prose and fields in the serif, and the board, cards, pills, buttons and tables in the sans.",
+      "Do put the viewer's own column first in the page order, and let grid placement return each column to its stage slot on wider screens.",
+      "Do honour reduced motion; transitions are 0.15-0.22s and the note glide uses cubic-bezier(0.22, 1, 0.36, 1)."
+    ],
+    "donts": [
+      "Don't bring back a dark theme, glowing accents or a dashboard of panels; the owner rejected the dark \"AI brain\" look.",
+      "Don't let colour alone carry an honesty signal (source type, inferred, not found).",
+      "Don't add uppercase eyebrows or kickers above headings; labels are sentence case.",
+      "Don't put shadows on blocks that sit on the page; shadows are for drawers, modals, dropdowns and the large question field.",
+      "Don't use an evidence colour decoratively or for a fourth meaning.",
+      "Don't set an answer as chat bubbles or show sources as a carousel; quotes live in the margin beside their line.",
+      "Don't colour an empty gap's prompt ochre; the dashed ochre box marks the gap and the prompt stays placeholder ink.",
+      "Don't fill anything on the board with Ink except the \"Your turn\" pill.",
+      "Don't show contributors system words (\"enricher\", \"template\", \"pinned model\", \"git\"); write sentence-case plain words."
+    ]
+  }
+}

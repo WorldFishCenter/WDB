@@ -16,6 +16,7 @@ import {
 import { useGraphData } from "@/lib/graphStore";
 import { useSourceViewer } from "./source/SourceViewerProvider";
 import { ensureFcose, fcoseOptions, GLOBAL_CY_STYLE } from "./graph/cyConfig";
+import { Icon } from "./Icon";
 import styles from "./graph.module.scss";
 
 ensureFcose();
@@ -253,42 +254,61 @@ export function GlobalGraphExplorer({ onClose }: GlobalGraphExplorerProps) {
 
   return (
     <div className={styles.modalOverlay} onClick={onClose}>
-      <div className={styles.modalContainer} onClick={(e) => e.stopPropagation()}>
+      <div
+        className={styles.modalContainer}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="explorer-title"
+      >
         <header className={styles.modalHeader}>
           <div className={styles.modalBrand}>
-            <span className={styles.modalTitle}>WDB Knowledge Graph Explorer</span>
-            <span className={styles.modalSubtitle}>
-              Interactive network visualization of WDB initiatives &amp; concepts
-            </span>
+            <h2 id="explorer-title" className={styles.modalTitle}>
+              The knowledge graph
+            </h2>
+            <p className={styles.modalSubtitle}>
+              Every initiative, dataset, document and concept in WDB, and how they connect.
+            </p>
           </div>
-          <button className={styles.modalCloseBtn} onClick={onClose} aria-label="Close explorer">
-            ✕
+          <button type="button" className={styles.modalCloseBtn} onClick={onClose} autoFocus>
+            Close
           </button>
         </header>
 
         <div className={styles.modalMain}>
           <div className={styles.modalGraphWrap}>
             {graphError ? (
-              <div className={styles.emptyInfo} style={{ padding: 32 }}>
-                <strong>Knowledge graph unavailable.</strong> {graphError}
-              </div>
+              <p className={styles.emptyInfo}>
+                <strong>The knowledge graph could not be loaded.</strong> {graphError}
+              </p>
             ) : (
               <div ref={containerRef} className={styles.modalCanvas} />
             )}
 
             <div className={styles.globalControls}>
-              <button onClick={() => zoomBy(1.25)} title="Zoom In" aria-label="Zoom In">+</button>
-              <button onClick={() => zoomBy(0.8)} title="Zoom Out" aria-label="Zoom Out">−</button>
-              <button onClick={fit} title="Fit View" aria-label="Fit View">⟲</button>
+              <button type="button" onClick={() => zoomBy(1.25)} title="Zoom in" aria-label="Zoom in">
+                <Icon name="plus" size={16} />
+              </button>
+              <button type="button" onClick={() => zoomBy(0.8)} title="Zoom out" aria-label="Zoom out">
+                <Icon name="minus" size={16} />
+              </button>
+              <button type="button" onClick={fit} title="Fit to view" aria-label="Fit to view">
+                <Icon name="fit" size={16} />
+              </button>
             </div>
           </div>
 
           <div className={styles.modalSidebar}>
             <div className={styles.searchSection}>
+              <label htmlFor="graph-search" className={styles.sideLabel}>
+                Find in the graph
+              </label>
               <input
-                type="text"
-                placeholder="Search nodes..."
+                id="graph-search"
+                type="search"
+                placeholder="Name of a project, dataset, place…"
                 value={searchQuery}
+                autoComplete="off"
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setShowSuggestions(true);
@@ -297,125 +317,104 @@ export function GlobalGraphExplorer({ onClose }: GlobalGraphExplorerProps) {
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
               />
               {showSuggestions && searchMatches.length > 0 && (
-                <div className={styles.searchResultsList}>
+                <ul className={styles.searchResultsList}>
                   {searchMatches.map((m) => (
-                    <div
-                      key={m.id}
-                      className={styles.searchResultItem}
-                      onMouseDown={() => focusNode(m.id)}
-                    >
-                      {m.label}
-                    </div>
+                    <li key={m.id}>
+                      <button
+                        type="button"
+                        className={styles.searchResultItem}
+                        onMouseDown={() => focusNode(m.id)}
+                        onClick={() => focusNode(m.id)}
+                      >
+                        {m.label}
+                      </button>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </div>
 
             <div className={styles.infoSection}>
-              <h3>Node Info</h3>
               {!selectedNodeId || !selectedMeta ? (
-                <div className={styles.emptyInfo}>Click a node to inspect it</div>
+                <p className={styles.emptyInfo}>Click a node, or search, to see what the graph records about it.</p>
               ) : (
                 <div className={styles.infoContent}>
-                  <div className={styles.nodeName}>{selectedMeta.label}</div>
-                  <div className={styles.infoField}>
-                    <strong>Type:</strong>{" "}
-                    <span
-                      className={styles.infoBadge}
-                      style={{
-                        backgroundColor: `${communityColor(selectedMeta.community)}22`,
-                        color: communityColor(selectedMeta.community),
-                      }}
-                    >
-                      {selectedMeta.file_type || "concept"}
-                    </span>
-                  </div>
-                  <div className={styles.infoField}>
-                    <strong>Community:</strong> {communityName(selectedMeta.community)}
-                  </div>
-                  <div className={styles.infoField}>
-                    <strong>Degree:</strong> {degrees.get(selectedNodeId) ?? 0} connections
-                  </div>
+                  <h3 className={styles.nodeName}>{selectedMeta.label}</h3>
+                  <p className={styles.infoField}>
+                    <span className={styles.infoBadge} style={{ backgroundColor: communityColor(selectedMeta.community) }} aria-hidden />
+                    {selectedMeta.file_type || "concept"} · {communityName(selectedMeta.community)} ·{" "}
+                    {degrees.get(selectedNodeId) ?? 0} connections
+                  </p>
                   {selectedMeta.source_file && (
-                    <div className={styles.infoField}>
-                      <strong>Source file:</strong>{" "}
-                      <span
-                        className={styles.viewDocLink}
-                        onClick={() => openSource(selectedMeta.source_file!)}
-                      >
-                        Open Note
-                      </span>
-                    </div>
+                    <button type="button" className={styles.viewDocLink} onClick={() => openSource(selectedMeta.source_file!)}>
+                      Open its note
+                    </button>
                   )}
                   {selectedNeighbors.length > 0 && (
                     <div className={styles.neighborField}>
-                      <strong>Neighbors ({selectedNeighbors.length}):</strong>
-                      <div className={styles.neighborsList}>
+                      <p className={styles.sideLabel}>Connected to ({selectedNeighbors.length})</p>
+                      <ul className={styles.neighborsList}>
                         {selectedNeighbors.map((nb) => (
-                          <span
-                            key={nb.id}
-                            className={styles.neighborLink}
-                            style={{ borderLeftColor: communityColor(nb.community) }}
-                            onClick={() => focusNode(nb.id)}
-                          >
-                            {nb.label}
-                          </span>
+                          <li key={nb.id}>
+                            <button type="button" className={styles.neighborLink} onClick={() => focusNode(nb.id)}>
+                              <span
+                                className={styles.legendDot}
+                                style={{ backgroundColor: communityColor(nb.community) }}
+                                aria-hidden
+                              />
+                              {nb.label}
+                            </button>
+                          </li>
                         ))}
-                      </div>
+                      </ul>
                     </div>
                   )}
                 </div>
               )}
             </div>
 
-            <div className={styles.legendSection}>
-              <h3>Initiatives / Communities</h3>
-              <div className={styles.legendControls}>
-                <label>
-                  <input
-                    type="checkbox"
-                    className={styles.customCheckbox}
-                    checked={hiddenCommunities.size === 0}
-                    ref={(el) => {
-                      if (el) {
-                        el.indeterminate =
-                          hiddenCommunities.size > 0 && hiddenCommunities.size < communities.length;
-                      }
-                    }}
-                    onChange={(e) => toggleAllCommunities(e.target.checked)}
-                  />
-                  <span>Select All</span>
-                </label>
-              </div>
+            <fieldset className={styles.legendSection}>
+              <legend className={styles.sideLabel}>Initiatives shown</legend>
+              <label className={styles.legendControls}>
+                <input
+                  type="checkbox"
+                  className={styles.customCheckbox}
+                  checked={hiddenCommunities.size === 0}
+                  ref={(el) => {
+                    if (el) {
+                      el.indeterminate = hiddenCommunities.size > 0 && hiddenCommunities.size < communities.length;
+                    }
+                  }}
+                  onChange={(e) => toggleAllCommunities(e.target.checked)}
+                />
+                <span>All initiatives</span>
+              </label>
               <div className={styles.legendCheckList}>
                 {communities.map((c) => {
                   const isChecked = !hiddenCommunities.has(c.id);
                   return (
-                    <div
-                      key={c.id}
-                      className={`${styles.legendItem} ${!isChecked ? styles.dimmed : ""}`}
-                      onClick={() => toggleCommunity(c.id)}
-                    >
+                    <label key={c.id} className={`${styles.legendItem} ${!isChecked ? styles.dimmed : ""}`}>
                       <input
                         type="checkbox"
                         className={styles.customCheckbox}
                         checked={isChecked}
-                        onChange={() => {}}
+                        onChange={() => toggleCommunity(c.id)}
                       />
-                      <div className={styles.legendDot} style={{ backgroundColor: c.color }} />
+                      <span className={styles.legendDot} style={{ backgroundColor: c.color }} aria-hidden />
                       <span className={styles.legendLabel} title={c.name}>
                         {c.name}
                       </span>
                       <span className={styles.legendCount}>{c.count}</span>
-                    </div>
+                    </label>
                   );
                 })}
               </div>
-            </div>
+            </fieldset>
 
-            <div className={styles.statsSection}>
-              {visibleNodeCount} nodes &middot; {visibleLinkCount} edges &middot; {communities.length} communities
-            </div>
+            <p className={styles.statsSection}>
+              {visibleNodeCount.toLocaleString("en")} entities · {visibleLinkCount.toLocaleString("en")} links ·{" "}
+              {communities.length} initiatives
+            </p>
           </div>
         </div>
       </div>

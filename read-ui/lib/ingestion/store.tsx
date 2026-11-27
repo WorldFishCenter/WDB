@@ -16,6 +16,8 @@ const POLL_MS = 2500;
 interface IngestionContextValue {
   submissions: Submission[];
   initiatives: string[];
+  /** An initiative's proper name: its hub note's title, else a readable form of the folder. */
+  initiativeName: (folder: string) => string;
   loading: boolean;
   backendOnline: boolean;
   role: Role;
@@ -44,6 +46,7 @@ export function IngestionProvider({ children }: { children: React.ReactNode }) {
 
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [initiatives, setInitiatives] = useState<string[]>([]);
+  const [hubTitles, setHubTitles] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [backendOnline, setBackendOnline] = useState(true);
   const [build, setBuild] = useState<BuildState | null>(null);
@@ -80,6 +83,28 @@ export function IngestionProvider({ children }: { children: React.ReactNode }) {
         /* wait for backendOnline */
       });
   }, [backendOnline, initiatives.length]);
+
+  // Proper names come from each initiative's hub note (`<folder>/<folder>_about.md`, its `# H1`).
+  useEffect(() => {
+    let alive = true;
+    initiatives.forEach((folder) => {
+      fetch(`/api/source?path=${encodeURIComponent(`${folder}/${folder}_about.md`)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((body) => {
+          const title = body?.text?.match(/^#\s+(.+)$/m)?.[1]?.trim();
+          if (alive && title) setHubTitles((prev) => ({ ...prev, [folder]: title }));
+        })
+        .catch(() => undefined);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [initiatives]);
+
+  const initiativeName = useCallback(
+    (folder: string) => hubTitles[folder] ?? readableFolder(folder),
+    [hubTitles],
+  );
 
   // Initial load + poll. Re-fetch immediately when the role (route) changes.
   useEffect(() => {
@@ -150,6 +175,7 @@ export function IngestionProvider({ children }: { children: React.ReactNode }) {
     () => ({
       submissions,
       initiatives,
+      initiativeName,
       loading,
       backendOnline,
       role,
@@ -168,10 +194,18 @@ export function IngestionProvider({ children }: { children: React.ReactNode }) {
       runBuild,
       confirmBuild,
     }),
-    [submissions, initiatives, loading, backendOnline, role, currentUser, build, error, refresh, submit, openForReview, approve, resubmit, editDraft, curatorApprove, reject, runBuild, confirmBuild],
+    [submissions, initiatives, initiativeName, loading, backendOnline, role, currentUser, build, error, refresh, submit, openForReview, approve, resubmit, editDraft, curatorApprove, reject, runBuild, confirmBuild],
   );
 
   return <IngestionContext.Provider value={value}>{children}</IngestionContext.Provider>;
+}
+
+// ponytail: a folder without a hub note gets a guessed label ("ssf_research" → "SSF research");
+// short first words are read as acronyms. Add a hub note to give it its real name.
+function readableFolder(folder: string): string {
+  const [first = "", ...rest] = folder.split("_");
+  const head = first.length <= 3 ? first.toUpperCase() : first[0].toUpperCase() + first.slice(1);
+  return [head, ...rest].join(" ");
 }
 
 export function useIngestion(): IngestionContextValue {

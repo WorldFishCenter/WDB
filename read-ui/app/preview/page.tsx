@@ -11,9 +11,12 @@
 import { useEffect, useState } from "react";
 import { SourceViewerProvider } from "@/components/source/SourceViewerProvider";
 import { AnswerView } from "@/components/AnswerView";
+import { Header } from "@/components/Header";
+import { QueryForm } from "@/components/QueryForm";
 import { GraphDataProvider } from "@/lib/graphStore";
 import type { RouterAnswer } from "@/lib/contract";
 
+import markdown_blend from "@/fixtures/markdown_blend.json";
 import single_mode_a from "@/fixtures/single_mode_a.json";
 import quantitative_c from "@/fixtures/quantitative_c.json";
 import blended_abc from "@/fixtures/blended_abc.json";
@@ -23,6 +26,8 @@ import verified_negative from "@/fixtures/verified_negative.json";
 import disambiguation_c from "@/fixtures/disambiguation_c.json";
 
 const FIXTURES: { key: string; label: string; data: RouterAnswer }[] = [
+  // a live answer: Mode B's Markdown with [n] markers, a computed figure and 104 associations
+  { key: "markdown_blend", label: "Live blend · Markdown", data: markdown_blend as RouterAnswer },
   { key: "single_mode_a", label: "Single · Mode A", data: single_mode_a as RouterAnswer },
   { key: "quantitative_c", label: "Computed · Mode C", data: quantitative_c as RouterAnswer },
   { key: "blended_abc", label: "Full blend · A+B+C", data: blended_abc as RouterAnswer },
@@ -43,13 +48,39 @@ const FIXTURES: { key: string; label: string; data: RouterAnswer }[] = [
 
 export default function PreviewPage() {
   const [active, setActive] = useState(0);
-  // Read ?f=<key> after mount (avoids SSR/client hydration mismatch).
+  const [bare, setBare] = useState(false);
+  // Read ?f=<key> after mount (avoids SSR/client hydration mismatch); ?bare shows the real header
+  // instead of the fixture switcher, for screenshots.
   useEffect(() => {
-    const key = new URLSearchParams(window.location.search).get("f");
-    const i = FIXTURES.findIndex((f) => f.key === key);
+    const params = new URLSearchParams(window.location.search);
+    const i = FIXTURES.findIndex((f) => f.key === params.get("f"));
     if (i >= 0) setActive(i);
+    setBare(params.has("bare"));
   }, []);
   const fixture = FIXTURES[active];
+
+  if (bare) {
+    return (
+      <GraphDataProvider>
+        <SourceViewerProvider>
+          <Header
+            health={{ ok: true, target: "fixture", backend: "live" }}
+            center={
+              <QueryForm
+                key={fixture.key}
+                initial={fixture.data.question}
+                loading={false}
+                onSubmit={(q) => (window.location.href = `/?q=${encodeURIComponent(q)}`)}
+              />
+            }
+          />
+          <main>
+            <AnswerView answer={fixture.data} />
+          </main>
+        </SourceViewerProvider>
+      </GraphDataProvider>
+    );
+  }
 
   return (
     <GraphDataProvider>
@@ -101,7 +132,7 @@ export default function PreviewPage() {
         ))}
       </div>
 
-      <main className="wf-container" style={{ paddingBottom: "var(--wf-space-11)" }}>
+      <main>
         <AnswerView answer={fixture.data} />
       </main>
     </SourceViewerProvider>

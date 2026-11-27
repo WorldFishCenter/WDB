@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import styles from "./source.module.scss";
 
 interface SourceState {
@@ -66,12 +68,12 @@ export function SourceViewerProvider({ children }: { children: React.ReactNode }
         <div className={styles.overlay} onClick={close} role="dialog" aria-modal="true" aria-label={`Source: ${state.path}`}>
           <div className={styles.panel} onClick={(e) => e.stopPropagation()}>
             <header className={styles.head}>
-              <div>
-                <div className={styles.eyebrow}>Source</div>
+              <h2 className={styles.title}>
+                {state.path.split("/").pop()}
                 <code className={styles.path}>{state.path}</code>
-              </div>
-              <button className={styles.close} onClick={close} aria-label="Close source viewer">
-                ✕
+              </h2>
+              <button className={styles.close} onClick={close} autoFocus>
+                Close
               </button>
             </header>
             <div className={styles.body}>
@@ -81,13 +83,20 @@ export function SourceViewerProvider({ children }: { children: React.ReactNode }
                   <p>{state.error}</p>
                   {!state.viewable && (
                     <p className={styles.muted}>
-                      This source is a binary file (PDF / CSV / image). Its evidence is shown in the
-                      citation itself — the verbatim quote (Mode B) or the computed rows (Mode C).
+                      This file (a PDF, table or image) can’t be shown here. Its evidence is in the
+                      answer itself: the quoted passage, or the query and rows behind a figure.
                     </p>
                   )}
                 </div>
               )}
-              {state.text !== undefined && <pre className={styles.text}>{state.text}</pre>}
+              {state.text !== undefined &&
+                (/\.md$/i.test(state.path) ? (
+                  <div className={styles.md}>
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{state.text}</ReactMarkdown>
+                  </div>
+                ) : (
+                  <pre className={styles.text}>{state.text}</pre>
+                ))}
             </div>
           </div>
         </div>

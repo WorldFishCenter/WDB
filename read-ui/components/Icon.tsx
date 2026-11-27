@@ -12,7 +12,12 @@ export type IconName =
   | "warn" //   unanswered
   | "graph" //  knowledge graph
   | "arrow" //  directed relation
-  | "external"; // open source
+  | "external" // open source
+  | "plus" //    zoom in
+  | "minus" //   zoom out
+  | "fit" //    fit to view
+  | "check" //  done
+  | "upload"; // add a file
 
 const PATHS: Record<IconName, React.ReactNode> = {
   doc: (
@@ -55,6 +60,16 @@ const PATHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   arrow: <path d="M5 12h13M13 6.5 18.5 12 13 17.5" />,
+  plus: <path d="M12 5.5v13M5.5 12h13" />,
+  minus: <path d="M5.5 12h13" />,
+  fit: <path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15" />,
+  check: <path d="M5 12.5 10 17.5 19 7" />,
+  upload: (
+    <>
+      <path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9" />
+      <path d="M4.5 15v3a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3" />
+    </>
+  ),
   external: (
     <>
       <path d="M14 4.5h5.5V10" />

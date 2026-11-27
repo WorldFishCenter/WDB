@@ -1,4 +1,4 @@
-// The interactive knowledge-graph canvas (Cytoscape) inside the graph stage. Dark, legible-first.
+// The answer's knowledge-graph canvas (Cytoscape): a quiet ground, white controls on hairlines.
 
 .graph {
   position: relative;
@@ -6,9 +6,7 @@
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  background:
-    radial-gradient(120% 90% at 50% 18%, rgba(87, 179, 209, 0.06), transparent 60%),
-    var(--wf-surface-deep);
+  background: var(--wf-ground);
 }
 
 .canvas {
@@ -18,19 +16,23 @@
   height: 100%;
 }
 
-// ---- Legend (honesty key: how edge styles read) ----
+.panel {
+  background: var(--wf-paper);
+  border: 1px solid var(--wf-rule);
+  border-radius: var(--wf-radius-md);
+  box-shadow: var(--wf-shadow-soft);
+}
+
+// ---- Legend: how the line styles read ----
 .legend {
+  composes: panel;
   position: absolute;
   top: var(--wf-space-3);
   left: var(--wf-space-3);
   display: flex;
   flex-direction: column;
-  gap: var(--wf-space-1);
+  gap: 2px;
   padding: var(--wf-space-2) var(--wf-space-3);
-  background: rgba(2, 8, 19, 0.66);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--wf-border);
-  border-radius: var(--wf-radius-sm);
   pointer-events: none;
 }
 
@@ -38,8 +40,8 @@
   display: flex;
   align-items: center;
   gap: var(--wf-space-2);
-  font-size: var(--wf-text-micro);
-  color: var(--wf-text-3);
+  font-size: var(--wf-text-caption);
+  color: var(--wf-ink-3);
   white-space: nowrap;
 }
 
@@ -47,30 +49,23 @@
   width: 22px;
   height: 0;
   flex: none;
-  border-top-width: 2px;
-  border-top-style: solid;
+  border-top: 2px solid var(--wf-ink-faint);
 }
-.swatchExtracted {
-  border-top-color: var(--wf-extracted);
-}
+
 .swatchInferred {
-  border-top-color: var(--wf-inferred);
+  border-top-color: var(--wf-inferred-line);
   border-top-style: dashed;
 }
 
-// ---- Pan / zoom controls ----
+// ---- Zoom controls ----
 .controls {
+  composes: panel;
   position: absolute;
   bottom: var(--wf-space-3);
   right: var(--wf-space-3);
   display: flex;
   flex-direction: column;
-  gap: var(--wf-space-1);
-  background: rgba(2, 8, 19, 0.7);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--wf-border);
-  border-radius: var(--wf-radius-sm);
-  padding: var(--wf-space-1);
+  padding: 2px;
   z-index: 5;
 
   button {
@@ -79,17 +74,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: none;
-    background: transparent;
-    color: var(--wf-text-3);
-    font-size: var(--wf-text-h4);
-    line-height: 1;
+    border: 0;
     border-radius: var(--wf-radius-sm);
+    background: transparent;
+    color: var(--wf-ink-3);
     transition: background 0.15s ease, color 0.15s ease;
 
     &:hover {
-      background: var(--wf-surface-inset-strong);
-      color: var(--wf-text);
+      background: var(--wf-ground);
+      color: var(--wf-ink);
     }
   }
 }
@@ -98,99 +91,62 @@
   position: absolute;
   bottom: var(--wf-space-3);
   left: var(--wf-space-3);
-  font-size: var(--wf-text-micro);
-  color: var(--wf-text-faint);
+  font-size: var(--wf-text-caption);
+  color: var(--wf-ink-muted);
   pointer-events: none;
 }
 
 // ---- Selected-node inspector ----
 .inspector {
+  composes: panel;
   position: absolute;
   left: var(--wf-space-3);
-  right: var(--wf-space-3);
+  right: 56px;
   bottom: var(--wf-space-3);
   padding: var(--wf-space-3) var(--wf-space-4);
-  background: rgba(6, 13, 24, 0.92);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--wf-border-strong);
-  border-radius: var(--wf-radius-md);
-  box-shadow: var(--wf-shadow-soft);
   z-index: 6;
-  animation: inspectorIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes inspectorIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .inspectorHead {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--wf-space-3);
-  margin-bottom: var(--wf-space-2);
 }
 
 .inspectorTitle {
-  font-family: var(--wf-font-heading);
   font-size: var(--wf-text-body);
-  font-weight: 700;
-  color: var(--wf-text);
+  font-weight: 650;
+  color: var(--wf-ink);
   line-height: var(--wf-leading-snug);
   overflow-wrap: anywhere;
 }
 
 .inspectorClose {
   flex: none;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--wf-border);
-  border-radius: var(--wf-radius-sm);
-  background: transparent;
-  color: var(--wf-text-muted);
+  padding: 0;
+  border: 0;
+  background: none;
   font-size: var(--wf-text-caption);
-
-  &:hover {
-    color: var(--wf-text);
-    background: var(--wf-surface-inset-strong);
-  }
+  font-weight: 600;
+  color: var(--wf-doc);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .inspectorMeta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--wf-space-2);
-  margin-bottom: var(--wf-space-3);
-}
-
-.metaChip {
-  font-size: var(--wf-text-micro);
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  padding: 1px var(--wf-space-2);
-  border-radius: var(--wf-radius-pill);
-  background: var(--wf-surface-inset);
-  border: 1px solid var(--wf-border);
-  color: var(--wf-text-3);
-}
-
-.metaText {
+  margin: 2px 0 var(--wf-space-3);
   font-size: var(--wf-text-caption);
-  color: var(--wf-text-muted);
+  color: var(--wf-ink-muted);
+}
+
+.metaChip,
+.metaText {
+  margin-right: var(--wf-space-2);
 }
 
 .inspectorActions {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
   gap: var(--wf-space-2);
 }
@@ -198,33 +154,33 @@
 .action {
   display: inline-flex;
   align-items: center;
-  gap: var(--wf-space-1);
-  padding: var(--wf-space-1) var(--wf-space-3);
-  border-radius: var(--wf-radius-pill);
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--wf-ink);
+  border-radius: var(--wf-radius-md);
+  background: var(--wf-ink);
+  color: var(--wf-paper);
   font-size: var(--wf-text-caption);
   font-weight: 600;
-  border: 1px solid var(--wf-border-accent-soft);
-  background: var(--wf-mode-a-bg);
-  color: var(--wf-accent);
   transition: background 0.15s ease, border-color 0.15s ease;
 
   &:hover:not(:disabled) {
-    background: var(--wf-surface-inset-strong);
-    border-color: var(--wf-border-accent-medium);
+    background: var(--wf-graph);
+    border-color: var(--wf-graph);
   }
 
   &:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+    opacity: 0.4;
   }
 }
 
 .actionGhost {
-  border-color: var(--wf-border);
-  background: transparent;
-  color: var(--wf-text-3);
+  border-color: var(--wf-rule-input);
+  background: var(--wf-paper);
+  color: var(--wf-ink-2);
 
   &:hover:not(:disabled) {
-    color: var(--wf-text);
+    background: var(--wf-ground);
+    border-color: var(--wf-ink-3);
   }
 }
