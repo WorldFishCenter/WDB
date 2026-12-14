@@ -25,9 +25,9 @@ nears completion.
 | ID | Task | Where in this plan | Lane | Needs first | Status | PR |
 |---|---|---|---|---|---|---|
 | T01 | Back up `knowledge_base/` to GCS (`wdb-kb`, versioning + soft delete). Done 2026-12-14: private bucket in `europe-west1` (uniform access, public access prevented, versioning, 30-day soft delete, noncurrent versions deleted after 365 days); the KB copied as it is under `legacy/`, without `.DS_Store` and `.index/`; restore from soft delete tested | Phase 0, D1 | — | GCP project id | done | [#25](https://github.com/WorldFishCenter/WDB/pull/25) |
-| T02 | Track the plan docs; this status table; notices on docs that still describe the git flow | Phase 0 | — | — | in review | [#24](https://github.com/WorldFishCenter/WDB/pull/24) |
+| T02 | Track the plan docs; this status table; notices on docs that still describe the git flow | Phase 0 | — | — | done | [#24](https://github.com/WorldFishCenter/WDB/pull/24) |
 | T03 | Scorecard runner + baseline | §5b Q1 | B | owner review of the questions | todo | |
-| T04 | UI upgrade, Next.js 14 → 16 | Phase 1, D8 | A | T02 | todo | |
+| T04 | UI upgrade, Next.js 14 → 16 | Phase 1, D8 | A | T02 | in review | [#26](https://github.com/WorldFishCenter/WDB/pull/26) |
 | T05 | Clerk login (invitation-only, email code); roles checked server-side | Phase 1, D3 | A | T04, Clerk account | todo | |
 | T06 | Initiatives as tags, flat storage, registry from overview notes | Phase 1, D2 | B | T03 | todo | |
 | T07 | Passage search fixes (embedder, hybrid, note-summary prefix, calibrated floor) | §5b Q2 | B | T06 | todo | |
@@ -73,7 +73,7 @@ Contribute and Curate pages; ~50 files in 5 initiatives; a graph of 172 nodes / 
 | The web drafter writes a scaffold only (no LLM); the real curator runs only via `/curate`. | [wdb_ingest/drafting.py](../wdb_ingest/drafting.py) | R1 |
 | One initiative per file, encoded in the folder; initiative lists hard-coded in two places that disagree. | [wdb_paths.py:31](../wdb_paths.py#L31), [mode_a/extract.py:36](../mode_a/extract.py#L36) | R4, R5 |
 | No notion of ownership or visibility anywhere; the passage index is a file rebuilt per publish. | `mode_b/index.py` | R4, R5 |
-| Runs on a laptop only; workflow state in local SQLite; UI on Next.js 14 (current is 16). | `wdb_ingest/_state/`, `read-ui/package.json` | Opening to others |
+| Runs on a laptop only; workflow state in local SQLite. | `wdb_ingest/_state/`, `read-ui/package.json` | Opening to others |
 
 ---
 

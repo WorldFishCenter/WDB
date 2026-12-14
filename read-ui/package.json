@@ -4,32 +4,36 @@
   "private": true,
   "description": "WDB read query UI — answers set as an annotated paper (passages in the margin, computed figures, graph links) over the local Phase-A1 API. Read-only, local, not deployed.",
   "engines": {
-    "node": ">=20"
+    "node": ">=20.9"
   },
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
-    "lint": "next lint",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "tsc --module commonjs --moduleResolution node --target es2022 --esModuleInterop --outDir .tmp-test lib/graphData.test.ts lib/answerFormat.test.ts lib/ingestion/gaps.test.ts && node --test .tmp-test/graphData.test.js .tmp-test/answerFormat.test.js .tmp-test/ingestion/gaps.test.js && rm -rf .tmp-test"
   },
   "dependencies": {
     "cytoscape": "^3.34.0",
     "cytoscape-fcose": "^2.2.0",
-    "next": "^14.2.35",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@types/node": "20.14.10",
-    "@types/react": "18.3.3",
-    "@types/react-dom": "18.3.0",
-    "eslint": "8.57.0",
-    "eslint-config-next": "^14.2.35",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.1",
     "sass": "1.77.8",
     "typescript": "5.5.3"
+  },
+  "overrides": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0"
   }
 }
