@@ -25,7 +25,7 @@ nears completion.
 | ID | Task | Where in this plan | Lane | Needs first | Status | PR |
 |---|---|---|---|---|---|---|
 | T01 | Back up `knowledge_base/` to GCS (`wdb-kb`, versioning + soft delete). Done 2026-12-14: private bucket in `europe-west1` (uniform access, public access prevented, versioning, 30-day soft delete, noncurrent versions deleted after 365 days); the KB copied as it is under `legacy/`, without `.DS_Store` and `.index/`; restore from soft delete tested | Phase 0, D1 | — | GCP project id | done | [#25](https://github.com/WorldFishCenter/WDB/pull/25) |
-| T02 | Track the plan docs; this status table; notices on docs that still describe the git flow | Phase 0 | — | — | in review | [#24](https://github.com/WorldFishCenter/WDB/pull/24) |
+| T02 | Track the plan docs; this status table; notices on docs that still describe the git flow | Phase 0 | — | — | done | [#24](https://github.com/WorldFishCenter/WDB/pull/24) |
 | T03 | Scorecard runner + baseline | §5b Q1 | B | owner review of the questions | todo | |
 | T04 | UI upgrade, Next.js 14 → 16 | Phase 1, D8 | A | T02 | in review | [#26](https://github.com/WorldFishCenter/WDB/pull/26) |
 | T05 | Clerk login (invitation-only, email code); roles checked server-side | Phase 1, D3 | A | T04, Clerk account | todo | |
