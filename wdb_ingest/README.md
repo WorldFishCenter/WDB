@@ -63,14 +63,14 @@ Per design §8, the **workflow state** belongs in a database and **approved note
 
 | Concern | Local default | Production swap (same interface) |
 |---|---|---|
-| Workflow state | `SqliteWorkflowStore` ([`store.py`](store.py)) at `_state/workflow.db` | a `MongoWorkflowStore` → Atlas — the `WorkflowStore` protocol is the seam |
+| Workflow state | `SqliteWorkflowStore` ([`store.py`](store.py)) at `_state/workflow.db` | `MongoWorkflowStore` → Atlas, used when `WDB_MONGODB_URI` is set ([RUNNING.md](../RUNNING.md)) |
 | Approved notes + tidy files | written into the knowledge-base folder (not in git since PR #23) | the `wdb-kb` GCS bucket ([roadmap D1](../docs/platform-roadmap.md)) |
 | Staged binaries | `_staging/<id>/` (gitignored) | GCS source bucket |
 | Identity / role | Clerk session token, checked in [`auth.py`](auth.py) | — (swap the provider there and nowhere else) |
 
 `_state/` and `_staging/` are gitignored; `wdb_ingest/` is `.graphifyignore`d (tooling, not knowledge).
-Atlas/GCS/deploy are **not provisioned here** (no URIs/secrets/targets in this environment) — they
-are clean seams, a config/credentials change away.
+GCS staging and the deploy are **not provisioned here** — they are clean seams, a config/credentials
+change away.
 
 ## Tests
 

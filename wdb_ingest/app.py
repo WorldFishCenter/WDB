@@ -20,7 +20,7 @@ from .config import DEFAULT_CONFIG
 from .gate import GateError
 from .models import DraftedNote, Provenance, Role, Submission, SubmissionInput
 from .service import IngestionWorkflow, InvalidPlacement, NotFound
-from .store import SqliteWorkflowStore
+from .store import MongoWorkflowStore, SqliteWorkflowStore
 
 
 Who = Annotated[Caller, Depends(current_user)]
@@ -41,7 +41,9 @@ class PreviewBody(BaseModel):
 
 
 def _default_workflow() -> IngestionWorkflow:
-    return IngestionWorkflow(DEFAULT_CONFIG, SqliteWorkflowStore(DEFAULT_CONFIG.db_path))
+    cfg = DEFAULT_CONFIG
+    store = MongoWorkflowStore(cfg.mongodb_uri) if cfg.mongodb_uri else SqliteWorkflowStore(cfg.db_path)
+    return IngestionWorkflow(cfg, store)
 
 
 def create_app(workflow_factory: Callable[[], IngestionWorkflow] | None = None) -> FastAPI:
