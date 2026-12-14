@@ -73,7 +73,7 @@ Contribute and Curate pages; ~50 files in 5 initiatives; a graph of 172 nodes / 
 | The web drafter writes a scaffold only (no LLM); the real curator runs only via `/curate`. | [wdb_ingest/drafting.py](../wdb_ingest/drafting.py) | R1 |
 | One initiative per file, encoded in the folder; initiative lists hard-coded in two places that disagree. | [wdb_paths.py:31](../wdb_paths.py#L31), [mode_a/extract.py:36](../mode_a/extract.py#L36) | R4, R5 |
 | No notion of ownership or visibility anywhere; the passage index is a file rebuilt per publish. | `mode_b/index.py` | R4, R5 |
-| Runs on a laptop only; workflow state in local SQLite; UI on Next.js 14 (current is 16). | `wdb_ingest/_state/`, `read-ui/package.json` | Opening to others |
+| Runs on a laptop only; workflow state in local SQLite. | `wdb_ingest/_state/`, `read-ui/package.json` | Opening to others |
 
 ---
 

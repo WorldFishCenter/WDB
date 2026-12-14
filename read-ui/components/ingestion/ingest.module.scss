@@ -184,6 +184,9 @@
 
 .column {
   min-height: 240px;
+  padding: var(--wf-space-4);
+  border-radius: var(--wf-radius-lg);
+  background: var(--wf-ground);
 
   // Back in stage order on wide screens (Board.tsx sets the slots); phones keep page order.
   @media (min-width: 1101px) {
@@ -195,10 +198,6 @@
     grid-column: var(--c2);
     grid-row: var(--r2);
   }
-
-  padding: var(--wf-space-4);
-  border-radius: var(--wf-radius-lg);
-  background: var(--wf-ground);
 
   @media (max-width: 640px) {
     min-height: 0;
