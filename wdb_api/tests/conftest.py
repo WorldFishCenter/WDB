@@ -27,7 +27,7 @@ from wdb_router.backends import replay_backends     # noqa: E402
 
 
 @pytest.fixture
-def make_client():
+def make_client(auth):
     """Factory → a ``TestClient`` whose app loads the GIVEN backends once on startup.
 
     Tracks every client it opens and closes them at teardown, so each test's lifespan
@@ -36,7 +36,7 @@ def make_client():
     opened: list[TestClient] = []
 
     def _make(backends) -> TestClient:
-        client = TestClient(create_app(backends_factory=lambda: backends))
+        client = TestClient(create_app(backends_factory=lambda: backends), headers=auth())
         client.__enter__()        # run lifespan startup → build the backends once
         opened.append(client)
         return client

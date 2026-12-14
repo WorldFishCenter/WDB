@@ -1,0 +1,44 @@
+"""Who is calling: the one place WDB's services check a Clerk session token (roadmap D3).
+
+The read UI forwards the signed-in user's Clerk session token as ``Authorization: Bearer``.
+It is checked against Clerk's public keys (``CLERK_JWKS_URL``); the role comes from the
+``metadata`` session claim (the user's public metadata). Swap the provider here and nowhere else.
+"""
+
+from __future__ import annotations
+
+import os
+from functools import cache
+from typing import Annotated
+
+import jwt
+from fastapi import Header, HTTPException
+
+from .models import Role
+
+
+@cache
+def _jwks() -> jwt.PyJWKClient:
+    return jwt.PyJWKClient(os.environ["CLERK_JWKS_URL"])
+
+
+def current_user(authorization: Annotated[str | None, Header()] = None) -> tuple[str, Role]:
+    """Return ``(Clerk user id, gate role)``; 401 when the token is missing or invalid."""
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(401, "Sign in first.")
+    try:
+        key = _jwks().get_signing_key_from_jwt(token).key
+        # Clerk's SDKs allow 5 s of clock skew; so do we.
+        claims = jwt.decode(token, key, algorithms=["RS256"], leeway=5, options={"require": ["exp", "sub"]})
+    except jwt.PyJWTError as exc:
+        raise HTTPException(401, f"Invalid session token: {exc}") from exc
+
+    # Clerk sets azp to the origin the token was minted for; reject other origins.
+    parties = os.environ.get("CLERK_AUTHORIZED_PARTIES", "http://localhost:3000").split(",")
+    if "azp" in claims and claims["azp"] not in parties:
+        raise HTTPException(401, "Session token was issued for another site.")
+
+    # Only "admin" may curate; "member" or a missing role contributes.
+    role = Role.CURATOR if (claims.get("metadata") or {}).get("role") == "admin" else Role.CONTRIBUTOR
+    return claims["sub"], role

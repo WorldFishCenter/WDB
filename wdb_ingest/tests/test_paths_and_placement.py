@@ -67,7 +67,6 @@ def test_submit_over_http_refuses_with_400(client):
         "/submit",
         params={"filename": "notes.md", "format": "doc", "initiative": "civ-kb"},
         content=b"# notes",
-        headers={"X-WDB-Role": "contributor", "X-WDB-User": "ana"},
     )
     assert r.status_code == 400
     assert "civ-kb" in r.json()["error"]

@@ -8,10 +8,14 @@
  */
 
 import { NextResponse } from "next/server";
+import { sessionHeader, signedOut } from "../_proxy";
 
 const API_URL = process.env.WDB_API_URL || "http://127.0.0.1:8000";
 
 export async function POST(request: Request) {
+  const session = await sessionHeader();
+  if (!session) return signedOut();
+
   let question: unknown;
   try {
     ({ question } = await request.json());
@@ -27,7 +31,7 @@ export async function POST(request: Request) {
   try {
     upstream = await fetch(`${API_URL}/answer`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...session },
       body: JSON.stringify({ question: question.trim() }),
       // Live pipeline: Mode A (Opus) + Mode B (Sonnet) + Mode C (Opus) can run 2-4 min
       signal: AbortSignal.timeout(300_000),

@@ -78,11 +78,29 @@ uv run uvicorn wdb_api.app:app --env-file .env              # read API → :8000
 uv run uvicorn wdb_ingest.app:app --port 8001 --env-file .env  # ingestion write-side → :8001
 ```
 
+**Sign-in (Clerk)** — every page and every endpoint except `/health` needs a signed-in user
+(invitation-only, email code; [roadmap D3](docs/platform-roadmap.md)). The read UI sends the user's
+Clerk session token to both services, which check it in [`wdb_ingest/auth.py`](wdb_ingest/auth.py).
+Keys come from the Clerk dashboard (**API keys** page); never commit them:
+
+| File | Variable | What |
+|---|---|---|
+| `read-ui/.env.local` | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `pk_test_…` / `pk_live_…` |
+| `read-ui/.env.local` | `CLERK_SECRET_KEY` | `sk_test_…` / `sk_live_…` (server-side only) |
+| `.env` | `CLERK_JWKS_URL` | the Frontend API URL + `/.well-known/jwks.json` (the services fetch Clerk's public keys here) |
+| `.env` | `CLERK_AUTHORIZED_PARTIES` | comma-separated origins the UI runs on; default `http://localhost:3000` |
+
+Roles: a user's public metadata `{"role": "admin"}` makes them a curator; `member` or no role makes
+them a contributor. The services read it from the session-token claim
+`{"metadata": "{{user.public_metadata}}"}` (dashboard → **Sessions** → **Customize session token**).
+Copy [`.env.example`](.env.example) and [`read-ui/.env.local.example`](read-ui/.env.local.example).
+
 **Verify live mode** — hit `http://localhost:8000/health`; should return `"backend": "live"` and
 `"cost_tracking": true`. Without `ANTHROPIC_API_KEY` the app starts in Replay (offline) mode.
 
-**Cost tracking** — while using the read UI, open `http://localhost:8000/cost/report` in another
-tab to watch per-question LLM costs accumulate in real time.
+**Cost tracking** — `GET http://localhost:8000/cost/report` shows per-question LLM costs as they
+accumulate. It needs a session token: in the signed-in UI's browser console run
+`await Clerk.session.getToken()`, then `curl -H "Authorization: Bearer <token>" …` (tokens last 60 s).
 
 **Read UI** — run `npm run dev` from `read-ui/` (separate terminal):
 

@@ -1,6 +1,7 @@
 /**
  * Typed client for the ingestion workflow (`wdb_ingest`), via the same-origin `/api/ingest/*`
- * proxy. Role/identity ride along as headers the server enforces the two-stage gate against.
+ * proxy. The proxy attaches the signed-in user's Clerk session; the server takes identity and role
+ * from it and enforces the two-stage gate against them.
  */
 
 import type { DraftedNote, Provenance, Submission, SubmissionInput } from "./types";
@@ -23,10 +24,6 @@ export interface IngestConfigResponse {
 }
 
 const BASE = "/api/ingest";
-
-function h(role: Role, user: string, extra: Record<string, string> = {}): HeadersInit {
-  return { "X-WDB-Role": role, "X-WDB-User": user, ...extra };
-}
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -57,11 +54,11 @@ export async function previewNote(note: DraftedNote, provenance: Provenance): Pr
   return data.markdown;
 }
 
-export async function listSubmissions(role: Role, user: string): Promise<Submission[]> {
-  return json(await fetch(`${BASE}/submissions`, { headers: h(role, user), cache: "no-store" }));
+export async function listSubmissions(): Promise<Submission[]> {
+  return json(await fetch(`${BASE}/submissions`, { cache: "no-store" }));
 }
 
-export async function submit(input: SubmissionInput, bytes: Blob, user: string): Promise<Submission> {
+export async function submit(input: SubmissionInput, bytes: Blob): Promise<Submission> {
   const q = new URLSearchParams({
     filename: input.filename,
     format: input.format,
@@ -73,54 +70,52 @@ export async function submit(input: SubmissionInput, bytes: Blob, user: string):
   return json(
     await fetch(`${BASE}/submit?${q.toString()}`, {
       method: "POST",
-      headers: h("contributor", user, { "content-type": "application/octet-stream" }),
+      headers: { "content-type": "application/octet-stream" },
       body: bytes,
     }),
   );
 }
 
-const action = (verb: string) => async (id: string, role: Role, user: string): Promise<Submission> =>
-  json(await fetch(`${BASE}/submissions/${id}/${verb}`, { method: "POST", headers: h(role, user) }));
+const action = (verb: string) => async (id: string): Promise<Submission> =>
+  json(await fetch(`${BASE}/submissions/${id}/${verb}`, { method: "POST" }));
 
 export const openForReview = action("open-review");
 export const approve = action("approve");
 export const resubmit = action("resubmit");
 export const curatorApprove = action("curator-approve");
 
-export async function reject(id: string, reason: string, user: string): Promise<Submission> {
+export async function reject(id: string, reason: string): Promise<Submission> {
   return json(
     await fetch(`${BASE}/submissions/${id}/reject`, {
       method: "POST",
-      headers: h("curator", user, { "content-type": "application/json" }),
+      headers: { "content-type": "application/json" },
       body: JSON.stringify({ reason }),
     }),
   );
 }
 
-export async function editDraft(id: string, draft: DraftedNote, role: Role, user: string): Promise<Submission> {
+export async function editDraft(id: string, draft: DraftedNote): Promise<Submission> {
   return json(
     await fetch(`${BASE}/submissions/${id}/draft`, {
       method: "PATCH",
-      headers: h(role, user, { "content-type": "application/json" }),
+      headers: { "content-type": "application/json" },
       body: JSON.stringify(draft),
     }),
   );
 }
 
-export async function build(user: string): Promise<BuildState> {
-  return json(await fetch(`${BASE}/build`, { method: "POST", headers: h("curator", user) }));
+export async function build(): Promise<BuildState> {
+  return json(await fetch(`${BASE}/build`, { method: "POST" }));
 }
 
 /**
- * Read the build status. Identity rides along because the server publishes handed-off
- * contributions only on a CURATOR's poll — a contributor's poll is a pure read.
+ * Read the build status. The server publishes handed-off contributions only on a CURATOR's poll —
+ * a contributor's poll is a pure read.
  */
-export async function buildStatus(role: Role, user: string): Promise<BuildState> {
-  return json(
-    await fetch(`${BASE}/build/status`, { headers: h(role, user), cache: "no-store" }),
-  );
+export async function buildStatus(): Promise<BuildState> {
+  return json(await fetch(`${BASE}/build/status`, { cache: "no-store" }));
 }
 
-export async function confirmBuild(user: string): Promise<BuildState> {
-  return json(await fetch(`${BASE}/build/confirm`, { method: "POST", headers: h("curator", user) }));
+export async function confirmBuild(): Promise<BuildState> {
+  return json(await fetch(`${BASE}/build/confirm`, { method: "POST" }));
 }

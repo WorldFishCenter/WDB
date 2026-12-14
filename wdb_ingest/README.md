@@ -33,8 +33,9 @@ SUBMITTED → DRAFTED → UNDER_REVIEW → PENDING → QUEUED → BUILT → LIVE
   prose.**
 - **The two-stage gate** ([`gate.py`](gate.py)) — enforced server-side. A **contributor** can only reach
   `PENDING`; only a **curator** moves `PENDING → QUEUED`; only the build moves `QUEUED → BUILT → LIVE`.
-  Role comes from the `X-WDB-Role` header; a contributor request for the curator action is refused
-  **403**. `gate.contributor_reachable_states()` proves (in tests) the contributor can never reach
+  Identity and role come from the caller's Clerk session token ([`auth.py`](auth.py): no or bad
+  token → **401**; Clerk role `admin` → curator, anything else → contributor); a contributor request
+  for the curator action is refused **403**. `gate.contributor_reachable_states()` proves (in tests) the contributor can never reach
   QUEUED/BUILT/LIVE.
 - **Sign-off (the hard handoff)** — the staged file is copied into its **existing** initiative folder and
   the companion note is written into the knowledge-base folder (the system of record from here on; not
@@ -65,10 +66,10 @@ Per design §8, the **workflow state** belongs in a database and **approved note
 | Workflow state | `SqliteWorkflowStore` ([`store.py`](store.py)) at `_state/workflow.db` | a `MongoWorkflowStore` → Atlas — the `WorkflowStore` protocol is the seam |
 | Approved notes + tidy files | written into the knowledge-base folder (not in git since PR #23) | the `wdb-kb` GCS bucket ([roadmap D1](../docs/platform-roadmap.md)) |
 | Staged binaries | `_staging/<id>/` (gitignored) | GCS source bucket |
-| Identity / role | `X-WDB-Role` / `X-WDB-User` headers | real auth (OIDC) — same header contract |
+| Identity / role | Clerk session token, checked in [`auth.py`](auth.py) | — (swap the provider there and nowhere else) |
 
 `_state/` and `_staging/` are gitignored; `wdb_ingest/` is `.graphifyignore`d (tooling, not knowledge).
-Atlas/GCS/auth/deploy are **not provisioned here** (no URIs/secrets/targets in this environment) — they
+Atlas/GCS/deploy are **not provisioned here** (no URIs/secrets/targets in this environment) — they
 are clean seams, a config/credentials change away.
 
 ## Tests

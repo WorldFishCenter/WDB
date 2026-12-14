@@ -9,10 +9,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from fastapi import FastAPI, Request
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from .auth import current_user
 from .config import DEFAULT_CONFIG
 from .gate import GateError
 from .models import DraftedNote, Provenance, Role, Submission, SubmissionInput
@@ -20,10 +23,8 @@ from .service import IngestionWorkflow, InvalidPlacement, NotFound
 from .store import SqliteWorkflowStore
 
 
-def _identity(request: Request) -> tuple[Role, str]:
-    role = Role.CURATOR if request.headers.get("X-WDB-Role", "").lower() == "curator" else Role.CONTRIBUTOR
-    user = request.headers.get("X-WDB-User") or role.value
-    return role, user
+Who = Annotated[tuple[str, Role], Depends(current_user)]
+Signed = [Depends(current_user)]
 
 
 def _dump(sub: Submission) -> dict:
@@ -70,7 +71,7 @@ def create_app(workflow_factory: Callable[[], IngestionWorkflow] | None = None) 
             "root": str(wf.config.kb.repo_root),
         }
 
-    @app.get("/config")
+    @app.get("/config", dependencies=Signed)
     def get_config() -> dict:
         """Canonical ingestion configuration (initiatives, pinned model, build command)."""
         return {
@@ -79,23 +80,24 @@ def create_app(workflow_factory: Callable[[], IngestionWorkflow] | None = None) 
             "pinned_build_command": wf.config.pinned_build_command,
         }
 
-    @app.post("/preview")
+    @app.post("/preview", dependencies=Signed)
     def preview(body: PreviewBody) -> dict:
         """Render canonical PROTOCOL §6/§8 markdown (the exact bytes promotion writes to git)."""
         return {"markdown": wf.preview_note(body.note, body.provenance)}
 
     @app.get("/submissions")
-    def list_submissions(request: Request) -> list[dict]:
-        role, user = _identity(request)
+    def list_submissions(who: Who) -> list[dict]:
+        user, role = who
         return [_dump(s) for s in wf.list_for_role(role, user)]
 
-    @app.get("/submissions/{sub_id}")
+    @app.get("/submissions/{sub_id}", dependencies=Signed)
     def get_submission(sub_id: str) -> dict:
         return _dump(wf.get(sub_id))
 
     @app.post("/submit")
     async def submit(
         request: Request,
+        who: Who,
         filename: str,
         format: str,
         initiative: str,
@@ -103,7 +105,7 @@ def create_app(workflow_factory: Callable[[], IngestionWorkflow] | None = None) 
         author: str = "",
         source_url: str = "",
     ) -> dict:
-        _, user = _identity(request)
+        user, _ = who
         body = await request.body()
         inp = SubmissionInput(
             filename=filename,
@@ -117,61 +119,58 @@ def create_app(workflow_factory: Callable[[], IngestionWorkflow] | None = None) 
 
     # ── contributor transitions ──
     @app.post("/submissions/{sub_id}/open-review")
-    def open_review(sub_id: str, request: Request) -> dict:
-        role, user = _identity(request)
+    def open_review(sub_id: str, who: Who) -> dict:
+        user, role = who
         return _dump(wf.act(sub_id, "open_for_review", role, actor=user))
 
     @app.post("/submissions/{sub_id}/approve")
-    def approve(sub_id: str, request: Request) -> dict:
-        role, user = _identity(request)
+    def approve(sub_id: str, who: Who) -> dict:
+        user, role = who
         return _dump(wf.act(sub_id, "approve", role, actor=user))
 
     @app.post("/submissions/{sub_id}/resubmit")
-    def resubmit(sub_id: str, request: Request) -> dict:
-        role, user = _identity(request)
+    def resubmit(sub_id: str, who: Who) -> dict:
+        user, role = who
         return _dump(wf.act(sub_id, "resubmit", role, actor=user))
 
     @app.patch("/submissions/{sub_id}/draft")
-    def edit_draft(sub_id: str, draft: DraftedNote, request: Request) -> dict:
-        role, user = _identity(request)
+    def edit_draft(sub_id: str, draft: DraftedNote, who: Who) -> dict:
+        user, role = who
         return _dump(wf.edit_draft(sub_id, draft, role, actor=user))
 
     # ── curator transitions ──
     @app.post("/submissions/{sub_id}/curator-approve")
-    def curator_approve(sub_id: str, request: Request) -> dict:
-        role, user = _identity(request)
+    def curator_approve(sub_id: str, who: Who) -> dict:
+        user, role = who
         return _dump(wf.act(sub_id, "curator_approve", role, actor=user))
 
     @app.post("/submissions/{sub_id}/reject")
-    def reject(sub_id: str, body: RejectBody, request: Request) -> dict:
-        role, user = _identity(request)
+    def reject(sub_id: str, body: RejectBody, who: Who) -> dict:
+        user, role = who
         return _dump(wf.act(sub_id, "reject", role, actor=user, reason=body.reason))
 
     # ── single-builder build (tracked handoff) — curator/maintainer only ──
-    def _require_curator(request: Request) -> None:
-        role, _ = _identity(request)
+    def _require_curator(who: Who) -> None:
+        _, role = who
         if role != Role.CURATOR:
             raise GateError("Only the curator/maintainer can run the build.", forbidden=True)
 
-    @app.post("/build")
-    def build(request: Request) -> dict:
-        _require_curator(request)
+    @app.post("/build", dependencies=[Depends(_require_curator)])
+    def build() -> dict:
         return wf.start_build()
 
     @app.get("/build/status")
-    def build_status(request: Request) -> dict:
-        role, _ = _identity(request)
+    def build_status(who: Who) -> dict:
+        _, role = who
         return wf.poll_build(promote=role == Role.CURATOR)
 
-    @app.post("/build/confirm")
-    def build_confirm(request: Request) -> dict:
-        _require_curator(request)
+    @app.post("/build/confirm", dependencies=[Depends(_require_curator)])
+    def build_confirm() -> dict:
         return wf.confirm_build()
 
-    @app.post("/reset")
-    def reset(request: Request) -> dict:
+    @app.post("/reset", dependencies=[Depends(_require_curator)])
+    def reset() -> dict:
         """Wipe the workflow store (dev/test affordance) — curator only."""
-        _require_curator(request)
         wf.reset()
         return {"status": "reset"}
 

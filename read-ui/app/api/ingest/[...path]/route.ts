@@ -1,24 +1,25 @@
 /**
  * Server-side proxy to the local ingestion FastAPI (`wdb_ingest`), same pattern as the read UI's
  * `/api/answer` proxy: the browser never calls the service cross-origin; this same-origin catch-all
- * forwards method, query, body, and the role/identity headers to WDB_INGEST_URL and returns the
+ * forwards method, query, body, and the user's Clerk session token to WDB_INGEST_URL and returns the
  * response verbatim. Keeps the ingestion service untouched (no CORS middleware needed).
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { sessionHeader, signedOut } from "../../_proxy";
 
 const INGEST_URL = process.env.WDB_INGEST_URL || "http://127.0.0.1:8001";
-const FORWARD_HEADERS = ["x-wdb-role", "x-wdb-user", "content-type"];
 
 async function proxy(req: NextRequest, path: string[]) {
   const url = new URL(req.url);
   const target = `${INGEST_URL}/${path.join("/")}${url.search}`;
 
-  const headers: Record<string, string> = {};
-  for (const h of FORWARD_HEADERS) {
-    const v = req.headers.get(h);
-    if (v) headers[h] = v;
-  }
+  const session = await sessionHeader();
+  if (!session) return signedOut();
+
+  const headers: Record<string, string> = { ...session };
+  const type = req.headers.get("content-type");
+  if (type) headers["content-type"] = type;
 
   const init: RequestInit = { method: req.method, headers, signal: AbortSignal.timeout(120_000) };
   if (req.method !== "GET" && req.method !== "HEAD") {
