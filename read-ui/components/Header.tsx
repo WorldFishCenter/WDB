@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { UserButton } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import styles from "./header.module.scss";
 
@@ -77,7 +78,10 @@ export function Header({
 
         {center && <div className={styles.center}>{center}</div>}
 
-        <div className={styles.status}>{status ?? <ApiStatus health={health} />}</div>
+        <div className={styles.status}>
+          {status ?? <ApiStatus health={health} />}
+          <UserButton />
+        </div>
       </div>
     </header>
   );

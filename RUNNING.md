@@ -95,6 +95,11 @@ them a contributor. The services read it from the session-token claim
 `{"metadata": "{{user.public_metadata}}"}` (dashboard → **Sessions** → **Customize session token**).
 Copy [`.env.example`](.env.example) and [`read-ui/.env.local.example`](read-ui/.env.local.example).
 
+*Sign-in keeps returning to the sign-in page?* Another app that once ran on `localhost:3000` may
+have left a service worker there; it re-sends every page load, and Clerk then cannot finish
+signing you in. In that browser open DevTools → **Application** → **Service workers** →
+**Unregister** (or `chrome://serviceworker-internals`), then reload.
+
 **Verify live mode** — hit `http://localhost:8000/health`; should return `"backend": "live"` and
 `"cost_tracking": true`. Without `ANTHROPIC_API_KEY` the app starts in Replay (offline) mode.
 
