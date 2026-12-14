@@ -25,7 +25,7 @@ nears completion.
 | ID | Task | Where in this plan | Lane | Needs first | Status | PR |
 |---|---|---|---|---|---|---|
 | T01 | Back up `knowledge_base/` to GCS (`wdb-kb`, versioning + soft delete) | Phase 0, D1 | — | GCP project id | todo | |
-| T02 | Track the plan docs; this status table; notices on docs that still describe the git flow | Phase 0 | — | — | in review | |
+| T02 | Track the plan docs; this status table; notices on docs that still describe the git flow | Phase 0 | — | — | in review | [#24](https://github.com/WorldFishCenter/WDB/pull/24) |
 | T03 | Scorecard runner + baseline | §5b Q1 | B | owner review of the questions | todo | |
 | T04 | UI upgrade, Next.js 14 → 16 | Phase 1, D8 | A | T02 | todo | |
 | T05 | Clerk login (invitation-only, email code); roles checked server-side | Phase 1, D3 | A | T04, Clerk account | todo | |
