@@ -127,8 +127,11 @@ class MongoWorkflowStore:
     collections apart from the real ones in the one database the user may write."""
 
     def __init__(self, uri: str, *, prefix: str = "") -> None:
-        # One client per process: thread-safe and pooled; it connects on first use, not here.
-        client = MongoClient(uri, server_api=ServerApi("1", strict=True, deprecation_errors=True))
+        # One client per process (thread-safe, pooled). connect=False defers even the SRV lookup to
+        # the first query, so importing the app never touches the network.
+        client = MongoClient(
+            uri, connect=False, server_api=ServerApi("1", strict=True, deprecation_errors=True)
+        )
         db = client.get_default_database("wdb")
         self.submissions = db[f"{prefix}submissions"]
         self.meta = db[f"{prefix}meta"]

@@ -62,13 +62,13 @@ uv run pytest          # all four suites in one run (uses testpaths + --import-m
 ```
 
 Per-suite counts (the green baseline): **mode_c 41 (`tests/`), wdb_contract 12, mode_a 21,
-mode_b 39, wdb_router 32, wdb_api 31, wdb_ingest 61** — 237 passed, 32 skipped. The combined run uses
+mode_b 39, wdb_router 32, wdb_api 31, wdb_ingest 62** — 238 passed, 32 skipped. The combined run uses
 `--import-mode=importlib` because some suites share test-file basenames (`test_gate.py`,
 `test_pipeline.py`). `@pytest.mark.live` tests self-skip when what they need is missing, so offline
 CI still passes: the reranker-refusal test without the models, live synthesis without
 `ANTHROPIC_API_KEY`, and the wdb_ingest tests' Atlas run (31) without `WDB_MONGODB_URI`. To run
 those against Atlas (they use throwaway `test_*` collections and drop them):
-`uv run --env-file .env pytest wdb_ingest -m live`.
+`uv run --env-file .env pytest wdb_ingest -m live -x` (`-x` stops at the first failure: a wrong host otherwise waits 30 s per test).
 
 ## The services (read + write)
 

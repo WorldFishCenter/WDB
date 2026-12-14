@@ -58,3 +58,10 @@ def test_the_atlas_uri_comes_from_env_and_never_prints():
     assert cfg.mongodb_uri == "mongodb+srv://u:secret@x/wdb"
     assert "secret" not in repr(cfg)
     assert IngestConfig.from_env(env={"WDB_MONGODB_URI": ""}).mongodb_uri is None
+
+
+def test_building_the_atlas_store_touches_no_network():
+    """A wrong or unreachable URI must fail at the first query, not when the app is imported."""
+    from wdb_ingest.store import MongoWorkflowStore
+
+    MongoWorkflowStore("mongodb+srv://u:p@no-such-cluster.invalid/wdb")
