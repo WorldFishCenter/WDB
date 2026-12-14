@@ -92,6 +92,7 @@ export interface Submission {
   curatorEdited: boolean; //     true once the curator used CURATOR_OVERRIDE on the draft
   rejectionReason?: string; //   set when the curator rejects → REJECTED
   history: HistoryEntry[]; //    append-only audit trail, newest last
+  owner?: string; //             the contributor's Clerk user id (provenance.contributor is their name)
 }
 
 /** Input metadata the contributor fills on the submit form. */

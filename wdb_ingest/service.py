@@ -102,6 +102,7 @@ class IngestionWorkflow:
         file_bytes: bytes,
         contributor: str,
         *,
+        owner: str | None = None,
         background: bool = True,
     ) -> Submission:
         """Create a SUBMITTED contribution: validate, stage bytes, stamp provenance, kick draft."""
@@ -125,6 +126,7 @@ class IngestionWorkflow:
             draft=None,
             curatorEdited=False,
             history=[{"state": "SUBMITTED", "at": now_iso(), "actor": contributor}],
+            owner=owner or contributor,
         )
         staged = self._staged_path(sub)
         staged.parent.mkdir(parents=True, exist_ok=True)

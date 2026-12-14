@@ -91,8 +91,11 @@ Keys come from the Clerk dashboard (**API keys** page); never commit them:
 | `.env` | `CLERK_AUTHORIZED_PARTIES` | comma-separated origins the UI runs on; default `http://localhost:3000` |
 
 Roles: a user's public metadata `{"role": "admin"}` makes them a curator; `member` or no role makes
-them a contributor. The services read it from the session-token claim
-`{"metadata": "{{user.public_metadata}}"}` (dashboard → **Sessions** → **Customize session token**).
+them a contributor. The services read the role and the user's name from the session-token claims
+(dashboard → **Sessions** → **Customize session token**):
+`{"metadata": "{{user.public_metadata}}", "name": "{{user.full_name || user.primary_email_address}}"}`.
+The name is what the UI shows and what a note records as its `contributor`; the Clerk user id stays
+behind the scenes as the submission's `owner`.
 Copy [`.env.example`](.env.example) and [`read-ui/.env.local.example`](read-ui/.env.local.example).
 
 *Sign-in keeps returning to the sign-in page?* Another app that once ran on `localhost:3000` may

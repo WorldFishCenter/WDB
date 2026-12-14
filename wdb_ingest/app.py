@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from .auth import current_user
+from .auth import Caller, current_user
 from .config import DEFAULT_CONFIG
 from .gate import GateError
 from .models import DraftedNote, Provenance, Role, Submission, SubmissionInput
@@ -23,7 +23,7 @@ from .service import IngestionWorkflow, InvalidPlacement, NotFound
 from .store import SqliteWorkflowStore
 
 
-Who = Annotated[tuple[str, Role], Depends(current_user)]
+Who = Annotated[Caller, Depends(current_user)]
 Signed = [Depends(current_user)]
 
 
@@ -87,8 +87,7 @@ def create_app(workflow_factory: Callable[[], IngestionWorkflow] | None = None) 
 
     @app.get("/submissions")
     def list_submissions(who: Who) -> list[dict]:
-        user, role = who
-        return [_dump(s) for s in wf.list_for_role(role, user)]
+        return [_dump(s) for s in wf.list_for_role(who.role, who.id)]
 
     @app.get("/submissions/{sub_id}", dependencies=Signed)
     def get_submission(sub_id: str) -> dict:
@@ -105,7 +104,6 @@ def create_app(workflow_factory: Callable[[], IngestionWorkflow] | None = None) 
         author: str = "",
         source_url: str = "",
     ) -> dict:
-        user, _ = who
         body = await request.body()
         inp = SubmissionInput(
             filename=filename,
@@ -115,44 +113,37 @@ def create_app(workflow_factory: Callable[[], IngestionWorkflow] | None = None) 
             author=author,
             sourceUrl=source_url,
         )
-        return _dump(wf.submit(inp, body, contributor=user))
+        return _dump(wf.submit(inp, body, contributor=who.name, owner=who.id))
 
     # ── contributor transitions ──
     @app.post("/submissions/{sub_id}/open-review")
     def open_review(sub_id: str, who: Who) -> dict:
-        user, role = who
-        return _dump(wf.act(sub_id, "open_for_review", role, actor=user))
+        return _dump(wf.act(sub_id, "open_for_review", who.role, actor=who.name))
 
     @app.post("/submissions/{sub_id}/approve")
     def approve(sub_id: str, who: Who) -> dict:
-        user, role = who
-        return _dump(wf.act(sub_id, "approve", role, actor=user))
+        return _dump(wf.act(sub_id, "approve", who.role, actor=who.name))
 
     @app.post("/submissions/{sub_id}/resubmit")
     def resubmit(sub_id: str, who: Who) -> dict:
-        user, role = who
-        return _dump(wf.act(sub_id, "resubmit", role, actor=user))
+        return _dump(wf.act(sub_id, "resubmit", who.role, actor=who.name))
 
     @app.patch("/submissions/{sub_id}/draft")
     def edit_draft(sub_id: str, draft: DraftedNote, who: Who) -> dict:
-        user, role = who
-        return _dump(wf.edit_draft(sub_id, draft, role, actor=user))
+        return _dump(wf.edit_draft(sub_id, draft, who.role, actor=who.name))
 
     # ── curator transitions ──
     @app.post("/submissions/{sub_id}/curator-approve")
     def curator_approve(sub_id: str, who: Who) -> dict:
-        user, role = who
-        return _dump(wf.act(sub_id, "curator_approve", role, actor=user))
+        return _dump(wf.act(sub_id, "curator_approve", who.role, actor=who.name))
 
     @app.post("/submissions/{sub_id}/reject")
     def reject(sub_id: str, body: RejectBody, who: Who) -> dict:
-        user, role = who
-        return _dump(wf.act(sub_id, "reject", role, actor=user, reason=body.reason))
+        return _dump(wf.act(sub_id, "reject", who.role, actor=who.name, reason=body.reason))
 
     # ── single-builder build (tracked handoff) — curator/maintainer only ──
     def _require_curator(who: Who) -> None:
-        _, role = who
-        if role != Role.CURATOR:
+        if who.role != Role.CURATOR:
             raise GateError("Only the curator/maintainer can run the build.", forbidden=True)
 
     @app.post("/build", dependencies=[Depends(_require_curator)])
@@ -161,8 +152,7 @@ def create_app(workflow_factory: Callable[[], IngestionWorkflow] | None = None) 
 
     @app.get("/build/status")
     def build_status(who: Who) -> dict:
-        _, role = who
-        return wf.poll_build(promote=role == Role.CURATOR)
+        return wf.poll_build(promote=who.role == Role.CURATOR)
 
     @app.post("/build/confirm", dependencies=[Depends(_require_curator)])
     def build_confirm() -> dict:

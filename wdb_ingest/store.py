@@ -96,7 +96,7 @@ class SqliteWorkflowStore:
                 """INSERT INTO submissions (id, contributor, state, created_at, data)
                    VALUES (?, ?, ?, ?, ?)
                    ON CONFLICT(id) DO UPDATE SET state=excluded.state, data=excluded.data""",
-                (submission.id, submission.provenance.contributor, submission.state.value, created_at, data),
+                (submission.id, submission.owner or submission.provenance.contributor, submission.state.value, created_at, data),
             )
 
     def meta_get(self, key: str) -> str | None:

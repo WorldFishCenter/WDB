@@ -2,14 +2,15 @@
 
 The read UI forwards the signed-in user's Clerk session token as ``Authorization: Bearer``.
 It is checked against Clerk's public keys (``CLERK_JWKS_URL``); the role comes from the
-``metadata`` session claim (the user's public metadata). Swap the provider here and nowhere else.
+``metadata`` session claim (the user's public metadata), the display name from the ``name``
+claim. Swap the provider here and nowhere else.
 """
 
 from __future__ import annotations
 
 import os
 from functools import cache
-from typing import Annotated
+from typing import Annotated, NamedTuple
 
 import jwt
 from fastapi import Header, HTTPException
@@ -17,13 +18,19 @@ from fastapi import Header, HTTPException
 from .models import Role
 
 
+class Caller(NamedTuple):
+    id: str  # Clerk user id: stable, owns their submissions
+    role: Role
+    name: str  # shown in the UI and written as the note's contributor
+
+
 @cache
 def _jwks() -> jwt.PyJWKClient:
     return jwt.PyJWKClient(os.environ["CLERK_JWKS_URL"])
 
 
-def current_user(authorization: Annotated[str | None, Header()] = None) -> tuple[str, Role]:
-    """Return ``(Clerk user id, gate role)``; 401 when the token is missing or invalid."""
+def current_user(authorization: Annotated[str | None, Header()] = None) -> Caller:
+    """Return the caller's Clerk user id, gate role and name; 401 when the token is missing or invalid."""
     scheme, _, token = (authorization or "").partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise HTTPException(401, "Sign in first.")
@@ -41,4 +48,4 @@ def current_user(authorization: Annotated[str | None, Header()] = None) -> tuple
 
     # Only "admin" may curate; "member" or a missing role contributes.
     role = Role.CURATOR if (claims.get("metadata") or {}).get("role") == "admin" else Role.CONTRIBUTOR
-    return claims["sub"], role
+    return Caller(claims["sub"], role, claims.get("name") or claims["sub"])
