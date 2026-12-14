@@ -11,6 +11,12 @@ organised, documented, and built. It is the authoritative, complete version of e
 
 If a guide and this file ever disagree, **this file wins** — fix the guide.
 
+> **⚠️ Current state (December 2026):** since the knowledge base was separated from the
+> application (PR #23), `knowledge_base/` is **not in git**, so the steps below that commit
+> knowledge-base files or open a pull request for them don't apply right now. Send new material to
+> the maintainer, who adds it and rebuilds. The web contribution flow that replaces these steps is
+> planned in [docs/platform-roadmap.md](docs/platform-roadmap.md).
+
 This file is `.graphifyignore`d (like the other workflow docs), so its workflow/tooling language never
 pollutes the knowledge graph.
 
@@ -536,8 +542,8 @@ are pinned to the same model in their `.claude/agents/*.md` frontmatter.
 
 After every successful build, (over)write **`knowledge_base/graphify-out/BUILD_INFO.md`** with: the date; the exact
 model ID you ran as (not the `opus` alias); the graphify version (`graphify --version`); the build mode;
-and node & edge counts from `graph.json`. Commit it with `graphify-out/` — a model/tool change then
-shows up as a `BUILD_INFO.md` diff in the PR. **To upgrade the model,** change the pin in three places
+and node & edge counts from `graph.json`. Keep it with `graphify-out/` (not in git since PR #23) — a
+model/tool change then shows up as a change to `BUILD_INFO.md`. **To upgrade the model,** change the pin in three places
 together — `/model …`, `CLAUDE.md`, and both `.claude/agents/*.md` — then rebuild.
 
 ### Building & updating

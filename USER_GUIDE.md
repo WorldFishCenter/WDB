@@ -8,6 +8,11 @@ This guide is for team members who have **never used a code editor** and don't w
 
 You **do not build the graph** — the maintainer does that after approving your change. You do run **two simple check commands** on your own file before you submit (`/curate` and `/enrich`); you type them into the assistant's chat box, which is not coding. Setup below gets you ready for that (do it once).
 
+> **⚠️ Right now (December 2026):** the steps below about branches, commits and pull requests are
+> paused — the brain's files are no longer kept on GitHub. To add something, **send it to the
+> maintainer**, who adds it for you. A simpler upload page is on the way
+> ([docs/platform-roadmap.md](docs/platform-roadmap.md)).
+
 **A few words you'll see (in plain English):**
 - **Repo / repository** — the project's shared folder on GitHub. For us it's called **WDB**.
 - **Clone** — download a copy of the repo onto your laptop so you can add things.

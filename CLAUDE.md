@@ -46,8 +46,8 @@ path segment, where an initiative name belongs.
 **Stamp provenance on every build.** After a successful build, (over)write
 `knowledge_base/graphify-out/BUILD_INFO.md` with the date; the exact model id you are running as
 (from your system context, not the alias); `graphify --version`; the build mode; and the node and
-edge counts from `graph.json`. Commit it with the rest of `graphify-out/`. A model or tool-version
-change then shows up as a `BUILD_INFO.md` diff in the pull request.
+edge counts from `graph.json`. Keep it with the rest of `graphify-out/` (the knowledge base is not in
+git since PR #23), so a model or tool-version change shows up as a change to `BUILD_INFO.md`.
 
 **To bump the model**, change three places together — `/model …`, and `model:` in both
 `.claude/agents/wdb-curator.md` and `.claude/agents/dict-enricher.md` — then rebuild.

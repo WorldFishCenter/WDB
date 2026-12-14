@@ -34,8 +34,8 @@ and `wdb_ingest/tests/test_gate_is_sole_mutator.py` pins the property.
 on `edit_draft()` (validating `draft.filename`), and again in `_promote_to_git()`: the initiative
 must be in `config.initiatives` and every filename must be a plain single-segment name.
 
-"Promoted to git" means **written to the working tree** — nothing is auto-committed. The maintainer
-reviews and commits.
+`_promote_to_git()` **writes into the knowledge-base folder**, which git no longer tracks (PR #23) —
+nothing is committed anywhere. [Roadmap](../../docs/platform-roadmap.md) D1 moves this write to GCS.
 
 ## The build handoff
 

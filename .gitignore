@@ -60,6 +60,8 @@ mode_b/.index/
 !/docs/ingestion-pipeline-design.md
 !/docs/model-cost-strategy.md
 !/docs/three-mode-architecture.md
+!/docs/platform-roadmap.md
+!/docs/intelligence-review.md
 /proof
 /proof_c
 /proof_a
