@@ -3,7 +3,7 @@
 The real backend for the contribution flow designed in
 [`../docs/ingestion-pipeline-design.md`](../docs/ingestion-pipeline-design.md): a persisted workflow
 state machine, the **two-stage approval gate enforced server-side**, an approval queue, real file +
-companion-note writes into git, and a **single-builder build handoff**. It is the write-side
+companion-note writes into the knowledge base, and a **single-builder build handoff**. It is the write-side
 counterpart to [`wdb_api`](../wdb_api) (the read side) and mirrors its shape (`create_app()` +
 injectable store + sync endpoints). Local and production-shaped — not deployed.
 
@@ -37,7 +37,8 @@ SUBMITTED → DRAFTED → UNDER_REVIEW → PENDING → QUEUED → BUILT → LIVE
   **403**. `gate.contributor_reachable_states()` proves (in tests) the contributor can never reach
   QUEUED/BUILT/LIVE.
 - **Sign-off (the hard handoff)** — the staged file is copied into its **existing** initiative folder and
-  the companion note is written to **git** (the system of record from here on, design §5); then `QUEUED`.
+  the companion note is written into the knowledge-base folder (the system of record from here on; not
+  tracked by git since PR #23 — GCS per [roadmap D1](../docs/platform-roadmap.md)); then `QUEUED`.
   No initiative-folder reorganization happens here — that is a separate PR.
 - **Build** — see below.
 
@@ -62,7 +63,7 @@ Per design §8, the **workflow state** belongs in a database and **approved note
 | Concern | Local default | Production swap (same interface) |
 |---|---|---|
 | Workflow state | `SqliteWorkflowStore` ([`store.py`](store.py)) at `_state/workflow.db` | a `MongoWorkflowStore` → Atlas — the `WorkflowStore` protocol is the seam |
-| Approved notes + tidy files | written into the git working tree | unchanged — git is canonical (design §5) |
+| Approved notes + tidy files | written into the knowledge-base folder (not in git since PR #23) | the `wdb-kb` GCS bucket ([roadmap D1](../docs/platform-roadmap.md)) |
 | Staged binaries | `_staging/<id>/` (gitignored) | GCS source bucket |
 | Identity / role | `X-WDB-Role` / `X-WDB-User` headers | real auth (OIDC) — same header contract |
 

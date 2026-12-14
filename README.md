@@ -6,6 +6,12 @@ A shared Graphify knowledge graph for the WorldFish Digital Brain (WDB). This RE
 guide** to adding material; the complete, authoritative rules live in **[PROTOCOL.md](PROTOCOL.md)** —
 when in doubt, that file wins.
 
+> **⚠️ Current state (December 2026):** since the knowledge base was separated from the
+> application (PR #23), `knowledge_base/` is **not in git**, so the steps below that commit
+> knowledge-base files or open a pull request for them don't apply right now. Send new material to
+> the maintainer, who adds it and rebuilds. The web contribution flow that replaces these steps is
+> planned in [docs/platform-roadmap.md](docs/platform-roadmap.md).
+
 > **📐 Full rules:** [PROTOCOL.md](PROTOCOL.md) is the single source of truth (placement, naming, tidy
 > data, context notes, supersession, build/maintainer reference). This README states each rule briefly
 > and links into it.
