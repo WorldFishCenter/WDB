@@ -28,7 +28,7 @@ nears completion.
 | T02 | Track the plan docs; this status table; notices on docs that still describe the git flow | Phase 0 | — | — | done | [#24](https://github.com/WorldFishCenter/WDB/pull/24) |
 | T03 | Scorecard runner + baseline | §5b Q1 | B | owner review of the questions | todo | |
 | T04 | UI upgrade, Next.js 14 → 16 | Phase 1, D8 | A | T02 | in review | [#26](https://github.com/WorldFishCenter/WDB/pull/26) |
-| T05 | Clerk login (invitation-only, email code); roles checked server-side | Phase 1, D3 | A | T04, Clerk account | todo | |
+| T05 | Clerk login (invitation-only, email code); roles checked server-side | Phase 1, D3 | A | T04, Clerk account | in review | [#27](https://github.com/WorldFishCenter/WDB/pull/27) |
 | T06 | Initiatives as tags, flat storage, registry from overview notes | Phase 1, D2 | B | T03 | todo | |
 | T07 | Passage search fixes (embedder, hybrid, note-summary prefix, calibrated floor) | §5b Q2 | B | T06 | todo | |
 | T08 | Checkable passage citations | §5b Q3 | B | T07 | todo | |
