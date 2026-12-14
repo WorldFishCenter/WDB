@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { ClerkProvider } from "@clerk/nextjs";
+import { auth } from "@clerk/nextjs/server";
 import { Public_Sans, Source_Serif_4 } from "next/font/google";
 import "@/styles/globals.scss";
 
@@ -24,10 +26,15 @@ export const metadata: Metadata = {
     "Ask WorldFish's shared knowledge base a question. Answers come only from WorldFish's own documents, datasets and knowledge graph, and every part shows its source.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+// Every page needs a signed-in user; signed-out visitors go to Clerk's hosted sign-in page.
+// The API routes and the Python services check the session again on every request.
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  await auth.protect();
   return (
     <html lang="en" className={`${sans.variable} ${serif.variable}`}>
-      <body>{children}</body>
+      <body>
+        <ClerkProvider>{children}</ClerkProvider>
+      </body>
     </html>
   );
 }

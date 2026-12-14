@@ -5,6 +5,8 @@ Runs **locally** (``uv run uvicorn wdb_api.app:app --port 8000``).
 
 Endpoints:
 
+Every endpoint but ``/health`` needs a signed-in user's Clerk session token (``wdb_ingest.auth``).
+
 * ``GET  /health``        — liveness + active backend mode (``live`` / ``replay``) + reranker status.
 * ``POST /answer``        — ``{"question": "…"}`` → full §6 :class:`RouterAnswer` JSON.
 * ``GET  /graph``         — read-only parsed ``graphify-out/graph.json`` from ``KnowledgeBase``.
@@ -23,12 +25,13 @@ from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, Query, Request
+from fastapi import Depends, FastAPI, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from cost_sim.rates import label as _model_label
 from cost_sim.tracker import CostLog, TrackingClient
+from wdb_ingest.auth import current_user
 from wdb_paths import DEFAULT_KB, KnowledgeBase
 from wdb_router import answer
 from wdb_router.backends import Backends, live_backends, replay_backends
@@ -177,6 +180,7 @@ def create_app(
         summary="HTTP bridge over the WDB router and KnowledgeBase (local, not deployed)",
         lifespan=lifespan,
     )
+    signed = [Depends(current_user)]
 
     @app.get("/health")
     def health(request: Request) -> dict:
@@ -201,7 +205,7 @@ def create_app(
             )
         return None
 
-    @app.get("/graph")
+    @app.get("/graph", dependencies=signed)
     def get_graph(request: Request):
         """Read-only parsed ``graphify-out/graph.json`` from the active :class:`KnowledgeBase`."""
         active_kb: KnowledgeBase = request.app.state.kb
@@ -223,7 +227,7 @@ def create_app(
                 status_code=500,
             )
 
-    @app.get("/source")
+    @app.get("/source", dependencies=signed)
     def get_source(request: Request, path: str = Query(..., min_length=1)):
         """Read-only, path-sandboxed text source preview from the active :class:`KnowledgeBase`."""
         active_kb: KnowledgeBase = request.app.state.kb
@@ -258,7 +262,7 @@ def create_app(
             text = text[:_CSV_PREVIEW_CAP] + "\n…(truncated preview)…"
         return {"path": path, "ext": ext, "text": text}
 
-    @app.post("/answer")
+    @app.post("/answer", dependencies=signed)
     def post_answer(req: AnswerRequest, request: Request) -> dict:
         """Route the question and return the full §6 answer contract, serialized faithfully."""
         ts = time.time()
@@ -295,7 +299,7 @@ def create_app(
 
         return serialized
 
-    @app.get("/cost")
+    @app.get("/cost", dependencies=signed)
     def get_cost(request: Request) -> dict:
         """JSON cost summary for the current session — all requests since startup."""
         log: CostLog = request.app.state.cost_log
@@ -329,7 +333,7 @@ def create_app(
             },
         }
 
-    @app.get("/cost/report", response_class=PlainTextResponse)
+    @app.get("/cost/report", dependencies=signed, response_class=PlainTextResponse)
     def get_cost_report(request: Request) -> str:
         """Human-readable ASCII cost report — open in browser or curl while using the read UI."""
         return _render_report(request.app.state)

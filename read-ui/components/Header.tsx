@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { UserButton, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import styles from "./header.module.scss";
 
@@ -14,7 +15,7 @@ export interface Health {
 const NAV = [
   { href: "/", label: "Ask" },
   { href: "/contribute", label: "Contribute" },
-  { href: "/curate", label: "Curate" },
+  { href: "/curate", label: "Curate", adminOnly: true },
 ];
 
 /**
@@ -34,6 +35,8 @@ export function Header({
   status?: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const { user } = useUser();
+  const admin = user?.publicMetadata?.role === "admin";
 
   return (
     <header className={styles.bar}>
@@ -49,7 +52,7 @@ export function Header({
         </Link>
 
         <nav className={styles.nav} aria-label="Main">
-          {NAV.map((n) => {
+          {NAV.filter((n) => admin || !n.adminOnly).map((n) => {
             const active = n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
             return (
               <Link
@@ -77,7 +80,10 @@ export function Header({
 
         {center && <div className={styles.center}>{center}</div>}
 
-        <div className={styles.status}>{status ?? <ApiStatus health={health} />}</div>
+        <div className={styles.status}>
+          {status ?? <ApiStatus health={health} />}
+          <UserButton />
+        </div>
       </div>
     </header>
   );

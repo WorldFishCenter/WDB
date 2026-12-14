@@ -31,42 +31,42 @@ def test_preview_renders_canonical_markdown(client, to_pending):
     assert f"# {sub.draft.title}" in md
 
 
-def test_http_gate_forbids_contributor_signoff(client, to_pending):
+def test_http_gate_forbids_contributor_signoff(client, to_pending, auth):
     sub = to_pending()
-    r = client.post(f"/submissions/{sub.id}/curator-approve", headers={"X-WDB-Role": "contributor"})
+    r = client.post(f"/submissions/{sub.id}/curator-approve", headers=auth("member"))
     assert r.status_code == 403
-    r = client.post(f"/submissions/{sub.id}/curator-approve", headers={"X-WDB-Role": "curator"})
+    r = client.post(f"/submissions/{sub.id}/curator-approve", headers=auth("admin"))
     assert r.status_code == 200
     assert r.json()["state"] == "QUEUED"
 
 
-def test_patch_draft_refuses_path_traversal_with_400(client, to_pending):
+def test_patch_draft_refuses_path_traversal_with_400(client, to_pending, auth):
     sub = to_pending()
     bad = sub.draft.model_dump(by_alias=True)
     bad["filename"] = "../../escape.md"
     r = client.patch(
         f"/submissions/{sub.id}/draft",
         json=bad,
-        headers={"X-WDB-Role": "curator", "X-WDB-User": "curator"},
+        headers=auth("admin"),
     )
     assert r.status_code == 400
 
 
-def test_build_requires_curator(client, to_pending):
+def test_build_requires_curator(client, to_pending, auth):
     sub = to_pending()
-    client.post(f"/submissions/{sub.id}/curator-approve", headers={"X-WDB-Role": "curator"})
-    assert client.post("/build", headers={"X-WDB-Role": "contributor"}).status_code == 403
-    r = client.post("/build", headers={"X-WDB-Role": "curator"})
+    client.post(f"/submissions/{sub.id}/curator-approve", headers=auth("admin"))
+    assert client.post("/build", headers=auth("member")).status_code == 403
+    r = client.post("/build", headers=auth("admin"))
     assert r.status_code == 200
     assert r.json()["status"] == "AWAITING_BUILD"
 
 
-def test_submit_over_http_stamps_contributor(client):
+def test_submit_over_http_stamps_contributor(client, auth):
     r = client.post(
         "/submit",
         params={"filename": "x.md", "format": "doc", "initiative": "ssf_research", "size_label": "1 KB"},
         content=b"# x",
-        headers={"X-WDB-User": "amina"},
+        headers=auth(user="amina"),
     )
     assert r.status_code == 200
     body = r.json()
@@ -75,10 +75,10 @@ def test_submit_over_http_stamps_contributor(client):
     assert body["targetPlacement"] == "ssf_research/x.md"
 
 
-def test_role_scoped_listing(client, to_pending):
+def test_role_scoped_listing(client, to_pending, auth):
     to_pending(filename="a.md")
-    curator_view = client.get("/submissions", headers={"X-WDB-Role": "curator"})
+    curator_view = client.get("/submissions", headers=auth("admin"))
     assert curator_view.status_code == 200
     assert len(curator_view.json()) >= 1
-    bob_view = client.get("/submissions", headers={"X-WDB-Role": "contributor", "X-WDB-User": "bob"})
+    bob_view = client.get("/submissions", headers=auth(user="bob"))
     assert bob_view.json() == []

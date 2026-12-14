@@ -46,8 +46,8 @@ def workflow(ingest_config, store) -> IngestionWorkflow:
 
 
 @pytest.fixture
-def client(workflow):
-    c = TestClient(create_app(lambda: workflow))
+def client(workflow, auth):
+    c = TestClient(create_app(lambda: workflow), headers=auth())
     c.__enter__()
     yield c
     c.__exit__(None, None, None)

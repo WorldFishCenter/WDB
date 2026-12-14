@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * The ingestion store wired to `wdb_ingest` via `/api/ingest/*`. The role is derived from the
- * route (`/contribute` = contributor, `/curate` = curator) and enforced server-side by the gate.
+ * The ingestion store wired to `wdb_ingest` via `/api/ingest/*`. The view is picked by the route
+ * (`/contribute` or `/curate`); the server takes the user's real role from their Clerk session.
  */
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useUser } from "@clerk/nextjs";
 import * as api from "./api";
 import type { Role, BuildState } from "./api";
 import type { DraftedNote, Submission, SubmissionInput } from "./types";
@@ -42,7 +43,8 @@ const IngestionContext = createContext<IngestionContextValue | null>(null);
 export function IngestionProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const role: Role = pathname.startsWith("/curate") ? "curator" : "contributor";
-  const currentUser = role === "curator" ? "curator" : "amina.k";
+  const { user } = useUser();
+  const currentUser = user?.fullName || user?.primaryEmailAddress?.emailAddress || "";
 
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [initiatives, setInitiatives] = useState<string[]>([]);
@@ -51,16 +53,10 @@ export function IngestionProvider({ children }: { children: React.ReactNode }) {
   const [backendOnline, setBackendOnline] = useState(true);
   const [build, setBuild] = useState<BuildState | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const roleRef = useRef(role);
-  roleRef.current = role;
-  const userRef = useRef(currentUser);
-  userRef.current = currentUser;
 
   const refresh = useCallback(async () => {
     try {
-      const r = roleRef.current;
-      const user = userRef.current;
-      const [subs, bs] = await Promise.all([api.listSubmissions(r, user), api.buildStatus(r, user)]);
+      const [subs, bs] = await Promise.all([api.listSubmissions(), api.buildStatus()]);
       setSubmissions(subs);
       setBuild(bs);
       setBackendOnline(true);
@@ -134,7 +130,7 @@ export function IngestionProvider({ children }: { children: React.ReactNode }) {
     async (input: SubmissionInput, bytes: Blob): Promise<Submission | null> => {
       setError(null);
       try {
-        const sub = await api.submit(input, bytes, currentUser);
+        const sub = await api.submit(input, bytes);
         await refresh();
         return sub;
       } catch (e) {
@@ -142,34 +138,34 @@ export function IngestionProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
     },
-    [currentUser, refresh],
+    [refresh],
   );
 
   const openForReview = useCallback(async (id: string) => {
-    await run(() => api.openForReview(id, "contributor", currentUser));
-  }, [run, currentUser]);
+    await run(() => api.openForReview(id));
+  }, [run]);
   const approve = useCallback(async (id: string) => {
-    await run(() => api.approve(id, "contributor", currentUser));
-  }, [run, currentUser]);
+    await run(() => api.approve(id));
+  }, [run]);
   const resubmit = useCallback(async (id: string) => {
-    await run(() => api.resubmit(id, "contributor", currentUser));
-  }, [run, currentUser]);
+    await run(() => api.resubmit(id));
+  }, [run]);
   const editDraft = useCallback(
-    (id: string, draft: DraftedNote) => run(() => api.editDraft(id, draft, roleRef.current, currentUser)),
-    [run, currentUser],
+    (id: string, draft: DraftedNote) => run(() => api.editDraft(id, draft)),
+    [run],
   );
   const curatorApprove = useCallback(async (id: string) => {
-    await run(() => api.curatorApprove(id, "curator", currentUser));
-  }, [run, currentUser]);
+    await run(() => api.curatorApprove(id));
+  }, [run]);
   const reject = useCallback(async (id: string, reason: string) => {
-    await run(() => api.reject(id, reason, currentUser));
-  }, [run, currentUser]);
+    await run(() => api.reject(id, reason));
+  }, [run]);
   const runBuild = useCallback(async () => {
-    await run(() => api.build(currentUser));
-  }, [run, currentUser]);
+    await run(() => api.build());
+  }, [run]);
   const confirmBuild = useCallback(async () => {
-    await run(() => api.confirmBuild(currentUser));
-  }, [run, currentUser]);
+    await run(() => api.confirmBuild());
+  }, [run]);
 
   const value = useMemo<IngestionContextValue>(
     () => ({

@@ -83,9 +83,9 @@ def test_a_read_only_poll_does_not_publish(workflow, ingest_config, to_pending):
     assert workflow.get(sub.id).state is S.LIVE
 
 
-def test_reset_requires_the_curator(client):
-    assert client.post("/reset", headers={"X-WDB-Role": "contributor", "X-WDB-User": "ana"}).status_code == 403
-    assert client.post("/reset", headers={"X-WDB-Role": "curator", "X-WDB-User": "lore"}).status_code == 200
+def test_reset_requires_the_curator(client, auth):
+    assert client.post("/reset", headers=auth("member")).status_code == 403
+    assert client.post("/reset", headers=auth("admin")).status_code == 200
 
 
 def _fresh() -> Submission:

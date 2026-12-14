@@ -79,6 +79,9 @@ class Submission(_Model):
     curator_edited: bool = Field(default=False, alias="curatorEdited")
     rejection_reason: str | None = Field(default=None, alias="rejectionReason")
     history: list[HistoryEntry] = Field(default_factory=list)
+    # Who owns it (Clerk user id); provenance.contributor holds their name. Empty on rows saved
+    # before sign-in, whose contributor field was the id.
+    owner: str = ""
 
 
 class SubmissionInput(_Model):
