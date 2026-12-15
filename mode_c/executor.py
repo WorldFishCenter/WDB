@@ -140,7 +140,8 @@ def _build_where(res: Resolution, spec: TableSpec) -> tuple[str, list]:
             clauses.append(f"{f.column} = ?")
             params.append(f.value)
         elif f.op is Op.CONTAINS:
-            clauses.append(f"{f.column} ILIKE ?")
+            # DuckDB types date columns; ILIKE only takes text ("2025" in a landing_date)
+            clauses.append(f"CAST({f.column} AS VARCHAR) ILIKE ?")
             params.append(f"%{f.value}%")
         else:  # pragma: no cover - exhaustive
             raise ExecutionError(f"unsupported filter op {f.op!r}")

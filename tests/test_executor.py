@@ -64,3 +64,15 @@ def test_grouped_figure_is_a_clean_ranking(cat):
     assert rows[0]["gaul_1_name"] == "Lamu"
     assert rows[0]["avg_kg"] == pytest.approx(71.98, abs=0.005)
     assert rows[0]["n"] == 8149
+
+
+def test_contains_filter_on_a_date_column(cat):
+    # a year asked as "contains 2025" on a typed date column used to crash DuckDB
+    year = Resolution(table=KENYA, aggregation="COUNT", pinned_by="2025",
+                      metric_column="trip_id", grain_key="trip_id",
+                      filters=(Filter("landing_date", Op.CONTAINS, "2025"),),
+                      metric_label="trips")
+    everything = Resolution(table=KENYA, aggregation="COUNT", pinned_by="all",
+                            metric_column="trip_id", grain_key="trip_id",
+                            filters=(), metric_label="trips")
+    assert 0 < execute(year, cat).rows[0]["n"] < execute(everything, cat).rows[0]["n"]
