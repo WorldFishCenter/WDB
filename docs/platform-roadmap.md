@@ -27,7 +27,7 @@ nears completion.
 |---|---|---|---|---|---|---|
 | T01 | Back up `knowledge_base/` to GCS (`wdb-kb`, versioning + soft delete). Done 2026-12-14: private bucket in `europe-west1` (uniform access, public access prevented, versioning, 30-day soft delete, noncurrent versions deleted after 365 days); the KB copied as it is under `legacy/`, without `.DS_Store` and `.index/`; restore from soft delete tested | Phase 0, D1 | — | GCP project id | done | [#25](https://github.com/WorldFishCenter/WDB/pull/25) |
 | T02 | Track the plan docs; this status table; notices on docs that still describe the git flow | Phase 0 | — | — | done | [#24](https://github.com/WorldFishCenter/WDB/pull/24) |
-| T03 | Scorecard runner + baseline | §5b Q1 | B | owner review of the questions | todo | |
+| T03 | Scorecard runner + baseline | §5b Q1 | B | owner review of the questions | in review | [#30](https://github.com/WorldFishCenter/WDB/pull/30) |
 | T04 | UI upgrade, Next.js 14 → 16 | Phase 1, D8 | A | T02 | done | [#26](https://github.com/WorldFishCenter/WDB/pull/26) |
 | T05 | Clerk login (invitation-only, email code); roles checked server-side | Phase 1, D3 | A | T04, Clerk account | done | [#27](https://github.com/WorldFishCenter/WDB/pull/27) |
 | T06 | Items, not initiatives: flat storage; every item has a kind, owner and visibility and **no required initiative** (upload form and contribution record included); registry of initiatives from overview notes; retire the hard-coded lists; one last graph rebuild with graphify | Phase 1, D2 | B | T03 | todo | |
