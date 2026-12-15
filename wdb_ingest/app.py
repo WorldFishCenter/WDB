@@ -119,8 +119,12 @@ def create_app(workflow_factory: Callable[[], IngestionWorkflow] | None = None) 
 
     # ── contributor transitions ──
     def _as_contributor(sub_id: str, who: Caller) -> Role:
-        """Admins contribute too: on a submission they own, they take the contributor steps."""
-        return Role.CONTRIBUTOR if wf.get(sub_id).owner == who.id else who.role
+        """Only a submission's owner takes its contributor steps; admins own what they add too."""
+        if wf.get(sub_id).owner == who.id:
+            return Role.CONTRIBUTOR
+        if who.role == Role.CONTRIBUTOR:
+            raise GateError("Only the person who added this contribution can do that.", forbidden=True)
+        return who.role
 
     @app.post("/submissions/{sub_id}/open-review")
     def open_review(sub_id: str, who: Who) -> dict:

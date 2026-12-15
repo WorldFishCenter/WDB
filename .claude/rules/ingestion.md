@@ -18,8 +18,14 @@ its history entry appended.
 
 - `USER_TRANSITIONS` — role-driven; `apply` requires a `role` and refuses the wrong one with 403,
   an illegal from-state with 409.
-- `SYSTEM_TRANSITIONS` — the auto-draft, the build's `QUEUED → BUILT → LIVE`, the handoff
-  annotation, the curator override. `apply` refuses a `role` here: no actor may request them.
+- `SYSTEM_TRANSITIONS` — the auto-draft, the build's `QUEUED → BUILT → LIVE`, and the annotations
+  that record without moving: the handoff, the curator override, the owner's edit
+  (`contributor_edit`, `to_state=None`: it stays where it is). `apply` refuses a `role` here: no
+  actor may request them.
+
+Each submission's `history` is the audit log: every entry comes from `apply`, so every move and
+every note edit records who did it and when. Only a submission's `owner` (Clerk user id) takes its
+contributor steps; an admin who adds something is its owner too (`_as_contributor` in `app.py`).
 
 Adding a state or a transition means declaring it in one of those tables. A move absent from both
 raises `GateError`.

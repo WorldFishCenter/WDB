@@ -101,3 +101,31 @@ def test_an_admin_takes_their_own_contribution_through_every_step(client, workfl
     theirs = workflow.submit(inp.model_copy(update={"filename": "theirs.md"}), b"# t\n",
                              contributor="Amina", owner="user_amina", background=False)
     assert client.post(f"/submissions/{theirs.id}/open-review", headers=admin).status_code == 403
+
+
+def test_only_the_owner_takes_the_contributor_steps(client, workflow, auth):
+    from wdb_ingest.models import SubmissionInput
+
+    inp = SubmissionInput(filename="amina.md", format="doc", sizeLabel="1 KB", initiative="ssf_research")
+    sub = workflow.submit(inp, b"# a\n", contributor="Amina", owner="user_amina", background=False)
+    bob = auth(user="user_bob")
+    assert client.post(f"/submissions/{sub.id}/open-review", headers=bob).status_code == 403
+    amina = auth(user="user_amina")
+    assert client.post(f"/submissions/{sub.id}/open-review", headers=amina).status_code == 200
+    draft = workflow.get(sub.id).draft.model_dump(by_alias=True)
+    assert client.patch(f"/submissions/{sub.id}/draft", json=draft, headers=bob).status_code == 403
+    assert client.post(f"/submissions/{sub.id}/approve", headers=bob).status_code == 403
+
+
+def test_a_contributor_edit_is_recorded_in_the_history(client, workflow, auth):
+    from wdb_ingest.models import SubmissionInput
+
+    inp = SubmissionInput(filename="e.md", format="doc", sizeLabel="1 KB", initiative="ssf_research")
+    sub = workflow.submit(inp, b"# e\n", contributor="Amina", owner="user_amina", background=False)
+    amina = auth(user="user_amina", name="Amina")
+    client.post(f"/submissions/{sub.id}/open-review", headers=amina)
+    draft = workflow.get(sub.id).draft.model_dump(by_alias=True)
+    r = client.patch(f"/submissions/{sub.id}/draft", json=draft, headers=amina)
+    last = r.json()["history"][-1]
+    assert r.json()["state"] == last["state"] == "UNDER_REVIEW"
+    assert last["actor"] == "Amina" and last["note"] == "Edited the note"
