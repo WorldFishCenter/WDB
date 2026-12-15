@@ -161,3 +161,26 @@ def test_summary_per_group_with_refusal_precision_and_recall(run):
     assert rows["C"]["c_exact"] == "1/1" and rows["C"]["routing"] == "1/2"
     assert rows["X"]["errors"] == 1
     assert "refusal_recall" in table(list(rows.values()))
+
+
+def test_live_judge_pins_one_flag_per_item_and_keeps_order():
+    import json
+    from types import SimpleNamespace
+
+    from scorecard.judge import LiveJudge
+
+    sent = {}
+
+    class Messages:
+        def create(self, **kw):
+            sent.update(kw)
+            out = {"must_include": {"2": False, "1": True}, "must_not": {"1": True}, "reason": "r"}
+            return SimpleNamespace(stop_reason="end_turn",
+                                   content=[SimpleNamespace(type="text", text=json.dumps(out))])
+
+    judge = LiveJudge(["Invented rule."], client=SimpleNamespace(messages=Messages()))
+    got = judge("q", "a", ["x", "y"], ["z"])
+    assert got == {"must_include": [True, False], "must_not": [True], "reason": "r"}
+    schema = sent["output_config"]["format"]["schema"]["properties"]
+    assert schema["must_include"]["required"] == ["1", "2"] and schema["must_not"]["required"] == ["1"]
+    assert "Invented rule." in sent["system"]

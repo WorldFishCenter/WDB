@@ -22,16 +22,23 @@ Judge only what the answer says; do not use outside knowledge to fill gaps.
 Rules that apply to every question:
 {rules}"""
 
-_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "must_include": {"type": "array", "items": {"type": "boolean"}},
-        "must_not": {"type": "array", "items": {"type": "boolean"}},
-        "reason": {"type": "string"},
-    },
-    "required": ["must_include", "must_not", "reason"],
-    "additionalProperties": False,
-}
+
+
+def _flags(n: int) -> dict:
+    # one required key per numbered item: an array's length cannot be pinned by the schema
+    keys = [str(i) for i in range(1, n + 1)]
+    return {"type": "object", "properties": {k: {"type": "boolean"} for k in keys},
+            "required": keys, "additionalProperties": False}
+
+
+def _schema(n_include: int, n_not: int) -> dict:
+    return {
+        "type": "object",
+        "properties": {"must_include": _flags(n_include), "must_not": _flags(n_not),
+                       "reason": {"type": "string"}},
+        "required": ["must_include", "must_not", "reason"],
+        "additionalProperties": False,
+    }
 
 
 def _numbered(items: list[str]) -> str:
@@ -41,8 +48,9 @@ def _numbered(items: list[str]) -> str:
 class LiveJudge:
     """``judge(question, answer_text, must_include, must_not)`` → ``{must_include, must_not, reason}``.
 
-    The two lists come back as booleans in the order given. No server-side fallback model: a
-    fallback would grade with an unpinned model, so a refusal is an error on that question.
+    The two lists come back as booleans in the order given (the model answers per item number).
+    No server-side fallback model: a fallback would grade with an unpinned model, so a refusal is
+    an error on that question.
     """
 
     def __init__(self, rules: list[str], client=None, model: str = JUDGE_MODEL):
@@ -62,11 +70,12 @@ class LiveJudge:
             max_tokens=16000,
             system=self.system,
             messages=[{"role": "user", "content": prompt}],
-            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": _SCHEMA}},
+            output_config={"effort": "medium",
+                           "format": {"type": "json_schema", "schema": _schema(len(must_include), len(must_not))}},
         )
         if resp.stop_reason in ("max_tokens", "refusal"):
             raise RuntimeError(f"judge stopped: {resp.stop_reason}")
         out = json.loads(next(b.text for b in resp.content if b.type == "text"))
-        if len(out["must_include"]) != len(must_include) or len(out["must_not"]) != len(must_not):
-            raise RuntimeError("judge returned a list of the wrong length")
-        return out
+        return {"must_include": [out["must_include"][str(i)] for i in range(1, len(must_include) + 1)],
+                "must_not": [out["must_not"][str(i)] for i in range(1, len(must_not) + 1)],
+                "reason": out["reason"]}
