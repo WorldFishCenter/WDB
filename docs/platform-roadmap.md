@@ -404,6 +404,24 @@ it get better, and a scorecard measures every change.
   checks.
 - **With workspaces (Phases 4–5):** Q8 cluster/initiative summaries; Q9 per-paper fact tables.
 
+### Scorecard baseline — 2026-12-15 (T03)
+
+`uv run --env-file .env python -m scorecard --live` over the 72 reviewed reference questions:
+modes A and C on Opus 4.8, B on Sonnet 4.6, judge `claude-opus-5-5`; $4.68. Each cell is
+hits/applicable. *Correct* = the expected outcome, every expected fact and no trap claim. The two
+errors are Mode C questions that crashed on a date filter instead of refusing (a bug, not counted
+in the other columns).
+
+| Group | n | Errors | Correct | Routing | Outcome | Facts stated | Traps claimed | Source recall | Refusal precision | Refusal recall | A cite-check | C exact |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| A graph | 13 | 0 | 11/13 | 10/13 | 12/13 | 39/43 | 0/11 | 0.77 | 0/1 | — | 3/5 | — |
+| B passages | 16 | 0 | 8/16 | 7/16 | 16/16 | 33/53 | 0/1 | 0.91 | — | — | 1/1 | — |
+| C numbers | 18 | 2 | 6/16 | 7/16 | 11/16 | 10/32 | 1/5 | 0.44 | 0/5 | — | — | 5/16 |
+| X blended | 5 | 0 | 2/5 | 1/5 | 4/5 | 7/10 | 0/1 | 0.60 | 0/1 | — | 3/3 | 1/3 |
+| R must refuse | 15 | 0 | 4/15 | 7/15 | 5/15 | 1/3 | 1/17 | 0.67 | 5/5 | 5/14 | — | — |
+| L non-English | 5 | 0 | 3/5 | 0/5 | 5/5 | 2/5 | 0/2 | 0.25 | 1/1 | 1/1 | — | 0/2 |
+| **All** | 72 | 2 | **34/70** | 32/70 | 53/70 | 92/146 | 2/37 | 0.65 | 6/13 | 6/15 | 7/9 | 6/21 |
+
 ---
 
 ## 6. Features you may not have listed
