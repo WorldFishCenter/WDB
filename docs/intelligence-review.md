@@ -57,7 +57,7 @@ Measured on the current `graph.json`:
 graphify was designed mainly for code repositories and extracts open-ended entities. Current
 research on building graphs from documents points the same way: a **small, described schema** of
 entity and relation types in the extraction prompt, validated afterwards, plus careful entity
-resolution. WDB can do this once it owns the extraction step ([roadmap D5](platform-roadmap.md)).
+resolution. WDB can do this once it owns the extraction step ([roadmap D10](platform-roadmap.md), which since 2026-12-15 replaces graphify).
 
 ### 2.3 Finding passages (Mode B)
 
@@ -136,7 +136,7 @@ citation checks).
 | Q2 | **Fix passage search:** long-input multilingual embedder; keyword + vector hybrid; prefix each chunk with its note summary and location; calibrate the refusal floor on Q1; try a newer reranker. | ~1 week | Recall@6 and refusal accuracy up on Q1; no chunk truncated. |
 | Q3 | **Checkable passage citations:** Claude Citations API in Mode B synthesis + a mechanical check that every quoted span is in its passage; raise `max_tokens`. | days | Q1 citation accuracy = 100%; a negative control (a planted false claim) is caught. |
 | Q4 | **LLM router + fuzzy multilingual entity matching** behind the existing signature. | days | Q1 routing accuracy, including non-English questions. |
-| Q5 | **WDB extraction schema:** ~10 entity types, ~15 described relation types, authority IDs; validated after extraction; ships with the cloud build. | 1–2 weeks | `references` share falls sharply; 0 duplicate canonical entities; Q1 Mode A questions improve. |
+| Q5 | **WDB extraction schema:** ~10 entity types, ~15 described relation types, authority IDs; validated after extraction; ships with the cloud build. **Now roadmap D10 / task T12** (eight categories, matching on arrival, graphify retired). | 1–2 weeks | `references` share falls sharply; 0 duplicate canonical entities; Q1 Mode A questions improve. |
 | Q6 | **Docling parsing** for PDFs/DOCX. | days | Q1 recall on table-heavy documents improves. |
 | Q7 | **Verified queries for Mode C**, admin-approved from the UI. | days | Verified set passes on every build. |
 | Q8 | **Cluster/initiative summaries** for big-picture questions, reviewed at build. | ~1 week | Q1 overview questions answered with citations. |
