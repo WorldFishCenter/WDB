@@ -13,6 +13,7 @@ OPENROUTER_FEE = 1.055  # folded into the OR rates so cost is never understated
 # ($ per 1M input tokens, $ per 1M output tokens) — fee-inclusive where applicable
 RATES: dict[str, tuple[float, float]] = {
     # ── Anthropic, billed direct ─────────────────────────────────────────── #
+    "claude-opus-5-5":             (4.00,  20.00),
     "claude-opus-4-8":             (5.00,  25.00),
     "claude-sonnet-4-6":           (3.00,  15.00),
     "claude-haiku-4-5":            (1.00,   5.00),
@@ -27,6 +28,7 @@ RATES: dict[str, tuple[float, float]] = {
 
 # Human-readable short labels for the report table.
 LABELS: dict[str, str] = {
+    "claude-opus-5-5":            "Opus 5.5",
     "claude-opus-4-8":            "Opus 4.8",
     "claude-sonnet-4-6":          "Sonnet 4.6",
     "claude-haiku-4-5":           "Haiku 4.5",
@@ -38,6 +40,7 @@ LABELS: dict[str, str] = {
 
 # Which provider each model needs — used by run.py to warn if a backend can't call it.
 PROVIDER: dict[str, str] = {
+    "claude-opus-5-5":            "anthropic",
     "claude-opus-4-8":            "anthropic",
     "claude-sonnet-4-6":          "anthropic",
     "claude-haiku-4-5":           "anthropic",

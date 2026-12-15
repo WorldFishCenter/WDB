@@ -27,7 +27,7 @@ nears completion.
 |---|---|---|---|---|---|---|
 | T01 | Back up `knowledge_base/` to GCS (`wdb-kb`, versioning + soft delete). Done 2026-12-14: private bucket in `europe-west1` (uniform access, public access prevented, versioning, 30-day soft delete, noncurrent versions deleted after 365 days); the KB copied as it is under `legacy/`, without `.DS_Store` and `.index/`; restore from soft delete tested | Phase 0, D1 | — | GCP project id | done | [#25](https://github.com/WorldFishCenter/WDB/pull/25) |
 | T02 | Track the plan docs; this status table; notices on docs that still describe the git flow | Phase 0 | — | — | done | [#24](https://github.com/WorldFishCenter/WDB/pull/24) |
-| T03 | Scorecard runner + baseline | §5b Q1 | B | owner review of the questions | todo | |
+| T03 | Scorecard runner + baseline | §5b Q1 | B | owner review of the questions | in review | [#30](https://github.com/WorldFishCenter/WDB/pull/30) |
 | T04 | UI upgrade, Next.js 14 → 16 | Phase 1, D8 | A | T02 | done | [#26](https://github.com/WorldFishCenter/WDB/pull/26) |
 | T05 | Clerk login (invitation-only, email code); roles checked server-side | Phase 1, D3 | A | T04, Clerk account | done | [#27](https://github.com/WorldFishCenter/WDB/pull/27) |
 | T06 | Items, not initiatives: flat storage; every item has a kind, owner and visibility and **no required initiative** (upload form and contribution record included); registry of initiatives from overview notes; retire the hard-coded lists; one last graph rebuild with graphify | Phase 1, D2 | B | T03 | todo | |
@@ -37,6 +37,7 @@ nears completion.
 | T10 | Contribution workflow on Atlas (`MongoWorkflowStore`), audit log, items with owner/visibility. The workflow uses Atlas when `WDB_MONGODB_URI` is set (SQLite otherwise); each submission's history (state, time, actor, note) is the audit log. The items collection (owner, visibility, content hash) moves to Phase 2 | Phase 1, D4 | A | T05, Atlas project | done | [#28](https://github.com/WorldFishCenter/WDB/pull/28) |
 | T11 | Deploy: API to Cloud Run reading the published build from GCS, UI to Vercel. Left by T10: uploads are staged on local disk (`wdb_ingest/_staging`), the one-build-at-a-time lock holds only within one process, and Atlas accepts only listed IP addresses while Cloud Run has no fixed one (Cloud NAT, or open the list) | Phase 1, D8 | A | T01, T06, T10 | todo | |
 | T12 | WDB's own extraction and matching on Atlas, replacing graphify: the eight categories, standard codes, matching on arrival, links that record their source and visibility; writes `graph.json` in today's format so the answer modes keep working; passes the D10 switch-over check; updates CLAUDE.md, PROTOCOL and the curator agent. May split into several PRs | Phase 2, D10 (was §5b Q5) | C | T03, T06 | todo | |
+| T13 | Answers speak for the knowledge base: lists, counts and which/all/most answers say what the knowledge base records (Modes A, B, C); Mode B's prompt drops 'complete'; a UI line under every answer: from the knowledge base, may not include everything | §5b | B | T03 | todo | |
 
 ---
 
@@ -402,6 +403,24 @@ it get better, and a scorecard measures every change.
   verified queries for Mode C; the scorecard becomes one of the full reprocess's automatic
   checks.
 - **With workspaces (Phases 4–5):** Q8 cluster/initiative summaries; Q9 per-paper fact tables.
+
+### Scorecard baseline — 2026-12-15 (T03)
+
+`uv run --env-file .env python -m scorecard --live` over the 72 reviewed reference questions:
+modes A and C on Opus 4.8, B on Sonnet 4.6, judge `claude-opus-5-5`; $4.68. Each cell is
+hits/applicable. *Correct* = the expected outcome, every expected fact and no trap claim. The two
+errors are Mode C questions that crashed on a date filter instead of refusing (a bug, not counted
+in the other columns).
+
+| Group | n | Errors | Correct | Routing | Outcome | Facts stated | Traps claimed | Source recall | Refusal precision | Refusal recall | A cite-check | C exact |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| A graph | 13 | 0 | 11/13 | 10/13 | 12/13 | 39/43 | 0/11 | 0.77 | 0/1 | — | 3/5 | — |
+| B passages | 16 | 0 | 8/16 | 7/16 | 16/16 | 33/53 | 0/1 | 0.91 | — | — | 1/1 | — |
+| C numbers | 18 | 2 | 6/16 | 7/16 | 11/16 | 10/32 | 1/5 | 0.44 | 0/5 | — | — | 5/16 |
+| X blended | 5 | 0 | 2/5 | 1/5 | 4/5 | 7/10 | 0/1 | 0.60 | 0/1 | — | 3/3 | 1/3 |
+| R must refuse | 15 | 0 | 4/15 | 7/15 | 5/15 | 1/3 | 1/17 | 0.67 | 5/5 | 5/14 | — | — |
+| L non-English | 5 | 0 | 3/5 | 0/5 | 5/5 | 2/5 | 0/2 | 0.25 | 1/1 | 1/1 | — | 0/2 |
+| **All** | 72 | 2 | **34/70** | 32/70 | 53/70 | 92/146 | 2/37 | 0.65 | 6/13 | 6/15 | 7/9 | 6/21 |
 
 ---
 
