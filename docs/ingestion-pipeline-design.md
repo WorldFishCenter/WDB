@@ -1,5 +1,8 @@
 # WDB — ingestion pipeline design (the content-contribution / write-side flow)
 
+> **Being replaced (2026-12-15).** This describes the prototype. The target design is
+> [architecture.md](architecture.md); this file is removed at the switch-over (task T21).
+
 **Date:** 2026-06-16 · **Status:** DESIGN ONLY — decision document for sign-off, then **PARKED
 until the read query UI ships**; **builds nothing** (no UI, no API, no workflow code, no storage
 migration, no agent server-wiring) · **Builds on:** [production-stack-design.md](production-stack-design.md)
