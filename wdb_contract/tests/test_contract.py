@@ -114,6 +114,14 @@ def test_merge_keeps_every_mode_fragment():
     assert merged.verdict is Verdict.GROUNDED
 
 
+def test_merge_keeps_mode_a_path():
+    # the scorecard reads it to tell a cite-check downgrade from a plain enumeration
+    merged = Answer()
+    merge(merged, Answer(claims=[_claim("A")], path="reasoning→enumeration (downgraded: x)"))
+    merge(merged, Answer(claims=[_claim("B")]))
+    assert merged.path == "reasoning→enumeration (downgraded: x)"
+
+
 def test_merge_dedups_associations_by_triple():
     e = {"source": "a", "relation": "uses", "target": "b", "confidence": "EXTRACTED"}
     merged = Answer()

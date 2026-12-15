@@ -252,4 +252,5 @@ def merge(into: Answer, fragment: Answer) -> Answer:
     into.figures.extend(fragment.figures)
     into.unanswered.extend(fragment.unanswered)
     into.negative = into.negative or fragment.negative
+    into.path = into.path or fragment.path
     return into

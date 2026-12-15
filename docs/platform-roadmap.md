@@ -37,6 +37,7 @@ nears completion.
 | T10 | Contribution workflow on Atlas (`MongoWorkflowStore`), audit log, items with owner/visibility. The workflow uses Atlas when `WDB_MONGODB_URI` is set (SQLite otherwise); each submission's history (state, time, actor, note) is the audit log. The items collection (owner, visibility, content hash) moves to Phase 2 | Phase 1, D4 | A | T05, Atlas project | done | [#28](https://github.com/WorldFishCenter/WDB/pull/28) |
 | T11 | Deploy: API to Cloud Run reading the published build from GCS, UI to Vercel. Left by T10: uploads are staged on local disk (`wdb_ingest/_staging`), the one-build-at-a-time lock holds only within one process, and Atlas accepts only listed IP addresses while Cloud Run has no fixed one (Cloud NAT, or open the list) | Phase 1, D8 | A | T01, T06, T10 | todo | |
 | T12 | WDB's own extraction and matching on Atlas, replacing graphify: the eight categories, standard codes, matching on arrival, links that record their source and visibility; writes `graph.json` in today's format so the answer modes keep working; passes the D10 switch-over check; updates CLAUDE.md, PROTOCOL and the curator agent. May split into several PRs | Phase 2, D10 (was §5b Q5) | C | T03, T06 | todo | |
+| T13 | Answers speak for the knowledge base: lists, counts and which/all/most answers say what the knowledge base records (Modes A, B, C); Mode B's prompt drops 'complete'; a UI line under every answer: from the knowledge base, may not include everything | §5b | B | T03 | todo | |
 
 ---
 
