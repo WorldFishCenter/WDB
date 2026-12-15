@@ -34,7 +34,7 @@ nears completion.
 | T08 | Checkable passage citations | §5b Q3 | B | T07 | todo | |
 | T09 | LLM router + multilingual entity matching | §5b Q4 | B | T08 | todo | |
 | T10 | Contribution workflow on Atlas (`MongoWorkflowStore`), audit log, items with owner/visibility. The workflow uses Atlas when `WDB_MONGODB_URI` is set (SQLite otherwise); each submission's history (state, time, actor, note) is the audit log. The items collection (owner, visibility, content hash) moves to Phase 2 | Phase 1, D4 | A | T05, Atlas project | in review | [#28](https://github.com/WorldFishCenter/WDB/pull/28) |
-| T11 | Deploy: API to Cloud Run reading the published build from GCS, UI to Vercel | Phase 1, D8 | A | T01, T06, T10 | todo | |
+| T11 | Deploy: API to Cloud Run reading the published build from GCS, UI to Vercel. Left by T10: uploads are staged on local disk (`wdb_ingest/_staging`), the one-build-at-a-time lock holds only within one process, and Atlas accepts only listed IP addresses while Cloud Run has no fixed one (Cloud NAT, or open the list) | Phase 1, D8 | A | T01, T06, T10 | todo | |
 
 ---
 
