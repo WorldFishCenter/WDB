@@ -62,7 +62,7 @@ uv run pytest          # all four suites in one run (uses testpaths + --import-m
 ```
 
 Per-suite counts (the green baseline): **mode_c 41 (`tests/`), wdb_contract 13, mode_a 21,
-mode_b 39, wdb_router 32, wdb_api 31, wdb_ingest 65, scorecard 8** — 250 passed, 35 skipped. The combined run uses
+mode_b 39, wdb_router 32, wdb_api 31, wdb_ingest 65, scorecard 10** — 252 passed, 35 skipped. The combined run uses
 `--import-mode=importlib` because some suites share test-file basenames (`test_gate.py`,
 `test_pipeline.py`). `@pytest.mark.live` tests self-skip when what they need is missing, so offline
 CI still passes: the reranker-refusal test without the models, live synthesis without
@@ -85,8 +85,9 @@ It prints one row per group (A graph, B passages, C numbers, X blended, R must r
 L non-English): routing, expected outcome, must_include and must_not as graded by the judge
 (pinned in [`scorecard/judge.py`](scorecard/judge.py)), source recall, refusal precision and
 recall, Mode A cite-check and Mode C exact numbers. Per-question results go to
-`knowledge_base/.scorecard/results/<date>.json` (`<date>-replay.json` offline). A live run
-prints what it spent.
+`knowledge_base/.scorecard/results/<date>.json` (`<date>-replay.json` offline; a later run the
+same day writes `<date>-2.json`, never over an earlier one). A live run prints what it spent, and
+stops early if the API rejects the account (no credit, bad key).
 
 ## The services (read + write)
 

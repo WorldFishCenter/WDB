@@ -184,3 +184,14 @@ def test_live_judge_pins_one_flag_per_item_and_keeps_order():
     schema = sent["output_config"]["format"]["schema"]["properties"]
     assert schema["must_include"]["required"] == ["1", "2"] and schema["must_not"]["required"] == ["1"]
     assert "Invented rule." in sent["system"]
+
+
+def test_a_second_run_the_same_day_keeps_the_first(tmp_path):
+    from scorecard.__main__ import main
+
+    path = tmp_path / "questions.toml"
+    path.write_text(TOML)
+    assert main(["--questions", str(path)]) == 0
+    assert main(["--questions", str(path)]) == 0
+    names = sorted(p.name for p in (tmp_path / "results").iterdir())
+    assert len(names) == 2 and names[0].endswith("-replay-2.json") and names[1].endswith("-replay.json")
