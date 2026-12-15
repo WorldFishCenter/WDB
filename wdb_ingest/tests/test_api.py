@@ -82,3 +82,22 @@ def test_role_scoped_listing(client, to_pending, auth):
     assert len(curator_view.json()) >= 1
     bob_view = client.get("/submissions", headers=auth(user="bob"))
     assert bob_view.json() == []
+
+
+def test_an_admin_takes_their_own_contribution_through_every_step(client, workflow, auth):
+    from wdb_ingest.models import SubmissionInput
+
+    inp = SubmissionInput(filename="mine.md", format="doc", sizeLabel="1 KB", initiative="ssf_research")
+    mine = workflow.submit(inp, b"# mine\n", contributor="Lore", owner="user_lore", background=False)
+    admin = auth("admin", user="user_lore")
+    assert client.post(f"/submissions/{mine.id}/open-review", headers=admin).status_code == 200
+    draft = workflow.get(mine.id).draft.model_dump(by_alias=True)
+    assert client.patch(f"/submissions/{mine.id}/draft", json=draft, headers=admin).status_code == 200
+    assert client.post(f"/submissions/{mine.id}/approve", headers=admin).status_code == 200
+    r = client.post(f"/submissions/{mine.id}/curator-approve", headers=admin)
+    assert r.status_code == 200 and r.json()["state"] == "QUEUED"
+    assert workflow.get(mine.id).curator_edited is False
+
+    theirs = workflow.submit(inp.model_copy(update={"filename": "theirs.md"}), b"# t\n",
+                             contributor="Amina", owner="user_amina", background=False)
+    assert client.post(f"/submissions/{theirs.id}/open-review", headers=admin).status_code == 403
