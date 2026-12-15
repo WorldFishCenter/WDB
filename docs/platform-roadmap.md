@@ -27,14 +27,14 @@ nears completion.
 | T01 | Back up `knowledge_base/` to GCS (`wdb-kb`, versioning + soft delete). Done 2026-12-14: private bucket in `europe-west1` (uniform access, public access prevented, versioning, 30-day soft delete, noncurrent versions deleted after 365 days); the KB copied as it is under `legacy/`, without `.DS_Store` and `.index/`; restore from soft delete tested | Phase 0, D1 | — | GCP project id | done | [#25](https://github.com/WorldFishCenter/WDB/pull/25) |
 | T02 | Track the plan docs; this status table; notices on docs that still describe the git flow | Phase 0 | — | — | done | [#24](https://github.com/WorldFishCenter/WDB/pull/24) |
 | T03 | Scorecard runner + baseline | §5b Q1 | B | owner review of the questions | todo | |
-| T04 | UI upgrade, Next.js 14 → 16 | Phase 1, D8 | A | T02 | in review | [#26](https://github.com/WorldFishCenter/WDB/pull/26) |
-| T05 | Clerk login (invitation-only, email code); roles checked server-side | Phase 1, D3 | A | T04, Clerk account | in review | [#27](https://github.com/WorldFishCenter/WDB/pull/27) |
+| T04 | UI upgrade, Next.js 14 → 16 | Phase 1, D8 | A | T02 | done | [#26](https://github.com/WorldFishCenter/WDB/pull/26) |
+| T05 | Clerk login (invitation-only, email code); roles checked server-side | Phase 1, D3 | A | T04, Clerk account | done | [#27](https://github.com/WorldFishCenter/WDB/pull/27) |
 | T06 | Initiatives as tags, flat storage, registry from overview notes | Phase 1, D2 | B | T03 | todo | |
 | T07 | Passage search fixes (embedder, hybrid, note-summary prefix, calibrated floor) | §5b Q2 | B | T06 | todo | |
 | T08 | Checkable passage citations | §5b Q3 | B | T07 | todo | |
 | T09 | LLM router + multilingual entity matching | §5b Q4 | B | T08 | todo | |
-| T10 | Contribution workflow on Atlas (`MongoWorkflowStore`), audit log, items with owner/visibility | Phase 1, D4 | A | T05, Atlas project | todo | |
-| T11 | Deploy: API to Cloud Run reading the published build from GCS, UI to Vercel | Phase 1, D8 | A | T01, T06, T10 | todo | |
+| T10 | Contribution workflow on Atlas (`MongoWorkflowStore`), audit log, items with owner/visibility. The workflow uses Atlas when `WDB_MONGODB_URI` is set (SQLite otherwise); each submission's history (state, time, actor, note) is the audit log. The items collection (owner, visibility, content hash) moves to Phase 2 | Phase 1, D4 | A | T05, Atlas project | in review | [#28](https://github.com/WorldFishCenter/WDB/pull/28) |
+| T11 | Deploy: API to Cloud Run reading the published build from GCS, UI to Vercel. Left by T10: uploads are staged on local disk (`wdb_ingest/_staging`), the one-build-at-a-time lock holds only within one process, and Atlas accepts only listed IP addresses while Cloud Run has no fixed one (Cloud NAT, or open the list) | Phase 1, D8 | A | T01, T06, T10 | todo | |
 
 ---
 

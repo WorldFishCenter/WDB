@@ -108,5 +108,5 @@ to the pinned build (surfacing the exact command) and detects completion. See
 ## Scope
 
 The read side is the Ask page; the write side is the real `wdb_ingest` service above. Local,
-production-shaped: the workflow store (SQLite) and blob staging are swap-in seams for Atlas/GCS, and
-auth/deploy are deferred — see [`../wdb_ingest/README.md`](../wdb_ingest/README.md).
+production-shaped: the workflow store runs on SQLite or Atlas, blob staging is a swap-in seam for
+GCS, and deploy is deferred — see [`../wdb_ingest/README.md`](../wdb_ingest/README.md).

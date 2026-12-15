@@ -16,6 +16,7 @@ def test_every_system_transition_is_declared():
     used = {
         "open_for_review", "approve", "resubmit", "curator_approve", "reject",
         "autodraft", "handoff", "build_built", "build_live", "curator_override",
+        "contributor_edit",
     }
     assert used <= declared
 

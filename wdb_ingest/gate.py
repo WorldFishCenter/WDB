@@ -60,7 +60,7 @@ class SystemTransition:
 
     action: str
     from_states: frozenset[WorkflowState]
-    to_state: WorkflowState
+    to_state: WorkflowState | None  # None: an annotation that stays in whichever from-state it is in
 
 
 # Every system transition. A self-transition (from == to) is an audit annotation: it appends a
@@ -73,6 +73,8 @@ SYSTEM_TRANSITIONS: tuple[SystemTransition, ...] = (
     SystemTransition("build_live", frozenset({S.BUILT}), S.LIVE),
     # the curator's CURATOR_OVERRIDE edit — records who edited, without advancing
     SystemTransition("curator_override", frozenset({S.PENDING}), S.PENDING),
+    # the owner's edit while checking or revising — recorded, never advancing
+    SystemTransition("contributor_edit", frozenset({S.UNDER_REVIEW, S.REJECTED}), None),
 )
 
 _BY_ACTION: dict[str, Transition] = {t.action: t for t in USER_TRANSITIONS}
@@ -124,7 +126,7 @@ def apply(sub: Submission, action: str, *, role: Role | None = None,
         if sub.state not in t.from_states:
             raise GateError(f"Cannot {action!r} from state {sub.state.value} (needs one of "
                             f"{sorted(s.value for s in t.from_states)}).")
-        to = t.to_state
+        to = t.to_state or sub.state
     else:
         raise GateError(f"Unknown action: {action!r}", forbidden=True)
 

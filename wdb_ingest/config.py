@@ -9,7 +9,7 @@ env leakage when constructing from a specific :class:`~wdb_paths.KnowledgeBase`.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from wdb_paths import DEFAULT_KB, KNOWN_INITIATIVES, KnowledgeBase
@@ -32,6 +32,8 @@ class IngestConfig:
     initiatives: tuple[str, ...] = KNOWN_INITIATIVES
     pinned_build_command: str = PINNED_BUILD_COMMAND
     pinned_model: str = PINNED_MODEL
+    # Atlas connection string (WDB_MONGODB_URI); None keeps the workflow on SQLite at db_path.
+    mongodb_uri: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_kb(
@@ -64,11 +66,12 @@ class IngestConfig:
         kb: KnowledgeBase | None = None,
         env: dict[str, str] | os._Environ[str] | None = None,
     ) -> IngestConfig:
-        """Resolve config from environment (honouring ``WDB_INGEST_DB`` if non-empty)."""
+        """Resolve config from environment (``WDB_INGEST_DB`` and ``WDB_MONGODB_URI``, each if non-empty)."""
         src = os.environ if env is None else env
         resolved_kb = kb or KnowledgeBase.from_env(src)
         db_override = src.get("WDB_INGEST_DB")
-        return cls.from_kb(resolved_kb, db_path=Path(db_override) if db_override else None)
+        cfg = cls.from_kb(resolved_kb, db_path=Path(db_override) if db_override else None)
+        return replace(cfg, mongodb_uri=src.get("WDB_MONGODB_URI") or None)
 
     def ensure_dirs(self) -> None:
         self.state_dir.mkdir(parents=True, exist_ok=True)

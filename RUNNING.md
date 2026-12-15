@@ -61,11 +61,14 @@ Console-script aliases are also declared (`mode-a`, `mode-b`, `mode-c`, `wdb-rou
 uv run pytest          # all four suites in one run (uses testpaths + --import-mode=importlib)
 ```
 
-Per-suite counts (the green baseline): **mode_c 40, mode_a 21, wdb_router 29, mode_b 33,
-wdb_api 21, wdb_ingest 15** — 159 passed, 1 skipped (live synthesis self-skips without `ANTHROPIC_API_KEY`). The combined run uses
+Per-suite counts (the green baseline): **mode_c 41 (`tests/`), wdb_contract 12, mode_a 21,
+mode_b 39, wdb_router 32, wdb_api 31, wdb_ingest 65** — 241 passed, 35 skipped. The combined run uses
 `--import-mode=importlib` because some suites share test-file basenames (`test_gate.py`,
-`test_pipeline.py`). The `@pytest.mark.live` reranker-refusal test runs end-to-end when the models
-are available and self-skips otherwise, so offline CI still passes.
+`test_pipeline.py`). `@pytest.mark.live` tests self-skip when what they need is missing, so offline
+CI still passes: the reranker-refusal test without the models, live synthesis without
+`ANTHROPIC_API_KEY`, and the wdb_ingest tests' Atlas run (34) without `WDB_MONGODB_URI`. To run
+those against Atlas (they use throwaway `test_*` collections and drop them):
+`uv run --env-file .env pytest wdb_ingest -m live -x` (`-x` stops at the first failure: a wrong host otherwise waits 30 s per test).
 
 ## The services (read + write)
 
@@ -91,12 +94,22 @@ Keys come from the Clerk dashboard (**API keys** page); never commit them:
 | `.env` | `CLERK_AUTHORIZED_PARTIES` | comma-separated origins the UI runs on; default `http://localhost:3000` |
 
 Roles: a user's public metadata `{"role": "admin"}` makes them a curator; `member` or no role makes
-them a contributor. The services read the role and the user's name from the session-token claims
+them a contributor. Only the person who added a submission takes its contributor steps (check the note, send it on);
+admins contribute too, and sign off as curator. The services read the role and the user's name from the session-token claims
 (dashboard → **Sessions** → **Customize session token**):
 `{"metadata": "{{user.public_metadata}}", "name": "{{user.full_name || user.primary_email_address}}"}`.
 The name is what the UI shows and what a note records as its `contributor`; the Clerk user id stays
 behind the scenes as the submission's `owner`.
 Copy [`.env.example`](.env.example) and [`read-ui/.env.local.example`](read-ui/.env.local.example).
+
+**Workflow state (Atlas)** — with `WDB_MONGODB_URI` in `.env`, the ingestion service keeps the
+contribution workflow in MongoDB Atlas ([roadmap D4](docs/platform-roadmap.md)): collections
+`submissions` (one document per contribution; its `history` is the audit log: every move and every note edit, with who and when) and `meta` (build
+state), in the database the connection string names (`wdb` if none). Without it the workflow stays
+in local SQLite (`wdb_ingest/_state/workflow.db`, or `WDB_INGEST_DB`). `GET :8001/health` names the
+store in use (`MongoWorkflowStore` / `SqliteWorkflowStore`). The Atlas project is `WDB`, cluster on
+Google Cloud `europe-west1`; the database user may read and write only the `wdb` database, and
+Atlas accepts connections only from IP addresses on the project's access list.
 
 *Sign-in keeps returning to the sign-in page?* Another app that once ran on `localhost:3000` may
 have left a service worker there; it re-sends every page load, and Clerk then cannot finish

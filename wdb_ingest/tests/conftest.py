@@ -1,10 +1,13 @@
 """Fixtures for the ingestion suite — hermetic, zero monkeypatching.
 
 Every test builds an isolated :class:`~wdb_paths.KnowledgeBase` + :class:`IngestConfig` +
-:class:`SqliteWorkflowStore` + :class:`IngestionWorkflow` rooted in ``tmp_path``.
+:class:`IngestionWorkflow` rooted in ``tmp_path``, on each store: SQLite, and Atlas when
+``WDB_MONGODB_URI`` is set (marked ``live``; skipped otherwise, so the default run stays offline).
 """
 
+import os
 import sys
+import uuid
 from pathlib import Path
 
 import pytest
@@ -18,7 +21,7 @@ from wdb_ingest.app import create_app  # noqa: E402
 from wdb_ingest.config import IngestConfig  # noqa: E402
 from wdb_ingest.models import Role, SubmissionInput  # noqa: E402
 from wdb_ingest.service import IngestionWorkflow  # noqa: E402
-from wdb_ingest.store import SqliteWorkflowStore  # noqa: E402
+from wdb_ingest.store import MongoWorkflowStore, SqliteWorkflowStore  # noqa: E402
 from wdb_paths import KnowledgeBase  # noqa: E402
 
 
@@ -35,9 +38,18 @@ def ingest_config(tmp_path) -> IngestConfig:
     )
 
 
-@pytest.fixture
-def store(ingest_config) -> SqliteWorkflowStore:
-    return SqliteWorkflowStore(ingest_config.db_path)
+@pytest.fixture(params=["sqlite", pytest.param("mongo", marks=pytest.mark.live)])
+def store(request, ingest_config):
+    if request.param == "sqlite":
+        yield SqliteWorkflowStore(ingest_config.db_path)
+        return
+    uri = os.environ.get("WDB_MONGODB_URI")
+    if not uri:
+        pytest.skip("WDB_MONGODB_URI not set")
+    s = MongoWorkflowStore(uri, prefix=f"test_{uuid.uuid4().hex[:8]}_")
+    yield s
+    s.submissions.drop()
+    s.meta.drop()
 
 
 @pytest.fixture

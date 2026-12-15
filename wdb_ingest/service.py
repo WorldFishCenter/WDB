@@ -176,7 +176,7 @@ class IngestionWorkflow:
             "approve": "Approved for curator review",
             "resubmit": "Re-submitted after revision",
             "open_for_review": None,
-            "curator_approve": "Signed off — note written to git; queued for build",
+            "curator_approve": "Signed off — file and note added to the knowledge base; queued for build",
             "reject": (f"Returned to contributor: {reason}" if reason else "Returned to contributor"),
         }.get(action)
 
@@ -218,6 +218,8 @@ class IngestionWorkflow:
                 actor=actor or "curator",
                 note="Curator override: edited draft",
             ).model_copy(update={"curator_edited": True})
+        else:
+            updated = gate.apply(updated, "contributor_edit", actor=actor or "contributor", note="Edited the note")
         self.store.upsert(updated)
         return updated
 

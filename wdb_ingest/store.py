@@ -1,9 +1,9 @@
-"""Workflow persistence — the ``WorkflowStore`` protocol + a SQLite implementation.
+"""Workflow persistence — the ``WorkflowStore`` protocol, on SQLite or MongoDB Atlas.
 
-The protocol is the **Atlas swap seam** (design §8: ingestion workflow state lives in a database).
-SQLite is the working local default; a ``MongoWorkflowStore`` implementing the same protocol would
-point the service at Atlas with no other change. Approved *notes* never live here — they go to git on
-sign-off (design §5); this store holds workflow state only.
+``MongoWorkflowStore`` (Atlas) is used when ``WDB_MONGODB_URI`` is set; ``SqliteWorkflowStore`` stays
+for local dev and tests. Approved *notes* never live here — they go to the knowledge base on sign-off
+(design §5); this store holds workflow state only. Each submission's ``history`` (state, time, actor,
+note — every entry appended by ``gate.apply``) is the audit log.
 """
 
 from __future__ import annotations
@@ -11,6 +11,9 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 from typing import Protocol
+
+from pymongo import MongoClient
+from pymongo.server_api import ServerApi
 
 from .models import Submission, WorkflowState
 
@@ -115,3 +118,56 @@ class SqliteWorkflowStore:
         with self._connect() as c:
             c.execute("DELETE FROM submissions")
             c.execute("DELETE FROM meta")
+
+
+class MongoWorkflowStore:
+    """Atlas-backed store: one document per submission (``_id`` = its id) in ``submissions``, one per
+    key in ``meta``. ``contributor``/``created_at`` sit beside the submission's fields, as SQLite's
+    columns do, for the role-scoped query and the newest-first order. ``prefix`` keeps the tests'
+    collections apart from the real ones in the one database the user may write."""
+
+    def __init__(self, uri: str, *, prefix: str = "") -> None:
+        # One client per process (thread-safe, pooled). connect=False defers even the SRV lookup to
+        # the first query, so importing the app never touches the network.
+        client = MongoClient(
+            uri, connect=False, server_api=ServerApi("1", strict=True, deprecation_errors=True)
+        )
+        db = client.get_default_database("wdb")
+        self.submissions = db[f"{prefix}submissions"]
+        self.meta = db[f"{prefix}meta"]
+
+    def get(self, sub_id: str) -> Submission | None:
+        doc = self.submissions.find_one({"_id": sub_id})
+        return Submission.model_validate(doc) if doc else None
+
+    def list_submissions(
+        self, *, contributor: str | None = None, states: list[WorkflowState] | None = None
+    ) -> list[Submission]:
+        query: dict = {}
+        if contributor is not None:
+            query["contributor"] = contributor
+        if states:
+            query["state"] = {"$in": [s.value for s in states]}
+        docs = self.submissions.find(query).sort("created_at", -1)
+        return [Submission.model_validate(d) for d in docs]
+
+    def upsert(self, submission: Submission) -> None:
+        created_at = submission.history[0].at if submission.history else submission.provenance.captured_at
+        doc = submission.model_dump(by_alias=True, mode="json")
+        doc |= {
+            "_id": submission.id,
+            "contributor": submission.owner or submission.provenance.contributor,
+            "created_at": created_at,
+        }
+        self.submissions.replace_one({"_id": submission.id}, doc, upsert=True)
+
+    def meta_get(self, key: str) -> str | None:
+        doc = self.meta.find_one({"_id": key})
+        return doc["value"] if doc else None
+
+    def meta_set(self, key: str, value: str) -> None:
+        self.meta.update_one({"_id": key}, {"$set": {"value": value}}, upsert=True)
+
+    def reset(self) -> None:
+        self.submissions.delete_many({})
+        self.meta.delete_many({})

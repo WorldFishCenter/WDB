@@ -17,10 +17,10 @@ from pydantic import BaseModel
 
 from .auth import Caller, current_user
 from .config import DEFAULT_CONFIG
-from .gate import GateError
+from .gate import GateError, can_edit_draft
 from .models import DraftedNote, Provenance, Role, Submission, SubmissionInput
 from .service import IngestionWorkflow, InvalidPlacement, NotFound
-from .store import SqliteWorkflowStore
+from .store import MongoWorkflowStore, SqliteWorkflowStore
 
 
 Who = Annotated[Caller, Depends(current_user)]
@@ -41,7 +41,9 @@ class PreviewBody(BaseModel):
 
 
 def _default_workflow() -> IngestionWorkflow:
-    return IngestionWorkflow(DEFAULT_CONFIG, SqliteWorkflowStore(DEFAULT_CONFIG.db_path))
+    cfg = DEFAULT_CONFIG
+    store = MongoWorkflowStore(cfg.mongodb_uri) if cfg.mongodb_uri else SqliteWorkflowStore(cfg.db_path)
+    return IngestionWorkflow(cfg, store)
 
 
 def create_app(workflow_factory: Callable[[], IngestionWorkflow] | None = None) -> FastAPI:
@@ -116,21 +118,33 @@ def create_app(workflow_factory: Callable[[], IngestionWorkflow] | None = None) 
         return _dump(wf.submit(inp, body, contributor=who.name, owner=who.id))
 
     # ── contributor transitions ──
+    def _as_contributor(sub_id: str, who: Caller) -> Role:
+        """Only a submission's owner takes its contributor steps; admins own what they add too."""
+        if wf.get(sub_id).owner == who.id:
+            return Role.CONTRIBUTOR
+        if who.role == Role.CONTRIBUTOR:
+            raise GateError("Only the person who added this contribution can do that.", forbidden=True)
+        return who.role
+
     @app.post("/submissions/{sub_id}/open-review")
     def open_review(sub_id: str, who: Who) -> dict:
-        return _dump(wf.act(sub_id, "open_for_review", who.role, actor=who.name))
+        return _dump(wf.act(sub_id, "open_for_review", _as_contributor(sub_id, who), actor=who.name))
 
     @app.post("/submissions/{sub_id}/approve")
     def approve(sub_id: str, who: Who) -> dict:
-        return _dump(wf.act(sub_id, "approve", who.role, actor=who.name))
+        return _dump(wf.act(sub_id, "approve", _as_contributor(sub_id, who), actor=who.name))
 
     @app.post("/submissions/{sub_id}/resubmit")
     def resubmit(sub_id: str, who: Who) -> dict:
-        return _dump(wf.act(sub_id, "resubmit", who.role, actor=who.name))
+        return _dump(wf.act(sub_id, "resubmit", _as_contributor(sub_id, who), actor=who.name))
 
     @app.patch("/submissions/{sub_id}/draft")
     def edit_draft(sub_id: str, draft: DraftedNote, who: Who) -> dict:
-        return _dump(wf.edit_draft(sub_id, draft, who.role, actor=who.name))
+        # The owner edits as contributor while checking; once it is pending, an admin edits as curator.
+        role = _as_contributor(sub_id, who)
+        if not can_edit_draft(role, wf.get(sub_id).state):
+            role = who.role
+        return _dump(wf.edit_draft(sub_id, draft, role, actor=who.name))
 
     # ── curator transitions ──
     @app.post("/submissions/{sub_id}/curator-approve")
