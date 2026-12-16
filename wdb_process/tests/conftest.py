@@ -24,3 +24,16 @@ def add(store, files):
         files.put(files.upload_url(item.id, name, content_type="", size=len(data)), data)
         return item
     return add
+
+
+class _SameVector:
+    """Every text gets the same vector: for tests that do not search."""
+    model, dimensions = "same", 2
+
+    def __call__(self, texts, *, query):
+        return [[1.0, 0.0] for _ in texts]
+
+
+@pytest.fixture
+def embedder():
+    return _SameVector()

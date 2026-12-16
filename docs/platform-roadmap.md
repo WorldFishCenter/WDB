@@ -36,8 +36,8 @@ nears completion.
 | T07–T09, T11–T13 | ~~Passage fixes, citations, router, deploy, own extraction, KB-scope answers~~ — **replaced**: folded into T17 (T07), T20 (T08, T09, T13), T18–T19 (T12), T23 (T11) | — | — | — | replaced | |
 | T14 | [Architecture](architecture.md) and this task list for the clean rebuild | §9.9 | — | — | done | [#32](https://github.com/WorldFishCenter/WDB/pull/32) |
 | T15 | **Store:** Atlas `items`, `passages`, `things`, `links`, `settings` with indexes; the item states in `gate.py`; the one scope filter; one GCS object per item; storage behind one interface (in-memory for unit tests, Atlas Local in Docker for integration). In `wdb_store/`; the vector and keyword search indexes are declared and created by T17 once the embedding size is known | [arch §4, §6](architecture.md#4-the-data) | A | T14 | done | [#33](https://github.com/WorldFishCenter/WDB/pull/33) |
-| T16 | **Read and describe:** documents → text with locations; tables → profile and Parquet (the enricher's profiling code); one Claude call → kind, title, summary, authors, date, language, column meanings; Replay backend. In `wdb_process/`; tables must be tidy (the enricher's check), else the item fails with what to fix | [arch §5](architecture.md#5-adding-an-item) 1–3 | A | T15 | in review | [#34](https://github.com/WorldFishCenter/WDB/pull/34) |
-| T17 | **Passages and search:** chunks with locations and a title/summary prefix; embedder and reranker picked by a bake-off on the scorecard's B and L questions; keyword + vector search in Atlas, filtered by scope | arch §5.4, §7 | B | T16 | todo | |
+| T16 | **Read and describe:** documents → text with locations; tables → profile and Parquet (the enricher's profiling code); one Claude call → kind, title, summary, authors, date, language, column meanings; Replay backend. In `wdb_process/`; tables must be tidy (the enricher's check), else the item fails with what to fix | [arch §5](architecture.md#5-adding-an-item) 1–3 | A | T15 | done | [#34](https://github.com/WorldFishCenter/WDB/pull/34) |
+| T17 | **Passages and search:** chunks with locations and a title/summary prefix; embedder and reranker picked by a bake-off on the scorecard's B and L questions; keyword + vector search in Atlas, filtered by scope | arch §5.4, §7 | B | T16 | in review | [#35](https://github.com/WorldFishCenter/WDB/pull/35) |
 | T18 | **Things and links:** extraction (eight categories, codes, quotes); the format-blind rule and its check; matching on arrival (code → candidates → Claude); merge log; links with basis, model, rule version, visibility | arch §5.5–6 | C | T16 | todo | |
 | T19 | **Load today's knowledge base:** a one-time script runs the original files and overview notes through T16–T18; curated column meanings and context notes imported once as each item's starting description; all items `org`, owner as contributor (§9.3); report with the connection checks | arch §11–12 | A | T17, T18 | todo | |
 | T20 | **Answering on the new store** (likely two PRs): router on `things` (Claude, multilingual); connections from links; passages with the Citations API and a quote check; numbers over Parquet; citations point to items; answers speak for the knowledge base. Merges only if the scorecard passes ([arch §11](architecture.md#11-quality-and-tests)) | arch §7 | B | T19 | todo | |
@@ -415,6 +415,37 @@ in the other columns).
 | R must refuse | 15 | 0 | 4/15 | 7/15 | 5/15 | 1/3 | 1/17 | 0.67 | 5/5 | 5/14 | — | — |
 | L non-English | 5 | 0 | 3/5 | 0/5 | 5/5 | 2/5 | 0/2 | 0.25 | 1/1 | 1/1 | — | 0/2 |
 | **All** | 72 | 2 | **34/70** | 32/70 | 53/70 | 92/146 | 2/37 | 0.65 | 6/13 | 6/15 | 7/9 | 6/21 |
+
+### Passage search bake-off — 2026-12-16 (T17)
+
+`python -m wdb_process.bakeoff` (in commit `24cb472`; removed after the choice) ran the knowledge base's 26 originals and overview notes through
+read, describe (`claude-opus-5-5`) and passages into Atlas Local, then searched the scorecard's
+reviewed B questions (16, English) and L questions with sources (4, reported only: users ask in
+English). Each passage is about 1,500 characters, embedded under its item's title and summary;
+hybrid is keyword + vector search fused by reciprocal rank, 30 candidates; rerankers reorder those
+30. Recall@k: share of a question's expected source files among the items of the top k passages;
+MRR: 1/rank of the first passage from an expected file. Google was dropped (2,048-token input
+limit; no access to enable its APIs on the GCP project).
+
+| Embedder | Search | B recall@5 | B recall@10 | B MRR | L recall@10 |
+|---|---|---|---|---|---|
+| voyage-4-large | keyword only | 0.81 | 0.97 | 0.65 | 0.62 |
+| voyage-4-large | vector only | 0.94 | 0.97 | 1.00 | 0.62 |
+| voyage-4-large | hybrid | 0.94 | 0.97 | 0.97 | 0.75 |
+| **voyage-4-large** | **hybrid + rerank-2.5** | **0.97** | **0.97** | **0.93** | **0.75** |
+| voyage-4-large | hybrid + rerank-v4.0-pro (Cohere) | 0.91 | 0.91 | 0.84 | 0.62 |
+| embed-v4.0 (Cohere) | vector only | 0.91 | 0.91 | 0.91 | 1.00 |
+| embed-v4.0 (Cohere) | hybrid | 0.94 | 0.97 | 0.86 | 0.75 |
+| embed-v4.0 (Cohere) | hybrid + rerank-2.5 | 0.97 | 0.97 | 0.93 | 1.00 |
+| embed-v4.0 (Cohere) | hybrid + rerank-v4.0-pro (Cohere) | 0.91 | 0.91 | 0.84 | 1.00 |
+
+**Chosen: `voyage-4-large` + `rerank-2.5`.** With 16 questions one miss is 0.06, so the
+reranked rows of both embedders tie on B; Voyage leads before reranking (MRR 0.97 against 0.86),
+`rerank-2.5` beats Cohere's reranker on B, and one provider means one key. The reranker barely
+moves recall here but is kept: its score is what T20 calibrates Mode B's refusal floor on. The
+missed 0.03 is one source of a two-source question whose PDF yields little text (mostly images).
+Cost: describing the 26 files (about $3 on the Anthropic API); embedding and reranking were
+inside Voyage's free allowance and Cohere's trial.
 
 ---
 

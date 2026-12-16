@@ -1,12 +1,15 @@
 """The store behind one interface: :class:`MemoryStore` for unit tests, :class:`MongoStore` for Atlas.
 
 :class:`Store` holds every rule (stamping owner and visibility, the scope filter, the rule version,
-the visibility cascade); a backend supplies only five primitives over plain documents.
+the visibility cascade); a backend supplies only the primitives below, over plain documents.
 """
 
 from __future__ import annotations
 
 import copy
+import math
+import re
+import time
 from contextlib import contextmanager, nullcontext
 from typing import Any, Iterator, TypeVar
 
@@ -18,6 +21,7 @@ from .models import Item, Link, Passage, Scope, State, Thing, _Record
 from .scope import scope_filter
 
 R = TypeVar("R", bound=_Record)
+RRF_K = 60  # reciprocal rank fusion's usual constant
 COLLECTIONS = ("items", "passages", "things", "links", "settings")
 RULE_VERSION = 1  # until settings names another
 
@@ -32,6 +36,10 @@ class Store:
     def _find(self, coll: str, query: dict, session: Any = None) -> list[dict]: ...
     def _replace(self, coll: str, doc: dict, session: Any = None) -> None: ...  # upsert by _id
     def _update(self, coll: str, query: dict, update: dict, session: Any = None) -> None: ...
+    def _delete(self, coll: str, query: dict, session: Any = None) -> None: ...
+    # Ranked search over ``<coll>_vector`` / ``<coll>_text``; ``query`` is a scope-filter query.
+    def _vector_search(self, coll: str, vector: list[float], query: dict, k: int) -> list[dict]: ...
+    def _text_search(self, coll: str, text: str, query: dict, k: int) -> list[dict]: ...
     def _transaction(self): return nullcontext()
 
     # ---- settings ----
@@ -69,6 +77,12 @@ class Store:
 
     def add_passages(self, item_id: str, passages: list[Passage]) -> None:
         self._insert("passages", self._stamped(item_id, passages))
+
+    def replace_passages(self, item_id: str, passages: list[Passage]) -> None:
+        """An item's passages under the current rule version, replacing any from an earlier run."""
+        with self._transaction() as s:
+            self._delete("passages", {"item": item_id, "rule_version": self.rule_version()}, s)
+            self._insert("passages", self._stamped(item_id, passages), s)
 
     def add_things(self, things: list[Thing]) -> None:
         self._insert("things", [_doc(t) for t in things])
@@ -119,6 +133,20 @@ class Store:
 
     def links(self, user: str, scope: Scope, **match: Any) -> list[Link]:
         return self._read("links", Link, user, scope, match)
+
+    def search_passages(self, user: str, scope: Scope, text: str, vector: list[float],
+                        k: int) -> list[Passage]:
+        """Keyword and meaning search in scope, fused by reciprocal rank (best first)."""
+        query = {"$and": [scope_filter(user, scope), {"rule_version": self.rule_version()}]}
+        ranked: dict[str, float] = {}
+        docs: dict[str, dict] = {}
+        for hits in (self._vector_search("passages", vector, query, k),
+                     self._text_search("passages", text, query, k)):
+            for rank, d in enumerate(hits):
+                ranked[d["_id"]] = ranked.get(d["_id"], 0.0) + 1 / (RRF_K + rank + 1)
+                docs[d["_id"]] = d
+        best = sorted(ranked, key=ranked.get, reverse=True)[:k]
+        return [Passage.model_validate(docs[i] | {"embedding": None}) for i in best]
 
     def _read(self, coll: str, model: type[R], user: str, scope: Scope, match: dict, *,
               owner_field: str = "owner", versioned: bool = True) -> list[R]:
@@ -178,6 +206,26 @@ class MemoryStore(Store):
                     if v not in d.setdefault(k, []):
                         d[k].append(v)
 
+    def _delete(self, coll, query, session=None):
+        for i in [i for i, d in self.data[coll].items() if _matches(d, query)]:
+            del self.data[coll][i]
+
+    def _vector_search(self, coll, vector, query, k):
+        def cosine(e):
+            return sum(a * b for a, b in zip(vector, e)) / (math.hypot(*vector) * math.hypot(*e) or 1)
+        docs = [d for d in self._find(coll, query) if d.get("embedding")]
+        return sorted(docs, key=lambda d: cosine(d["embedding"]), reverse=True)[:k]
+
+    def _text_search(self, coll, text, query, k):
+        # ponytail: counts shared words; Atlas Local runs the real keyword search in the integration tests.
+        words = set(_words(text))
+        scored = [(sum(w in words for w in _words(d["text"])), d) for d in self._find(coll, query)]
+        return [d for n, d in sorted(scored, key=lambda x: x[0], reverse=True) if n][:k]
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.lower())
+
 
 # Indexes for the reads above and the processing steps; the scope filter's fields come last.
 INDEXES = {
@@ -198,8 +246,8 @@ INDEXES = {
 
 def search_indexes(dimensions: int) -> dict[str, list[SearchIndexModel]]:
     """Atlas Search definitions: vector search on passages and things, keyword search on passages,
-    each able to filter by the scope filter's fields. Created by T17 once the embedding model,
-    and so ``dimensions``, is chosen."""
+    each able to filter by the scope filter's fields. ``dimensions`` is the embedder's
+    (``wdb_process.embed``)."""
     def vector(name: str, owner_field: str) -> SearchIndexModel:
         return SearchIndexModel(name=name, type="vectorSearch", definition={"fields": [
             {"type": "vector", "path": "embedding", "numDimensions": dimensions, "similarity": "cosine"},
@@ -213,6 +261,25 @@ def search_indexes(dimensions: int) -> dict[str, list[SearchIndexModel]]:
     }})
     return {"passages": [vector("passages_vector", "owner"), keyword],
             "things": [vector("things_vector", "owners")]}
+
+
+def _search_clause(query: dict) -> dict:
+    """A scope-filter query (equality, ``$in``, ``$and``, ``$or``) as an Atlas Search clause, so
+    keyword search filters by the same rule as every other read."""
+    clauses = []
+    for key, want in query.items():
+        if key in ("$and", "$or"):
+            parts = [_search_clause(q) for q in want]
+            clauses.append({"compound": {"filter": parts} if key == "$and"
+                            else {"should": parts, "minimumShouldMatch": 1}})
+        elif isinstance(want, dict):
+            (op, arg), = want.items()
+            if op != "$in":
+                raise NotImplementedError(op)
+            clauses.append({"in": {"path": key, "value": arg}})
+        else:
+            clauses.append({"equals": {"path": key, "value": want}})
+    return clauses[0] if len(clauses) == 1 else {"compound": {"filter": clauses}}
 
 
 class MongoStore(Store):
@@ -236,6 +303,15 @@ class MongoStore(Store):
         for coll, indexes in search_indexes(dimensions).items():
             self.collections[coll].create_search_indexes(indexes)
 
+    def wait_for_search(self, timeout: float = 300) -> None:
+        """Atlas builds search indexes in the background; wait until every one can be queried."""
+        deadline = time.monotonic() + timeout
+        while not all(i.get("queryable") for c in self.collections.values()
+                      for i in c.list_search_indexes()):
+            if time.monotonic() > deadline:
+                raise TimeoutError("Search indexes are not queryable yet.")
+            time.sleep(1)
+
     def _insert(self, coll, docs, session=None):
         if docs:
             self.collections[coll].insert_many(docs, session=session)
@@ -248,6 +324,25 @@ class MongoStore(Store):
 
     def _update(self, coll, query, update, session=None):
         self.collections[coll].update_many(query, update, session=session)
+
+    def _delete(self, coll, query, session=None):
+        self.collections[coll].delete_many(query, session=session)
+
+    def _vector_search(self, coll, vector, query, k):
+        return list(self.collections[coll].aggregate([
+            {"$vectorSearch": {"index": f"{coll}_vector", "path": "embedding", "queryVector": vector,
+                               "numCandidates": max(100, 10 * k), "limit": k, "filter": query}},
+            {"$project": {"embedding": 0}},
+        ]))
+
+    def _text_search(self, coll, text, query, k):
+        return list(self.collections[coll].aggregate([
+            {"$search": {"index": f"{coll}_text", "compound": {
+                "must": [{"text": {"query": text, "path": "text"}}],
+                "filter": [_search_clause(query)]}}},
+            {"$limit": k},
+            {"$project": {"embedding": 0}},
+        ]))
 
     @contextmanager
     def _transaction(self) -> Iterator[Any]:
