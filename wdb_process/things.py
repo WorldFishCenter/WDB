@@ -199,7 +199,7 @@ def undo_merge(store: Store, embedder: Embedder, merge_id: str, by: str) -> Thin
 def connection_checks(store: Store) -> dict:
     """The D10 switch-over checks over the current rule version (architecture §11): codes one
     reader sees on two things (want 0; two users' private brains may each hold one), things that
-    connect two or more items (want more than graphify's 33), and stored links that break the
+    connect two or more items (want more than the old graph's 33), and stored links that break the
     format-blind rule (want 0)."""
     all_things = store.all_things()
     holders: dict[str, list[Thing]] = defaultdict(list)

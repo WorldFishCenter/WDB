@@ -1,14 +1,10 @@
-"""The §6 answer contract — declared once, for every mode and the router.
+"""The §6 answer contract — declared once, for answering, the API and the scorecard.
 
-Before this module the contract was declared six times: three near-copy ``mode_*/contract.py``
-files, ``wdb_router/contract.py``, ``wdb_api/serialize.py``, and ``read-ui/lib/contract.ts``.
-The copies diverged exactly where it cost most — each mode's ``Answer`` carried a field the
-router's merge did not read, so ``mode_a``'s verified not-connected verdict and ``mode_c``'s
-disambiguation candidates were dropped at the router seam and reached the UI as a coverage
-refusal ("the knowledge base doesn't cover this"). That is the opposite of what Mode A
-determined.
+Declared in one place because copies drift: when each mode declared its own ``Answer``, a
+verified "not connected" and Mode C's disambiguation candidates were dropped at the merge and
+reached the UI as a coverage refusal ("the knowledge base doesn't cover this").
 
-What lives here (three-mode architecture doc §6):
+What lives here (architecture §7):
 
 * :class:`CitationA` / :class:`CitationB` / :class:`CitationC` — a citation IS a different
   artifact per mode: a graph edge triple, a passage span + verbatim quote + nodes, or the SQL
@@ -21,10 +17,8 @@ What lives here (three-mode architecture doc §6):
   ``VERIFIED_NEGATIVE`` (we checked and the answer is *no* — Mode A's honesty mechanism), or
   ``UNGROUNDED`` (we could not ground it). ``answered`` is derived from it rather than
   re-inferred from empty lists at each layer.
-* :class:`Unanswered` — rule 4's entries, typed. ``code`` is what downstream tests assert on;
-  ``detail`` is the prose. Before this, ``unanswered`` was ``list[str]``, so tests in
-  ``wdb_router`` and ``wdb_api`` pinned refusal *wording* authored in ``mode_b/gate.py`` —
-  editing a message broke tests in two other packages.
+* :class:`Unanswered` — rule 4's entries, typed. ``code`` is what tests assert on;
+  ``detail`` is the prose, free to reword.
 * :class:`Answer` — one shape, with the per-mode payloads (``associations``, ``figures``) as
   declared fields rather than placeholder lists each mode carried for another mode's benefit.
 
@@ -46,24 +40,24 @@ from enum import Enum
 class CitationA:
     """Mode A: the graph edge that grounds the relationship (§6, A locator)."""
 
-    source_file: str       # the companion note / doc that *stated* the edge (the join key, #4)
-    note: str              # source_location label, e.g. "Validation; Methods 2.3" ("" if none)
+    source_file: str       # the original file name of the item that states the link
+    note: str              # the link's supporting quote ("" if none)
     locator: str           # the edge triple "src --relation--> tgt"
     confidence: str        # EXTRACTED | INFERRED (§7: prefer EXTRACTED, flag INFERRED)
-    item: str = ""         # the item that states it (architecture §7); "" from the old modes
+    item: str = ""         # the item that states it
     title: str = ""        # that item's title
 
 
 @dataclass(frozen=True)
 class CitationB:
-    """Mode B: the passage span + verbatim quote + the graph node(s) it joins to."""
+    """Mode B: the passage span + verbatim quote."""
 
-    source_file: str          # WDB-relative path of the source doc — the join key (#4)
-    note: str                 # companion-note pointer, e.g. "..._context.md" ("" if none)
-    location: str             # civ-kb mechanical span, e.g. "page 2 [part 4/4]"
+    source_file: str          # the original file name of the item
+    note: str                 # unused ("")
+    location: str             # where in the item, e.g. "page 2"
     quote: str                # the verbatim passage text (the span)
-    nodes: tuple[str, ...]    # matching graph node id(s) at document grain
-    item: str = ""            # the item the passage is from; "" from the old modes
+    nodes: tuple[str, ...]    # unused (empty)
+    item: str = ""            # the item the passage is from
     title: str = ""           # that item's title
 
 
@@ -71,11 +65,11 @@ class CitationB:
 class CitationC:
     """Mode C: the SQL plus its result rows — the citation IS the computation (§6 rule 3)."""
 
-    source_file: str        # WDB-relative CSV path — the provenance key (carry-over #4)
-    note: str               # companion-note section, e.g. "kenya_validated_trips_dict.md#Grain"
+    source_file: str        # the dataset's original file name
+    note: str               # unused ("")
     sql: str                # the exact query
     result: list[dict]      # the result row(s)
-    item: str = ""          # the dataset item queried; "" from the old modes
+    item: str = ""          # the dataset item queried
     title: str = ""         # that item's title
 
 
@@ -231,8 +225,7 @@ def _edge_key(e: dict) -> tuple:
 def add_associations(answer: Answer, edges: list) -> None:
     """Merge graph edges into ``answer.associations``, de-duplicated by triple.
 
-    Mode A's subgraph edges and Mode B's document-grain associations are the same
-    ``graph.json`` link shape, so this de-dups cleanly across both.
+    Every association is the same plain link dict, so this de-dups cleanly across fragments.
     """
     seen = {_edge_key(e) for e in answer.associations}
     for e in edges:
@@ -245,10 +238,8 @@ def add_associations(answer: Answer, edges: list) -> None:
 def merge(into: Answer, fragment: Answer) -> Answer:
     """Fold one mode's fragment into an accumulating answer, in place.
 
-    This is the step that used to live as three hand-written blocks in
-    ``wdb_router/composition.py``, each reading a different subset of the fields — which is how
-    ``connected``, ``path`` and ``disambiguation`` were silently dropped. Merging every field
-    here means a new field on :class:`Answer` cannot be forgotten by the router.
+    Merging every field here means a new field on :class:`Answer` cannot be forgotten by the
+    caller.
 
     ``negative`` propagates: a verified negative from any fragment survives the merge, but a
     grounded claim from any mode outranks it (``verdict`` prefers ``GROUNDED``).
@@ -260,3 +251,34 @@ def merge(into: Answer, fragment: Answer) -> Answer:
     into.negative = into.negative or fragment.negative
     into.path = into.path or fragment.path
     return into
+
+
+@dataclass(frozen=True)
+class Route:
+    """One part of the question sent to one mode, and why it was sent there."""
+
+    mode: str        # "A" | "B" | "C"
+    reason: str
+
+
+@dataclass
+class RouterAnswer(Answer):
+    """The whole answer to a question: an :class:`Answer` plus the question and its routes.
+
+    It inherits every field, so a field added to :class:`Answer` cannot be dropped here.
+    """
+
+    question: str = ""
+    routes: list[Route] = field(default_factory=list)
+
+    @property
+    def modes_fired(self) -> list[str]:
+        return sorted({r.mode for r in self.routes})
+
+    @property
+    def modes_grounded(self) -> list[str]:
+        """Modes that actually contributed a claim or figure (not just routed to)."""
+        m = {c.mode for c in self.claims}
+        if self.figures:
+            m.add("C")
+        return sorted(m)

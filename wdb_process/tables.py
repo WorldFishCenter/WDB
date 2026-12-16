@@ -1,5 +1,5 @@
-"""Tables: the tidy-shape check and the column profile, moved from ``.claude/scripts/dict_enricher.py``
-(architecture §5 step 2; the script goes at T21). DuckDB does the loading and typing, so no pandas.
+"""Tables: the tidy-shape check and the column profile, from the old ``dict_enricher.py``
+(architecture §5 step 2). DuckDB does the loading and typing, so no pandas.
 
 A table is either *wide* (one row per entity, one column per variable) or *long* (a variable
 column and a value column): a long table's values are profiled per parameter, never as one mixed

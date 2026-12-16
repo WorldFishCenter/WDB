@@ -47,7 +47,7 @@ def test_without_atlas_or_keys_answering_says_what_it_needs(auth, monkeypatch):
 def test_the_read_api_needs_a_signed_in_user(auth):
     with TestClient(create_app(backends_factory=replay_backends)) as c:
         assert c.post("/answer", json={"question": "What projects operate in Kenya?"}).status_code == 401
-        assert c.get("/graph").status_code == 401
+        assert c.get("/cost").status_code == 401
         assert c.get("/health").status_code == 200
         r = c.post("/answer", json={"question": "What projects operate in Kenya?"}, headers=auth())
         assert r.status_code == 200

@@ -3,7 +3,7 @@
 import type { Claim, Figure, Row } from "@/lib/contract";
 import { isCitationC } from "@/lib/contract";
 import { fileName, groupDigits, headlineNumber, splitComputed, splitNumbers } from "@/lib/answerFormat";
-import { SourceLink } from "../source/SourceViewerProvider";
+import { SourceLink } from "../SourceLink";
 import { Icon } from "../Icon";
 import s from "./answer.module.scss";
 

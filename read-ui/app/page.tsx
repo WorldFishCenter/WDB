@@ -5,9 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Header, type Health } from "@/components/Header";
 import { QueryForm } from "@/components/QueryForm";
 import { AnswerView } from "@/components/AnswerView";
-import { SourceViewerProvider } from "@/components/source/SourceViewerProvider";
-import { GlobalGraphExplorer } from "@/components/GlobalGraphExplorer";
-import { GraphDataProvider } from "@/lib/graphStore";
 import { askQuestion, ApiError } from "@/lib/api";
 import type { RouterAnswer } from "@/lib/contract";
 import a from "@/components/answer/answer.module.scss";
@@ -37,7 +34,6 @@ export default function Home() {
   const [question, setQuestion] = useState<string | null>(null);
   const [answer, setAnswer] = useState<RouterAnswer | null>(null);
   const [error, setError] = useState<{ message: string; unreachable: boolean } | null>(null);
-  const [explore, setExplore] = useState(false);
 
   const handleAsk = useCallback(async (q: string) => {
     setQuestion(q);
@@ -62,35 +58,29 @@ export default function Home() {
       .catch(() => setHealth({ ok: false, target: "unknown" }));
   }, []);
 
-  // Deep links: /?q=… asks a question (shareable answers); /?explore=1 opens the graph explorer.
+  // Deep link: /?q=… asks a question (shareable answers).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const q = params.get("q");
     if (q && q.trim()) handleAsk(q.trim());
-    if (params.has("explore")) setExplore(true);
   }, [handleAsk]);
 
   const asked = question !== null;
 
   return (
-    <GraphDataProvider>
-      <SourceViewerProvider>
-        <Header
-          health={health}
-          onExploreGraph={() => setExplore(true)}
-          center={asked ? <QueryForm key={question} onSubmit={handleAsk} loading={loading} initial={question} /> : undefined}
-        />
+    <>
+      <Header
+        health={health}
+        center={asked ? <QueryForm key={question} onSubmit={handleAsk} loading={loading} initial={question} /> : undefined}
+      />
 
-        <main>
-          {!asked && <Intro onAsk={handleAsk} loading={loading} />}
-          {asked && loading && <Loading question={question} />}
-          {asked && error && <ErrorState question={question} error={error} />}
-          {asked && answer && !loading && <AnswerView answer={answer} />}
-        </main>
-
-        {explore && <GlobalGraphExplorer onClose={() => setExplore(false)} />}
-      </SourceViewerProvider>
-    </GraphDataProvider>
+      <main>
+        {!asked && <Intro onAsk={handleAsk} loading={loading} />}
+        {asked && loading && <Loading question={question} />}
+        {asked && error && <ErrorState question={question} error={error} />}
+        {asked && answer && !loading && <AnswerView answer={answer} />}
+      </main>
+    </>
   );
 }
 
@@ -154,7 +144,7 @@ function Intro({ onAsk, loading }: { onAsk: (q: string) => void; loading: boolea
             </div>
           </dl>
           <p className={styles.sideMore}>
-            Something missing? <Link href="/contribute">Add it to the knowledge base</Link>.
+            Something missing? <Link href="/add">Add it to the knowledge base</Link>.
           </p>
         </aside>
       </div>

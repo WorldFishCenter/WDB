@@ -9,11 +9,9 @@
  */
 
 import { useEffect, useState } from "react";
-import { SourceViewerProvider } from "@/components/source/SourceViewerProvider";
 import { AnswerView } from "@/components/AnswerView";
 import { Header } from "@/components/Header";
 import { QueryForm } from "@/components/QueryForm";
-import { GraphDataProvider } from "@/lib/graphStore";
 import type { RouterAnswer } from "@/lib/contract";
 
 import markdown_blend from "@/fixtures/markdown_blend.json";
@@ -64,30 +62,27 @@ export default function PreviewPage() {
 
   if (bare) {
     return (
-      <GraphDataProvider>
-        <SourceViewerProvider>
-          <Header
-            health={{ ok: true, target: "fixture", backend: "live" }}
-            center={
-              <QueryForm
-                key={fixture.key}
-                initial={fixture.data.question}
-                loading={false}
-                onSubmit={(q) => (window.location.href = `/?q=${encodeURIComponent(q)}`)}
-              />
-            }
-          />
-          <main>
-            <AnswerView answer={fixture.data} />
-          </main>
-        </SourceViewerProvider>
-      </GraphDataProvider>
+      <>
+        <Header
+          health={{ ok: true, target: "fixture", backend: "live" }}
+          center={
+            <QueryForm
+              key={fixture.key}
+              initial={fixture.data.question}
+              loading={false}
+              onSubmit={(q) => (window.location.href = `/?q=${encodeURIComponent(q)}`)}
+            />
+          }
+        />
+        <main>
+          <AnswerView answer={fixture.data} />
+        </main>
+      </>
     );
   }
 
   return (
-    <GraphDataProvider>
-      <SourceViewerProvider>
+    <>
       <div
         style={{
           position: "sticky",
@@ -138,7 +133,6 @@ export default function PreviewPage() {
       <main>
         <AnswerView answer={fixture.data} />
       </main>
-    </SourceViewerProvider>
-    </GraphDataProvider>
+    </>
   );
 }

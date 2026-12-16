@@ -1,9 +1,6 @@
-"""The §6 answer contract — one module, for the three modes, the router and the API.
+"""The §6 answer contract — declared once, for answering (``wdb_answer``), the API and the scorecard.
 
-Import the shape from here, never re-declare it. ``mode_a`` / ``mode_b`` / ``mode_c`` alias the
-citation shape they produce (``Citation = CitationA`` etc.) so their own public names are
-unchanged; ``wdb_router`` composes fragments with :func:`merge`; ``wdb_api`` serializes the
-result. See :mod:`wdb_contract.contract` for why this module exists.
+Import the shape from here, never re-declare it; merge fragments with :func:`merge`.
 """
 
 from .contract import (
@@ -15,6 +12,8 @@ from .contract import (
     Claim,
     ClaimWithoutCitation,
     Figure,
+    Route,
+    RouterAnswer,
     Unanswered,
     UnansweredCode,
     Verdict,
@@ -27,6 +26,7 @@ from .render import (
     citation_lines,
     claim_lines,
     figure_lines,
+    render,
     unanswered_lines,
 )
 
@@ -39,6 +39,8 @@ __all__ = [
     "Claim",
     "ClaimWithoutCitation",
     "Figure",
+    "Route",
+    "RouterAnswer",
     "Unanswered",
     "UnansweredCode",
     "Verdict",
@@ -49,5 +51,6 @@ __all__ = [
     "citation_lines",
     "claim_lines",
     "figure_lines",
+    "render",
     "unanswered_lines",
 ]

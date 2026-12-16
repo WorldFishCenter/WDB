@@ -22,7 +22,7 @@ from pathlib import Path, PurePosixPath
 
 from wdb_answer import answer
 from wdb_contract import CitationC, UnansweredCode, Verdict
-from wdb_router.cli import render
+from wdb_contract import render
 
 GROUPS = "ABCXRL"
 USER = "scorecard"  # reads only organisation items

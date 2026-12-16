@@ -1,11 +1,12 @@
 # WDB — architecture
 
-**Date:** 2026-12-15 · **Status:** DRAFT for the owner's approval · **Replaces**, at the
-switch-over (task T21): [three-mode-architecture.md](three-mode-architecture.md),
-[ingestion-pipeline-design.md](ingestion-pipeline-design.md),
-[production-stack-design.md](production-stack-design.md),
-[model-cost-strategy.md](model-cost-strategy.md) and
-[intelligence-review.md](intelligence-review.md). The requirements, decisions and task list stay in
+**Date:** 2026-12-15 · **Status:** DRAFT for the owner's approval · **Replaced**, at the
+switch-over (task T21, which deleted them; links are to the last commit that has them):
+[three-mode-architecture.md](https://github.com/WorldFishCenter/WDB/blob/78a4b21/docs/three-mode-architecture.md),
+[ingestion-pipeline-design.md](https://github.com/WorldFishCenter/WDB/blob/78a4b21/docs/ingestion-pipeline-design.md),
+[production-stack-design.md](https://github.com/WorldFishCenter/WDB/blob/78a4b21/docs/production-stack-design.md),
+[model-cost-strategy.md](https://github.com/WorldFishCenter/WDB/blob/78a4b21/docs/model-cost-strategy.md) and
+[intelligence-review.md](https://github.com/WorldFishCenter/WDB/blob/78a4b21/docs/intelligence-review.md). The requirements, decisions and task list stay in
 [platform-roadmap.md](platform-roadmap.md).
 
 **What this is.** The system WDB is rebuilt into: one design, start to finish. It does not try to
@@ -267,7 +268,7 @@ added meanwhile are processed under both versions. Old versions are deleted afte
   bucket from T01, the cost tracker.
 - The scorecard and its reviewed questions; offline, deterministic tests with Replay backends.
 
-**Removed at the switch-over (T21)**, in one pull request:
+**Removed at the switch-over (T21, done)**, in one pull request:
 
 - graphify: `graphify-out/`, `graph.json`, `BUILD_INFO.md`, `.graphifyignore`, and CLAUDE.md's
   build rules (the two guards live on as code: the format-blind check and matching on arrival).

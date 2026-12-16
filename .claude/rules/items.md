@@ -1,0 +1,44 @@
+---
+paths:
+  - "wdb_store/**"
+  - "wdb_process/**"
+  - "wdb_api/items.py"
+  - "read-ui/lib/items.ts"
+  - "read-ui/app/add/**"
+  - "read-ui/app/items/**"
+  - "read-ui/app/review/**"
+---
+
+# Items: the store and processing
+
+Design: [docs/architecture.md](../../docs/architecture.md) §4–§6.
+
+## The gate owns the states
+
+`wdb_store.gate.apply()` is the only function that moves an item between states. It looks the
+action up in `TRANSITIONS`, checks the actor (`system`, `owner`, `admin`) and the from-state, and
+returns the item with a history entry appended: the history is the audit log (state, time, actor,
+note). A wrong actor is a 403, a wrong state a 409. Adding a state or move means declaring it there.
+
+`gate.VISIBILITY` says what each state lets readers see, and is copied onto the item's passages and
+links, so a search never has to join back to the item.
+
+## One scope filter
+
+Every read of items, passages, things and links goes through `wdb_store.scope.scope_filter`:
+`org` is approved material, `mine` the reader's own, `both` either. `hidden` (processing, failed,
+retired) matches no scope. Things name their readers in `owners`.
+
+## Storage behind one interface
+
+`Store` has `MemoryStore` (unit tests) and `MongoStore` (Atlas; integration tests on Atlas Local);
+`Files` has `MemoryFiles` and `GcsFiles` (one object per item, never overwritten). Pass them in.
+
+## Processing
+
+`wdb_process.process` runs read → describe → passages → things and links, then the gate's `ready`
+or `fail`; a failure states what to fix (an untidy table says how). Claude calls go through the
+`Describer` Protocol (describe, extract and match each have a Live and a Replay adapter), Voyage
+through `Embedder`. Every stored link keeps its quote, basis (`extracted`/`inferred`), model and
+rule version; the format-blind check (`extract.format_blind`) and matching on arrival (`things`)
+run before anything is stored.

@@ -4,10 +4,7 @@ real token usage for cost accounting.
 Inject a TrackingClient wherever a Live backend accepts client=:
 
     log = CostLog()
-    client = anthropic.Anthropic()
-    reasoner = LiveReasoner(client=TrackingClient(client, log, slot="mode_a"))
-    synth    = LiveSynthesizer(client=TrackingClient(client, log, slot="mode_b"))
-    resolver = LiveResolver(catalog, client=TrackingClient(client, log, slot="mode_c"))
+    backends = live_backends(store, files, lambda slot: TrackingClient(anthropic.Anthropic(), log, slot))
 
 The wrapper is transparent: it passes every argument through unchanged and returns
 the original response object, so the Live backends never need to know it is there.

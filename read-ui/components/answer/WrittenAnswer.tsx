@@ -14,7 +14,7 @@ import {
   parseCiteHref,
   stackNotes,
 } from "@/lib/answerFormat";
-import { SourceLink, useSourceViewer } from "../source/SourceViewerProvider";
+import { SourceLink } from "../SourceLink";
 import { useExploration } from "@/lib/exploration";
 import s from "./answer.module.scss";
 
@@ -228,7 +228,6 @@ function PassageNote({
   noteRef?: (el: HTMLElement | null) => void;
 }) {
   const ctx = useContext(CiteCtx)!;
-  const { openSource } = useSourceViewer();
   const [full, setFull] = useState(false);
   const passage = ctx.passages[n - 1];
   const quote = cleanQuote(passage.quote);
@@ -266,18 +265,11 @@ function PassageNote({
       ) : (
         <>
           {quote && <span className={`${s.noteQuote} ${full ? s.noteQuoteOpen : ""}`}>“{quote}”</span>}
-          {(long || (passage.note && passage.note !== passage.source_file)) && (
+          {long && (
             <span className={s.noteActions}>
-              {long && (
-                <button type="button" className={s.linkBtn} onClick={() => setFull((v) => !v)} aria-expanded={full}>
-                  {full ? "Show less" : "Show full passage"}
-                </button>
-              )}
-              {passage.note && passage.note !== passage.source_file && (
-                <button type="button" className={s.linkBtn} onClick={() => openSource(passage.note)}>
-                  Context note
-                </button>
-              )}
+              <button type="button" className={s.linkBtn} onClick={() => setFull((v) => !v)} aria-expanded={full}>
+                {full ? "Show less" : "Show full passage"}
+              </button>
             </span>
           )}
         </>

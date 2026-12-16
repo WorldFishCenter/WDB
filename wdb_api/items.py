@@ -13,8 +13,6 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from wdb_ingest.auth import Caller as Who, current_user
-from wdb_ingest.models import Role
 from wdb_process import process
 from wdb_process.describe import Describer
 from wdb_process.embed import Embedder
@@ -24,6 +22,8 @@ from wdb_store import gate
 from wdb_store.gate import Caller
 from wdb_store.models import Item, Link, State, Thing
 from wdb_store.store import Store
+
+from .auth import Caller as Who, Role, current_user
 
 
 @dataclass

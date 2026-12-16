@@ -170,18 +170,3 @@
 .dot_idle {
   background: var(--wf-rule-strong);
 }
-
-// A shorter label on phones so the whole nav fits.
-.wide {
-  @media (max-width: 640px) {
-    display: none;
-  }
-}
-
-.narrow {
-  display: none;
-
-  @media (max-width: 640px) {
-    display: inline;
-  }
-}
