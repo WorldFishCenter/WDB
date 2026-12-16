@@ -57,6 +57,16 @@ class Store:
         docs = self._find("items", {"_id": item_id})
         return Item.model_validate(docs[0]) if docs else None
 
+    def items_by_hash(self, content_hash: str) -> list[Item]:
+        """System read for the duplicate check at receive; the caller decides what the user may see."""
+        return [Item.model_validate(d) for d in self._find("items", {"content_hash": content_hash})]
+
+    def update_item(self, item_id: str, fields: dict) -> None:
+        """Save what processing derived. State, visibility and owner move only through the gate."""
+        if fields.keys() & {"_id", "id", "owner", "state", "visibility", "history"}:
+            raise ValueError("Only gate.apply moves an item.")
+        self._update("items", {"_id": item_id}, {"$set": fields})
+
     def add_passages(self, item_id: str, passages: list[Passage]) -> None:
         self._insert("passages", self._stamped(item_id, passages))
 

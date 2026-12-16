@@ -1,0 +1,95 @@
+import os
+from types import SimpleNamespace
+
+import pytest
+
+from wdb_process import process
+from wdb_process.describe import DEFAULT_MODEL, SCHEMA, LiveDescriber, ReplayDescriber, build_prompt
+from wdb_process.read import read
+from wdb_process.receive import content_hash
+
+MD = b"# Mangrove survey, Inhambane\n\nBy A. Nhantumbo, 2023.\n\n## Results\n\nCover fell 4% a year."
+CSV = b"site,catch_kg\nBeira,3.5\nPemba,1.0\n"
+
+DOC = {"kind": "document", "title": "Mangrove survey, Inhambane",
+       "summary": "A survey of mangrove cover in Inhambane, which fell 4% a year.",
+       "authors": ["A. Nhantumbo"], "date": "2023", "language": "en", "columns": []}
+TABLE = {"kind": "dataset", "title": "Catch by site", "summary": "Catch weight at two sites.",
+         "authors": [], "date": "", "language": "en",
+         "columns": [{"name": "site", "meaning": "Landing site."},
+                     {"name": "catch_kg", "meaning": "Catch weight in kg."}]}
+
+
+@pytest.fixture
+def replay():
+    return ReplayDescriber({content_hash(MD): DOC, content_hash(CSV): TABLE})
+
+
+def test_a_document_is_described_and_records_how(store, files, add, replay):
+    item = process(store, files, add("ana", "survey.md", MD).id, replay)
+    assert (item.kind, item.title, item.authors, item.date, item.language) == (
+        "document", "Mangrove survey, Inhambane", ["A. Nhantumbo"], "2023", "en")
+    assert item.summary.startswith("A survey of mangrove cover")
+    step = item.steps["describe"]
+    assert (step["model"], step["served_by"], step["rule_version"]) == (DEFAULT_MODEL, DEFAULT_MODEL, 1)
+    assert store.get_item(item.id) == item
+    assert item.state.value == "processing"  # "ready" waits for passages, things and links
+
+
+def test_a_table_gets_its_column_meanings(store, files, add, replay):
+    item = process(store, files, add("ana", "catch.csv", CSV).id, replay)
+    assert item.kind == "dataset" and item.date is None
+    assert [(c["name"], c["meaning"]) for c in item.table] == [("site", "Landing site."),
+                                                               ("catch_kg", "Catch weight in kg.")]
+    assert item.table[1]["domain"]["kind"] == "numeric"
+
+
+def test_claude_reads_locations_or_the_profile_and_rows(store, files, add):
+    doc = read(store, files, add("ana", "survey.md", MD).id)
+    assert "[section Results]\nCover fell 4% a year." in build_prompt(files, doc)
+    table = read(store, files, add("ana", "catch.csv", CSV).id)
+    prompt = build_prompt(files, table)
+    assert '"name": "catch_kg"' in prompt and "Beira,3.5" in prompt
+
+
+def test_describing_again_calls_claude_only_when_rules_or_model_change(store, files, add, replay):
+    item = add("ana", "survey.md", MD)
+    process(store, files, item.id, replay)
+    process(store, files, item.id, replay)
+    assert len(replay.calls) == 1
+
+    store.set_setting("models", {"describe": "claude-sonnet-5-5"})
+    assert process(store, files, item.id, replay).steps["describe"]["model"] == "claude-sonnet-5-5"
+    store.set_setting("rule_version", 2)
+    process(store, files, item.id, replay)
+    assert len(replay.calls) == 3
+
+
+def test_an_unreadable_or_undescribed_item_fails_with_its_reason(store, files, add, replay):
+    bad = process(store, files, add("ana", "pivot.csv", b"site,2021,2022\nBeira,1,2\n").id, replay)
+    assert bad.state.value == "failed" and "pivot table" in bad.history[-1].note
+
+    other = process(store, files, add("ana", "other.md", b"# Other\n\nA text nobody recorded.").id, replay)
+    assert other.state.value == "failed" and "No recorded description" in other.history[-1].note
+
+
+def test_the_live_describer_asks_for_structured_output_with_fallbacks():
+    sent = {}
+
+    def create(**kw):
+        sent.update(kw)
+        return SimpleNamespace(stop_reason="end_turn", model="claude-opus-5-5",
+                               content=[SimpleNamespace(type="text", text='{"kind": "note"}')])
+
+    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    result, served_by = LiveDescriber(client)("claude-opus-5-5", "sha256:x", "A note.")
+    assert result == {"kind": "note"} and served_by == "claude-opus-5-5"
+    assert sent["model"] == "claude-opus-5-5" and sent["fallbacks"] == "default"
+    assert sent["output_config"]["format"] == {"type": "json_schema", "schema": SCHEMA}
+
+
+@pytest.mark.live
+@pytest.mark.skipif(not os.environ.get("ANTHROPIC_API_KEY"), reason="needs ANTHROPIC_API_KEY")
+def test_live_describe_smoke(store, files, add):  # pragma: no cover - network
+    item = process(store, files, add("ana", "survey.md", MD).id, LiveDescriber())
+    assert item.title and item.summary and item.language == "en"

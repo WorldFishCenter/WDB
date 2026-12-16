@@ -67,6 +67,8 @@ from tables.
 
 - `items/<item_id>/<original file name>` — the original, as uploaded. Never changed.
 - `items/<item_id>/table.parquet` — for a table: a typed copy DuckDB reads fast.
+- `items/<item_id>/text.json` — for a document, note or idea: its text as blocks with their
+  locations (page, section), read once (§5 step 2) and used by the later steps.
 - `legacy/` — the backup made in T01. Untouched.
 
 The browser uploads straight to the object through a resumable upload URL the API opens for that
@@ -87,6 +89,7 @@ and the API streams it or signs a short-lived URL after checking.
 | `table` | Datasets only: each column's type, meaning and value domain (what `_dict.md` holds today). |
 | `supersedes` | The item this one replaces, if any. Answers prefer the newer one. |
 | `history` | Every state change: time, who, note. This is the audit log. |
+| `steps` | How each processing step last ran: content hash, rule version, model. A step whose record matches the current ones does not run again. |
 
 **`passages`** — the searchable pieces of an item's text: item id, text, location (page,
 section), embedding, and a copy of the item's `owner` and `visibility` so search can filter in the
@@ -137,9 +140,10 @@ safely.
 
 1. **Receive.** A file (uploaded to GCS), a link (fetched), or text written in the app (a note or
    an idea). Same content hash as an existing item → the user is shown that item instead.
-2. **Read.** Documents: text with page and section locations (a light parser; Claude reads the
-   original PDF in the next steps). Tables: loaded with DuckDB, profiled (types, value domains —
-   today's enricher code), saved as Parquet.
+2. **Read.** Documents: text with page and section locations (a light parser: PyMuPDF, python-docx;
+   describe reads this text, and extraction may give Claude the original PDF). Tables: checked to
+   be one tidy table (else the item fails with what to fix), loaded with DuckDB, profiled (types,
+   value domains — today's enricher code), saved as Parquet.
 3. **Describe.** One Claude call returns kind, title, summary, authors, date, language and, for a
    table, what each column means. This replaces the companion notes and the curator agent.
 4. **Passages.** The text is cut into passages, each prefixed with the item's title and summary so
@@ -303,7 +307,7 @@ Tasks, order and status: [platform-roadmap.md § Status](platform-roadmap.md#sta
 ## Open choices (settled inside their tasks, by measurement)
 
 - Embedding model and reranker (T17): bake-off on the scorecard's passage and non-English questions.
-- Document parser (T16): a light text parser first; a layout parser (Docling) only if table-heavy
-  PDFs score badly.
+- Document parser (T16): a light text parser (PyMuPDF, python-docx) is in; a layout parser
+  (Docling) only if table-heavy PDFs score badly.
 - Answering models (T20): `claude-opus-5-5` by default; `claude-sonnet-5-5` for passages if the
   scorecard shows no loss.

@@ -53,6 +53,8 @@ class Item(_Record):
     table: list[dict] | None = None
     supersedes: str | None = None
     history: list[HistoryEntry] = []
+    # How each processing step last ran: content hash, rule version, model, time (architecture §5).
+    steps: dict[str, dict] = {}
 
 
 class Passage(_Record):
