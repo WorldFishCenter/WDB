@@ -1,16 +1,19 @@
 """Steps 5–6, things and links (architecture §5, D10): extract, then match each thing found
 against the things already known, then store the item's links.
 
-Matching on arrival: the same standard code → the same thing; otherwise the closest things by
-meaning **that the item's owner may read** are candidates, and Claude decides "same" or "new".
-Every merge is logged with enough to undo it. This is the canonical-entity guard as code.
+Matching on arrival reads only what **the item's owner may read**: a thing with the same standard
+code is the same thing; otherwise the closest things by meaning are candidates, and Claude decides
+"same" or "new". Every merge is logged with enough to undo it, and a private item's names for an
+organisation thing wait in the log until the item is approved. This is the canonical-entity guard
+as code.
 """
 
 from __future__ import annotations
 
 import json
-from collections import Counter, defaultdict
+from collections import defaultdict
 from datetime import datetime, timezone
+from itertools import combinations
 
 from wdb_store.models import Item, Link, Merge, Thing
 from wdb_store.store import Store
@@ -75,14 +78,15 @@ def match_prompt(mentions: list[dict], candidates: dict[int, list[Thing]]) -> st
 
 def _merge(store: Store, item: Item, thing: Thing, mention: dict, method: str,
            model: str | None) -> None:
-    """Fold a mention into ``thing``: its other names and any code no other thing holds."""
+    """Fold a mention into ``thing``: its other names and any code no other thing the owner reads
+    holds. The store decides whether they join the thing now or at the item's approval."""
     known = {n.casefold() for n in (thing.name, *thing.aliases)}
     aliases = list(dict.fromkeys(n for n in (mention["name"], *mention["aliases"])
                                  if n.casefold() not in known))
-    free = [c for c in mention["codes"] if all(t.id == thing.id for t in store.things_by_codes([c]))]
-    store.merge_thing(thing.id, aliases, free,
-                      Merge(item=item.id, thing=thing.id, mention=mention, method=method,
-                            model=model, rule_version=store.rule_version(), at=_now()))
+    free = [c for c in mention["codes"] if c not in thing.codes
+            and all(t.id == thing.id for t in store.things_by_codes(item.owner, [c]))]
+    store.merge_thing(Merge(item=item.id, thing=thing.id, mention=mention, method=method, model=model,
+                            rule_version=store.rule_version(), at=_now(), aliases=aliases, codes=free))
 
 
 def things(store: Store, files, item_id: str, extractor, matcher, embedder: Embedder) -> Item:
@@ -102,10 +106,10 @@ def things(store: Store, files, item_id: str, extractor, matcher, embedder: Embe
     found, extracted_by = extractor(want["model"], item.content_hash, source)
     mentions, relations, dropped = check(found, source)
 
-    # 1. Same standard code → same thing.
+    # 1. Same standard code → same thing, among what the owner may read.
     ids: list[str | None] = [None] * len(mentions)
     for i, m in enumerate(mentions):
-        if m["codes"] and (hit := store.things_by_codes(m["codes"])):
+        if m["codes"] and (hit := store.things_by_codes(item.owner, m["codes"])):
             ids[i] = hit[0].id
             _merge(store, item, hit[0], m, "code", None)
 
@@ -168,12 +172,43 @@ def things(store: Store, files, item_id: str, extractor, matcher, embedder: Embe
                                           "matched_by": matched_by, "dropped": dropped}, {})
 
 
+def undo_merge(store: Store, embedder: Embedder, merge_id: str, by: str) -> Thing:
+    """An admin says a mention is not the thing it was merged into (architecture §5.6): it becomes
+    a thing of its own, the names and codes the merge added leave the old thing, and the item's
+    links move to the new one. Returns the new thing."""
+    merge = store.get_merge(merge_id)
+    if merge is None or merge.undone:
+        raise LookupError(f"No merge {merge_id!r} to undo.")
+    if merge.aliases is None:
+        raise ValueError("This merge was logged before WDB recorded what it added, so it cannot be "
+                         "undone safely; reprocess the item instead.")
+    item = store.get_item(merge.item)
+    m = merge.mention
+    # A code the old thing keeps, or another thing the owner reads holds, stays there: one per code.
+    added = set(merge.codes) if merge.applied else set()
+    codes = [c for c in m["codes"] if all(t.id == merge.thing and c in added
+                                          for t in store.things_by_codes(item.owner, [c]))]
+    thing = Thing(rule_version=merge.rule_version, category=m["category"], name=m["name"],
+                  aliases=m["aliases"], codes=codes, description=m["description"],
+                  embedding=embedder([thing_text(m)], query=False)[0], owners=[item.owner],
+                  visibility="org" if item.visibility == "org" else "private")
+    store.undo_merge(merge, thing, by, _now())
+    return thing
+
+
 def connection_checks(store: Store) -> dict:
-    """The D10 switch-over checks over the current rule version (architecture §11): codes shared
-    by two things (want 0), things that connect two or more items (want more than graphify's 33),
-    and stored links that break the format-blind rule (want 0)."""
+    """The D10 switch-over checks over the current rule version (architecture §11): codes one
+    reader sees on two things (want 0; two users' private brains may each hold one), things that
+    connect two or more items (want more than graphify's 33), and stored links that break the
+    format-blind rule (want 0)."""
     all_things = store.all_things()
-    codes = Counter(c for t in all_things for c in t.codes)
+    holders: dict[str, list[Thing]] = defaultdict(list)
+    for t in all_things:
+        for c in t.codes:
+            holders[c].append(t)
+
+    def together(a: Thing, b: Thing) -> bool:
+        return "org" in (a.visibility, b.visibility) or bool(set(a.owners) & set(b.owners))
     topics = {t.id for t in all_things if t.category == "topic"
               and any(format_blind(n, relation=False) for n in (t.name, *t.aliases))}
     items_of: dict[str, set[str]] = defaultdict(set)
@@ -184,6 +219,7 @@ def connection_checks(store: Store) -> dict:
             items_of[end].add(link.item)
         if (link.relation != "about" and format_blind(link.relation, relation=True)) or ends & topics:
             shape += 1
-    return {"shared_codes": sum(n > 1 for n in codes.values()),
+    return {"shared_codes": sum(any(together(a, b) for a, b in combinations(ts, 2))
+                                for ts in holders.values()),
             "things_connecting_items": sum(len(v) >= 2 for v in items_of.values()),
             "shape_links": shape}

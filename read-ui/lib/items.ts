@@ -1,0 +1,155 @@
+/**
+ * Typed client for adding and reviewing on the new core (`wdb_api.items`), through the same-origin
+ * `/api/core/*` proxy. The server decides who may see and do what; `can` on an item page says so.
+ */
+
+export type ItemState = "processing" | "private" | "pending" | "returned" | "org" | "failed" | "retired";
+export type Kind = "document" | "dataset" | "note" | "idea";
+
+export interface HistoryEntry {
+  state: ItemState;
+  at: string;
+  actor: string;
+  note: string | null;
+  name: string;
+}
+
+export interface Item {
+  id: string;
+  owner: string;
+  owner_name: string;
+  state: ItemState;
+  visibility: "hidden" | "private" | "org";
+  share: boolean;
+  kind: Kind | null;
+  title: string;
+  summary: string;
+  authors: string[];
+  date: string | null;
+  file: string | null;
+  text: string | null;
+  url: string | null;
+  history: HistoryEntry[];
+}
+
+export interface Thing {
+  id: string;
+  category: string;
+  name: string;
+  aliases: string[];
+  codes: string[];
+  description: string;
+  visibility: "private" | "org";
+}
+
+export interface Link {
+  id: string;
+  subject: string;
+  relation: string;
+  object: string;
+  quote: string;
+  basis: "extracted" | "inferred";
+}
+
+export interface Merge {
+  id: string;
+  thing: string;
+  mention: { name: string; category: string };
+  method: "code" | "model";
+  at: string;
+  applied: boolean;
+}
+
+export interface ItemPage {
+  item: Item;
+  links: Link[];
+  things: Record<string, Thing>;
+  merges: Merge[];
+  can: { edit: boolean; share: boolean; review: boolean };
+}
+
+export type AddInput =
+  | { kind: "file"; share: boolean; file: File }
+  | { kind: "link"; share: boolean; url: string }
+  | { kind: "note" | "idea"; share: boolean; text: string };
+
+const BASE = "/api/core";
+
+async function call<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: init?.method ?? "GET",
+    cache: "no-store",
+    headers: init?.body === undefined ? undefined : { "content-type": "application/json" },
+    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const detail = body?.detail ?? body?.error;
+    throw new Error(typeof detail === "string" ? detail : `Request failed (${res.status}).`);
+  }
+  return body as T;
+}
+
+async function sha256(file: File): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return "sha256:" + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Add something; returns the item to open (an existing one when the user already has this content). */
+export async function addItem(input: AddInput): Promise<{ item: Item; new: boolean }> {
+  if (input.kind !== "file") {
+    const { kind, share } = input;
+    const body = kind === "link" ? { kind, share, url: input.url } : { kind, share, text: input.text };
+    return call("/items", { method: "POST", body });
+  }
+  const { file, share } = input;
+  const added = await call<{ item: Item; new: boolean; upload_url: string | null }>("/items", {
+    method: "POST",
+    body: {
+      kind: "file", share, name: file.name, hash: await sha256(file), size: file.size,
+      content_type: file.type, origin: window.location.origin,
+    },
+  });
+  if (added.upload_url) {
+    // Straight to storage, through the upload session the API opened for this one file.
+    const put = await fetch(added.upload_url, { method: "PUT", body: file });
+    if (!put.ok) throw new Error(`The upload failed (${put.status}). Try again.`);
+    await call(`/items/${added.item.id}/uploaded`, { method: "POST" });
+  }
+  return added;
+}
+
+export const myItems = () => call<Item[]>("/items");
+export const reviewQueue = () => call<Item[]>("/review");
+export const itemPage = (id: string) => call<ItemPage>(`/items/${id}`);
+export const editItem = (id: string, fields: Partial<Pick<Item, "title" | "summary" | "kind">>) =>
+  call<{ item: Item }>(`/items/${id}`, { method: "PATCH", body: fields });
+export const moveItem = (id: string, action: "share" | "approve" | "return", note?: string) =>
+  call<{ item: Item }>(`/items/${id}/${action}`, { method: "POST", body: { note: note ?? null } });
+export const removeLink = (id: string, linkId: string) =>
+  call(`/items/${id}/links/${linkId}`, { method: "DELETE" });
+export const undoMerge = (mergeId: string) => call(`/merges/${mergeId}/undo`, { method: "POST" });
+
+/** What a person sees for each state, in plain words. */
+export const STATE_LABEL: Record<ItemState, string> = {
+  processing: "Being read",
+  private: "Only you",
+  pending: "Waiting for review",
+  returned: "Returned to you",
+  org: "In the organisation",
+  failed: "Could not be read",
+  retired: "Retired",
+};
+
+/** The best name an item has before (or without) a title. */
+export function itemName(item: Item): string {
+  if (item.title) return item.title;
+  if (item.file) return item.file.split("/").pop() ?? item.file;
+  if (item.url) return item.url;
+  if (item.text) return item.text.length > 80 ? `${item.text.slice(0, 80)}…` : item.text;
+  return "Untitled";
+}
+
+export function when(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}

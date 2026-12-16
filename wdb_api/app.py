@@ -13,6 +13,7 @@ Every endpoint but ``/health`` needs a signed-in user's Clerk session token (``w
 * ``GET  /source?path=…`` — path-sandboxed read-only text source preview from ``KnowledgeBase``.
 * ``GET  /cost``          — JSON cost summary for the running session (live mode).
 * ``GET  /cost/report``   — human-readable ASCII cost report.
+* Adding and reviewing on the new core: ``/items``, ``/review``, ``/merges`` (:mod:`wdb_api.items`).
 """
 
 from __future__ import annotations
@@ -36,6 +37,8 @@ from wdb_paths import DEFAULT_KB, KnowledgeBase
 from wdb_router import answer
 from wdb_router.backends import Backends, live_backends, replay_backends
 
+from .items import Core
+from .items import router as items_router
 from .serialize import serialize_answer
 
 _TEXT_EXT = frozenset({".md", ".txt", ".csv", ".json", ".yml", ".yaml", ".py", ".sql"})
@@ -142,6 +145,7 @@ def create_app(
     backends_factory: Callable[[], Backends] | None = None,
     *,
     kb: KnowledgeBase | None = None,
+    core: Core | None = None,
 ) -> FastAPI:
     """Build the app. ``backends_factory`` is invoked **once** at startup (tests inject Replay).
 
@@ -180,6 +184,8 @@ def create_app(
         summary="HTTP bridge over the WDB router and KnowledgeBase (local, not deployed)",
         lifespan=lifespan,
     )
+    app.state.core = core  # None: built from the environment on first use (wdb_api.items)
+    app.include_router(items_router)
     signed = [Depends(current_user)]
 
     @app.get("/health")

@@ -26,6 +26,7 @@ class GateError(Exception):
 class Caller:
     user: str
     admin: bool = False
+    name: str = ""  # for display in the history
 
 
 @dataclass(frozen=True)
@@ -60,10 +61,10 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def receive(owner: str, *, share: bool = False, **fields) -> Item:
+def receive(owner: str, *, share: bool = False, owner_name: str = "", **fields) -> Item:
     """A new item, in PROCESSING, with its first history entry."""
-    return Item(owner=owner, share=share, **fields,
-                history=[HistoryEntry(state=S.PROCESSING, at=_now(), actor=owner)])
+    return Item(owner=owner, owner_name=owner_name, share=share, **fields,
+                history=[HistoryEntry(state=S.PROCESSING, at=_now(), actor=owner, name=owner_name)])
 
 
 def apply(store: Store, item_id: str, action: str, *, by: Caller | None,
@@ -97,8 +98,18 @@ def apply(store: Store, item_id: str, action: str, *, by: Caller | None,
         "state": to,
         "visibility": VISIBILITY[to],
         "history": [*item.history,
-                    HistoryEntry(state=to, at=_now(), actor=by.user if by else "system", note=note)],
+                    HistoryEntry(state=to, at=_now(), actor=by.user if by else "system", note=note,
+                                 name=by.name if by else "")],
     })
     # ponytail: last write wins if two moves of one item race; compare-and-set on state if that bites.
     store.save_move(moved)
     return moved
+
+
+# Who may edit an item's description (title, summary, kind), and when. Not a move: the state stays.
+EDITABLE = {"owner": frozenset({S.PRIVATE, S.PENDING, S.RETURNED}), "admin": frozenset({S.PENDING, S.ORG})}
+
+
+def can_edit(item: Item, by: Caller) -> bool:
+    return ((by.user == item.owner and item.state in EDITABLE["owner"])
+            or (by.admin and item.state in EDITABLE["admin"]))

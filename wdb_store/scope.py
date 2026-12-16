@@ -22,3 +22,13 @@ def scope_filter(user: str, scope: Scope, *, owner_field: str = "owner") -> dict
         case "both":
             return {"$or": [org, mine]}
     raise ValueError(f"Unknown scope: {scope!r}")
+
+
+def item_access(user: str, admin: bool) -> dict:
+    """The Mongo query for the items ``user`` may open (item pages and lists; architecture §6):
+    organisation items, and their own in any state but retired. An admin opens any item."""
+    if admin:
+        return {}
+    own = {"$and": [{"owner": user}, {"state": {"$in": ["processing", "private", "pending",
+                                                        "returned", "org", "failed"]}}]}
+    return {"$or": [{"visibility": "org"}, own]}

@@ -17,6 +17,28 @@ startup; see [`RUNNING.md`](../RUNNING.md).
 | `POST /answer` | `{"question": "…"}` | the serialized `RouterAnswer` (see below) |
 | `GET /health`  | — | `{status, backend: "live"\|"replay", reranker_loaded}` |
 
+### Adding and reviewing ([`items.py`](items.py), the new core)
+
+Signed in like the rest. Who may open an item is `wdb_store.scope.item_access` (an unknown id and one
+you may not open are both 404); every state change is `wdb_store.gate.apply`.
+
+| Method & path | Who | Does |
+| --- | --- | --- |
+| `POST /items` | anyone | add a `file` (name, hash, size, origin → an upload URL), a `link` (fetched here; public addresses only), a `note` or an `idea`; `share` defaults to false |
+| `POST /items/{id}/uploaded` | owner | the browser finished uploading: process it |
+| `GET /items` | anyone | your own items |
+| `GET /items/{id}` | owner, admin, anyone for an organisation item | the item, its links, the things they name (never `owners`), its merges (owner and admin), and what you `can` do |
+| `PATCH /items/{id}` | owner (private, pending, returned), admin (pending, org) | edit title, summary, kind |
+| `POST /items/{id}/share` · `approve` · `return` | owner · admin · admin (`note` required) | one gate move |
+| `GET /review` | admin | pending items, oldest first |
+| `DELETE /items/{id}/links/{link}` | admin | remove a wrong link |
+| `POST /merges/{id}/undo` | admin | the mention becomes its own thing again |
+
+Processing runs after the response, in this process (Cloud Tasks at T23). It needs Atlas
+(`WDB_MONGODB_URI`; else 503) and GCS credentials; it runs live models only when both
+`ANTHROPIC_API_KEY` and `VOYAGE_API_KEY` are set, else Replay with nothing recorded, so every new
+item fails with "No recorded description".
+
 ### `POST /answer` response shape
 
 ```jsonc

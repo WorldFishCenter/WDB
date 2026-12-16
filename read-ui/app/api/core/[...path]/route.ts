@@ -1,0 +1,39 @@
+/**
+ * Same-origin proxy to the new core's routes on `wdb_api` (add, item pages, review): forwards method,
+ * query, JSON body and the user's Clerk session token, and returns the response as it came.
+ */
+
+import { NextRequest, NextResponse } from "next/server";
+import { sessionHeader, signedOut } from "../../_proxy";
+
+const API_URL = process.env.WDB_API_URL || "http://127.0.0.1:8000";
+
+async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
+  const { path } = await ctx.params;
+  const session = await sessionHeader();
+  if (!session) return signedOut();
+
+  const init: RequestInit = {
+    method: req.method,
+    headers: { ...session, "content-type": "application/json" },
+    // Fetching a link happens inside the request; processing runs after the response.
+    signal: AbortSignal.timeout(60_000),
+  };
+  if (req.method !== "GET") init.body = await req.text();
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${API_URL}/${path.join("/")}${new URL(req.url).search}`, init);
+  } catch {
+    return NextResponse.json(
+      { detail: `Could not reach the WDB API at ${API_URL}. Start it with: uv run uvicorn wdb_api.app:app` },
+      { status: 502 },
+    );
+  }
+  return new NextResponse(await upstream.arrayBuffer(), {
+    status: upstream.status,
+    headers: { "content-type": upstream.headers.get("content-type") || "application/json" },
+  });
+}
+
+export { proxy as GET, proxy as POST, proxy as PATCH, proxy as DELETE };

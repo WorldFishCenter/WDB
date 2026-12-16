@@ -103,7 +103,7 @@ same query.
 | `name`, `aliases` | Canonical name, and other names in any language (tilapia, tilápia, *Oreochromis niloticus*). |
 | `codes` | Standard codes where they exist: ISO 3166 / FAO GAUL, FAO ASFIS / FishBase, DOI, ROR, ORCID. |
 | `description`, `embedding` | Used to match new mentions to this thing. |
-| `visibility`, `owners` | `private` while only private items mention it, readable only by `owners` (the users whose items mention it); `org` once an organisation item does. |
+| `visibility`, `owners` | `private` while only private items mention it, readable only by its one owner (another user's item gets its own copy, §5 step 6); `org` once an organisation item does. |
 
 **`links`** — every connection, with its evidence.
 
@@ -152,10 +152,13 @@ safely.
    short description, the supporting quote) and the relations it states between them. Only things
    another item could also mention; a document's own outline stays in passage search. The
    format-blind rule is in the instructions and checked automatically afterwards.
-6. **Match.** Each thing found is matched against `things`: same standard code → same thing;
-   otherwise a few close candidates by meaning (Atlas Vector Search), and Claude decides "same" or
-   "new". Every merge is logged and can be undone. This replaces graphify's spelling-based dedup
-   and the manual id remap in CLAUDE.md.
+6. **Match.** Each thing found is matched against the things the item's owner may read: same
+   standard code → same thing; otherwise a few close candidates by meaning (Atlas Vector Search),
+   and Claude decides "same" or "new". Every merge is logged and can be undone. A private item's
+   other names for an organisation thing wait in the log until the item is approved; at approval
+   a private thing whose code an organisation thing already holds is folded into it, without its
+   private names. This replaces graphify's spelling-based dedup and the manual id remap in
+   CLAUDE.md.
 7. **Ready.** The item, its passages and its links become visible to the owner (§6).
 
 Processing is triggered through a queue (Cloud Tasks) that calls the API's processing endpoint,
@@ -228,7 +231,7 @@ question → router → connections · passages · numbers → answer contract �
 
 Only for a new category, a new model, or a changed extraction rule. A Cloud Run Job reprocesses
 every item under a new `rule_version` (Batch API, half price), writing next to the current data.
-Automatic checks block it if any fails: no two things share a standard code, no shape-based links,
+Automatic checks block it if any fails: no reader sees two things with one standard code, no shape-based links,
 counts within a threshold, scorecard not worse. An admin reads the report (added, removed, merged)
 and publishes, which switches `settings` to the new version; rollback switches it back. Items
 added meanwhile are processed under both versions. Old versions are deleted after a month.
@@ -283,8 +286,9 @@ added meanwhile are processed under both versions. Old versions are deleted afte
 - **The scorecard is the gate.** The new answering merges only when it is not worse than the
   [2026-12-15 baseline](platform-roadmap.md#scorecard-baseline--2026-12-15-t03): at least 34/70
   correct, refusal recall at least 6/15, no errors. Scorecard sources become original file names.
-- **Connection checks** (from D10): no two things share a standard code; more things connect two
-  or more items than today's 33; no shape-based links.
+- **Connection checks** (from D10): no reader sees two things with one standard code (two users'
+  private brains may each hold one); more things connect two or more items than today's 33; no
+  shape-based links.
 - **Tests stay offline by default.** Storage sits behind one interface with an in-memory version for
   unit tests; an integration suite runs against MongoDB Atlas Local in Docker, which supports
   vector search. Model calls go through Replay backends.

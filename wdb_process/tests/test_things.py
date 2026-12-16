@@ -156,11 +156,39 @@ def test_another_users_private_things_are_never_candidates(store, run):
     assert {t.name for t in store.things("ana", "both")} == {"Moçambique", "Tilápia-do-Nilo", "Lago Kariba"}
 
 
-def test_a_standard_code_names_one_thing_whoever_mentioned_it_first(store, run):
+def test_a_code_match_never_reaches_another_users_private_thing(store, run):
     run("bea", "peskas.md", MD, EXTRACT_MD)
     run("ana", "pesca.md", PT, EXTRACT_PT)
-    mz = [t for t in store.all_things() if "iso3166:MZ" in t.codes]
-    assert len(mz) == 1 and mz[0].owners == ["bea", "ana"]
+    mz = {t.owners[0]: t for t in store.all_things() if "iso3166:MZ" in t.codes}
+    assert set(mz) == {"bea", "ana"} and mz["bea"].owners == ["bea"] and mz["ana"].owners == ["ana"]
+    assert mz["bea"].aliases == []  # ana's name for it stays in ana's brain
+    for scope in ("org", "mine", "both"):
+        assert mz["bea"].id not in {t.id for t in store.things("ana", scope)}
+        assert mz["ana"].id not in {t.id for t in store.things("bea", scope)}
+    assert connection_checks(store)["shared_codes"] == 0  # no reader sees two
+
+
+def test_a_private_items_names_reach_an_organisation_thing_only_once_it_is_approved(store, run):
+    admin = Caller("admin", admin=True)
+    bea = run("bea", "peskas.md", MD, EXTRACT_MD)
+    gate.apply(store, bea.id, "share", by=Caller("bea"))
+    gate.apply(store, bea.id, "approve", by=admin)
+
+    ana = run("ana", "pesca.md", PT, EXTRACT_PT, Matcher(same={"Tilápia-do-Nilo": "Nile tilapia"}))
+
+    def names_bea_reads():
+        return {n for t in store.things("bea", "both") for n in (t.name, *t.aliases)}
+
+    assert {"Moçambique", "Tilápia-do-Nilo"}.isdisjoint(names_bea_reads())
+    merges = {m.mention["name"]: m for m in store.merges(ana.id)}
+    assert (merges["Moçambique"].aliases, merges["Moçambique"].applied) == (["Moçambique"], False)
+    assert merges["Tilápia-do-Nilo"].applied is False
+
+    gate.apply(store, ana.id, "share", by=Caller("ana"))
+    assert {"Moçambique", "Tilápia-do-Nilo"}.isdisjoint(names_bea_reads())  # pending is private
+    gate.apply(store, ana.id, "approve", by=admin)
+    assert {"Moçambique", "Tilápia-do-Nilo"} <= names_bea_reads()
+    assert all(m.applied for m in store.merges(ana.id))
 
 
 def test_things_run_once_per_content_rule_version_and_model_and_replace_their_links(store, files, run, embedder):
