@@ -1,5 +1,8 @@
 # WDB — review of the analysis and answering stack
 
+> **Being replaced (2026-12-15).** This describes the prototype. The target design is
+> [architecture.md](architecture.md); this file is removed at the switch-over (task T21).
+
 **Date:** 2026-12-14 · **Status:** REVIEW + recommendations · **Feeds:**
 [platform-roadmap.md](platform-roadmap.md) (the "Quality track") · **Measured on:** the live
 `knowledge_base/` (172 nodes, 324 edges, 459 indexed passages) and the code on `main`.

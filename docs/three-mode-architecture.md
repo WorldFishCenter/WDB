@@ -1,5 +1,8 @@
 # WDB — three-mode retrieval architecture (graph · passages · structured query)
 
+> **Being replaced (2026-12-15).** This describes the prototype. The target design is
+> [architecture.md](architecture.md); this file is removed at the switch-over (task T21).
+
 > **On the references below.** This document cites two kinds of companion record that are **not**
 > published with the repository: `rag-integration-feasibility.md` (an assessment of a separate
 > internal codebase) and the `proof/`, `proof_a/`, `proof_c/` folders (throwaway proof-of-concept

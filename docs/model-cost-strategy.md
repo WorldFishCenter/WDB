@@ -1,5 +1,8 @@
 # WDB — multi-model cost-optimization strategy (which slots may move to a cheaper model, and how)
 
+> **Being replaced (2026-12-15).** This describes the prototype. The target design is
+> [architecture.md](architecture.md); this file is removed at the switch-over (task T21).
+
 **Date:** 2026-06-17 · **Status:** DOC ONLY — strategy record; **changes no pin, swaps no model,
 builds nothing** (no `pyproject`/dependency change, no provider integration, no code) · **Builds on:**
 [three-mode-architecture.md](three-mode-architecture.md) §9 (governance — pin & record each model

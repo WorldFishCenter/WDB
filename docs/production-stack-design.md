@@ -1,5 +1,8 @@
 # WDB — production stack design (knowledge-base / application separation)
 
+> **Being replaced (2026-12-15).** This describes the prototype. The target design is
+> [architecture.md](architecture.md); this file is removed at the switch-over (task T21).
+
 **Date:** 2026-06-16 · **Status:** DESIGN ONLY — decision document for sign-off; **moves nothing,
 deploys nothing** · **Builds on:** [three-mode-architecture.md](three-mode-architecture.md) (the
 modes + router), [../RUNNING.md](../RUNNING.md) (the one reproducible env + the persistent-host

@@ -1,7 +1,8 @@
 # WDB — platform roadmap: from a maintainer's terminal to a web platform
 
-**Date:** 2026-12-14, revised 2026-12-15 (items without initiatives, WDB's own extraction —
-[§9](#9-owner-decisions)) · **Status:** PLAN — signed off by the owner; work is tracked in
+**Date:** 2026-12-14, revised 2026-12-15 (items without initiatives, WDB's own extraction, and
+a clean rebuild instead of bridging the old graph — [§9](#9-owner-decisions)) · **Design:**
+[architecture.md](architecture.md) · **Status:** PLAN — signed off by the owner; work is tracked in
 the [Status](#status) table below · **Replaces the open forks in:**
 [production-stack-design.md](production-stack-design.md) and
 [ingestion-pipeline-design.md](ingestion-pipeline-design.md) (both stay valid as background; where
@@ -17,7 +18,7 @@ changes how people reach it.
 ## Status
 
 One row per pull-request-sized task. **Each task runs in its own session:** read this file,
-[intelligence-review.md](intelligence-review.md) and [CLAUDE.md](../CLAUDE.md); branch
+[architecture.md](architecture.md) and [CLAUDE.md](../CLAUDE.md); branch
 `lore/<topic>` off `main`; open a pull request into `main`; set the row to *in review* with the PR
 link, then *done* once merged. Within a lane, run one task at a time — the lanes touch different
 files, so lanes A, B and C can run side by side. Later phases are broken into tasks when Phase 1
@@ -30,14 +31,19 @@ nears completion.
 | T03 | Scorecard runner + baseline | §5b Q1 | B | owner review of the questions | done | [#30](https://github.com/WorldFishCenter/WDB/pull/30) |
 | T04 | UI upgrade, Next.js 14 → 16 | Phase 1, D8 | A | T02 | done | [#26](https://github.com/WorldFishCenter/WDB/pull/26) |
 | T05 | Clerk login (invitation-only, email code); roles checked server-side | Phase 1, D3 | A | T04, Clerk account | done | [#27](https://github.com/WorldFishCenter/WDB/pull/27) |
-| T06 | Items, not initiatives: flat storage; every item has a kind, owner and visibility and **no required initiative** (upload form and contribution record included); registry of initiatives from overview notes; retire the hard-coded lists; one last graph rebuild with graphify | Phase 1, D2 | B | T03 | todo | |
-| T07 | Passage search fixes (embedder, hybrid, note-summary prefix, calibrated floor) | §5b Q2 | B | T06 | todo | |
-| T08 | Checkable passage citations | §5b Q3 | B | T07 | todo | |
-| T09 | LLM router + multilingual entity matching | §5b Q4 | B | T08 | todo | |
 | T10 | Contribution workflow on Atlas (`MongoWorkflowStore`), audit log, items with owner/visibility. The workflow uses Atlas when `WDB_MONGODB_URI` is set (SQLite otherwise); each submission's history (state, time, actor, note) is the audit log. The items collection (owner, visibility, content hash) moves to Phase 2 | Phase 1, D4 | A | T05, Atlas project | done | [#28](https://github.com/WorldFishCenter/WDB/pull/28) |
-| T11 | Deploy: API to Cloud Run reading the published build from GCS, UI to Vercel. Left by T10: uploads are staged on local disk (`wdb_ingest/_staging`), the one-build-at-a-time lock holds only within one process, and Atlas accepts only listed IP addresses while Cloud Run has no fixed one (Cloud NAT, or open the list) | Phase 1, D8 | A | T01, T06, T10 | todo | |
-| T12 | WDB's own extraction and matching on Atlas, replacing graphify: the eight categories, standard codes, matching on arrival, links that record their source and visibility; writes `graph.json` in today's format so the answer modes keep working; passes the D10 switch-over check; updates CLAUDE.md, PROTOCOL and the curator agent. May split into several PRs | Phase 2, D10 (was §5b Q5) | C | T03, T06 | todo | |
-| T13 | Answers speak for the knowledge base: lists, counts and which/all/most answers say what the knowledge base records (Modes A, B, C); Mode B's prompt drops 'complete'; a UI line under every answer: from the knowledge base, may not include everything | §5b | B | T03 | todo | |
+| T06 | ~~Items, not initiatives on today's folders and graph~~ — **replaced** by T15–T19: it bridged the old graph instead of rebuilding (work kept on branch `lore/items-not-initiatives`, not merged) | — | — | — | replaced | |
+| T07–T09, T11–T13 | ~~Passage fixes, citations, router, deploy, own extraction, KB-scope answers~~ — **replaced**: folded into T17 (T07), T20 (T08, T09, T13), T18–T19 (T12), T23 (T11) | — | — | — | replaced | |
+| T14 | [Architecture](architecture.md) and this task list for the clean rebuild | §9.9 | — | — | in review | |
+| T15 | **Store:** Atlas `items`, `passages`, `things`, `links`, `settings` with indexes; the item states in `gate.py`; the one scope filter; one GCS object per item; storage behind one interface (in-memory for unit tests, Atlas Local in Docker for integration) | [arch §4, §6](architecture.md#4-the-data) | A | T14 | todo | |
+| T16 | **Read and describe:** documents → text with locations; tables → profile and Parquet (the enricher's profiling code); one Claude call → kind, title, summary, authors, date, language, column meanings; Replay backend | [arch §5](architecture.md#5-adding-an-item) 1–3 | A | T15 | todo | |
+| T17 | **Passages and search:** chunks with locations and a title/summary prefix; embedder and reranker picked by a bake-off on the scorecard's B and L questions; keyword + vector search in Atlas, filtered by scope | arch §5.4, §7 | B | T16 | todo | |
+| T18 | **Things and links:** extraction (eight categories, codes, quotes); the format-blind rule and its check; matching on arrival (code → candidates → Claude); merge log; links with basis, model, rule version, visibility | arch §5.5–6 | C | T16 | todo | |
+| T19 | **Load today's knowledge base:** a one-time script runs the original files and overview notes through T16–T18; curated column meanings and context notes imported once as each item's starting description; all items `org`, owner as contributor (§9.3); report with the connection checks | arch §11–12 | A | T17, T18 | todo | |
+| T20 | **Answering on the new store** (likely two PRs): router on `things` (Claude, multilingual); connections from links; passages with the Citations API and a quote check; numbers over Parquet; citations point to items; answers speak for the knowledge base. Merges only if the scorecard passes ([arch §11](architecture.md#11-quality-and-tests)) | arch §7 | B | T19 | todo | |
+| T21 | **Remove the old system** in one PR ([arch §10](architecture.md#10-kept-and-removed)); rewrite CLAUDE.md, README, RUNNING, USER_GUIDE, `.claude/rules`; delete the five replaced design docs | arch §10 | A | T20 | todo | |
+| T22 | **Add and review in the web app:** Add (file, link, note, idea; private by default, "share with the organisation"); item page (summary, kind, links found, owner edits); admin queue (approve, return with a reason, remove links) | arch §5–6 | C | T18 | todo | |
+| T23 | **Deploy:** API on Cloud Run (no local models) with the processing queue (Cloud Tasks); UI on Vercel; Atlas network access (Cloud NAT or an open list); secrets in Secret Manager | D8 | A | T21, T22 | todo | |
 
 ---
 
@@ -92,12 +98,11 @@ conversation; "Recommended" = needs the owner's yes.
 
 - `wdb-staging` — uploads waiting for review. Writable only by the API. Lifecycle: delete after
   30 days. Separate bucket so an upload credential can never touch approved content.
-- `wdb-kb` — everything approved or private, **flat** (no initiative folders):
-  - `org/` — the organisation's files and their notes (`<name>.pdf` + `<name>_context.md`).
-  - `users/<user_id>/` — each user's private files, notes and workspace drafts (R4, R5).
-  - `builds/<version>/` — the outputs of each full reprocess (D5): the `graph.json` export, the
-    report, the provenance record; `builds/CURRENT` names the live version. The graph itself
-    lives in Atlas (D10).
+- `wdb-kb` — every original, one object per item: `items/<item_id>/<file name>`, plus a Parquet
+  copy of each table. The path carries no visibility or topic; who may read a file is decided in
+  Atlas (D6). Revised 2026-12-15 (§9.9): the `org/` / `users/` split and `builds/` are dropped —
+  visibility lives on the item, and a reprocess is a rule version in Atlas
+  ([architecture §4.1](architecture.md#41-files-gcs-bucket-wdb-kb)).
 - Object versioning + soft delete on `wdb-kb` (soft delete is Google's recommended protection;
   3–90 days), lifecycle rule pruning old versions. Uniform bucket-level access, public access
   prevention.
@@ -121,12 +126,11 @@ does not carry an initiative at all.
   labelled by hand.
 - **Initiatives are things in the graph, not fields on items.** An item is linked to an initiative
   when it is about it, by the extraction (D10); the admin sees that link at approval (§9.6).
-- The list of initiatives stays the set of initiative overview notes (`<initiative>_about.md`,
-  title = canonical name, optional `aliases:`). New initiative = new overview note, no code change.
-  It replaces `KNOWN_INITIATIVES`, Mode A's `INITIATIVES`/`_ALIASES`, the folder-name match in
-  Mode B's refusal check, and folder tokens in Mode C's catalog.
-- Storage is flat. Notes link to files **by name**, not `../folder/` path; file names are unique
-  (checked at upload).
+- An initiative is a `project` thing (D10), with its names and aliases. There is no separate list:
+  `KNOWN_INITIATIVES`, Mode A's `INITIATIVES`/`_ALIASES`, Mode B's folder-name match and Mode C's
+  folder tokens go at the switch-over (T21). Today's overview notes are loaded as items (T19).
+- Storage is flat (D1). Companion notes are not a format any more: an item's description lives on
+  its record ([architecture §4.2](architecture.md#42-atlas-collections)).
 - **Notes and ideas in answers:** cited with their kind, author and date ("note by A. Author, 15 Dec
   2026"), never presented as published findings. An idea is never evidence for a factual claim;
   it is shown as related material or explored ("what in the knowledge base supports or contradicts
@@ -153,8 +157,8 @@ does not carry an initiative at all.
 
 - Holds: users' ownership records, items and their metadata, the workflow (replaces local SQLite via
   the existing `WorkflowStore` seam), the audit log, builds, workspaces, the graph's things and links
-  (D10), and from Phase 3 the passage vectors (Atlas Vector Search, filtered by owner/visibility in
-  the same query).
+  (D10), and the passages with their vectors (Atlas Vector Search, filtered by owner/visibility in
+  the same query) — from the start, not Phase 3 (§9.9).
 - **Why Atlas:** the team already runs it for Peskas, the earlier design docs already chose it for
   workflow and vectors, and it removes the Chroma index file. **Alternative:** Postgres + pgvector
   on Cloud SQL, whose row-level security enforces visibility inside the database — worth it if WDB
@@ -174,11 +178,11 @@ item at a time, so there is no batch build for everyday contributions:
 3. **Private items** are extracted on upload and go live for their owner at once (no approval, D6).
 4. **Full reprocess** — only when the rules change (a new category, a new model, a changed guard):
    a Cloud Run Job reprocesses every item (Batch API, half price; cached by content hash and rule
-   version) into a **candidate** version. **Automatic checks** block it if any fails: no
-   shape-based links; no two things with the same standard code or name; change in thing/link
-   counts within a threshold; the scorecard not worse. An admin reads the report (added, removed,
-   merged; check results) and clicks **Publish**, which moves `CURRENT`. **Rollback** = move
-   `CURRENT` back. One reprocess at a time (a lock).
+   version) under a new **rule version**, next to the current one. **Automatic checks** block it
+   if any fails: no shape-based links; no two things with the same standard code or name; change
+   in thing/link counts within a threshold; the scorecard not worse. An admin reads the report
+   (added, removed, merged; check results) and clicks **Publish**, which makes the new rule
+   version current. **Rollback** = switch back. One reprocess at a time (a lock).
 5. **Provenance** replaces `BUILD_INFO.md`: every link records the model id and rule version that
    made it; every full reprocess records date, model id, rule version and counts.
 
@@ -198,27 +202,29 @@ Before switching over, the new extraction must pass the D10 switch-over check.
 - Enforced in **one place** in the API (every retrieval goes through one scope filter), and tested:
   a "user A never sees user B's material" test runs against all three answer modes.
 
-### D7. Curate/enrich run in the cloud — *Recommended*
+### D7. The system describes each item — *Revised 2026-12-15 (§9.9)*
 
-- **Enrich** (tables): the existing deterministic script, unchanged.
-- **Curate** (notes): one Claude call per file — the curator agent's instructions as the system
-  prompt, the file itself as input (Claude reads PDFs natively), the note fields as structured
-  output, rendered by the existing `wdb_ingest/notes.py`. The contributor reviews and edits the draft
-  as today. A single call, not an agent: the task is "read this file, fill these fields".
+- **Tables:** the enricher's deterministic profiling (types, value domains), kept as code inside
+  processing.
+- **Every item:** one Claude call — the file itself as input (Claude reads PDFs natively), kind,
+  title, summary, authors, date, language and column meanings as structured output, stored on the
+  item. The contributor reviews and edits it in the app. No companion note file, no curator agent
+  ([architecture §5](architecture.md#5-adding-an-item)).
 
 ### D8. Hosting — *Recommended*
 
 - API (FastAPI) and the build job on **Cloud Run** in the Peskas GCP project; secrets in Secret
-  Manager; `min-instances=1` so the search models stay loaded.
+  Manager. Embeddings and reranking are API calls, so no models are loaded on the server;
+  processing is triggered through Cloud Tasks (§9.9).
 - UI (Next.js, upgraded 14 → 16) on **Vercel**, like the Peskas portals.
 - Claude through the **Anthropic API** (owner's answer).
 
 ### D9. Models — *Recommended*
 
-Current pins are still served and not deprecated: `claude-opus-4-8` (extraction, curate, Mode C) and
-`claude-sonnet-4-6` (Mode B). Keep them until WDB's own extraction exists (D10), then bump
-deliberately to `claude-opus-5-5` (cheaper: $4/$20 vs $5/$25 per million tokens) with one full
-reprocess (D5), compared through its report. The pin then lives in **one** config value instead of three files.
+The new system starts on `claude-opus-5-5` (cheaper than today's `claude-opus-4-8`: $4/$20 vs
+$5/$25 per million tokens); `claude-sonnet-5-5` only where the scorecard shows no loss. Exact ids,
+one per job, in Atlas `settings` instead of three files; every link records the model that made it.
+A later bump goes through a full reprocess (D5). Today's pins stay on the old code until T21.
 
 ### D10. WDB's own extraction and matching on Atlas; graphify retired — *Decided 2026-12-15*
 
@@ -269,13 +275,11 @@ or with `$graphLookup`. The graph view moves to the read UI's explorer.
 
 **Switch-over check.** Process the whole current knowledge base and compare with the last graphify
 graph: no two things with the same standard code; more things connecting two or more items than
-today's 33; no shape-based links; the scorecard (T03) not worse, Mode A questions better. During
-the switch the new store writes `graph.json` in today's format, so the answer modes keep working
-unchanged. If the owner wants proof before building, a 2–3 day trial of this against Graphiti on
-the current files, scored the same way, settles it.
+today's 33; no shape-based links; the scorecard (T03) not worse, Mode A questions better. No
+`graph.json` is written for the old modes: the answer modes move to the new store in T20 (§9.9).
 
-Folds in [intelligence-review.md](intelligence-review.md) Q5. Until T12 lands, CLAUDE.md's
-graphify build rules stay in force.
+Folds in [intelligence-review.md](intelligence-review.md) Q5. Until T21, CLAUDE.md's graphify build
+rules stay in force for the old code.
 
 ---
 
@@ -289,14 +293,14 @@ graphify build rules stay in force.
 | Approve a submission into the organisation, with the links the system found (removing wrong ones) | — | ✅ (own included during testing — §9) |
 | Run a full reprocess, publish, roll back | — | ✅ |
 | Edit, supersede or retire organisation items | Propose | ✅ |
-| Manage initiatives (create overview notes) | Propose | ✅ |
+| Manage things (merge, split, rename, add names; initiatives are `project` things) | Propose | ✅ |
 | Invite users, change roles | — | ✅ |
 | See others' private items | — | ✅ (labelled) |
 
-The existing state machine stays: `SUBMITTED → DRAFTED → UNDER_REVIEW → PENDING → QUEUED → BUILT →
-LIVE`; "curator" and "maintainer" merge into **admin**; `gate.apply()` stays the only thing that
-moves a submission. Once items join the graph on approval (D5), `QUEUED` and `BUILT` collapse into
-one processing step — still a declared transition in `gate.py`.
+`gate.apply()` stays the only thing that moves an item, through the states in
+[architecture §6](architecture.md#6-review-visibility-and-roles) (`processing → private → pending →
+org`, plus `returned`, `failed`, `retired`); "curator" and "maintainer" merge into **admin**. The
+build states `QUEUED`/`BUILT` go (T21).
 
 ---
 
@@ -313,51 +317,43 @@ Each phase ships something usable and ends with a check. Phases 0–2 serve the 
 - **Check:** object count in the bucket = file count locally; deleting a test object and restoring
   it works.
 
-### Phase 1 — Foundation: login, database, cloud, flat storage
+### Phase 1 — Foundation: login, database, cloud (done)
 
-- Clerk: invitation-only, email code; Next.js middleware; FastAPI verifies the token; roles from
-  Clerk. Remove the `X-WDB-Role` header trust.
-- Atlas: `MongoWorkflowStore` behind the existing `WorkflowStore` protocol; items collection
-  (kind, owner, visibility, content hash, status); audit log.
-- Storage migration (D1 + D2): flatten; items with a kind and no required initiative (upload form
-  and contribution record included); rewrite the 14 `../` links; registry from overview notes;
-  retire the hard-coded lists; one last graph rebuild with graphify, by hand.
-- Deploy: API to Cloud Run (reads the published build from GCS on start), UI to Vercel; Next.js
-  14 → 16.
-- Update PROTOCOL §3, CLAUDE.md ("first path segment is an initiative" no longer holds), the
-  curator agent.
-- **Check:** an invited user signs in with a code at the deployed URL and asks a question; a member's
-  attempt to approve gets 403 (test); the test suite passes; the rebuilt graph keeps 0 shape-based
-  similarity edges and ~172/324 nodes/edges.
+- Clerk login, invitation-only with an email code, roles checked server-side (T05); Next.js 16
+  (T04); the workflow and its history on Atlas (T10); the knowledge base backed up to GCS (T01);
+  the scorecard and its baseline (T03).
 
-### Phase 2 — Contribute and build from the web (R1, R2)
+### Phase 2 — The new core, built clean (R1, R2, R6)
 
-- Upload straight to GCS; duplicate check by content hash.
-- Cloud curate/enrich (D7) producing the draft note; contributor edits and approves; admin approves.
-- WDB's own extraction and matching (D10, T12) replaces graphify: items join the graph on approval;
-  full reprocess as a Cloud Run Job → report → Publish / Roll back (D5).
-- Admin pages: approval queue (item, note and proposed links), reprocesses (history, report,
-  publish, rollback), initiatives, users (invite, role).
-- Lifecycle of organisation items: edit a note (append `## Updates`, per PROTOCOL §7), supersede,
-  retire (removes the item's links and any thing only it mentioned).
-- Contributions by link (web page, paper URL, repo) from the UI.
-- **Check (switch-over gate):** the D10 switch-over check passes against the last graphify graph.
-  Then: a member uploads a PDF, an admin approves it and its links, and a question cites the new
-  file — without any terminal.
+The system of [architecture.md](architecture.md), built next to today's code and switched in one
+step (§9.9). Tasks T15–T23.
+
+- Store: items, passages, things, links, rule versions; the item states; one scope filter; files
+  in GCS (T15).
+- Processing: read and describe (T16), passages and search (T17), things and links with matching
+  on arrival (T18).
+- Load today's originals through it (T19); answering on the new store (T20).
+- Remove the old system in one PR (T21): graphify, `graph.json`, Chroma and local models,
+  companion notes, the curator and enricher agents, the folder model, the build states.
+- Add and review in the web app (T22): files, links, notes and ideas; private by default; the
+  admin queue with the links found. Deploy (T23).
+- **Check:** the scorecard is not worse than the baseline and the D10 connection checks pass
+  (before T20 merges). Then: an invited user signs in at the deployed URL, uploads a PDF, an admin
+  approves it and its links, and a question cites it — without any terminal.
+
+Later in this phase: the full reprocess job with its report, publish and rollback (D5); admin pages
+for reprocesses, initiatives and users; edit, supersede and retire organisation items.
 
 ### Phase 3 — Two brains (R5, and the base for R4)
 
-- Private uploads: auto-drafted and indexed for their owner, no admin approval needed (nobody else
-  sees them).
-- Notes and ideas written in the app (D2), private by default, promotable like any item.
+Private items, their passages and links already exist in the core (Phase 2). This phase
+makes them usable:
+
+- Notes and ideas written in the app (D2), private by default, shareable like any item.
 - A **Related** panel on every item: shared things plus similarity (D10).
-- Passage vectors move from the Chroma file to Atlas Vector Search with owner/visibility filters.
-- Graph: a private item's links are stored as private and point at the organisation's things;
-  "my brain" = organisation links + mine, one query filtered by visibility (D6, D10).
-- Mode C: private tables join the catalog for their owner only.
 - Ask gets a scope switch: Organisation / Mine / Both. Answers label each citation's origin ("your
   file" vs "WorldFish knowledge base").
-- "Promote to organisation" button → normal approval flow.
+- "Share with the organisation" on any private item → the normal approval flow.
 - **Check:** leak tests on all three modes (user A's private file never appears for user B, in any
   scope); a private PDF answers its owner's question; an admin sees it labelled as private.
 
@@ -395,13 +391,11 @@ Each phase ships something usable and ends with a check. Phases 0–2 serve the 
 From [intelligence-review.md](intelligence-review.md): the architecture stays, the parts inside
 it get better, and a scorecard measures every change.
 
-- **Now, on the local stack (before or during Phase 1):** Q1 scorecard (golden questions,
-  including must-refuse and non-English); Q2 passage search fixes (long-input multilingual
-  embedder — today's model cuts off 42% of chunks — keyword + vector hybrid, note-summary
-  prefixes, calibrated refusal floor); Q3 checkable passage citations; Q4 LLM router.
-- **With the new extraction (Phase 2):** Q5 is now D10 (task T12); Q6 Docling parsing; Q7
-  verified queries for Mode C; the scorecard becomes one of the full reprocess's automatic
-  checks.
+- **Done:** Q1 scorecard (T03).
+- **Built into the new core (Phase 2, §9.9):** Q2 passage search (T17), Q3 checkable citations
+  and Q4 the router (T20), Q5 the extraction (T18), Q6 a layout parser only if table-heavy PDFs
+  score badly (T16). Still to place: Q7 verified queries for Mode C. The scorecard becomes one of
+  the full reprocess's automatic checks.
 - **With workspaces (Phases 4–5):** Q8 cluster/initiative summaries; Q9 per-paper fact tables.
 
 ### Scorecard baseline — 2026-12-15 (T03)
@@ -485,6 +479,11 @@ Added 2026-12-15:
    author and date.
 8. **graphify is replaced** by WDB's own extraction and matching on Atlas (D10). The current graph
    may change freely during the rebuild phase.
+9. **Clean rebuild, no bridges.** Today's graph, folder layout, companion notes and build step are
+   the prototype, not the source of truth; the original files are. The new system
+   ([architecture.md](architecture.md)) is built next to the old one, loaded from the originals,
+   switched over when the scorecard is not worse, and the old parts are deleted in one PR. Nothing
+   is written to keep the old modes working (T06's bridge work stays unmerged).
 
 ---
 

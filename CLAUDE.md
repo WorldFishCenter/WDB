@@ -13,6 +13,7 @@ from committed sources or says it cannot — it never invents.
 | Contribution conventions (normative) | [PROTOCOL.md](PROTOCOL.md) |
 | Commands, environment, services | [RUNNING.md](RUNNING.md) |
 | Answer-contract spec (§6), the three modes | [docs/three-mode-architecture.md](docs/three-mode-architecture.md) |
+| The rebuild's target design (graphify, folders and companion notes go at T21) | [docs/architecture.md](docs/architecture.md) |
 
 This file carries what those cannot reach: the rules for **operating** the graph during
 `/graphify` extraction (the extractor never reads the protocol), and the invariants the
