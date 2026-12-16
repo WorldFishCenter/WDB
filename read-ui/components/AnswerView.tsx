@@ -95,6 +95,12 @@ function Paper({ answer }: { answer: RouterAnswer }) {
             )}
           </>
         )}
+
+        <footer className={s.row}>
+          <p className={`${s.main} ${s.fine}`}>
+            Answered from what the knowledge base records, not from the wider world.
+          </p>
+        </footer>
       </article>
 
       <aside className={s.outline}>

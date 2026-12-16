@@ -1,5 +1,6 @@
-"""FastAPI app for the WDB read API — thin HTTP bridge over :func:`wdb_router.answer`
-and read-only :class:`~wdb_paths.KnowledgeBase` graph/source reads.
+"""FastAPI app for the WDB read API — thin HTTP bridge over :func:`wdb_answer.answer` (answering
+on the new store, T20) and the old graph/source reads of :class:`~wdb_paths.KnowledgeBase`, which
+go at T21.
 
 Runs **locally** (``uv run uvicorn wdb_api.app:app --port 8000``).
 
@@ -7,8 +8,9 @@ Endpoints:
 
 Every endpoint but ``/health`` needs a signed-in user's Clerk session token (``wdb_ingest.auth``).
 
-* ``GET  /health``        — liveness + active backend mode (``live`` / ``replay``) + reranker status.
-* ``POST /answer``        — ``{"question": "…"}`` → full §6 :class:`RouterAnswer` JSON.
+* ``GET  /health``        — liveness + answering backend (``live`` / ``replay`` / ``off``).
+* ``POST /answer``        — ``{"question": "…"}`` → full §6 :class:`RouterAnswer` JSON, answered
+  from what the signed-in user may read (organisation items and their own).
 * ``GET  /graph``         — read-only parsed ``graphify-out/graph.json`` from ``KnowledgeBase``.
 * ``GET  /source?path=…`` — path-sandboxed read-only text source preview from ``KnowledgeBase``.
 * ``GET  /cost``          — JSON cost summary for the running session (live mode).
@@ -26,18 +28,17 @@ from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import Depends, FastAPI, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from cost_sim.rates import label as _model_label
 from cost_sim.tracker import CostLog, TrackingClient
-from wdb_ingest.auth import current_user
+from wdb_answer import Backends, answer, live_backends
+from wdb_ingest.auth import Caller, current_user
 from wdb_paths import DEFAULT_KB, KnowledgeBase
-from wdb_router import answer
-from wdb_router.backends import Backends, live_backends, replay_backends
 
-from .items import Core
+from .items import Core, _core
 from .items import router as items_router
 from .serialize import serialize_answer
 
@@ -133,6 +134,10 @@ def _render_report(state) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _live_env() -> bool:
+    return all(os.environ.get(k) for k in ("WDB_MONGODB_URI", "ANTHROPIC_API_KEY", "VOYAGE_API_KEY"))
+
+
 # ── App factory ───────────────────────────────────────────────────────────── #
 
 class AnswerRequest(BaseModel):
@@ -147,41 +152,25 @@ def create_app(
     kb: KnowledgeBase | None = None,
     core: Core | None = None,
 ) -> FastAPI:
-    """Build the app. ``backends_factory`` is invoked **once** at startup (tests inject Replay).
-
-    When no factory is provided and ``ANTHROPIC_API_KEY`` is set, constructs live backends
-    through :func:`wdb_router.backends.live_backends` with a tracking ``client_factory``
-    injected at the LLM seam.
+    """Build the app. ``backends_factory`` is invoked **once** at startup (tests inject Replay
+    backends over an in-memory knowledge base). Without one, the live answering backends are built
+    on the first question, from the new core (Atlas, GCS) with a cost-tracking Claude client.
     """
-    use_factory = backends_factory
-    explicit_kb = kb
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        log = CostLog()
-        resolved_kb = explicit_kb or DEFAULT_KB
-        if use_factory is None and os.environ.get("ANTHROPIC_API_KEY"):
-            import anthropic as _anthropic
-
-            real = _anthropic.Anthropic()
-            app.state.backends = live_backends(
-                kb=resolved_kb,
-                client_factory=lambda slot: TrackingClient(real, log, slot),
-            )
-        elif use_factory is not None:
-            app.state.backends = use_factory()
-        else:
-            app.state.backends = replay_backends(kb=resolved_kb)
-        app.state.kb = explicit_kb or getattr(app.state.backends, "kb", resolved_kb)
-        app.state.backend_mode = getattr(app.state.backends, "backend_mode", "replay")
-        app.state.cost_log = log
+        app.state.backends = backends_factory() if backends_factory else None
+        app.state.backend_mode = "replay" if backends_factory else (
+            "live" if _live_env() else "off")
+        app.state.kb = kb or DEFAULT_KB
+        app.state.cost_log = CostLog()
         app.state.request_log = []
         app.state.session_started = datetime.now(timezone.utc)
         yield
 
     app = FastAPI(
         title="WDB read API",
-        summary="HTTP bridge over the WDB router and KnowledgeBase (local, not deployed)",
+        summary="HTTP bridge over WDB answering and the new core (local, not deployed)",
         lifespan=lifespan,
     )
     app.state.core = core  # None: built from the environment on first use (wdb_api.items)
@@ -190,15 +179,25 @@ def create_app(
 
     @app.get("/health")
     def health(request: Request) -> dict:
-        """Liveness + which backends loaded on startup (and whether the reranker is up)."""
-        backends = request.app.state.backends
+        """Liveness + which answering backend serves questions."""
         return {
             "status": "ok",
             "backend": request.app.state.backend_mode,
             "cost_tracking": request.app.state.backend_mode == "live",
-            "rerank_kind": getattr(backends.b_retriever, "ranking_kind", "replay"),
-            "reranker_loaded": getattr(backends.b_retriever, "ranking_kind", None) == "rerank",
         }
+
+    def _backends(request: Request) -> Backends:
+        state = request.app.state
+        if state.backends is None:
+            if not _live_env():
+                raise HTTPException(503, "Answering needs Atlas and the model APIs: set WDB_MONGODB_URI, "
+                                         "ANTHROPIC_API_KEY and VOYAGE_API_KEY.")
+            import anthropic
+
+            real, c = anthropic.Anthropic(), _core(request)
+            state.backends = live_backends(c.store, c.files,
+                                           lambda slot: TrackingClient(real, state.cost_log, slot))
+        return state.backends
 
     def _kb_missing_response(active_kb: KnowledgeBase) -> JSONResponse | None:
         if not active_kb.kb_root.is_dir():
@@ -268,12 +267,13 @@ def create_app(
             text = text[:_CSV_PREVIEW_CAP] + "\n…(truncated preview)…"
         return {"path": path, "ext": ext, "text": text}
 
-    @app.post("/answer", dependencies=signed)
-    def post_answer(req: AnswerRequest, request: Request) -> dict:
-        """Route the question and return the full §6 answer contract, serialized faithfully."""
+    @app.post("/answer")
+    def post_answer(req: AnswerRequest, request: Request, who: Caller = Depends(current_user)) -> dict:
+        """Answer from what the caller may read and return the full §6 contract, serialized faithfully."""
+        backends = _backends(request)
         ts = time.time()
         try:
-            result = answer(req.question.strip(), request.app.state.backends)
+            result = answer(req.question.strip(), who.id, "both", backends)
         except Exception as exc:
             tb = traceback.format_exc()
             return JSONResponse(
@@ -289,7 +289,7 @@ def create_app(
             request.app.state.request_log.append({
                 "idx": len(request.app.state.request_log) + 1,
                 "question": q,
-                "modes": sorted({r.slot.split("_")[1].upper() for r in recs}),
+                "modes": sorted({r.slot[-1].upper() for r in recs if r.slot.startswith("mode_")}),
                 "cost_usd": sum(r.cost_usd for r in recs),
                 "in_tok": sum(r.in_tok for r in recs),
                 "out_tok": sum(r.out_tok for r in recs),

@@ -6,7 +6,6 @@ from fastapi.testclient import TestClient
 
 from wdb_api.app import create_app
 from wdb_paths import KnowledgeBase
-from wdb_router.backends import replay_backends
 
 
 def _make_temp_kb(tmp_path):
@@ -45,7 +44,7 @@ def test_knowledge_base_from_env_empty_strings_fall_back():
 
 def test_get_graph_and_source_endpoints(tmp_path, auth):
     kb = _make_temp_kb(tmp_path)
-    with TestClient(create_app(backends_factory=lambda: replay_backends(kb=kb)), headers=auth()) as client:
+    with TestClient(create_app(kb=kb), headers=auth()) as client:
         # /graph returns parsed JSON directly
         g = client.get("/graph")
         assert g.status_code == 200
@@ -79,7 +78,7 @@ def test_get_graph_and_source_endpoints(tmp_path, auth):
 
 def test_missing_kb_or_graph_returns_503(tmp_path, auth):
     missing_kb = KnowledgeBase.from_root(tmp_path / "does_not_exist", repo_root=tmp_path)
-    with TestClient(create_app(backends_factory=lambda: replay_backends(), kb=missing_kb), headers=auth()) as client:
+    with TestClient(create_app(kb=missing_kb), headers=auth()) as client:
         g = client.get("/graph")
         assert g.status_code == 503
         assert g.json()["kbMissing"] is True
@@ -91,7 +90,7 @@ def test_missing_kb_or_graph_returns_503(tmp_path, auth):
     empty_kb_root = tmp_path / "empty_kb"
     empty_kb_root.mkdir()
     empty_kb = KnowledgeBase.from_root(empty_kb_root, repo_root=tmp_path)
-    with TestClient(create_app(backends_factory=lambda: replay_backends(), kb=empty_kb), headers=auth()) as client:
+    with TestClient(create_app(kb=empty_kb), headers=auth()) as client:
         g = client.get("/graph")
         assert g.status_code == 503
         assert g.json()["kbMissing"] is True

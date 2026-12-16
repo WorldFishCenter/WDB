@@ -24,6 +24,7 @@ import partial_blend from "@/fixtures/partial_blend.json";
 import refusal from "@/fixtures/refusal.json";
 import verified_negative from "@/fixtures/verified_negative.json";
 import disambiguation_c from "@/fixtures/disambiguation_c.json";
+import items_blend from "@/fixtures/items_blend.json";
 
 const FIXTURES: { key: string; label: string; data: RouterAnswer }[] = [
   // a live answer: Mode B's Markdown with [n] markers, a computed figure and 104 associations
@@ -44,6 +45,8 @@ const FIXTURES: { key: string; label: string; data: RouterAnswer }[] = [
     label: "Needs disambiguation · Mode C",
     data: disambiguation_c as RouterAnswer,
   },
+  // answering on the new store: every citation points to an item page
+  { key: "items_blend", label: "New store · citations to items", data: items_blend as RouterAnswer },
 ];
 
 export default function PreviewPage() {

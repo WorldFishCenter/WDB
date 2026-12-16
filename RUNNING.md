@@ -108,17 +108,22 @@ One command measures the whole system on the reference questions in
 `reviewed = true` count):
 
 ```bash
-uv run python -m scorecard                          # offline: Replay backends, no judge, free
-uv run --env-file .env python -m scorecard --live   # real modes + judge; calls the Anthropic API
+uv run --env-file .env python -m scorecard                       # Claude replayed: no Anthropic cost
+uv run --env-file .env python -m scorecard --live --budget 15    # Claude routes, answers, judges
+uv run --env-file .env python -m scorecard --live --only A01,B02 # a few questions, for a cheap check
 ```
 
-It prints one row per group (A graph, B passages, C numbers, X blended, R must refuse,
-L non-English): routing, expected outcome, must_include and must_not as graded by the judge
+Both read the knowledge base on Atlas (`WDB_MONGODB_URI`) and its files in GCS, and search with
+Voyage (`VOYAGE_API_KEY`), through the new answering (`wdb_answer`) as a reader of the
+organisation's items. The questions' `sources` are folder paths of the old knowledge base; the
+scorer maps each to the item it was loaded as. It prints one row per group (A graph, B passages,
+C numbers, X blended, R must refuse, L non-English) and one per expected mode: routing, expected outcome, must_include and must_not as graded by the judge
 (pinned in [`scorecard/judge.py`](scorecard/judge.py)), source recall, refusal precision and
 recall, Mode A cite-check and Mode C exact numbers. Per-question results go to
 `knowledge_base/.scorecard/results/<date>.json` (`<date>-replay.json` offline; a later run the
 same day writes `<date>-2.json`, never over an earlier one). A live run prints what it spent, and
-stops early if the API rejects the account (no credit, bad key).
+stops early if the API rejects the account (no credit, bad key) or, with `--budget`, once it has
+spent that many dollars.
 
 ## The services (read + write)
 
@@ -127,7 +132,7 @@ stops early if the API rejects the account (no credit, bad key).
 to uvicorn so the running process sees the key automatically — no manual `export` required:
 
 ```bash
-uv run uvicorn wdb_api.app:app --env-file .env              # read API → :8000 (Live + cost-tracked)
+uv run uvicorn wdb_api.app:app --env-file .env              # read API → :8000 (answers need Atlas + both API keys)
 uv run uvicorn wdb_ingest.app:app --port 8001 --env-file .env  # ingestion write-side → :8001
 ```
 
@@ -167,7 +172,8 @@ signing you in. In that browser open DevTools → **Application** → **Service 
 **Unregister** (or `chrome://serviceworker-internals`), then reload.
 
 **Verify live mode** — hit `http://localhost:8000/health`; should return `"backend": "live"` and
-`"cost_tracking": true`. Without `ANTHROPIC_API_KEY` the app starts in Replay (offline) mode.
+`"cost_tracking": true`. Without `WDB_MONGODB_URI`, `ANTHROPIC_API_KEY` and `VOYAGE_API_KEY` it
+returns `"backend": "off"` and `/answer` answers 503, saying what is missing.
 
 **Cost tracking** — `GET http://localhost:8000/cost/report` shows per-question LLM costs as they
 accumulate. It needs a session token: in the signed-in UI's browser console run

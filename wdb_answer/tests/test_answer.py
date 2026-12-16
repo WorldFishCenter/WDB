@@ -1,0 +1,132 @@
+"""Answering on the new store, offline: a small knowledge base in memory and recorded model answers."""
+
+import pytest
+
+from wdb_answer import answer
+from wdb_answer.fixtures import DATA, DOC, QUOTE, memory_backends, memory_kb, parquet
+from wdb_answer.numbers import QueryError, run
+from wdb_contract import UnansweredCode, Verdict
+
+
+@pytest.fixture
+def kb():
+    return memory_kb()
+
+
+backends = memory_backends
+
+
+def entity(name, english=None, code="", category="place"):
+    return {"as_written": name, "english": english or name, "code": code, "category": category}
+
+
+def test_a_portuguese_name_finds_its_thing_and_only_the_routed_modes_run(kb):
+    q = "Que projetos operam em Moçambique?"
+    ans = answer(q, "ana", "both", backends(kb, routes={q: {"modes": ["A"], "entities": [entity("Moçambique")]}}))
+    assert [r.mode for r in ans.routes] == ["A"]
+    assert "Mozambique" in ans.routes[0].reason
+    # offline, the reasoner has no answer: the links are listed, each citing the item that states it
+    assert ans.verdict is Verdict.GROUNDED
+    assert {c.item for cl in ans.claims for c in cl.citations} == {DOC}
+    assert {c.source_file for cl in ans.claims for c in cl.citations} == {"peskas.pdf"}
+
+
+def test_a_cited_link_passes_the_cite_check(kb):
+    q = "Where does Peskas operate?"
+    reasoned = {q: {"answer": "The knowledge base records Peskas operating in Mozambique.", "connected": True,
+                    "cited_edges": [{"source": "Peskas", "relation": "operates in", "target": "n3",
+                                     "confidence": "EXTRACTED"}], "inferred_flags": []}}
+    ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["A"], "entities": [
+        entity("Peskas", category="project")]}}, reasoned=reasoned))
+    assert ans.path == "reasoning"
+    (claim,) = ans.claims
+    assert claim.citations[0].locator == "Peskas --operates in--> Mozambique"
+
+
+def test_a_fabricated_link_is_never_surfaced(kb):
+    q = "Where does Peskas operate?"
+    reasoned = {q: {"answer": "Peskas operates in Kenya.", "connected": True, "inferred_flags": [],
+                    "cited_edges": [{"source": "n1", "relation": "operates in", "target": "n9",
+                                     "confidence": "EXTRACTED"}]}}
+    ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["A"], "entities": [
+        entity("Peskas", category="project")]}}, reasoned=reasoned))
+    assert "cite-check failed" in ans.path
+    assert all("Kenya" not in c.text for c in ans.claims)
+
+
+def test_no_path_is_a_verified_negative_and_another_users_links_do_not_count(kb):
+    q = "How is Timor-Leste connected to Kenya?"
+    ans = answer(q, "ana", "both", backends(kb, routes={q: {"modes": ["A"], "entities": [
+        entity("Timor-Leste"), entity("Kenya")]}}))
+    assert ans.verdict is Verdict.VERIFIED_NEGATIVE
+    assert [u.code for u in ans.unanswered] == [UnansweredCode.NOT_CONNECTED]
+
+
+def test_a_question_naming_nothing_held_is_refused_by_connections(kb):
+    q = "What does Norway do?"
+    ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["A"], "entities": [entity("Norway")]}},
+                                           score=0.1))
+    assert [u.code for u in ans.unanswered] == [UnansweredCode.NO_ENTITY_MATCH]
+
+
+def _written(quote):
+    return [{"text": "In short, ", "citations": []},
+            {"text": "Peskas records catch in Mozambique.", "citations": [{"index": 0, "cited_text": quote}]}]
+
+
+def test_a_passage_answer_cites_the_item_and_keeps_its_lead_in(kb):
+    q = "How does Peskas record catch?"
+    ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["B"], "entities": [
+        entity("Peskas", category="project")]}}, written={q: _written(QUOTE)}))
+    (claim,) = ans.claims
+    assert claim.text == "In short, Peskas records catch in Mozambique."
+    assert (claim.citations[0].item, claim.citations[0].location) == (DOC, "page 2")
+
+
+def test_a_quote_not_in_its_passage_is_dropped(kb):
+    q = "How does Peskas record catch?"
+    ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["B"], "entities": []}},
+                                           written={q: _written("Peskas records catch by satellite.")}))
+    assert [u.code for u in ans.unanswered] == [UnansweredCode.NO_CITABLE_PASSAGE]
+
+
+@pytest.mark.parametrize("entities,score,code", [
+    ([], 0.1, UnansweredCode.THIN_RETRIEVAL),
+    ([entity("Norway")], 0.9, UnansweredCode.NO_COVERAGE),        # named, held nowhere, in no passage
+    ([entity("Kenya")], 0.9, UnansweredCode.NO_COVERAGE),         # held, but no passage's item is about it
+])
+def test_the_passage_gate_refuses(kb, entities, score, code):
+    q = "What are the findings?"
+    ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["B"], "entities": entities}},
+                                           written={q: _written(QUOTE)}, score=score))
+    assert [u.code for u in ans.unanswered] == [code]
+
+
+def plan(sql, **kw):
+    return {"outcome": "query", "item": DATA, "sql": sql, "description": "Average catch per trip in Beira:",
+            "assumptions": [], "reason": "", "candidates": []} | kw
+
+
+def test_numbers_cite_the_query_and_its_rows(kb):
+    q = "Average catch per trip in Beira?"
+    sql = "SELECT COUNT(*) AS n, ROUND(AVG(catch_kg), 2) AS avg_catch_kg FROM t WHERE site = 'Beira'"
+    ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["C"], "entities": []}}, plans={q: plan(sql)}))
+    (claim,) = ans.claims
+    assert claim.citations[0].result == [{"n": 2, "avg_catch_kg": 3.0}]
+    assert claim.citations[0].item == DATA
+
+
+@pytest.mark.parametrize("sql,code", [
+    ("SELECT COUNT(*) AS n FROM t WHERE site = 'Quelimane'", UnansweredCode.EMPTY_RESULT),
+    ("SELECT nope FROM t", UnansweredCode.EXECUTION_FAILED),
+])
+def test_numbers_refuse_rather_than_guess(kb, sql, code):
+    q = "Average catch in Quelimane?"
+    ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["C"], "entities": []}}, plans={q: plan(sql)}))
+    assert [u.code for u in ans.unanswered] == [code]
+
+
+@pytest.mark.parametrize("sql", ["DROP TABLE t", "SELECT 1; SELECT 2", "SELECT * FROM read_csv('/etc/hosts')"])
+def test_only_one_select_over_the_dataset_runs(sql):
+    with pytest.raises(QueryError):
+        run(parquet(), sql)

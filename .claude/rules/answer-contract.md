@@ -1,6 +1,7 @@
 ---
 paths:
   - "wdb_contract/**"
+  - "wdb_answer/**"
   - "mode_a/**"
   - "mode_b/**"
   - "mode_c/**"
@@ -26,7 +27,8 @@ helpers.
 2. **A citation is a different artifact per mode**, keyed off `claim.mode`: `CitationA` is the graph
    edge triple plus its EXTRACTED/INFERRED tag, `CitationB` the passage span + verbatim quote +
    joined nodes, `CitationC` the SQL plus its result rows. Keep the three shapes distinct; render
-   them through `wdb_contract.render`.
+   them through `wdb_contract.render`. On the new store (`wdb_answer`) each also names its `item`
+   and that item's `title`, and `source_file` is the original file's name.
 3. **`Verdict` distinguishes the two ways an answer carries no claims.** `VERIFIED_NEGATIVE` means
    the source was consulted and the answer is *no* — Mode A's `not_connected`, set with
    `negative=True` — and it is `answered`. `UNGROUNDED` means nothing could be grounded. Branch on

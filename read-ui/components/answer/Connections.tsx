@@ -7,7 +7,7 @@ import { fileName, parseFact, type Fact } from "@/lib/answerFormat";
 import { claimNodeIds } from "@/lib/graphData";
 import { useExploration } from "@/lib/exploration";
 import { useGraphData } from "@/lib/graphStore";
-import { useSourceViewer } from "../source/SourceViewerProvider";
+import { SourceLink } from "../source/SourceViewerProvider";
 import { GraphView } from "../graph/GraphView";
 import { EntityView } from "../EntityView";
 import { Icon } from "../Icon";
@@ -120,8 +120,8 @@ export function Connections({
 
 function FactRow({ claim, fact }: { claim: Claim; fact: Fact }) {
   const { highlightNodes, clearHighlight } = useExploration();
-  const { openSource } = useSourceViewer();
-  const sources = [...new Set(claim.citations.filter(isCitationA).map((c) => c.source_file).filter(Boolean))];
+  const cites = claim.citations.filter(isCitationA).filter((c) => c.source_file);
+  const sources = [...new Map(cites.map((c) => [c.item || c.source_file, c])).values()];
 
   return (
     <li
@@ -146,17 +146,11 @@ function FactRow({ claim, fact }: { claim: Claim; fact: Fact }) {
             Inferred
           </span>
         )}
-        {sources.map((path) => (
-          <button
-            type="button"
-            key={path}
-            className={s.factSource}
-            onClick={() => openSource(path)}
-            title={`Open ${path}`}
-          >
+        {sources.map((c) => (
+          <SourceLink key={c.item || c.source_file} cite={c} className={s.factSource}>
             <Icon name="doc" size="1em" />
-            <span>{fileName(path)}</span>
-          </button>
+            <span>{c.title || fileName(c.source_file)}</span>
+          </SourceLink>
         ))}
       </span>
     </li>

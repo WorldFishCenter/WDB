@@ -22,6 +22,8 @@ def citation_lines(mode: str, cit, *, indent: str = "      ", quote_len: int = 2
     the citation *is* the computation (§6 rule 3).
     """
     out = [f"{indent}source : {cit.source_file}"]
+    if cit.item:
+        out.append(f"{indent}item   : {cit.title} ({cit.item})")
     if mode == "A":
         out.append(f"{indent}edge   : {cit.locator}  [{cit.confidence}]")
         if cit.note:

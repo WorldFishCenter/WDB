@@ -50,6 +50,8 @@ class CitationA:
     note: str              # source_location label, e.g. "Validation; Methods 2.3" ("" if none)
     locator: str           # the edge triple "src --relation--> tgt"
     confidence: str        # EXTRACTED | INFERRED (§7: prefer EXTRACTED, flag INFERRED)
+    item: str = ""         # the item that states it (architecture §7); "" from the old modes
+    title: str = ""        # that item's title
 
 
 @dataclass(frozen=True)
@@ -61,6 +63,8 @@ class CitationB:
     location: str             # civ-kb mechanical span, e.g. "page 2 [part 4/4]"
     quote: str                # the verbatim passage text (the span)
     nodes: tuple[str, ...]    # matching graph node id(s) at document grain
+    item: str = ""            # the item the passage is from; "" from the old modes
+    title: str = ""           # that item's title
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,8 @@ class CitationC:
     note: str               # companion-note section, e.g. "kenya_validated_trips_dict.md#Grain"
     sql: str                # the exact query
     result: list[dict]      # the result row(s)
+    item: str = ""          # the dataset item queried; "" from the old modes
+    title: str = ""         # that item's title
 
 
 Citation = CitationA | CitationB | CitationC

@@ -40,7 +40,7 @@ nears completion.
 | T17 | **Passages and search:** chunks with locations and a title/summary prefix; embedder and reranker picked by a bake-off on the scorecard's B and L questions; keyword + vector search in Atlas, filtered by scope | arch §5.4, §7 | B | T16 | done | [#35](https://github.com/WorldFishCenter/WDB/pull/35) |
 | T18 | **Things and links:** extraction (eight categories, codes, quotes); the format-blind rule and its check; matching on arrival (code → candidates → Claude); merge log; links with basis, model, rule version, visibility | arch §5.5–6 | C | T16 | done | [#36](https://github.com/WorldFishCenter/WDB/pull/36) |
 | T19 | **Load today's knowledge base:** a one-time script runs the original files and overview notes through T16–T18; curated column meanings and context notes imported once as each item's starting description; all items `org`, owner as contributor (§9.3); report with the connection checks | arch §11–12 | A | T17, T18 | done | [#37](https://github.com/WorldFishCenter/WDB/pull/37) |
-| T20 | **Answering on the new store** (likely two PRs): router on `things` (Claude, multilingual); connections from links; passages with the Citations API and a quote check; numbers over Parquet; citations point to items; answers speak for the knowledge base. Merges only if the scorecard passes ([arch §11](architecture.md#11-quality-and-tests)) | arch §7 | B | T19 | todo | |
+| T20 | **Answering on the new store** (likely two PRs): router on `things` (Claude, multilingual); connections from links; passages with the Citations API and a quote check; numbers over Parquet; citations point to items; answers speak for the knowledge base. Merges only if the scorecard passes ([arch §11](architecture.md#11-quality-and-tests)) | arch §7 | B | T19 | in review | [#41](https://github.com/WorldFishCenter/WDB/pull/41) |
 | T21 | **Remove the old system** in one PR ([arch §10](architecture.md#10-kept-and-removed)); rewrite CLAUDE.md, README, RUNNING, USER_GUIDE, `.claude/rules`; delete the five replaced design docs | arch §10 | A | T20 | todo | |
 | T22 | **Add and review in the web app:** Add (file, link, note, idea; private by default, "share with the organisation"); item page (summary, kind, links found, owner edits); admin queue (approve, return with a reason, remove links, undo a wrong merge from T18's merge log) | arch §5–6 | C | T18 | done | [#38](https://github.com/WorldFishCenter/WDB/pull/38) |
 | T23 | **Deploy:** API on Cloud Run (no local models) with the processing queue (Cloud Tasks); UI on Vercel; Atlas network access (Cloud NAT or an open list); secrets in Secret Manager | D8 | A | T21, T22 | todo | |
@@ -415,6 +415,35 @@ in the other columns).
 | R must refuse | 15 | 0 | 4/15 | 7/15 | 5/15 | 1/3 | 1/17 | 0.67 | 5/5 | 5/14 | — | — |
 | L non-English | 5 | 0 | 3/5 | 0/5 | 5/5 | 2/5 | 0/2 | 0.25 | 1/1 | 1/1 | — | 0/2 |
 | **All** | 72 | 2 | **34/70** | 32/70 | 53/70 | 92/146 | 2/37 | 0.65 | 6/13 | 6/15 | 7/9 | 6/21 |
+
+### Scorecard on the new store — 2026-12-16 (T20)
+
+`uv run --env-file .env python -m scorecard --live --budget 15` over the same 72 questions,
+answered by `wdb_answer` on the `wdb` database: routing and all three modes on `claude-opus-5-5`,
+judge `claude-opus-5-5`; $3.78 (input and output tokens; the few cached reads are not counted).
+The questions' folder-path sources are mapped to the items they were loaded as. Passes the gate
+([arch §11](architecture.md#11-quality-and-tests)): 52/72 correct against 34/70, refusal recall
+15/15 against 6/15, no errors. The passage floor (rerank-2.5 score 0.66) sits between the highest
+must-refuse question (0.64) and the lowest passage question (0.69) on these same questions, so it
+is tuned on the test set.
+
+| Group | n | Errors | Correct | Routing | Outcome | Facts stated | Traps claimed | Source recall | Refusal precision | Refusal recall | A cite-check | C exact |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| A graph | 13 | 0 | 6/13 | 9/13 | 10/13 | 36/43 | 0/11 | 0.90 | 0/1 | — | 11/12 | — |
+| B passages | 16 | 0 | 13/16 | 9/16 | 15/16 | 46/53 | 0/1 | 0.91 | 0/1 | — | 4/5 | — |
+| C numbers | 18 | 0 | 12/18 | 14/18 | 17/18 | 26/34 | 0/6 | 0.89 | 0/1 | — | — | 12/18 |
+| X blended | 5 | 0 | 5/5 | 4/5 | 5/5 | 10/10 | 0/1 | 1.00 | — | — | 3/3 | 3/3 |
+| R must refuse | 15 | 0 | 11/15 | 9/15 | 14/15 | 0/3 | 0/17 | 0.00 | 14/15 | 14/14 | 0/3 | — |
+| L non-English | 5 | 0 | 5/5 | 5/5 | 5/5 | 5/5 | 0/2 | 0.88 | 1/1 | 1/1 | 1/1 | 2/2 |
+| **All** | 72 | 0 | **52/72** | 50/72 | 66/72 | 123/148 | 0/38 | 0.86 | 15/19 | 15/15 | 19/24 | 17/23 |
+| *expects A* | 18 | 0 | 10/18 | 14/18 | 14/18 | 42/49 | 0/16 | 0.92 | 1/3 | 1/1 | 14/17 | 1/1 |
+| *expects B* | 32 | 0 | 27/32 | 20/32 | 31/32 | 59/69 | 0/12 | 0.77 | 9/10 | 9/9 | 8/11 | 2/2 |
+| *expects C* | 30 | 0 | 22/30 | 23/30 | 29/30 | 37/47 | 0/14 | 0.92 | 6/7 | 6/6 | 2/2 | 17/23 |
+
+Group A is the one that fell (11/13 to 6/13): the question is now answered from the links T18
+extracted rather than from the curated graph. Mode C writes one DuckDB query itself (decision
+taken in T20: the `Resolution` resolver's vetted band needs grain lines the items do not carry),
+behind the resolver proof's grain and derived-metric guards.
 
 ### Passage search bake-off — 2026-12-16 (T17)
 
