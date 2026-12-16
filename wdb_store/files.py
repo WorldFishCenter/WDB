@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 
 BUCKET = "wdb-kb"
+# Files processing writes next to the original (architecture §4.1); an original may not take these names.
+DERIVED = ("table.parquet", "text.json")
 
 
 def object_path(item_id: str, name: str) -> str:
@@ -38,6 +40,10 @@ class GcsFiles:
     def read(self, item_id: str, name: str) -> bytes:
         return self.bucket.blob(object_path(item_id, name)).download_as_bytes()
 
+    def write(self, item_id: str, name: str, data: bytes) -> None:
+        """A derived file; rewritten when the item is reprocessed."""
+        self.bucket.blob(object_path(item_id, _derived(name))).upload_from_string(data)
+
 
 class MemoryFiles:
     """In memory, for unit tests; :meth:`put` stands in for the browser's upload."""
@@ -57,3 +63,12 @@ class MemoryFiles:
 
     def read(self, item_id: str, name: str) -> bytes:
         return self.objects[object_path(item_id, name)]
+
+    def write(self, item_id: str, name: str, data: bytes) -> None:
+        self.objects[object_path(item_id, _derived(name))] = data
+
+
+def _derived(name: str) -> str:
+    if name not in DERIVED:
+        raise ValueError(f"Not a derived file: {name!r}")
+    return name
