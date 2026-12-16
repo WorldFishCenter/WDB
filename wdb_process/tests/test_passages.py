@@ -48,9 +48,9 @@ def test_cut_keeps_exact_overlapping_pieces_of_bounded_size():
     assert cut("short") == ["short"] and cut("   ") == []
 
 
-def test_passages_keep_their_location_and_are_embedded_under_the_title(store, files, add, replay):
+def test_passages_keep_their_location_and_are_embedded_under_the_title(store, files, add, replay, nothing):
     embedder = Recording()
-    item = process(store, files, add("ana", "survey.md", MD).id, replay, embedder)
+    item = process(store, files, add("ana", "survey.md", MD).id, replay, embedder, nothing, nothing)
     stored = sorted(store.data["passages"].values(), key=lambda d: d["text"])
     assert [(d["text"], d["location"]) for d in stored] == [
         ("Cover fell 4% a year.", {"section": "Mangrove survey"}),
@@ -59,25 +59,25 @@ def test_passages_keep_their_location_and_are_embedded_under_the_title(store, fi
     assert item.steps["passages"]["model"] == "m1"
 
 
-def test_a_table_is_found_by_its_columns(store, files, add, replay):
-    process(store, files, add("ana", "catch.csv", CSV).id, replay, Recording())
+def test_a_table_is_found_by_its_columns(store, files, add, replay, nothing):
+    process(store, files, add("ana", "catch.csv", CSV).id, replay, Recording(), nothing, nothing)
     (doc,) = store.data["passages"].values()
     assert doc["text"] == ("site: Landing site. Values: Beira, Pemba.\n"
                            "catch_kg: Catch weight in kg. From 1 to 3.5.")
 
 
 def test_passages_run_again_only_when_the_model_or_rules_change_and_replace_the_old(
-        store, files, add, replay):
+        store, files, add, replay, nothing):
     item = add("ana", "survey.md", MD)
     first = Recording()
-    process(store, files, item.id, replay, first)
-    process(store, files, item.id, replay, first)
+    process(store, files, item.id, replay, first, nothing, nothing)
+    process(store, files, item.id, replay, first, nothing, nothing)
     assert len(first.seen) == 2 and len(store.data["passages"]) == 2
 
-    process(store, files, item.id, replay, Recording(model="m2"))
+    process(store, files, item.id, replay, Recording(model="m2"), nothing, nothing)
     assert len(store.data["passages"]) == 2  # replaced, not added
     store.set_setting("rule_version", 2)
-    process(store, files, item.id, replay, Recording(model="m2"))
+    process(store, files, item.id, replay, Recording(model="m2"), nothing, nothing)
     versions = sorted(d["rule_version"] for d in store.data["passages"].values())
     assert versions == [1, 1, 2, 2]  # the old version stays until a reprocess is published
 

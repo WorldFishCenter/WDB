@@ -1,0 +1,242 @@
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from wdb_process import process
+from wdb_process.describe import ReplayDescriber
+from wdb_process.extract import SCHEMA, SYSTEM, LiveExtractor, ReplayExtractor, format_blind, quoted
+from wdb_process.receive import content_hash
+from wdb_process.things import connection_checks
+from wdb_store import gate
+from wdb_store.gate import Caller
+from wdb_store.models import Link, Thing
+
+MD = (b"# Peskas in Mozambique\n\nPeskas monitors small-scale fisheries in Mozambique. Catches of "
+      b"Nile tilapia (Oreochromis niloticus) rose.\n\nThe data are stored in long format.")
+PT = b"# Pesca em Mocambique\n\nA pesca de tilapia-do-Nilo em Mocambique e no lago Kariba cresceu."
+
+
+def _desc(title):
+    return {"kind": "document", "title": title, "summary": "s", "authors": [], "date": "",
+            "language": "en", "columns": []}
+
+
+def _thing(category, name, quote, codes=(), aliases=()):
+    return {"category": category, "name": name, "aliases": list(aliases), "codes": list(codes),
+            "description": f"A {category}.", "quote": quote}
+
+
+EXTRACT_MD = {
+    "things": [
+        _thing("project", "Peskas", "Peskas monitors small-scale fisheries"),
+        _thing("place", "Mozambique", "in Mozambique", codes=["iso3166:mz"]),
+        _thing("species", "Nile tilapia", "Nile tilapia (Oreochromis niloticus)",
+               codes=["asfis:tln"], aliases=["Oreochromis niloticus"]),
+        _thing("topic", "Long-format table", "stored in long format"),  # shape: refused
+        _thing("species", "Octopus", "octopus catches doubled"),        # not in the text: dropped
+    ],
+    "relations": [
+        {"subject": 0, "relation": "operates in", "object": 1, "basis": "extracted",
+         "quote": "Peskas monitors small-scale fisheries in Mozambique"},
+        {"subject": 0, "relation": "is similar to", "object": 2, "basis": "inferred",
+         "quote": "Peskas"},                                            # similarity: refused
+        {"subject": 0, "relation": "stores", "object": 3, "basis": "extracted",
+         "quote": "long format"},                                       # names a refused thing
+    ],
+}
+EXTRACT_PT = {
+    "things": [
+        _thing("place", "Moçambique", "Mocambique", codes=["iso3166:MZ"]),
+        _thing("species", "Tilápia-do-Nilo", "tilapia-do-Nilo"),
+        _thing("place", "Lago Kariba", "lago Kariba"),
+    ],
+    "relations": [],
+}
+
+
+class Matcher:
+    """Decides as told by name: ``same`` maps a mention's name to the candidate name it is."""
+
+    def __init__(self, same=None, bogus=()):
+        self.same, self.bogus, self.asked, self.offered = same or {}, set(bogus), [], []
+
+    def __call__(self, model, content_hash, prompt):
+        decisions = []
+        for m in json.loads(prompt):
+            self.asked.append(m["name"])
+            self.offered += [c["name"] for c in m["candidates"]]
+            pick = next((c["id"] for c in m["candidates"] if c["name"] == self.same.get(m["name"])), "")
+            decisions.append({"mention": m["mention"], "same_as": "x" if m["name"] in self.bogus else pick})
+        return {"decisions": decisions}, "claude-match"
+
+
+@pytest.fixture
+def run(store, files, add, embedder):
+    """``run(owner, name, data, extraction, matcher) -> item``, processed end to end."""
+    def run(owner, name, data, extraction, matcher=None, extractor=None):
+        h = content_hash(data)
+        describer = ReplayDescriber({h: _desc(name)})
+        extractor = extractor or ReplayExtractor({h: extraction})
+        return process(store, files, add(owner, name, data).id, describer, embedder, extractor,
+                       matcher or Matcher())
+    return run
+
+
+def _links(store, item):
+    return [l for l in store.all_links() if l.item == item.id]
+
+
+def _names(store):
+    return {t.id: t.name for t in store.all_things()}
+
+
+def test_an_item_gets_its_things_and_links_with_evidence_and_both_checks_hold(store, run):
+    item = run("ana", "peskas.md", MD, EXTRACT_MD)
+    assert item.state.value == "private"
+    step = item.steps["things"]
+    assert step["dropped"] == {"format_blind": 2, "unquoted": 1}
+
+    things = {t.name: t for t in store.all_things()}
+    assert set(things) == {"Peskas", "Mozambique", "Nile tilapia"}
+    assert things["Mozambique"].codes == ["iso3166:MZ"] and things["Nile tilapia"].codes == ["asfis:TLN"]
+    assert all(t.owners == ["ana"] and t.visibility == "private" and t.embedding for t in things.values())
+
+    names = _names(store)
+    links = _links(store, item)
+    assert sorted((names.get(l.subject, "item"), l.relation, names[l.object]) for l in links) == [
+        ("Peskas", "operates in", "Mozambique"),
+        ("item", "about", "Mozambique"), ("item", "about", "Nile tilapia"), ("item", "about", "Peskas")]
+    assert all(l.basis == "extracted" and l.model == step["served_by"] and l.rule_version == 1
+               and l.quote and l.passage and l.visibility == "private" for l in links)
+
+    # Visibility follows the item through the gate; nobody else reads its things or links.
+    assert store.links("bea", "both") == [] and store.things("bea", "both") == []
+    gate.apply(store, item.id, "share", by=Caller("ana"))
+    gate.apply(store, item.id, "approve", by=Caller("admin", admin=True))
+    assert len(store.links("bea", "org")) == 4 and len(store.things("bea", "org")) == 3
+
+
+def test_matching_on_arrival_by_code_then_by_claude_and_every_merge_is_logged(store, run):
+    run("ana", "peskas.md", MD, EXTRACT_MD)
+    matcher = Matcher(same={"Tilápia-do-Nilo": "Nile tilapia"})
+    item = run("ana", "pesca.md", PT, EXTRACT_PT, matcher)
+
+    things = {t.name: t for t in store.all_things()}
+    assert set(things) == {"Peskas", "Mozambique", "Nile tilapia", "Lago Kariba"}  # Kariba is new
+    assert things["Mozambique"].aliases == ["Moçambique"]
+    assert things["Nile tilapia"].aliases == ["Oreochromis niloticus", "Tilápia-do-Nilo"]
+    # Code matches never reach Claude; the rest see what the owner may read.
+    assert matcher.asked == ["Tilápia-do-Nilo", "Lago Kariba"] and "Nile tilapia" in matcher.offered
+
+    merges = {m.mention["name"]: m for m in store.merges(item.id)}
+    assert set(merges) == {"Moçambique", "Tilápia-do-Nilo"}
+    assert (merges["Moçambique"].method, merges["Moçambique"].model) == ("code", None)
+    assert (merges["Tilápia-do-Nilo"].method, merges["Tilápia-do-Nilo"].model) == ("model", "claude-match")
+    assert merges["Tilápia-do-Nilo"].thing == things["Nile tilapia"].id
+    assert item.steps["things"]["matched_by"] == "claude-match"
+
+    # Both items now meet on Mozambique and Nile tilapia.
+    assert connection_checks(store) == {"shared_codes": 0, "things_connecting_items": 2, "shape_links": 0}
+
+
+def test_an_id_claude_was_not_offered_counts_as_new(store, run):
+    run("ana", "peskas.md", MD, EXTRACT_MD)
+    run("ana", "pesca.md", PT, EXTRACT_PT, Matcher(bogus={"Tilápia-do-Nilo"}))
+    assert "Tilápia-do-Nilo" in {t.name for t in store.all_things()}
+
+
+def test_another_users_private_things_are_never_candidates(store, run):
+    bea = {"things": [_thing("project", "Kariba fishers", "Kariba fishers' cooperative")],
+           "relations": []}
+    run("bea", "bea.md", b"# Notes\n\nKariba fishers' cooperative met in May.", bea)
+    matcher = Matcher(same={"Lago Kariba": "Kariba fishers"})
+    run("ana", "pesca.md", PT, EXTRACT_PT, matcher)
+    assert "Kariba fishers" not in matcher.offered
+    assert {t.name for t in store.things("ana", "both")} == {"Moçambique", "Tilápia-do-Nilo", "Lago Kariba"}
+
+
+def test_a_standard_code_names_one_thing_whoever_mentioned_it_first(store, run):
+    run("bea", "peskas.md", MD, EXTRACT_MD)
+    run("ana", "pesca.md", PT, EXTRACT_PT)
+    mz = [t for t in store.all_things() if "iso3166:MZ" in t.codes]
+    assert len(mz) == 1 and mz[0].owners == ["bea", "ana"]
+
+
+def test_things_run_once_per_content_rule_version_and_model_and_replace_their_links(store, files, run, embedder):
+    extractor = ReplayExtractor({content_hash(MD): EXTRACT_MD})
+    item = run("ana", "peskas.md", MD, None, extractor=extractor)
+    describer = ReplayDescriber({content_hash(MD): _desc("peskas.md")})
+    process(store, files, item.id, describer, embedder, extractor, Matcher())
+    assert len(extractor.calls) == 1
+
+    store.set_setting("models", {"extract": "claude-sonnet-5-5"})
+    again = process(store, files, item.id, describer, embedder, extractor, Matcher({"Peskas": "Peskas"}))
+    assert len(extractor.calls) == 2 and again.steps["things"]["model"] == "claude-sonnet-5-5"
+    assert len(_links(store, item)) == 4 and len(store.all_things()) == 3  # matched to themselves
+
+
+def test_an_item_whose_extraction_fails_fails_with_its_reason(run):
+    item = run("ana", "peskas.md", MD, None, extractor=ReplayExtractor({}))
+    assert item.state.value == "failed" and "No recorded extraction" in item.history[-1].note
+
+
+@pytest.mark.parametrize("relation, refused", [
+    ("operates in", False), ("funds", False), ("records catches of", False),
+    ("is similar to", True), ("is related to", True), ("has the same structure as", True),
+    ("is stored in long format like", True), ("shares the CSV file type with", True),
+])
+def test_the_format_blind_rule_refuses_similarity_and_shape_relations(relation, refused):
+    assert bool(format_blind(relation, relation=True)) is refused
+
+
+@pytest.mark.parametrize("topic, refused", [
+    ("Gillnet", False), ("Catch per trip", False), ("Iron content", False),
+    ("Tidy data", True), ("Wide-format table", True), ("One row per catch item", True),
+    ("Entity-attribute-value", True), ("UTF-8 encoding", True),
+])
+def test_the_format_blind_rule_refuses_shape_topics_and_keeps_grain_subjects(topic, refused):
+    assert bool(format_blind(topic, relation=False)) is refused
+
+
+@pytest.mark.parametrize("quote, found", [
+    ("small-scale fisheries in Timor-Leste", True),   # PDF: line-break hyphen, en dash
+    ("the \"Peskas\" system", True),                   # PDF: curly quotes
+    ("fisheries in Timor", True),
+    ("fisheries of Timor", False), ("", False),
+])
+def test_the_quote_check_ignores_what_pdf_text_does_to_words_but_not_the_words(quote, found):
+    pdf = "Small-\nscale fish-\neries in Timor\u2013Leste use the \u201cPeskas\u201d system."
+    assert quoted(quote, pdf) is found
+
+
+def test_connection_checks_count_shared_codes_connections_and_shape_links(store):
+    a, b = (gate.receive(o, content_hash=o) for o in ("ana", "bea"))
+    for item in (a, b):
+        store.add_item(item)
+    mz1, mz2, tidy = (Thing(rule_version=1, category=c, name=n, codes=k) for c, n, k in (
+        ("place", "Mozambique", ["iso3166:MZ"]), ("place", "Moçambique", ["iso3166:MZ"]),
+        ("topic", "Tidy data", [])))
+    store.add_things([mz1, mz2, tidy])
+    about = dict(rule_version=1, relation="about", basis="extracted", model="m")
+    store.add_links(a.id, [Link(subject=a.id, object=mz1.id, **about),
+                           Link(subject=a.id, object=tidy.id, **about)])
+    store.add_links(b.id, [Link(subject=b.id, object=mz1.id, **about),
+                           Link(rule_version=1, subject=mz1.id, relation="same format as",
+                                object=mz2.id, basis="inferred", model="m")])
+    assert connection_checks(store) == {"shared_codes": 1, "things_connecting_items": 1,
+                                        "shape_links": 2}
+
+
+def test_the_live_extractor_asks_for_structured_output():
+    sent = {}
+
+    def create(**kw):
+        sent.update(kw)
+        return SimpleNamespace(stop_reason="end_turn", model="claude-opus-5-5",
+                               content=[SimpleNamespace(type="text", text='{"things": [], "relations": []}')])
+
+    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    assert LiveExtractor(client)("claude-opus-5-5", "sha256:x", "A note.")[0] == {"things": [], "relations": []}
+    assert sent["system"] == SYSTEM
+    assert sent["output_config"]["format"] == {"type": "json_schema", "schema": SCHEMA}

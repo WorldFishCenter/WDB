@@ -79,6 +79,9 @@ class Describer(Protocol):
 
 
 class LiveDescriber:
+    """One structured-output Claude call; extract and match reuse it with their own prompt."""
+    system, schema, error = SYSTEM, SCHEMA, DescribeError
+
     def __init__(self, client=None, effort: str = "medium") -> None:
         if client is None:
             import anthropic  # imported lazily so the offline path needs no credentials
@@ -90,22 +93,23 @@ class LiveDescriber:
         resp = self.client.beta.messages.create(
             model=model,
             max_tokens=16000,
-            system=SYSTEM,
+            system=self.system,
             messages=[{"role": "user", "content": prompt}],
             output_config={"effort": self.effort,
-                           "format": {"type": "json_schema", "schema": SCHEMA}},
+                           "format": {"type": "json_schema", "schema": self.schema}},
             # On a refusal the API reruns the request on a fallback model; resp.model says which.
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
         )
         if resp.stop_reason in ("refusal", "max_tokens"):
-            raise DescribeError(f"The description stopped early ({resp.stop_reason}).")
+            raise self.error(f"The call stopped early ({resp.stop_reason}).")
         text = next(b.text for b in resp.content if b.type == "text")
         return json.loads(text), resp.model
 
 
 class ReplayDescriber:
     """Recorded descriptions keyed by content hash; ``calls`` lists the hashes asked for."""
+    error, what = DescribeError, "description"
 
     def __init__(self, recorded: dict[str, dict]) -> None:
         self.recorded, self.calls = recorded, []
@@ -113,7 +117,7 @@ class ReplayDescriber:
     def __call__(self, model: str, content_hash: str, prompt: str) -> tuple[dict, str]:
         self.calls.append(content_hash)
         if content_hash not in self.recorded:
-            raise DescribeError("No recorded description for this content (offline replay).")
+            raise self.error(f"No recorded {self.what} for this content (offline replay).")
         return self.recorded[content_hash], model
 
 

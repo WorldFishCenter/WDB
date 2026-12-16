@@ -17,12 +17,12 @@ from pymongo import ASCENDING, MongoClient
 from pymongo.operations import IndexModel, SearchIndexModel
 from pymongo.server_api import ServerApi
 
-from .models import Item, Link, Passage, Scope, State, Thing, _Record
+from .models import Item, Link, Merge, Passage, Scope, State, Thing, _Record
 from .scope import scope_filter
 
 R = TypeVar("R", bound=_Record)
 RRF_K = 60  # reciprocal rank fusion's usual constant
-COLLECTIONS = ("items", "passages", "things", "links", "settings")
+COLLECTIONS = ("items", "passages", "things", "links", "merges", "settings")
 RULE_VERSION = 1  # until settings names another
 
 
@@ -89,8 +89,17 @@ class Store:
 
     def add_links(self, item_id: str, links: list[Link]) -> None:
         """Insert an item's links; the things they name gain its owner as a reader."""
+        self._insert_links(self._stamped(item_id, links))
+
+    def replace_links(self, item_id: str, links: list[Link]) -> None:
+        """An item's links under the current rule version, replacing any from an earlier run."""
         docs = self._stamped(item_id, links)
-        self._insert("links", docs)
+        with self._transaction() as s:
+            self._delete("links", {"item": item_id, "rule_version": self.rule_version()}, s)
+            self._insert_links(docs, s)
+
+    def _insert_links(self, docs: list[dict], session: Any = None) -> None:
+        self._insert("links", docs, session)
         if not docs:
             return
         owner, visibility = docs[0]["owner"], docs[0]["visibility"]
@@ -98,7 +107,34 @@ class Store:
         update: dict = {"$addToSet": {"owners": owner}}
         if visibility == "org":
             update["$set"] = {"visibility": "org"}
-        self._update("things", named, update)
+        self._update("things", named, update, session)
+
+    def merge_thing(self, thing_id: str, aliases: list[str], codes: list[str], merge: Merge) -> None:
+        """Add a mention's other names and codes to a thing and log the merge, together."""
+        with self._transaction() as s:
+            self._update("things", {"_id": thing_id},
+                         {"$addToSet": {"aliases": {"$each": aliases}, "codes": {"$each": codes}}}, s)
+            self._insert("merges", [_doc(merge)], s)
+
+    # ---- system reads for processing and reports; a user's request never makes these ----
+    def things_by_codes(self, codes: list[str]) -> list[Thing]:
+        """Things holding any of ``codes``. Not scoped: a standard code names one entity whoever's
+        item mentioned it first, and no two things may share one (architecture §11)."""
+        query = {"$and": [{"codes": {"$in": codes}}, {"rule_version": self.rule_version()}]}
+        return [Thing.model_validate(d) for d in self._find("things", query)]
+
+    def item_passages(self, item_id: str) -> list[Passage]:
+        query = {"$and": [{"item": item_id}, {"rule_version": self.rule_version()}]}
+        return [Passage.model_validate(d) for d in self._find("passages", query)]
+
+    def all_things(self) -> list[Thing]:
+        return [Thing.model_validate(d) for d in self._find("things", {"rule_version": self.rule_version()})]
+
+    def all_links(self) -> list[Link]:
+        return [Link.model_validate(d) for d in self._find("links", {"rule_version": self.rule_version()})]
+
+    def merges(self, item_id: str) -> list[Merge]:
+        return [Merge.model_validate(d) for d in self._find("merges", {"item": item_id})]
 
     def save_move(self, item: Item) -> None:
         """Save a moved item and copy its visibility onto its passages and links, in one
@@ -147,6 +183,14 @@ class Store:
                 docs[d["_id"]] = d
         best = sorted(ranked, key=ranked.get, reverse=True)[:k]
         return [Passage.model_validate(docs[i] | {"embedding": None}) for i in best]
+
+    def search_things(self, user: str, scope: Scope, vector: list[float], k: int) -> list[Thing]:
+        """The ``k`` things closest in meaning that ``user`` may read in ``scope``: the candidates
+        a new mention is matched against."""
+        query = {"$and": [scope_filter(user, scope, owner_field="owners"),
+                          {"rule_version": self.rule_version()}]}
+        return [Thing.model_validate(d | {"embedding": None})
+                for d in self._vector_search("things", vector, query, k)]
 
     def _read(self, coll: str, model: type[R], user: str, scope: Scope, match: dict, *,
               owner_field: str = "owner", versioned: bool = True) -> list[R]:
@@ -203,8 +247,9 @@ class MemoryStore(Store):
             if _matches(d, query):
                 d.update(copy.deepcopy(update.get("$set", {})))
                 for k, v in update.get("$addToSet", {}).items():
-                    if v not in d.setdefault(k, []):
-                        d[k].append(v)
+                    for x in v["$each"] if isinstance(v, dict) else [v]:
+                        if x not in d.setdefault(k, []):
+                            d[k].append(x)
 
     def _delete(self, coll, query, session=None):
         for i in [i for i, d in self.data[coll].items() if _matches(d, query)]:
@@ -237,6 +282,7 @@ INDEXES = {
                # No two things share a standard code (architecture §11).
                IndexModel([("rule_version", ASCENDING), ("codes", ASCENDING)], unique=True,
                           partialFilterExpression={"codes.0": {"$exists": True}})],
+    "merges": [IndexModel([("item", ASCENDING)])],
     "links": [IndexModel([("item", ASCENDING)]),
               IndexModel([("subject", ASCENDING)]),
               IndexModel([("object", ASCENDING)]),

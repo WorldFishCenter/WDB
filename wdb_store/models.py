@@ -92,3 +92,14 @@ class Link(_Record):
     passage: str | None = None
     basis: Literal["extracted", "inferred"]
     model: str
+
+
+class Merge(_Record):
+    """One mention matched to an existing thing on arrival: enough to undo it (architecture §5.6)."""
+    item: str
+    thing: str
+    mention: dict  # the thing as the item's extraction gave it
+    method: Literal["code", "model"]
+    model: str | None = None  # who decided, for a "model" match
+    rule_version: int
+    at: str
