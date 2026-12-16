@@ -1,0 +1,75 @@
+"""Passage search: keyword and meaning, fused; always inside the scope filter and the rule version."""
+
+from wdb_store import gate
+from wdb_store.gate import Caller
+from wdb_store.models import Passage
+from wdb_store.store import MongoStore
+
+A, B = "user_a", "user_b"
+ADMIN = Caller("admin_1", admin=True)
+SCOPES = ("org", "mine", "both")
+
+
+def _item(store, owner, texts, *, approve=False, rule_version=1):
+    item = gate.receive(owner, content_hash=owner + texts[0][0])
+    store.add_item(item)
+    store.add_passages(item.id, [Passage(rule_version=rule_version, text=t, embedding=v)
+                                 for t, v in texts])
+    gate.apply(store, item.id, "ready", by=None)
+    if approve:
+        gate.apply(store, item.id, "share", by=Caller(owner))
+        gate.apply(store, item.id, "approve", by=ADMIN)
+    return item
+
+
+def _searchable(store):
+    """Atlas indexes what is already stored when the search indexes are built."""
+    if isinstance(store, MongoStore):
+        store.ensure_search_indexes(3)
+        store.wait_for_search()
+
+
+def _texts(found):
+    return [p.text for p in found]
+
+
+def test_search_finds_by_meaning_and_by_keyword(store):
+    _item(store, A, [("Tilapia grow fast in warm ponds", [1, 0, 0]),
+                     ("Octopus closures raise catches", [0, 1, 0]),
+                     ("Seaweed farming income", [0, 0, 1])])
+    _searchable(store)
+    by_meaning = store.search_passages(A, "mine", "zzz", [0.9, 0.1, 0], k=3)
+    assert _texts(by_meaning)[0] == "Tilapia grow fast in warm ponds"
+    assert by_meaning[0].embedding is None  # vectors stay in the store
+    by_keyword = store.search_passages(A, "mine", "octopus", [0, 0, 1], k=3)
+    assert "Octopus closures raise catches" in _texts(by_keyword)[:2]
+
+
+def test_search_never_returns_another_users_private_passages(store):
+    _item(store, A, [("private octopus notes", [1, 0, 0])])
+    _item(store, "user_c", [("approved octopus report", [1, 0, 0])], approve=True)
+    _searchable(store)
+    for scope in SCOPES:
+        assert _texts(store.search_passages(B, scope, "octopus", [1, 0, 0], k=10)) == (
+            [] if scope == "mine" else ["approved octopus report"]), scope
+    assert set(_texts(store.search_passages(A, "both", "octopus", [1, 0, 0], k=10))) == {
+        "private octopus notes", "approved octopus report"}
+
+
+def test_search_reads_only_the_current_rule_version(store):
+    _item(store, A, [("old octopus cut", [1, 0, 0])], rule_version=1)
+    _item(store, A, [("new octopus cut", [1, 0, 0])], rule_version=2)
+    _searchable(store)
+    assert _texts(store.search_passages(A, "mine", "octopus", [1, 0, 0], k=10)) == ["old octopus cut"]
+    store.set_setting("rule_version", 2)
+    assert _texts(store.search_passages(A, "mine", "octopus", [1, 0, 0], k=10)) == ["new octopus cut"]
+
+
+def test_replacing_passages_leaves_other_rule_versions(store):
+    item = _item(store, A, [("v1 text", [1, 0, 0])])
+    store.set_setting("rule_version", 2)
+    store.replace_passages(item.id, [Passage(rule_version=2, text="v2 first")])
+    store.replace_passages(item.id, [Passage(rule_version=2, text="v2 second")])
+    assert [p.text for p in store.passages(A, "mine")] == ["v2 second"]
+    store.set_setting("rule_version", 1)
+    assert [p.text for p in store.passages(A, "mine")] == ["v1 text"]

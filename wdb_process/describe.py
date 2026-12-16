@@ -129,7 +129,8 @@ def build_prompt(files, item: Item) -> str:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "table.parquet"
             path.write_bytes(files.read(item.id, "table.parquet"))
-            rel = duckdb.sql(f"SELECT * FROM '{path}' LIMIT {SAMPLE_ROWS}")
+            # As text in SQL: DuckDB turns a time-zone timestamp into Python only with pytz installed.
+            rel = duckdb.sql(f"SELECT COLUMNS(*)::VARCHAR FROM '{path}' LIMIT {SAMPLE_ROWS}")
             out = io.StringIO()
             csv.writer(out).writerows([rel.columns, *rel.fetchall()])
         return (f"A data table, file name {name!r}.\n\nColumns and their values:\n"

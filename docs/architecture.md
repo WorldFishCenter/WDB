@@ -243,7 +243,7 @@ added meanwhile are processed under both versions. Old versions are deleted afte
 | Everything known about files | MongoDB Atlas | SQLite workflow, `graph.json`, Chroma `.index/`, `_dict`/`_context`/`_about` notes | One store, one scope filter, one backup. The team runs Atlas for Peskas. |
 | Reading and connecting | WDB's own steps (§5) | graphify + the `/curate` and `/enrich` agents | Typed things, standard codes, matching on arrival, no terminal. |
 | Search | Atlas Vector Search + keyword search | Chroma + a MiniLM model that cuts 42% of chunks | No index file, filters by visibility in the same query. |
-| Embeddings, reranking | An API model, picked by a bake-off on the scorecard's passage and non-English questions (candidates: Voyage, Google, Cohere) | Local sentence-transformers + torch | No models to load; small server image; long multilingual input. |
+| Embeddings, reranking | Voyage `voyage-4-large` (1024 dimensions) and `rerank-2.5`, picked by a bake-off on the scorecard's passage questions ([results](platform-roadmap.md#passage-search-bake-off--2026-12-16-t17)) | Local sentence-transformers + torch | No models to load; small server image; 32k-token input. |
 | Graph reasoning | In memory per query (NetworkX) | `graph.json` loaded at start | A few thousand links; no graph database to run. |
 | Numbers | DuckDB over Parquet | DuckDB over CSV in folders | Same engine; typed columns. |
 | Processing | Cloud Tasks → API endpoint | A maintainer's `/graphify` session | Retries built in; one service to deploy. |
@@ -306,7 +306,8 @@ Tasks, order and status: [platform-roadmap.md § Status](platform-roadmap.md#sta
 
 ## Open choices (settled inside their tasks, by measurement)
 
-- Embedding model and reranker (T17): bake-off on the scorecard's passage and non-English questions.
+- ~~Embedding model and reranker (T17)~~ — settled: Voyage `voyage-4-large` + `rerank-2.5`
+  ([bake-off](platform-roadmap.md#passage-search-bake-off--2026-12-16-t17)).
 - Document parser (T16): a light text parser (PyMuPDF, python-docx) is in; a layout parser
   (Docling) only if table-heavy PDFs score badly.
 - Answering models (T20): `claude-opus-5-5` by default; `claude-sonnet-5-5` for passages if the

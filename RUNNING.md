@@ -62,7 +62,7 @@ uv run pytest          # all four suites in one run (uses testpaths + --import-m
 ```
 
 Per-suite counts (the green baseline): **mode_c 41 (`tests/`), wdb_contract 13, mode_a 21,
-mode_b 39, wdb_router 32, wdb_api 31, wdb_ingest 65, wdb_store 34, wdb_process 31, scorecard 10** — 318 passed, 62 skipped. The combined run uses
+mode_b 39, wdb_router 32, wdb_api 31, wdb_ingest 65, wdb_store 38, wdb_process 38, scorecard 10** — 329 passed, 66 skipped. The combined run uses
 `--import-mode=importlib` because some suites share test-file basenames (`test_gate.py`,
 `test_pipeline.py`). `@pytest.mark.live` tests self-skip when what they need is missing, so offline
 CI still passes: the reranker-refusal test without the models, live synthesis without
@@ -70,11 +70,21 @@ CI still passes: the reranker-refusal test without the models, live synthesis wi
 those against Atlas (they use throwaway `test_*` collections and drop them):
 `uv run --env-file .env pytest wdb_ingest -m live -x` (`-x` stops at the first failure: a wrong host otherwise waits 30 s per test).
 The new store's tests (`wdb_store`) also run against MongoDB Atlas Local in Docker, which has
-transactions and Atlas Search; `@pytest.mark.integration` tests skip without it:
+transactions, Atlas Search and Vector Search; `@pytest.mark.integration` tests skip without it:
 
 ```bash
 docker run -d --name wdb-atlas-local -p 27018:27017 mongodb/mongodb-atlas-local
 WDB_ATLAS_LOCAL_URI="mongodb://localhost:27018/?directConnection=true" uv run pytest wdb_store
+```
+
+Passage search uses an embedding and a reranking API (`VOYAGE_API_KEY` in `.env`). The
+embedder and reranker were chosen by a bake-off on the scorecard's B and L questions, which runs
+the local knowledge base through the new processing into Atlas Local; it prints aggregate numbers
+and keeps per-question results in `knowledge_base/.bakeoff/`:
+
+```bash
+WDB_ATLAS_LOCAL_URI="mongodb://localhost:27018/?directConnection=true" \
+  uv run --env-file .env python -m wdb_process.bakeoff
 ```
 
 Reading an XLSX table (`wdb_process`) uses DuckDB's `excel` extension, which DuckDB downloads once
