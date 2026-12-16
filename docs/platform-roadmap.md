@@ -453,7 +453,9 @@ checks still pass). (2) A reasoned "not connected" was surfaced as an answer or 
 direct link between the named things it is now a verified negative naming what they meet through.
 (3) Extraction gaps the answering cannot fill (a missing inferred link, a dataset not linked to
 its producer). Re-run on the 18 questions expecting A: 14/18 correct (was 10/18), group A 10/13
-(was 6/13), no question worse ($1.64). The 72-question run was not repeated.
+(was 6/13), no question worse ($1.64). The full 72 again: 56/72 correct (was 52/72), refusal
+recall 14/15, traps 0/38, no errors ($4.07); one must-refuse question was routed to connections
+this time and answered "not recorded" instead of refusing.
 
 ### Passage search bake-off — 2026-12-16 (T17)
 
