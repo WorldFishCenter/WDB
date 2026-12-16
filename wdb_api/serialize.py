@@ -1,19 +1,17 @@
-"""Serialize a :class:`~wdb_router.contract.RouterAnswer` (§6 contract) to JSON-native dicts.
+"""Serialize a :class:`~wdb_contract.RouterAnswer` (§6 contract) to JSON-native dicts.
 
 The read UI's whole job is to render the router's **honesty** — what each mode grounded, in
 what artifact, and what no mode could ground — so this serializer **drops nothing the contract
 carries** and **adds no interpretation of its own**. It is a faithful pass-through, not a view.
 
 It is mode-aware only where the contract itself is: every ``Claim`` names its ``mode``, and a
-claim's citation IS a *different artifact* per mode — Mode A's is a graph edge triple, Mode B's
-is a passage span + verbatim quote + the matching graph node(s), Mode C's is the SQL + its
-result rows (``wdb_router.contract`` docstring; the three ``mode_*/contract.py`` ``Citation``
-shapes). We key the citation shape off ``claim.mode`` for the UI, and capture **every** field
+claim's citation IS a *different artifact* per mode — Mode A's is a link triple, Mode B's
+is a passage span + verbatim quote, Mode C's is the SQL + its result rows
+(:mod:`wdb_contract.contract`). We key the citation shape off ``claim.mode`` for the UI, and capture **every** field
 via :func:`dataclasses.asdict`, so a future contract change can never silently drop a field
 here — the round-trip test pins exactly that.
 
-The figures (Mode C), the merged graph ``associations`` (already plain ``graph.json`` edge
-dicts), and the ``unanswered`` list pass through unflattened. ``answered`` / ``verdict`` /
+The figures (Mode C), the merged ``associations`` (plain link dicts), and the ``unanswered`` list pass through unflattened. ``answered`` / ``verdict`` /
 ``modes_fired`` / ``modes_grounded`` are the contract's own computed views (not synthesis) —
 included so the UI can show the routing/grounding posture without re-deriving it.
 
@@ -86,7 +84,7 @@ def serialize_answer(answer) -> dict:
     Every part the contract carries is here: the per-mode ``claims`` with their native
     citations, the merged graph ``associations``, Mode-C ``figures``, and the ``unanswered``
     list (stated, never hidden — §6 r4). The values are all JSON-native already (Mode C
-    coerces DuckDB Decimals to float at the executor; ``graph.json`` edges are str/num dicts),
+    coerces DuckDB Decimals to float at the executor; associations are str/num dicts),
     so the result serializes with ``json.dumps`` as-is.
     """
     return {

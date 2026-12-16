@@ -1,9 +1,8 @@
-"""WDB read API — a thin, faithful FastAPI bridge over :func:`wdb_router.answer`
-and read-only :class:`~wdb_paths.KnowledgeBase` graph/source reads.
+"""WDB API — a thin, faithful FastAPI bridge over :func:`wdb_answer.answer` and the item endpoints.
 
 Public surface:
 
-* :func:`create_app`       — build the FastAPI app (tests inject offline backends / KB).
+* :func:`create_app`       — build the FastAPI app (tests inject offline backends).
 * :func:`serialize_answer` — ``RouterAnswer`` → JSON-native dict (the UI's contract).
 * :data:`app`              — the served ASGI app (``uvicorn wdb_api.app:app``).
 """

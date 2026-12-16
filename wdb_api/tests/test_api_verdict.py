@@ -9,7 +9,7 @@ lets the five committed ``read-ui/fixtures/*.json`` keep working untouched.
 """
 
 from wdb_contract import CitationA, Claim, Unanswered, UnansweredCode, Verdict
-from wdb_router.contract import Route, RouterAnswer
+from wdb_contract import Route, RouterAnswer
 from wdb_api.serialize import serialize_answer
 
 Q = "How does Peskas relate to the FASA feed database?"

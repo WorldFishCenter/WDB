@@ -4,9 +4,7 @@
  * Shared state between the two panes — the architectural spine of the dual-view. The answer and
  * the graph drive each other through one small context:
  *
- *   • focusEntity  — the entity the view is "reframed" to. Set by clicking a node in the graph (or
- *                    a related entity in the entity view); both panes reflect it (graph selects +
- *                    lights it, left pane shows what the graph records about it). null = the answer.
+ *   • focusEntity  — the node selected by clicking it in the answer's graph. null = none.
  *   • highlightNodes / clearHighlight — transient pulse. Hovering a citation in the answer lights
  *                    its node(s) in the graph, via an imperative bridge the graph registers (so a
  *                    hover never re-renders the whole graph).

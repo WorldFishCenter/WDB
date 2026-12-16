@@ -14,15 +14,15 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
 
-import os
-
-from wdb_paths import KB_ROOT
-
 from . import load, score, summarize, table
 from .judge import JUDGE_MODEL, LiveJudge
+
+# The private knowledge-base folder holding the questions and results (never in git).
+KB_ROOT = Path(os.environ.get("WDB_KB") or Path(__file__).resolve().parents[1] / "knowledge_base")
 
 
 def _account_error(e: Exception) -> bool:
@@ -45,7 +45,7 @@ def _models(store) -> dict:
 
 def _store_backends(live: bool, client_factory=None):
     """The knowledge base on Atlas and GCS; Claude live, or replayed with nothing recorded."""
-    from mode_a.reasoner import ReplayReasoner
+    from wdb_answer.reasoner import ReplayReasoner
     from wdb_answer import Backends, live_backends
     from wdb_answer.numbers import ReplaySqlWriter
     from wdb_answer.passages import ReplayWriter

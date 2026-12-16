@@ -21,16 +21,14 @@ const NAV = [
 /**
  * The one app bar for every view: the product name, where you can go, and — in plain words — the
  * state of the service the view depends on. `center` holds the compact question field on an
- * answer; `status` lets a view replace the read-API status with its own (the ingestion views).
+ * answer; `status` lets a view replace the read-API status with its own.
  */
 export function Header({
   health,
-  onExploreGraph,
   center,
   status,
 }: {
   health?: Health | null;
-  onExploreGraph?: () => void;
   center?: React.ReactNode;
   status?: React.ReactNode;
 }) {
@@ -65,17 +63,6 @@ export function Header({
               </Link>
             );
           })}
-          {onExploreGraph ? (
-            <button type="button" className={styles.navLink} onClick={onExploreGraph}>
-              <span className={styles.wide}>Explore the graph</span>
-              <span className={styles.narrow}>Graph</span>
-            </button>
-          ) : (
-            <Link href="/?explore=1" className={styles.navLink}>
-              <span className={styles.wide}>Explore the graph</span>
-              <span className={styles.narrow}>Graph</span>
-            </Link>
-          )}
         </nav>
 
         {center && <div className={styles.center}>{center}</div>}

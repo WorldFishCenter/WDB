@@ -1,10 +1,9 @@
 """The MECHANICAL cite-check — the safety gate that makes the reasoner safe to use.
 
-Promoted from the proven ``proof_a/judge.py``. Honesty is NOT a human reading the
-reasoner's prose and deciding if it seems honest — it is four exact-match checks over the
-reasoner's STRUCTURED citations against the real subgraph edge set, run BEFORE the answer
-is surfaced. A failure is detected deterministically and the pipeline downgrades the
-answer (``pipeline.py``):
+Honesty is NOT a human reading the reasoner's prose and deciding if it seems honest — it is
+four exact-match checks over the reasoner's STRUCTURED citations against the real subgraph edge
+set, run BEFORE the answer is surfaced. A failure is detected deterministically and the answer is
+downgraded (:mod:`wdb_answer.connections`):
 
   C1  citation soundness   every cited edge (source, relation, target) EXACT-matches a
                            real edge in the subgraph (direction-insensitive). A cited edge
@@ -18,10 +17,8 @@ answer (``pipeline.py``):
 
 The per-answer verdict is the AND of the applicable checks. No judgment enters it. This is
 why the reasoner can be trusted only behind this gate: a fabricated edge is caught by C1
-regardless of who or what produced the answer — proven by the negative control
-(``tests/test_negative_control.py``), which injects fabrication / mistag / invented-path and
-confirms the gate rejects each. C1 bounds the DECISIVE failure (inventing edges); the softer
-prose-overclaim risk it does NOT catch is owned by the reasoner prompt (rule 6) + MODEL.md.
+regardless of who or what produced the answer. C1 bounds the DECISIVE failure (inventing edges); the softer
+prose-overclaim risk it does NOT catch is owned by the reasoner prompt (rule 6).
 """
 
 from __future__ import annotations

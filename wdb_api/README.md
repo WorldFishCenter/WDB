@@ -1,23 +1,20 @@
-# `wdb_api` — the read UI's HTTP backend
+# `wdb_api` — the web app's HTTP backend
 
-A thin, faithful **FastAPI** wrapper over the production router's single entry point
-([`wdb_router.answer`](../wdb_router/dispatch.py)). It exposes the router over HTTP so the read
-UI (next phase) has a backend to call, and serializes the full §6 answer contract
-([`RouterAnswer`](../wdb_router/contract.py)) to JSON — **dropping nothing** the contract
-carries and **adding no synthesis of its own**.
-
-Runs **locally** — not deployed. No auth, no Dockerfile, no caching/middleware (those are later
-phases). The persistent-host reality (Cloud Run, not serverless) is why models load once on
-startup; see [`RUNNING.md`](../RUNNING.md).
+A thin **FastAPI** service over answering ([`wdb_answer.answer`](../wdb_answer/__init__.py)) and the
+item endpoints. It serializes the whole §6 answer ([`RouterAnswer`](../wdb_contract/contract.py)) to
+JSON — **dropping nothing** the contract carries and **adding nothing of its own**. Every endpoint but
+`/health` needs a signed-in user's Clerk session token ([`auth.py`](auth.py)). Runs locally; deploy
+is T23.
 
 ## Endpoints
 
 | Method & path | Body | Returns |
 | --- | --- | --- |
-| `POST /answer` | `{"question": "…"}` | the serialized `RouterAnswer` (see below) |
-| `GET /health`  | — | `{status, backend: "live"\|"replay", reranker_loaded}` |
+| `POST /answer` | `{"question": "…"}` | the serialized `RouterAnswer`, from the organisation's items and the caller's own |
+| `GET /health`  | — | `{status, backend: "live"\|"replay"\|"off", cost_tracking}` |
+| `GET /cost` · `/cost/report` | — | model calls and cost since startup (JSON · text) |
 
-### Adding and reviewing ([`items.py`](items.py), the new core)
+### Adding and reviewing ([`items.py`](items.py))
 
 Signed in like the rest. Who may open an item is `wdb_store.scope.item_access` (an unknown id and one
 you may not open are both 404); every state change is `wdb_store.gate.apply`.
@@ -49,17 +46,19 @@ item fails with "No recorded description".
   "modes_grounded": ["A", "C"],           // modes that actually contributed a claim/figure
   "routes":  [{"mode": "A", "reason": "signal: which"}],
   "claims":  [{"mode": "A", "text": "…", "citations": [ /* mode-specific */ ]}],
-  "associations": [{"source": "…", "relation": "…", "target": "…", "confidence": "…"}],
+  "associations": [{"source": "…", "relation": "…", "target": "…", "confidence": "…", "source_file": "…"}],
   "figures": [{"spec": {…}, "query": "SELECT …", "result": [{…}]}],   // Mode C only
-  "unanswered": ["… — reason no mode could ground it"]
+  "unanswered": ["… — reason no mode could ground it"],
+  "verdict": "GROUNDED",                  // or VERIFIED_NEGATIVE / UNGROUNDED
+  "unanswered_detail": [{"part": "…", "mode": "B", "code": "NO_COVERAGE", "detail": "…", "text": "…"}]
 }
 ```
 
 A claim's `citations` keep each mode's **native artifact** (keyed by `claim.mode`):
 
-- **A** — `{source_file, note, locator, confidence}` — the graph edge triple.
-- **B** — `{source_file, note, location, quote, nodes[]}` — the passage span + verbatim quote + graph node(s).
-- **C** — `{source_file, note, sql, result[]}` — the query and its result rows.
+- **A** — `{source_file, item, title, note, locator, confidence}` — the link triple; `note` is its quote.
+- **B** — `{source_file, item, title, location, quote}` — where in the item, and the verbatim quote.
+- **C** — `{source_file, item, title, sql, result[]}` — the query and its result rows.
 
 Honesty survives serialization: an `unanswered` entry stays in `unanswered`; a refusal returns
 `claims: []` with `answered: false`; no claim ever lacks a citation.
@@ -67,12 +66,7 @@ Honesty survives serialization: an `unanswered` entry stays in `unanswered`; a r
 ## Run it
 
 ```bash
-# Live (real reranker + Opus 4.8 arms) when ANTHROPIC_API_KEY is set, else offline Replay.
-uv run uvicorn wdb_api.app:app --reload
-
-curl -s localhost:8000/health
-curl -s localhost:8000/answer -H 'content-type: application/json' \
-     -d '{"question": "What projects operate in Kenya?"}' | python -m json.tool
+uv run --env-file .env uvicorn wdb_api.app:app      # see RUNNING.md for the variables
 ```
 
 ## Tests

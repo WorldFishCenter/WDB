@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Shared Cytoscape + fcose registration, palette tokens, and styles used by both the inline
- * answer subgraph (`GraphView`) and the full-graph explorer modal (`GlobalGraphExplorer`).
+ * Cytoscape + fcose registration, palette tokens, style and layout for the answer's graph
+ * (`GraphView`).
  */
 
 import cytoscape from "cytoscape";
@@ -137,104 +137,10 @@ export const SUBGRAPH_CY_STYLE = ([
   { selector: "edge.faded", style: { opacity: 0.07 } },
 ] as unknown) as cytoscape.StylesheetJson;
 
-export const GLOBAL_CY_STYLE = ([
-  {
-    selector: "node",
-    style: {
-      "background-color": "data(color)",
-      "border-width": 1.5,
-      "border-color": "#ffffff",
-      width: "mapData(deg, 0, 14, 12, 36)",
-      height: "mapData(deg, 0, 14, 12, 36)",
-      label: "",
-      color: CY_COLORS.textSeed,
-      "font-size": 9,
-      "font-weight": 600,
-      "text-valign": "bottom",
-      "text-halign": "center",
-      "text-margin-y": 4,
-      "text-wrap": "ellipsis",
-      "text-max-width": "110px",
-      "text-outline-width": 2.5,
-      "text-outline-color": CY_COLORS.outline,
-      "min-zoomed-font-size": 6,
-      "transition-property": "opacity, border-color, border-width",
-      "transition-duration": 150,
-    },
-  },
-  {
-    selector: "node.hub, node:selected, node.showlabel",
-    style: { label: "data(label)" },
-  },
-  {
-    selector: "node:selected",
-    style: {
-      "border-color": CY_COLORS.accentStrong,
-      "border-width": 3,
-      "overlay-color": CY_COLORS.accent,
-      "overlay-opacity": 0.25,
-      "overlay-padding": 6,
-      "z-index": 999,
-    },
-  },
-  { selector: "node.faded", style: { opacity: 0.14 } },
-  { selector: "node.hidden", style: { display: "none" } },
-  {
-    selector: "edge",
-    style: {
-      width: 1.1,
-      "line-color": CY_COLORS.edge,
-      "curve-style": "straight",
-      opacity: 0.8,
-      "transition-property": "line-color, opacity, width",
-      "transition-duration": 150,
-    },
-  },
-  {
-    selector: 'edge[confidence = "INFERRED"]',
-    style: {
-      "line-style": "dashed",
-      "line-color": CY_COLORS.inferredLine,
-      opacity: 0.55,
-    },
-  },
-  {
-    selector: "edge.hl",
-    style: {
-      "line-color": CY_COLORS.accent,
-      width: 2.2,
-      opacity: 1,
-      "z-index": 998,
-    },
-  },
-  {
-    selector: 'edge[confidence = "INFERRED"].hl',
-    style: { "line-color": CY_COLORS.inferred },
-  },
-  { selector: "edge.faded", style: { opacity: 0.05 } },
-  { selector: "edge.hidden", style: { display: "none" } },
-] as unknown) as cytoscape.StylesheetJson;
-
-export function fcoseOptions(mode: "subgraph" | "global", animate: boolean): cytoscape.LayoutOptions {
+export function fcoseOptions(animate: boolean): cytoscape.LayoutOptions {
   const reduce =
     typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const shouldAnimate = animate && !reduce;
-
-  if (mode === "global") {
-    return {
-      name: "fcose",
-      animate: shouldAnimate,
-      animationDuration: 300,
-      fit: true,
-      padding: 40,
-      nodeSeparation: 75,
-      idealEdgeLength: 85,
-      nodeRepulsion: 5500,
-      gravity: 0.35,
-      quality: "default",
-      randomize: true,
-    } as unknown as cytoscape.LayoutOptions;
-  }
 
   return {
     name: "fcose",

@@ -5,7 +5,7 @@ import tempfile
 
 import duckdb
 
-from mode_a.reasoner import ReplayReasoner
+from .reasoner import ReplayReasoner
 from wdb_store.files import MemoryFiles
 from wdb_store.models import Item, Link, Passage, State, Thing
 from wdb_store.store import MemoryStore, _doc

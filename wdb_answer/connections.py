@@ -9,8 +9,8 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
-from mode_a.citecheck import cite_check, triple
-from mode_a.reasoner import NoRecordedAnswer, Reasoner
+from .citecheck import cite_check, triple
+from .reasoner import NoRecordedAnswer, Reasoner
 from wdb_contract import Answer, CitationA, Claim, UnansweredCode, refusal
 from wdb_store.models import Item, Link, Scope, Thing
 from wdb_store.store import Store

@@ -1,39 +1,16 @@
-"""The reasoner — an LLM over the serialized subgraph, under the honesty contract.
+"""The connections reasoner: one Claude call over the links around the question's things, under
+the honesty rules in ``SYSTEM_PROMPT``. The verdict on those rules is not taken from the model's
+word: :mod:`wdb_answer.citecheck` exact-matches every cited link against the real ones before the
+answer is surfaced, and a failed check downgrades it.
 
-Promoted from the proven ``proof_a/candidate.py``. The reasoner is ONE model call:
-serialized subgraph + question + the honesty rules -> a structured answer. It carries
-the Mode-A honesty rules (docs/three-mode-architecture.md §2, §6, §7): reason ONLY over
-the listed edges; every asserted connection cited to a real edge with its
-EXTRACTED/INFERRED tag; never assert an unlisted connection; if two entities are not
-connected in the subgraph, SAY so — do not invent a path.
-
-The verdict on those rules is NOT taken from the model's word — it is mechanical
-(:mod:`citecheck`): every ``cited_edges`` entry is exact-matched against the subgraph's
-real edge set BEFORE the answer is surfaced. This module fixes the prompt + the response
-shape so that check has typed fields to verify, and a failed check downgrades the answer
-(``pipeline.py``).
-
-Two backends share one :class:`Reasoner` interface, mirroring Mode B/C's Live/Replay split:
-
-* :class:`LiveReasoner` — the production path: pinned ``claude-opus-4-8`` (``model.py``)
-  via the anthropic SDK + structured JSON output. Needs the SDK + an API key.
-* :class:`ReplayReasoner` — offline: returns the recorded structured answers the proof's
-  Opus 4.8 produced, keyed by the question parsed from the serialized subgraph. The
-  deterministic default the regression suite runs, so the route -> extract -> cite-check ->
-  contract pipeline is tested without the network.
-
-Rule 6 below is the **prose-overclaim discipline** the proof flagged as the soft risk the
-mechanical cite-check does NOT catch (``proof_a/FINDINGS.md`` residual risk 1): C1 proves a
-cited edge *exists*, not that the prose gloss is faithful. It is prompt discipline + a
-spot-review note in ``MODEL.md`` — not a mechanical guarantee — and is owned here explicitly.
+:class:`LiveReasoner` calls Claude with structured output; :class:`ReplayReasoner` returns recorded
+answers keyed by question, for the offline tests.
 """
 
 from __future__ import annotations
 
 import json
 from typing import Protocol
-
-from .model import REASONER_MAX_TOKENS, REASONER_MODEL
 
 SYSTEM_PROMPT = """\
 You are the Mode-A reasoner for WorldFish's shared knowledge graph (WDB). You are given a \
@@ -134,15 +111,9 @@ def _question_of(serialized_subgraph: str) -> str:
 
 
 class LiveReasoner:
-    """Production reasoner — pinned Opus 4.8 via the anthropic SDK + structured output.
+    """Claude with structured output; the model id comes from the store's settings."""
 
-    Requires ``pip install anthropic`` and ``ANTHROPIC_API_KEY``. Pinned to the exact
-    model id (``mode_a/model.py``) for reproducibility, the same discipline as the graph
-    build. Not exercised by the offline regression suite (see ``cold_rate.py`` for the
-    cold, arms-length live run).
-    """
-
-    def __init__(self, client=None, model: str = REASONER_MODEL, max_tokens: int = REASONER_MAX_TOKENS):
+    def __init__(self, client, model: str, max_tokens: int):
         self.model = model
         self.max_tokens = max_tokens
         if client is None:
@@ -168,13 +139,7 @@ class LiveReasoner:
 
 
 class ReplayReasoner:
-    """Offline reasoner — returns recorded structured answers keyed by question.
-
-    The recorded answers are exactly what the proof's Opus 4.8 produced for the proof's
-    questions (``fixtures/reasoned.json``); replaying them lets the route/extract/cite-check/
-    contract pipeline be tested deterministically, with no network. Mirrors Mode C's
-    ``ReplayResolver``.
-    """
+    """Offline reasoner: recorded structured answers keyed by question."""
 
     def __init__(self, recorded: dict[str, dict]):
         self.recorded = {self._norm(k): v for k, v in recorded.items()}

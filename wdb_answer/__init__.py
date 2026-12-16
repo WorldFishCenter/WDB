@@ -14,8 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from wdb_contract import merge
-from wdb_router.contract import Route, RouterAnswer
+from wdb_contract import Route, RouterAnswer, merge
 from wdb_store.models import Scope
 from wdb_store.store import Store
 
@@ -31,7 +30,7 @@ class Backends:
     store: Store
     files: Any
     router: Any       # route.Router
-    reasoner: Any     # mode_a.reasoner.Reasoner
+    reasoner: Any     # reasoner.Reasoner
     writer: Any       # passages.Writer
     sql_writer: Any   # numbers.SqlWriter
     embedder: Any     # wdb_process.embed.Embedder
@@ -41,7 +40,7 @@ class Backends:
 def live_backends(store: Store, files, client_factory: Callable[[str], Any] | None = None) -> Backends:
     """Claude for routing and the three modes (``client_factory(slot)`` may wrap each client, e.g.
     to track cost); Voyage for embedding and reranking."""
-    from mode_a.reasoner import LiveReasoner
+    from .reasoner import LiveReasoner
     from wdb_process.embed import VoyageEmbedder, VoyageReranker
 
     from .numbers import LiveSqlWriter

@@ -1,14 +1,14 @@
 /**
  * The WDB read-API answer contract — TypeScript types of the ACTUAL JSON captured from
  * `POST /answer` in STEP 0 (see read-ui/fixtures/*.json). The UI renders THESE shapes, not an
- * assumed schema. Mirrors wdb_api/serialize.py: a faithful pass-through of wdb_router's §6
+ * assumed schema. Mirrors wdb_api/serialize.py: a faithful pass-through of wdb_contract's §6
  * RouterAnswer — every claim with its mode tag and native, mode-specific citation, the merged
  * associations, Mode-C figures, and the `unanswered` list.
  *
  * The honesty surface lives in the citation union: a claim's citation IS a *different artifact*
  * per mode (keyed by `claim.mode`):
  *   A — a graph edge triple + EXTRACTED/INFERRED confidence
- *   B — a verbatim passage quote + its span + the graph node(s) it resolves to
+ *   B — a verbatim passage quote + its span
  *   C — the SQL + the result rows it computed
  *
  * `verdict` is the field that distinguishes a VERIFIED_NEGATIVE — "we checked the graph and it
@@ -56,32 +56,32 @@ export interface UnansweredDetail {
 
 /** Mode A citation — the graph edge that grounds the relationship. */
 export interface CitationA {
-  source_file: string; // the companion note / doc that stated the edge (the join key)
-  note: string; // source-location label, e.g. "Validation; Methods 2.3" ("" if none)
+  source_file: string; // the original file name of the item that states the link
+  note: string; // the link's supporting quote ("" if none)
   locator: string; // the edge triple "src --relation--> tgt"
   confidence: Confidence; // EXTRACTED (stated) | INFERRED (flagged, not hard fact)
-  item?: string; // the item that states it (answering on the new store); absent from the old modes
+  item?: string; // the item that states it
   title?: string; // that item's title
 }
 
-/** Mode B citation — the passage span + verbatim quote + matching graph node(s). */
+/** Mode B citation — the passage span + verbatim quote. */
 export interface CitationB {
-  source_file: string; // WDB-relative path of the source doc
-  note: string; // companion-note pointer, e.g. "..._context.md" ("" if none)
-  location: string; // civ-kb mechanical span, e.g. "page 2 [part 4/4]"
+  source_file: string; // the original file name of the item
+  note: string; // unused ("")
+  location: string; // where in the item, e.g. "page 2"
   quote: string; // the verbatim passage text (the span) — the evidence
-  nodes: string[]; // matching graph node id(s) at document grain
-  item?: string; // the item the passage is from (answering on the new store); absent from the old modes
+  nodes: string[]; // unused (empty)
+  item?: string; // the item the passage is from
   title?: string; // that item's title
 }
 
 /** Mode C citation — the exact query and the rows it returned (the computation IS the citation). */
 export interface CitationC {
-  source_file: string; // WDB-relative CSV path
-  note: string; // companion-note section, e.g. "kenya_validated_trips_dict.md#Grain"
+  source_file: string; // the dataset's original file name
+  note: string; // unused ("")
   sql: string; // the exact query
   result: Row[]; // the result row(s)
-  item?: string; // the item queried (answering on the new store); absent from the old modes
+  item?: string; // the item queried
   title?: string; // that item's title
 }
 
@@ -94,7 +94,7 @@ export interface Claim {
   citations: Citation[]; // ≥1 always (§6 r1: no claim without a citation)
 }
 
-/** A merged graph edge in the associations payload (plain graph.json edge dicts). */
+/** A link in the associations payload (plain dicts). */
 export interface Association {
   source: string;
   relation: string;

@@ -1,26 +1,22 @@
-"""FastAPI app for the WDB read API — thin HTTP bridge over :func:`wdb_answer.answer` (answering
-on the new store, T20) and the old graph/source reads of :class:`~wdb_paths.KnowledgeBase`, which
-go at T21.
+"""FastAPI app for the WDB API — a thin HTTP bridge over :func:`wdb_answer.answer` and the
+item endpoints (:mod:`wdb_api.items`).
 
 Runs **locally** (``uv run uvicorn wdb_api.app:app --port 8000``).
 
 Endpoints:
 
-Every endpoint but ``/health`` needs a signed-in user's Clerk session token (``wdb_ingest.auth``).
+Every endpoint but ``/health`` needs a signed-in user's Clerk session token (:mod:`wdb_api.auth`).
 
 * ``GET  /health``        — liveness + answering backend (``live`` / ``replay`` / ``off``).
 * ``POST /answer``        — ``{"question": "…"}`` → full §6 :class:`RouterAnswer` JSON, answered
   from what the signed-in user may read (organisation items and their own).
-* ``GET  /graph``         — read-only parsed ``graphify-out/graph.json`` from ``KnowledgeBase``.
-* ``GET  /source?path=…`` — path-sandboxed read-only text source preview from ``KnowledgeBase``.
 * ``GET  /cost``          — JSON cost summary for the running session (live mode).
 * ``GET  /cost/report``   — human-readable ASCII cost report.
-* Adding and reviewing on the new core: ``/items``, ``/review``, ``/merges`` (:mod:`wdb_api.items`).
+* Adding and reviewing: ``/items``, ``/review``, ``/merges`` (:mod:`wdb_api.items`).
 """
 
 from __future__ import annotations
 
-import json
 import os
 import time
 import traceback
@@ -28,22 +24,18 @@ from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from cost_sim.rates import label as _model_label
 from cost_sim.tracker import CostLog, TrackingClient
 from wdb_answer import Backends, answer, live_backends
-from wdb_ingest.auth import Caller, current_user
-from wdb_paths import DEFAULT_KB, KnowledgeBase
 
+from .auth import Caller, current_user
 from .items import Core, _core
 from .items import router as items_router
 from .serialize import serialize_answer
-
-_TEXT_EXT = frozenset({".md", ".txt", ".csv", ".json", ".yml", ".yaml", ".py", ".sql"})
-_CSV_PREVIEW_CAP = 20_000
 
 
 def _fmt_usd(v: float) -> str:
@@ -149,7 +141,6 @@ class AnswerRequest(BaseModel):
 def create_app(
     backends_factory: Callable[[], Backends] | None = None,
     *,
-    kb: KnowledgeBase | None = None,
     core: Core | None = None,
 ) -> FastAPI:
     """Build the app. ``backends_factory`` is invoked **once** at startup (tests inject Replay
@@ -162,7 +153,6 @@ def create_app(
         app.state.backends = backends_factory() if backends_factory else None
         app.state.backend_mode = "replay" if backends_factory else (
             "live" if _live_env() else "off")
-        app.state.kb = kb or DEFAULT_KB
         app.state.cost_log = CostLog()
         app.state.request_log = []
         app.state.session_started = datetime.now(timezone.utc)
@@ -170,7 +160,7 @@ def create_app(
 
     app = FastAPI(
         title="WDB read API",
-        summary="HTTP bridge over WDB answering and the new core (local, not deployed)",
+        summary="HTTP bridge over WDB answering and items (local, not deployed)",
         lifespan=lifespan,
     )
     app.state.core = core  # None: built from the environment on first use (wdb_api.items)
@@ -198,74 +188,6 @@ def create_app(
             state.backends = live_backends(c.store, c.files,
                                            lambda slot: TrackingClient(real, state.cost_log, slot))
         return state.backends
-
-    def _kb_missing_response(active_kb: KnowledgeBase) -> JSONResponse | None:
-        if not active_kb.kb_root.is_dir():
-            return JSONResponse(
-                {
-                    "error": f"Knowledge base directory not found: {active_kb.kb_root}. Set WDB_KB.",
-                    "kbMissing": True,
-                },
-                status_code=503,
-            )
-        return None
-
-    @app.get("/graph", dependencies=signed)
-    def get_graph(request: Request):
-        """Read-only parsed ``graphify-out/graph.json`` from the active :class:`KnowledgeBase`."""
-        active_kb: KnowledgeBase = request.app.state.kb
-        if err := _kb_missing_response(active_kb):
-            return err
-        if not active_kb.graph_json.is_file():
-            return JSONResponse(
-                {
-                    "error": f"Knowledge graph not found: {active_kb.graph_json}. Build the graph or set WDB_KB.",
-                    "kbMissing": True,
-                },
-                status_code=503,
-            )
-        try:
-            return active_kb.load_graph_raw()
-        except (json.JSONDecodeError, OSError) as exc:
-            return JSONResponse(
-                {"error": f"Could not read graphify-out/graph.json: {exc}"},
-                status_code=500,
-            )
-
-    @app.get("/source", dependencies=signed)
-    def get_source(request: Request, path: str = Query(..., min_length=1)):
-        """Read-only, path-sandboxed text source preview from the active :class:`KnowledgeBase`."""
-        active_kb: KnowledgeBase = request.app.state.kb
-        if err := _kb_missing_response(active_kb):
-            return err
-        target = active_kb.resolve_source(path)
-        if target is None:
-            return JSONResponse(
-                {"error": "Path escapes the knowledge-base root."},
-                status_code=403,
-            )
-        ext = target.suffix.lower()
-        if ext not in _TEXT_EXT:
-            return JSONResponse(
-                {
-                    "error": f"Not a viewable text source ({ext or 'no extension'}).",
-                    "viewable": False,
-                    "path": path,
-                },
-                status_code=415,
-            )
-        if not target.is_file():
-            return JSONResponse(
-                {"error": f"Source not found: {path}"},
-                status_code=404,
-            )
-        try:
-            text = target.read_text(encoding="utf-8")
-        except OSError as exc:
-            return JSONResponse({"error": f"Could not read source {path}: {exc}"}, status_code=500)
-        if ext == ".csv" and len(text) > _CSV_PREVIEW_CAP:
-            text = text[:_CSV_PREVIEW_CAP] + "\n…(truncated preview)…"
-        return {"path": path, "ext": ext, "text": text}
 
     @app.post("/answer")
     def post_answer(req: AnswerRequest, request: Request, who: Caller = Depends(current_user)) -> dict:

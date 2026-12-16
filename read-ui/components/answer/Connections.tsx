@@ -6,10 +6,8 @@ import { isCitationA } from "@/lib/contract";
 import { fileName, parseFact, type Fact } from "@/lib/answerFormat";
 import { claimNodeIds } from "@/lib/graphData";
 import { useExploration } from "@/lib/exploration";
-import { useGraphData } from "@/lib/graphStore";
-import { SourceLink } from "../source/SourceViewerProvider";
+import { SourceLink } from "../SourceLink";
 import { GraphView } from "../graph/GraphView";
-import { EntityView } from "../EntityView";
 import { Icon } from "../Icon";
 import s from "./answer.module.scss";
 
@@ -18,7 +16,7 @@ const PER_GROUP = 5; // rows per relationship before "Show all"
 /**
  * The graph facts behind the answer (Mode A) as plain sentences, grouped by relationship, each
  * with the note that states it; inferred links are flagged. The interactive graph of the
- * answer's associations is one toggle away, with the clicked entity's record in the margin.
+ * answer's associations is one toggle away.
  */
 export function Connections({
   claims,
@@ -32,8 +30,6 @@ export function Connections({
   onView: (v: "list" | "graph") => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const { focusEntity } = useExploration();
-  const { graphError } = useGraphData();
 
   const groups = useMemo(() => {
     const map = new Map<string, { claim: Claim; fact: Fact }[]>();
@@ -53,29 +49,18 @@ export function Connections({
     return (
       <div className={s.row}>
         <div className={s.main}>
-          {graphError && (
-            <p className={s.notice} role="status">
-              The full knowledge graph could not be loaded ({graphError}). The map below shows only
-              this answer&apos;s connections.
-            </p>
-          )}
           <div className={s.graphFrame}>
             <GraphView associations={associations} />
           </div>
         </div>
         <aside className={s.side}>
-          {focusEntity ? (
-            <EntityView entityId={focusEntity} />
-          ) : (
-            <div className={`${s.sideNote} ${s.sideNoteGraph}`}>
-              <p>
-                {associations.length.toLocaleString("en")} recorded links around the things this answer
-                mentions. Click a node to see everything the graph records about it, or expand its
-                neighbours.
-              </p>
-              <p>Dashed lines are inferred links: leads, not stated facts.</p>
-            </div>
-          )}
+          <div className={`${s.sideNote} ${s.sideNoteGraph}`}>
+            <p>
+              {associations.length.toLocaleString("en")} recorded links around the things this answer
+              mentions. Click a node to light its links.
+            </p>
+            <p>Dashed lines are inferred links: leads, not stated facts.</p>
+          </div>
         </aside>
       </div>
     );

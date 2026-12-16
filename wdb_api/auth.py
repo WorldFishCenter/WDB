@@ -9,19 +9,24 @@ claim. Swap the provider here and nowhere else.
 from __future__ import annotations
 
 import os
+from enum import Enum
 from functools import cache
 from typing import Annotated, NamedTuple
 
 import jwt
 from fastapi import Header, HTTPException
 
-from .models import Role
+
+
+class Role(str, Enum):
+    CONTRIBUTOR = "contributor"
+    CURATOR = "curator"
 
 
 class Caller(NamedTuple):
-    id: str  # Clerk user id: stable, owns their submissions
+    id: str  # Clerk user id: stable, owns their items
     role: Role
-    name: str  # shown in the UI and written as the note's contributor
+    name: str  # shown in the UI and in an item's history
 
 
 @cache

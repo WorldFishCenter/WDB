@@ -1,141 +1,73 @@
 # WDB — operator instructions
 
-WorldFish's shared knowledge brain: one queryable graph over every initiative's data, documents
-and notes, plus the application that answers questions from it. The value is the
-**cross-initiative connections** the graph surfaces, not any single file.
+WorldFish's shared knowledge brain: people add files, links, notes and ideas as **items**; WDB
+reads each one, finds the **things** it is about and the **links** it states between them, and
+answers questions from the items a reader may see, citing them. The value is the
+**cross-initiative connections** those links surface, not any single file.
 
-Keep the graph **connected, honest, and de-duplicated**: edges only on real domain meaning, one
-node per real-world entity, provenance you can trust. Keep the application **honest**: it answers
-from committed sources or says it cannot — it never invents.
+Keep the knowledge **connected, honest, and de-duplicated**: links only on real domain meaning, one
+thing per real-world entity, every link traceable to the quote that states it. Keep the answers
+**honest**: they come from items the reader may see, or say they cannot — never invented.
 
 | Need | Read |
 |---|---|
-| Contribution conventions (normative) | [PROTOCOL.md](PROTOCOL.md) |
+| The design (data, adding, review, answering) | [docs/architecture.md](docs/architecture.md) |
+| Tasks, status, decisions, scorecard results | [docs/platform-roadmap.md](docs/platform-roadmap.md) |
 | Commands, environment, services | [RUNNING.md](RUNNING.md) |
-| Answer-contract spec (§6), the three modes | [docs/three-mode-architecture.md](docs/three-mode-architecture.md) |
-| The rebuild's target design (graphify, folders and companion notes go at T21) | [docs/architecture.md](docs/architecture.md) |
+| Using the web app | [USER_GUIDE.md](USER_GUIDE.md) |
 
-This file carries what those cannot reach: the rules for **operating** the graph during
-`/graphify` extraction (the extractor never reads the protocol), and the invariants the
-application's tests cannot state for themselves.
+## Where things live
 
-## Two trees, one repo
+- **The application** — `wdb_store` (Atlas + GCS), `wdb_process` (reading an item), `wdb_answer`
+  (answering), `wdb_contract` (the answer shape), `wdb_api` (FastAPI), `read-ui/` (Next.js),
+  `scorecard/`, `cost_sim/` (cost tracking).
+- **Items** — on MongoDB Atlas (`items`, `passages`, `things`, `links`, `settings`) and one GCS
+  object per item (`wdb-kb` bucket).
+- **`knowledge_base/`** (gitignored, private) — the original files, the scorecard's questions and
+  results. `WDB_KB` points elsewhere.
 
-- **The application** — the mode packages, router, services, `read-ui/`, `.claude/`. Changes on release.
-- **The knowledge base** (`knowledge_base/`, gitignored) — initiative folders plus `graphify-out/`. Changes on contribution.
+**The repository is public.** Commit nothing from the knowledge base or quoting it: no data, no
+extracted text, no scorecard questions or per-question results.
 
-Resolve every path through `wdb_paths` (`REPO_ROOT`, `KB_ROOT`, `GRAPH_JSON`, `INDEX_DIR`), which
-reads `WDB_KB` / `WDB_INDEX`. Deriving a root by climbing from `__file__` is what made the write
-side write into one knowledge base while the readers read another.
+## Models
 
-Paths inside the graph, the catalog and every citation stay **KB-relative** (`peskas/trips.csv`,
-never `knowledge_base/peskas/trips.csv`): the first segment is an **initiative name** throughout
-the system, so a container directory there invents a bogus initiative.
+Each job's model is an exact id in the store's `settings` under `models` (`describe`, `extract`,
+`match` for processing; `route`, `connections`, `passages`, `numbers` for answering); all default
+to `claude-opus-5-5`. Never a floating alias. Changing a processing model means a full reprocess
+([architecture §8](docs/architecture.md#8-when-the-rules-change-full-reprocess)); a cheaper model
+goes in only where the scorecard shows no loss.
 
-## Build model & provenance
+## The two extraction rules, as code
 
-Only the **maintainer** runs `/graphify` ([PROTOCOL §2](PROTOCOL.md#2-the-contribution-protocol)).
+- **Format-blind** (`wdb_process/extract.py`, `format_blind`): no stored link is a similarity, and
+  none rests on a dataset's shape or format (wide/long, tidy, row-per-X, file type, encoding).
+  Those are shared by every file of that form and would mint quadratic, meaningless links. Link
+  only on domain meaning: same study, shared variables, one feeds the other, same
+  site/species/subject. A dataset's grain is a subject, not a shape.
+- **One thing per real-world entity** (`wdb_process/things.py`): a new mention is matched on
+  arrival (standard code → candidates → Claude) before a thing is created, and every merge is
+  logged so an admin can undo it.
 
-Build with the session model pinned to the **exact** id — `/model claude-opus-4-8` — never the
-floating `opus` alias, so a newer Opus changes the graph only when the pin is deliberately bumped.
-The `/curate` and `/enrich` subagents pin the same id in their `.claude/agents/*.md` frontmatter.
-
-The build command is **`/graphify knowledge_base --update`**. Building from the repo root
-(`/graphify . --update`) is wrong, not merely noisy: it puts a container directory in the first
-path segment, where an initiative name belongs.
-
-**Stamp provenance on every build.** After a successful build, (over)write
-`knowledge_base/graphify-out/BUILD_INFO.md` with the date; the exact model id you are running as
-(from your system context, not the alias); `graphify --version`; the build mode; and the node and
-edge counts from `graph.json`. Keep it with the rest of `graphify-out/` (the knowledge base is not in
-git since PR #23), so a model or tool-version change shows up as a change to `BUILD_INFO.md`.
-
-**To bump the model**, change three places together — `/model …`, and `model:` in both
-`.claude/agents/wdb-curator.md` and `.claude/agents/dict-enricher.md` — then rebuild.
-
-Standard mode is the documented default. `--mode deep` tells subagents to be aggressive with
-INFERRED edges, which amplifies exactly the speculative noise the first guard suppresses — reserve
-it for deliberate one-off exploration and review the extra edges. Both guards still apply in deep mode.
-
-## Graphify extraction: the two guards
-
-Every semantic-extraction subagent prompt you dispatch **must** carry both guards, verbatim in
-intent, on every backend (Claude subagents or Gemini) and in every mode (full build or `--update`).
-Each guard has an input-side rule the protocol already enforces *and* this extractor-side
-injection. **Both halves are required**: the protocol governs what contributors write, these govern
-what the extractor re-derives anyway.
-
-### Format-blind similarity guard
-
-Protects **edges only on real domain meaning**.
-
-> **Never emit a `semantically_similar_to` edge (or any similarity / "related" edge) whose basis is
-> a dataset's _shape, format, or storage pattern_** — wide vs long, tidy-data structure, EAV /
-> "one row per (entity × parameter)", row-per-X, parameter-per-column, file type, or encoding.
-> These properties are shared by every file of that form, so linking on them mints **quadratic,
-> uninformative** cross-links (every long table tied to every other long table). Link two tables
-> **only on domain meaning** — same study, shared variables, one feeds the other, same
-> site / species / measurement subject. If the *only* thing two nodes share is structural shape,
-> emit **no** edge.
-
-**Carve-out — grain is not shape.** The ban on `row-per-X` targets X as the **structural unit**
-every table of the form shares: a "record", a "measurement", an "(entity × parameter)" cell. A
-`## Grain` line naming X as a **domain subject** — *one row = one catch item of a trip*, *one
-nutrient value for one ingredient* — is the measurement subject the rule already allows, so it
-**may** support a **same-subject** edge. Two grain lines sharing only the template "one row per …"
-with different subjects (catch item vs. ingredient) are not similar. Mint no structural edge from
-the shared word "row", and keep a real same-subject link that happens to be phrased as a grain line.
-
-A `_dict.md` reveals shape through its column list, node label and filename
-(`..._observations_wide`, `..._measurements_long`) even when [habit 4](PROTOCOL.md#6-context-notes)
-has kept the prose clean — so the extractor can re-derive shape and mint the noise regardless. Added
-after a build linked `pondcube_observations_wide` ↔ `FICD` purely because both are tidy tables.
-
-### Canonical-entity guard
-
-Protects **one node per real-world entity**.
-
-> Refer to each initiative/system by its **one canonical name** — the proper name in that
-> initiative's hub `# H1` (e.g. **"Peskas"**, never "Peskas platform" / "Peskas Monitoring
-> System"). For a shared real-world entity that already exists in the graph (the platform, a cited
-> paper, a dataset, a place), **reference the existing node — do not re-mint the initiative concept
-> under a variant label or a new id.** A satellite (`_about` child) anchors to its hub with a
-> `part_of` edge; it must **not** create its own copy of the initiative concept.
-
-**Then reconcile ids at merge — a maintainer build step.** graphify's `dedup.py` will not merge
-labels under 12 characters ("Peskas") or coincidental cross-file matches, so a fresh extraction of
-a short-named entity mints a **duplicate** node instead of merging. After extraction and **before
-`build_merge`**, remap the new fragment onto existing canonical ids: for any node minted under a
-variant id/label denoting an entity already in `graph.json`, rewrite its edges' `source`/`target`
-to the existing id and drop the new node entry, so it cannot clobber the canonical node's attrs.
-This held the Peskas-timeline re-extraction at **zero** new duplicates; skipping it added `peskas`
-+ "Peskas Overview" + `PeskAAS` duplicates.
-
-Residual variants frozen into an existing `_dict`/`_context` snapshot are accepted — a frozen note
-is never rewritten. graphify's LLM dedup pass (`build_merge(dedup_llm_backend=…)`) stays **off**:
-it conflicts with the pinned-model reproducibility above.
+Change either rule in code with a test, then reprocess.
 
 ## Application invariants
 
-Detail loads from `.claude/rules/` when you open the matching package. The four that hold everywhere:
+Detail loads from `.claude/rules/` when you open the matching package. The ones that hold everywhere:
 
 - **The §6 answer contract lives in `wdb_contract`.** Import `Citation` / `Claim` / `Answer` /
-  `Verdict` / `Unanswered` from there and merge fragments with `merge()`. It was declared in six
-  places once, and the router's merge read four fields of it — which is how Mode A's verified
-  "the graph records no connection" reached the UI as "the knowledge base doesn't cover this".
-- **`wdb_ingest.gate.apply()` is the only thing that moves a contribution between states.** Every
-  move, including the build's, is a declared transition in `gate.py`.
-- **A mode's honesty gate decides refusals; the router surfaces them.** The router never
-  back-fills one mode's gap with another mode's content, and never routes around a refusal.
-- **Tests run offline and deterministically** by default, on the Replay backends. Live models and
-  the Anthropic API sit behind adapters passed in at construction — see [RUNNING.md](RUNNING.md)
-  for `uv run pytest` and the services.
+  `RouterAnswer` / `Verdict` / `Unanswered` from there and merge fragments with `merge()`.
+- **`wdb_store.gate.apply()` is the only thing that moves an item between states.** Every move is a
+  declared transition in `gate.py`, and each one appends to the item's history (the audit log).
+- **Every read goes through `wdb_store.scope.scope_filter`.** A reader sees organisation items and
+  their own; another user's private item never reaches an answer.
+- **A mode's honesty gate decides refusals; answering surfaces them.** No mode back-fills another
+  mode's gap, and nothing routes around a refusal.
+- **Tests run offline and deterministically** by default, on Replay backends. Live models, Atlas and
+  GCS sit behind adapters passed in at construction — see [RUNNING.md](RUNNING.md).
+- **The scorecard is the gate** for changes to answering or processing: not worse than the last
+  recorded run ([roadmap](docs/platform-roadmap.md)).
 
 ## Coding guidelines
-
-<!-- From github.com/multica-ai/andrej-karpathy-skills (CLAUDE.md). They are working if diffs carry
-fewer unnecessary changes, fewer rewrites come from overcomplication, and clarifying questions come
-before implementation rather than after mistakes. -->
 
 These bias toward caution over speed. For trivial tasks, use judgment.
 

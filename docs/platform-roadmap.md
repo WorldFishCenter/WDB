@@ -4,8 +4,9 @@
 a clean rebuild instead of bridging the old graph — [§9](#9-owner-decisions)) · **Design:**
 [architecture.md](architecture.md) · **Status:** PLAN — signed off by the owner; work is tracked in
 the [Status](#status) table below · **Replaces the open forks in:**
-[production-stack-design.md](production-stack-design.md) and
-[ingestion-pipeline-design.md](ingestion-pipeline-design.md) (both stay valid as background; where
+[production-stack-design.md](https://github.com/WorldFishCenter/WDB/blob/78a4b21/docs/production-stack-design.md) and
+[ingestion-pipeline-design.md](https://github.com/WorldFishCenter/WDB/blob/78a4b21/docs/ingestion-pipeline-design.md) (both deleted at T21; links are to
+the last commit that has them; where
 this plan differs, this plan wins and says why).
 
 **What this is.** The owner's new requirements (below), turned into decisions and an ordered set
@@ -41,7 +42,7 @@ nears completion.
 | T18 | **Things and links:** extraction (eight categories, codes, quotes); the format-blind rule and its check; matching on arrival (code → candidates → Claude); merge log; links with basis, model, rule version, visibility | arch §5.5–6 | C | T16 | done | [#36](https://github.com/WorldFishCenter/WDB/pull/36) |
 | T19 | **Load today's knowledge base:** a one-time script runs the original files and overview notes through T16–T18; curated column meanings and context notes imported once as each item's starting description; all items `org`, owner as contributor (§9.3); report with the connection checks | arch §11–12 | A | T17, T18 | done | [#37](https://github.com/WorldFishCenter/WDB/pull/37) |
 | T20 | **Answering on the new store** (likely two PRs): router on `things` (Claude, multilingual); connections from links; passages with the Citations API and a quote check; numbers over Parquet; citations point to items; answers speak for the knowledge base. Merges only if the scorecard passes ([arch §11](architecture.md#11-quality-and-tests)) | arch §7 | B | T19 | done | [#41](https://github.com/WorldFishCenter/WDB/pull/41) |
-| T21 | **Remove the old system** in one PR ([arch §10](architecture.md#10-kept-and-removed)); rewrite CLAUDE.md, README, RUNNING, USER_GUIDE, `.claude/rules`; delete the five replaced design docs | arch §10 | A | T20 | todo | |
+| T21 | **Remove the old system** in one PR ([arch §10](architecture.md#10-kept-and-removed)); rewrite CLAUDE.md, README, RUNNING, USER_GUIDE, `.claude/rules`; delete the five replaced design docs | arch §10 | A | T20 | in review | [#44](https://github.com/WorldFishCenter/WDB/pull/44) |
 | T22 | **Add and review in the web app:** Add (file, link, note, idea; private by default, "share with the organisation"); item page (summary, kind, links found, owner edits); admin queue (approve, return with a reason, remove links, undo a wrong merge from T18's merge log) | arch §5–6 | C | T18 | done | [#38](https://github.com/WorldFishCenter/WDB/pull/38) |
 | T23 | **Deploy:** API on Cloud Run (no local models) with the processing queue (Cloud Tasks); UI on Vercel; Atlas network access (Cloud NAT or an open list); secrets in Secret Manager | D8 | A | T21, T22 | todo | |
 | T24 | **Curated links** (owner, 2026-12-16): on the item page an owner or admin adds a link (thing —relation→ thing, with a note saying why), stored with basis `curated`, its author and date; answers show and cite it like the others, and Mode A treats it as stated. Brings back the deliberate cross-links the companion notes carried | arch §4.2, §6 | C | T22 | todo | |
@@ -81,11 +82,11 @@ Contribute and Curate pages; ~50 files in 5 initiatives; a graph of 172 nodes / 
 
 | Gap | Where | Blocks |
 |---|---|---|
-| The knowledge base is gitignored since PR #23 and is **not backed up anywhere** — it exists only on one laptop. Docs that say approved notes are "written to git" are stale. | [.gitignore:35](../.gitignore#L35), [wdb_ingest/service.py:232](../wdb_ingest/service.py#L232) | Everything |
-| No login: the role comes from a header anyone can set (`X-WDB-Role`). | [wdb_ingest/app.py:24](../wdb_ingest/app.py#L24) | R2, R3 |
-| The build only runs by hand in a Claude Code session, because the two guards are injected by that session, not by code. | [wdb_ingest/README.md](../wdb_ingest/README.md) "The build" | R1, R2 |
-| The web drafter writes a scaffold only (no LLM); the real curator runs only via `/curate`. | [wdb_ingest/drafting.py](../wdb_ingest/drafting.py) | R1 |
-| One initiative per file, encoded in the folder and **required at upload**; initiative lists hard-coded in two places that disagree. | [wdb_paths.py:31](../wdb_paths.py#L31), [mode_a/extract.py:36](../mode_a/extract.py#L36), [wdb_ingest/models.py:74](../wdb_ingest/models.py#L74), [AddFile.tsx](../read-ui/components/ingestion/AddFile.tsx) | R4, R5, R6 |
+| The knowledge base is gitignored since PR #23 and is **not backed up anywhere** — it exists only on one laptop. Docs that say approved notes are "written to git" are stale. | [.gitignore:35](https://github.com/WorldFishCenter/WDB/blob/78a4b21/.gitignore#L35), [wdb_ingest/service.py:232](https://github.com/WorldFishCenter/WDB/blob/78a4b21/wdb_ingest/service.py#L232) | Everything |
+| No login: the role comes from a header anyone can set (`X-WDB-Role`). | [wdb_ingest/app.py:24](https://github.com/WorldFishCenter/WDB/blob/78a4b21/wdb_ingest/app.py#L24) | R2, R3 |
+| The build only runs by hand in a Claude Code session, because the two guards are injected by that session, not by code. | [wdb_ingest/README.md](https://github.com/WorldFishCenter/WDB/blob/78a4b21/wdb_ingest/README.md) "The build" | R1, R2 |
+| The web drafter writes a scaffold only (no LLM); the real curator runs only via `/curate`. | [wdb_ingest/drafting.py](https://github.com/WorldFishCenter/WDB/blob/78a4b21/wdb_ingest/drafting.py) | R1 |
+| One initiative per file, encoded in the folder and **required at upload**; initiative lists hard-coded in two places that disagree. | [wdb_paths.py:31](https://github.com/WorldFishCenter/WDB/blob/78a4b21/wdb_paths.py#L31), [mode_a/extract.py:36](https://github.com/WorldFishCenter/WDB/blob/78a4b21/mode_a/extract.py#L36), [wdb_ingest/models.py:74](https://github.com/WorldFishCenter/WDB/blob/78a4b21/wdb_ingest/models.py#L74), [AddFile.tsx](https://github.com/WorldFishCenter/WDB/blob/78a4b21/read-ui/components/ingestion/AddFile.tsx) | R4, R5, R6 |
 | graphify was built for code: its node type says which kind of file a node came from, not what the thing is, so 135 of 172 nodes are an untyped "concept". Only 33 of those connect two or more documents (Kenya, WorldFish, Nile tilapia, FAO species codes…); the rest copy one document's outline. New names are matched to existing nodes by spelling only, so the same thing under two names becomes two nodes. | `knowledge_base/graphify-out/graph.json`, [CLAUDE.md](../CLAUDE.md) "Canonical-entity guard" | R6 |
 | No notion of ownership or visibility anywhere; the passage index is a file rebuilt per publish. | `mode_b/index.py` | R4, R5 |
 | Runs on a laptop only; workflow state in local SQLite. | `wdb_ingest/_state/`, `read-ui/package.json` | Opening to others |
@@ -131,7 +132,7 @@ does not carry an initiative at all.
   when it is about it, by the extraction (D10); the admin sees that link at approval (§9.6).
 - An initiative is a `project` thing (D10), with its names and aliases. There is no separate list:
   `KNOWN_INITIATIVES`, Mode A's `INITIATIVES`/`_ALIASES`, Mode B's folder-name match and Mode C's
-  folder tokens go at the switch-over (T21). Today's overview notes are loaded as items (T19).
+  folder tokens went at the switch-over (T21). Today's overview notes are loaded as items (T19).
 - Storage is flat (D1). Companion notes are not a format any more: an item's description lives on
   its record ([architecture §4.2](architecture.md#42-atlas-collections)).
 - **Notes and ideas in answers:** cited with their kind, author and date ("note by A. Author, 15 Dec
@@ -227,7 +228,7 @@ Before switching over, the new extraction must pass the D10 switch-over check.
 The new system starts on `claude-opus-5-5` (cheaper than today's `claude-opus-4-8`: $4/$20 vs
 $5/$25 per million tokens); `claude-sonnet-5-5` only where the scorecard shows no loss. Exact ids,
 one per job, in Atlas `settings` instead of three files; every link records the model that made it.
-A later bump goes through a full reprocess (D5). Today's pins stay on the old code until T21.
+A later bump goes through a full reprocess (D5). The old code's pins went with it at T21.
 
 ### D10. WDB's own extraction and matching on Atlas; graphify retired — *Decided 2026-12-15*
 
@@ -281,8 +282,8 @@ graph: no two things with the same standard code; more things connecting two or 
 today's 33; no shape-based links; the scorecard (T03) not worse, Mode A questions better. No
 `graph.json` is written for the old modes: the answer modes move to the new store in T20 (§9.9).
 
-Folds in [intelligence-review.md](intelligence-review.md) Q5. Until T21, CLAUDE.md's graphify build
-rules stay in force for the old code.
+Folds in [intelligence-review.md](https://github.com/WorldFishCenter/WDB/blob/78a4b21/docs/intelligence-review.md) Q5. CLAUDE.md's graphify build
+rules went with the old code at T21.
 
 ---
 
@@ -303,7 +304,7 @@ rules stay in force for the old code.
 `gate.apply()` stays the only thing that moves an item, through the states in
 [architecture §6](architecture.md#6-review-visibility-and-roles) (`processing → private → pending →
 org`, plus `returned`, `failed`, `retired`); "curator" and "maintainer" merge into **admin**. The
-build states `QUEUED`/`BUILT` go (T21).
+build states `QUEUED`/`BUILT` went at T21.
 
 ---
 
@@ -391,7 +392,7 @@ makes them usable:
 
 ## 5b. Quality track (runs alongside the phases)
 
-From [intelligence-review.md](intelligence-review.md): the architecture stays, the parts inside
+From [intelligence-review.md](https://github.com/WorldFishCenter/WDB/blob/78a4b21/docs/intelligence-review.md): the architecture stays, the parts inside
 it get better, and a scorecard measures every change.
 
 - **Done:** Q1 scorecard (T03).

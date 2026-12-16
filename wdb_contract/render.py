@@ -1,12 +1,7 @@
 """Rendering the contract for a terminal — the one per-mode citation switch.
 
-A citation IS a different artifact per mode, so *something* has to switch on ``claim.mode``.
-Before this module four places did: ``mode_a/cli.py``, ``mode_b/cli.py``, ``mode_c/cli.py`` and
-``wdb_router/cli.py`` each had their own copy, and ``read-ui/components/Citation.tsx`` has a
-fifth. Adding a field to a citation meant finding all of them.
-
-One switch lives here. The mode CLIs and the router CLI call it, so the terminal output is the
-same shape wherever a citation is printed.
+A citation IS a different artifact per mode, so *something* has to switch on ``claim.mode``; it
+happens here and nowhere else. The scorecard's judge reads :func:`render`'s output.
 """
 
 from __future__ import annotations
@@ -78,3 +73,35 @@ def unanswered_lines(items, *, indent: str = "  ") -> list[str]:
         if u.candidates:
             out.append(f"{indent}  candidates: {', '.join(u.candidates)}")
     return out
+
+
+def render(ans) -> str:
+    """A whole :class:`RouterAnswer` for a terminal (the scorecard's judge reads this)."""
+    from .contract import Verdict
+
+    out: list[str] = [f"Q: {ans.question}"]
+    routed = ", ".join(f"{r.mode} ({r.reason})" for r in ans.routes)
+    out.append(f"ROUTED → {routed}")
+    out.append(f"GROUNDED BY → {', '.join(ans.modes_grounded) or '— (nothing)'}\n")
+
+    for i, claim in enumerate(ans.claims, 1):
+        out.extend(claim_lines(claim, index=i))
+
+    if ans.associations:
+        out.append("")
+        out.extend(association_lines(ans.associations, limit=12))
+
+    for fig in ans.figures:
+        out.append("")
+        out.extend(figure_lines(fig))
+
+    if ans.verdict is Verdict.VERIFIED_NEGATIVE:
+        # the graph was consulted and records no connection — a correct answer, not a
+        # coverage failure. Before the shared contract this verdict died at the merge.
+        out.append("\nVERDICT: verified negative (checked, and the answer is no)")
+
+    if ans.unanswered:
+        out.append("")
+        out.extend(unanswered_lines(ans.unanswered))
+
+    return "\n".join(out)

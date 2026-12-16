@@ -1,7 +1,1 @@
-"""WDB cost simulation — measure real LLM spend under configurable model assignments.
-
-Run the emulator:
-    uv run python -m cost_sim.run
-
-See cost_sim/run.py --help for all flags.
-"""
+"""Cost tracking: a wrapped Claude client records each call's tokens and price (``tracker``, ``rates``)."""

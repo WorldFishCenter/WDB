@@ -1,38 +1,17 @@
-# Graphify local-only files (README Section 7) — machine-specific, break when shared.
-# Keep comments on their own lines: an inline "# ..." becomes part of the pattern.
-# manifest.json + cache/stat-index.json are mtime/path-based (invalid after clone);
-# cost.json is local token tracking; the .graphify_* dotfiles are transient pipeline
-# scratch (detect/extract/analysis/labels/etc.) plus machine-local absolute paths
-# (_root/_python). They are rebuilt on every run and must never be committed.
-knowledge_base/graphify-out/manifest.json
-knowledge_base/graphify-out/cost.json
-knowledge_base/graphify-out/cache/stat-index.json
-knowledge_base/graphify-out/.graphify_*
-# Dated snapshot folders graphify auto-creates when it backs up a curated graph
-# before overwriting it (e.g. graphify-out/2026-06-03/) — local backups, not shared.
-knowledge_base/graphify-out/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/
-# The knowledge base itself IS committed — the initiative folders and the built graph are the
-# protocol's reviewable core (PROTOCOL.md §2). Only graphify's machine-local state is ignored.
-# The content-hashed cache (cache/ast, cache/semantic) IS committed so teammates skip
-# re-extraction. To keep the repo small instead, ignore the whole cache: uncomment below.
-# knowledge_base/graphify-out/cache/
-
-# Ingestion service local state — the workflow DB + staged uploads (design §8: workflow state
-# lives in a database; binaries are staged before sign-off). Machine-local, never committed.
-wdb_ingest/_state/
-wdb_ingest/_staging/
-
 # ---------------------------------------------------------------------------
 # THE KNOWLEDGE BASE — never published.
 # ---------------------------------------------------------------------------
-# WDB ships as a reusable system, not as WorldFish's data. The initiative folders and the
-# built graph hold datasets, papers and extracted document text that stay private; a user of
-# this repo creates their OWN knowledge_base/ (see PROTOCOL.md §3 for the required shape, or
-# point the app elsewhere with WDB_KB — see wdb_paths.py).
+# WDB ships as a reusable system, not as WorldFish's data. knowledge_base/ holds the original
+# files, the scorecard's questions and results, and other private working files (WDB_KB points
+# elsewhere). Items themselves live on Atlas and GCS.
 #
 # NOTE: ignoring a path does nothing to copies already committed. See RUNNING.md / the repo
 # history note — the published history must not contain this directory either.
 knowledge_base/
+
+# The old ingestion service's local state (removed at T21): checkouts may still hold uploads here.
+wdb_ingest/_state/
+wdb_ingest/_staging/
 
 # OS / editor cruft
 .DS_Store
@@ -46,22 +25,9 @@ __pycache__/
 build/
 dist/
 
-# Mode B passage index — a regenerable artifact (rebuild with `python -m mode_b --ingest`),
-# never committed (keeps the PR diff code + tests; same stance as a re-derived graph). It lives
-# at `knowledge_base/.index/` (already covered by the `knowledge_base/` rule above) because the
-# index is derived from a specific KB's corpus and must follow it — see wdb_paths.INDEX_DIR.
-# The old in-package location stays listed so a leftover from before the move is never committed.
-mode_b/.index/
-
-# docs/ holds local-only POC design docs (untracked). Exclude its contents but keep
-# the dir traversable so the negation below can re-include the one tracked deliverable.
+# docs/ holds local-only design notes (untracked); only the files re-included below are tracked.
 /docs/*
-!/docs/production-stack-design.md
-!/docs/ingestion-pipeline-design.md
-!/docs/model-cost-strategy.md
-!/docs/three-mode-architecture.md
 !/docs/platform-roadmap.md
-!/docs/intelligence-review.md
 !/docs/architecture.md
 /proof
 /proof_c
@@ -76,16 +42,14 @@ model_eval/
 
 .env
 /civ-kb
-# Anchored to the root: a bare `commands` would also match .claude/commands/, silently
-# ignoring any new /curate-style command file added there.
+# Anchored to the root: a bare `commands` would also match .claude/commands/.
 /commands
 # Third-party agent skills, installed by tool and pinned by skills-lock.json (committed).
 # .agents/skills/ holds the one real copy of each skill; .claude/skills/ is only Claude Code's
 # discovery path — 37 symlinks into .agents/. Both are reinstallable from the lockfile, so
 # neither is committed: it keeps 37 vendored upstream skills out of WDB's diff and avoids
 # committing symlinks (which break for contributors on Windows without core.symlinks).
-# .claude/ itself is NOT ignored — agents/, commands/, rules/ and scripts/ there are WDB's own
-# and committed (CLAUDE.md requires the pinned model: in both .claude/agents/*.md to be
-# reviewable, and rules/ carries the path-scoped application invariants).
+# .claude/ itself is NOT ignored — settings.json and rules/ (the path-scoped application
+# invariants) are WDB's own and committed.
 /.agents/
 /.claude/skills/
