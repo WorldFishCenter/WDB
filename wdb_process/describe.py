@@ -163,6 +163,8 @@ def describe(store: Store, files, item_id: str, describer: Describer) -> Item:
 
     result, served_by = describer(model, item.content_hash, build_prompt(files, item))
     fields = {k: result[k] for k in ("kind", "title", "summary", "authors")}
+    if item.text is not None and item.kind:
+        fields["kind"] = item.kind  # a note or an idea, as its writer said
     fields |= {"date": result["date"] or None, "language": result["language"] or None}
     if item.table is not None:
         meanings = {c["name"]: c["meaning"] for c in result["columns"]}

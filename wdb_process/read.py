@@ -19,15 +19,11 @@ import duckdb
 from wdb_store.models import Item
 from wdb_store.store import Store
 
-from .receive import content_hash
+from .receive import Unreadable, content_hash
 from .tables import NotTidy, check_rows, profile
 
 DOCUMENTS = (".pdf", ".docx", ".md", ".markdown")
 TABLES = (".csv", ".xlsx")
-
-
-class Unreadable(Exception):
-    """The item cannot be read; the message is the reason its owner sees."""
 
 
 # ---- step bookkeeping, shared with describe ----

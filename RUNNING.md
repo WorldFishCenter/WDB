@@ -173,6 +173,16 @@ signing you in. In that browser open DevTools → **Application** → **Service 
 accumulate. It needs a session token: in the signed-in UI's browser console run
 `await Clerk.session.getToken()`, then `curl -H "Authorization: Bearer <token>" …` (tokens last 60 s).
 
+**Adding and reviewing (new core)** — `/add`, `/items/…` and `/review` in the UI call the read API
+([`wdb_api/README.md`](wdb_api/README.md#adding-and-reviewing-itemspy-the-new-core)). The API then
+needs `WDB_MONGODB_URI`, Google credentials for the `wdb-kb` bucket
+(`gcloud auth application-default login`), and `ANTHROPIC_API_KEY` plus `VOYAGE_API_KEY` to process
+for real: **every item added costs a describe, an extract and a match call, plus embeddings**.
+Browsers upload files straight to GCS; the API opens each upload session with the page's origin,
+and that is all CORS needs: no bucket CORS rule (checked 2026-12-16, preflight and upload). Run
+`MongoStore(uri).ensure_indexes()` once after upgrading: it replaces the code index an earlier
+version made.
+
 **Read UI** — run `npm run dev` from `read-ui/` (separate terminal):
 
 ```bash

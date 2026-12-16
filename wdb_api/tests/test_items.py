@@ -1,0 +1,211 @@
+"""Add and review over HTTP (T22): offline, on the in-memory store and Replay backends, signed in
+with real session tokens."""
+
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from wdb_api.app import create_app
+from wdb_api.items import Core
+from wdb_process.describe import ReplayDescriber
+from wdb_process.extract import ReplayExtractor
+from wdb_process.receive import Unreadable, content_hash, fetch, receive_link
+from wdb_store.files import MemoryFiles
+from wdb_store.models import Merge
+from wdb_store.store import MemoryStore
+
+ORIGIN = "http://localhost:3000"
+NOTE = "Peskas monitors small-scale fisheries in Mozambique."
+IDEA = "Peskas could also count fishers in Moçambique."
+CSV = b"site,catch_kg\nA,1\nB,2\n"
+
+
+def _desc(kind="note", title="t"):
+    return {"kind": kind, "title": title, "summary": "s", "authors": [], "date": "", "language": "en",
+            "columns": []}
+
+
+def _thing(category, name, quote, codes=()):
+    return {"category": category, "name": name, "aliases": [], "codes": list(codes),
+            "description": f"A {category}.", "quote": quote}
+
+
+EXTRACTIONS = {
+    content_hash(NOTE.encode()): {"things": [_thing("project", "Peskas", "Peskas monitors"),
+                                             _thing("place", "Mozambique", "Mozambique", ["iso3166:MZ"])],
+                                  "relations": []},
+    content_hash(IDEA.encode()): {"things": [_thing("place", "Moçambique", "Moçambique", ["iso3166:MZ"])],
+                                  "relations": []},
+    content_hash(CSV): {"things": [], "relations": []},
+}
+
+
+class _SameVector:
+    model, dimensions = "same", 2
+
+    def __call__(self, texts, *, query):
+        return [[1.0, 0.0] for _ in texts]
+
+
+def _never_same(model, content_hash, prompt):
+    return {"decisions": []}, "claude-match"
+
+
+@pytest.fixture
+def core():
+    # Describe calls an idea a note: the writer's choice must win.
+    described = {h: _desc() for h in EXTRACTIONS} | {content_hash(CSV): _desc("dataset", "catches")}
+    return Core(MemoryStore(), MemoryFiles(), ReplayDescriber(described), _SameVector(),
+                ReplayExtractor(EXTRACTIONS), _never_same)
+
+
+@pytest.fixture
+def as_(core, auth):
+    """``as_(user, admin=False)`` → a client signed in as that user."""
+    app = create_app(backends_factory=SimpleNamespace, core=core)
+    clients = []
+
+    def client(user, admin=False):
+        c = TestClient(app, headers=auth("admin" if admin else "member", user, name=user.title()))
+        c.__enter__()
+        clients.append(c)
+        return c
+
+    yield client
+    for c in clients:
+        c.__exit__(None, None, None)
+
+
+def test_add_review_and_approve_end_to_end(as_, core):
+    ana, bea, admin = as_("ana"), as_("bea"), as_("root", admin=True)
+
+    # Add: a note, private by default, processed at once; the writer's kind stands.
+    r = ana.post("/items", json={"kind": "note", "text": NOTE}).json()
+    assert r["new"] and r["upload_url"] is None
+    note = ana.get(f"/items/{r['item']['id']}").json()
+    assert (note["item"]["state"], note["item"]["kind"]) == ("private", "note")
+    assert {t["name"] for t in note["things"].values()} == {"Peskas", "Mozambique"}
+    assert note["can"] == {"edit": True, "share": True, "review": False}
+
+    # Nobody else opens it, or finds it in their list; adding it again finds it.
+    assert bea.get(f"/items/{note['item']['id']}").status_code == 404
+    assert bea.get("/items").json() == []
+    assert ana.post("/items", json={"kind": "note", "text": NOTE}).json()["new"] is False
+
+    # An idea that shares the place: merged by code into the note's Mozambique.
+    idea_id = ana.post("/items", json={"kind": "idea", "text": IDEA, "share": True}).json()["item"]["id"]
+    idea = ana.get(f"/items/{idea_id}").json()
+    assert (idea["item"]["state"], idea["item"]["kind"]) == ("pending", "idea")
+    (merge,) = idea["merges"]
+    assert merge["mention"]["name"] == "Moçambique" and merge["method"] == "code"
+
+    # The owner edits; a member cannot review.
+    assert ana.patch(f"/items/{idea_id}", json={"title": "Counting fishers"}).status_code == 200
+    assert bea.patch(f"/items/{idea_id}", json={"title": "x"}).status_code == 404
+    assert ana.get("/review").status_code == 403
+    assert ana.post(f"/items/{idea_id}/approve", json={}).status_code == 403
+
+    # The admin queue; returning needs a reason; the owner shares again.
+    assert [i["id"] for i in admin.get("/review").json()] == [idea_id]
+    assert admin.post(f"/items/{idea_id}/return", json={}).status_code == 409
+    returned = admin.post(f"/items/{idea_id}/return", json={"note": "Say which district."}).json()
+    assert returned["item"]["state"] == "returned"
+    assert returned["item"]["history"][-1]["note"] == "Say which district."
+    # People are shown by name, as their session token gives it; the id stays behind the scenes.
+    assert (returned["item"]["owner_name"], returned["item"]["history"][-1]["name"]) == ("Ana", "Root")
+    assert ana.post(f"/items/{idea_id}/share", json={}).json()["item"]["state"] == "pending"
+
+    # The admin undoes the merge: the idea's own Moçambique; the note's Mozambique keeps its code.
+    page = admin.get(f"/items/{idea_id}").json()
+    assert page["can"]["review"] and page["merges"]
+    new = admin.post(f"/merges/{merge['id']}/undo").json()["thing"]
+    assert (new["name"], new["codes"]) == ("Moçambique", [])
+    page = admin.get(f"/items/{idea_id}").json()
+    assert page["merges"] == [] and {l["object"] for l in page["links"]} == {new["id"]}
+    assert admin.post(f"/merges/{merge['id']}/undo").status_code == 404
+
+    # Removing a wrong link, then approving.
+    (link,) = page["links"]
+    assert bea.delete(f"/items/{idea_id}/links/{link['id']}").status_code == 403
+    assert admin.delete(f"/items/{idea_id}/links/{link['id']}").json() == {"removed": link["id"]}
+    assert admin.get(f"/items/{idea_id}").json()["links"] == []
+    assert admin.post(f"/items/{idea_id}/approve", json={}).json()["item"]["state"] == "org"
+
+    # Now anyone opens it; they see no merges, and things never show who holds them.
+    seen = bea.get(f"/items/{note['item']['id']}")
+    assert seen.status_code == 404  # the note itself is still ana's alone
+    org = bea.get(f"/items/{idea_id}").json()
+    assert org["item"]["title"] == "Counting fishers" and org["merges"] == []
+    assert org["can"] == {"edit": False, "share": False, "review": False}
+    for t in ana.get(f"/items/{note['item']['id']}").json()["things"].values():
+        assert "owners" not in t and "embedding" not in t
+
+
+def test_a_file_is_uploaded_by_the_browser_then_processed(as_, core):
+    ana = as_("ana")
+    body = {"kind": "file", "name": "catches.csv", "hash": content_hash(CSV), "size": len(CSV),
+            "content_type": "text/csv", "origin": ORIGIN}
+    assert ana.post("/items", json=body | {"origin": "https://evil.example"}).status_code == 400
+    r = ana.post("/items", json=body).json()
+    item_id = r["item"]["id"]
+    assert r["new"] and r["item"]["state"] == "processing"
+    assert as_("bea").post(f"/items/{item_id}/uploaded").status_code == 404
+
+    core.files.put(r["upload_url"], CSV)
+    assert ana.post(f"/items/{item_id}/uploaded").status_code == 200
+    page = ana.get(f"/items/{item_id}").json()
+    assert (page["item"]["state"], page["item"]["kind"], page["item"]["title"]) == ("private", "dataset", "catches")
+    assert ana.post(f"/items/{item_id}/uploaded").status_code == 409
+
+
+def test_undo_refuses_a_merge_logged_before_it_recorded_what_it_added(as_, core):
+    ana, admin = as_("ana"), as_("root", admin=True)
+    item_id = ana.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]["id"]
+    thing = next(iter(ana.get(f"/items/{item_id}").json()["things"]))
+    old = Merge(item=item_id, thing=thing, mention={"name": "x"}, method="code", rule_version=1, at="t")
+    core.store._insert("merges", [old.model_dump(mode="json", exclude={"aliases", "codes"})])
+    r = admin.post(f"/merges/{old.id}/undo")
+    assert r.status_code == 409 and "cannot be undone safely" in r.json()["detail"]
+
+
+def test_without_atlas_the_routes_say_so(auth, monkeypatch):
+    monkeypatch.delenv("WDB_MONGODB_URI", raising=False)
+    with TestClient(create_app(backends_factory=SimpleNamespace), headers=auth()) as c:
+        assert c.get("/items").status_code == 503
+
+
+# ---- links ----
+
+@pytest.mark.parametrize("url, reason", [
+    ("http://127.0.0.1/admin", "private network"),
+    ("http://localhost:8000/", "private network"),
+    ("http://169.254.169.254/computeMetadata/v1/", "private network"),
+    ("ftp://example.org/a.pdf", "Only http and https"),
+    ("not a link", "Only http and https"),
+])
+def test_a_link_into_a_private_network_or_not_on_the_web_is_refused(url, reason):
+    with pytest.raises(Unreadable, match=reason):
+        fetch(url)
+
+
+def test_a_page_becomes_text_and_a_pdf_link_a_file():
+    page = ("text/html; charset=utf-8", b"<html><head><style>p{}</style><script>x()</script></head>"
+            b"<body><h1>Peskas</h1><p>Catches in <b>Mozambique</b> rose.<br>Effort fell.</p></body></html>")
+    assert fetch("https://e.org/x", get=lambda url: page) == {
+        "text": "Peskas\nCatches in Mozambique rose.\nEffort fell."}
+    pdf = ("application/pdf", b"%PDF")
+    assert fetch("https://e.org/files/Annual%20report.pdf", get=lambda url: pdf) == {
+        "name": "Annual report.pdf", "data": b"%PDF"}
+    assert fetch("https://e.org/download?id=3", get=lambda url: pdf)["name"] == "link.pdf"
+    with pytest.raises(Unreadable, match="image/png"):
+        fetch("https://e.org/a.png", get=lambda url: ("image/png", b""))
+
+
+def test_a_linked_file_is_stored_as_the_items_original():
+    store, files = MemoryStore(), MemoryFiles()
+    item, new = receive_link(store, files, "ana", "https://e.org/catches.csv",
+                             get=lambda url: ("text/csv", CSV))
+    assert new and item.url == "https://e.org/catches.csv" and files.read(item.id, "catches.csv") == CSV
+    again, new = receive_link(store, files, "ana", "https://mirror.org/c.csv", get=lambda url: ("text/csv", CSV))
+    assert (again.id, new) == (item.id, False)

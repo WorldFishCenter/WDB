@@ -37,6 +37,10 @@ class GcsFiles:
         return self.bucket.blob(object_path(item_id, name)).create_resumable_upload_session(
             content_type=content_type, size=size, origin=origin, if_generation_match=0)
 
+    def save(self, item_id: str, name: str, data: bytes) -> None:
+        """An original the API fetched itself (a link); like an upload, it never overwrites."""
+        self.bucket.blob(object_path(item_id, name)).upload_from_string(data, if_generation_match=0)
+
     def read(self, item_id: str, name: str) -> bytes:
         return self.bucket.blob(object_path(item_id, name)).download_as_bytes()
 
@@ -60,6 +64,9 @@ class MemoryFiles:
         if path in self.objects:
             raise FileExistsError(path)
         self.objects[path] = data
+
+    def save(self, item_id: str, name: str, data: bytes) -> None:
+        self.put(self.upload_url(item_id, name, content_type="", size=len(data)), data)
 
     def read(self, item_id: str, name: str) -> bytes:
         return self.objects[object_path(item_id, name)]

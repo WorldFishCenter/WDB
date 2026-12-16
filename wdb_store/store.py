@@ -11,6 +11,7 @@ import math
 import re
 import time
 from contextlib import contextmanager, nullcontext
+from datetime import datetime, timezone
 from typing import Any, Iterator, TypeVar
 
 from pymongo import ASCENDING, MongoClient
@@ -18,7 +19,7 @@ from pymongo.operations import IndexModel, SearchIndexModel
 from pymongo.server_api import ServerApi
 
 from .models import Item, Link, Merge, Passage, Scope, State, Thing, _Record
-from .scope import scope_filter
+from .scope import item_access, scope_filter
 
 R = TypeVar("R", bound=_Record)
 RRF_K = 60  # reciprocal rank fusion's usual constant
@@ -28,6 +29,10 @@ RULE_VERSION = 1  # until settings names another
 
 def _doc(record: _Record) -> dict:
     return record.model_dump(mode="json")
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 class Store:
@@ -102,27 +107,64 @@ class Store:
         self._insert("links", docs, session)
         if not docs:
             return
-        owner, visibility = docs[0]["owner"], docs[0]["visibility"]
         named = {"_id": {"$in": list({d[end] for d in docs for end in ("subject", "object")})}}
-        update: dict = {"$addToSet": {"owners": owner}}
-        if visibility == "org":
-            update["$set"] = {"visibility": "org"}
-        self._update("things", named, update, session)
+        self._update("things", named, {"$addToSet": {"owners": docs[0]["owner"]}}, session)
+        if docs[0]["visibility"] == "org":
+            self._publish(docs[0]["item"], session)
 
-    def merge_thing(self, thing_id: str, aliases: list[str], codes: list[str], merge: Merge) -> None:
-        """Add a mention's other names and codes to a thing and log the merge, together."""
+    def merge_thing(self, merge: Merge) -> None:
+        """Log a merge. The mention's names and codes join the thing now only if everyone who reads
+        the thing may read the item; otherwise they wait for the item's approval (:meth:`_publish`)."""
         with self._transaction() as s:
-            self._update("things", {"_id": thing_id},
-                         {"$addToSet": {"aliases": {"$each": aliases}, "codes": {"$each": codes}}}, s)
-            self._insert("merges", [_doc(merge)], s)
+            item, = self._find("items", {"_id": merge.item}, s)
+            thing, = self._find("things", {"_id": merge.thing}, s)
+            now = item["visibility"] == "org" or (thing["visibility"] == "private"
+                                                  and set(thing["owners"]) <= {item["owner"]})
+            if now:
+                self._add_names(merge.thing, merge.aliases, merge.codes, s)
+            self._insert("merges", [_doc(merge.model_copy(update={"applied": now}))], s)
+
+    def _add_names(self, thing_id: str, aliases: list[str], codes: list[str], s: Any) -> None:
+        # A code another organisation thing holds stays off: the organisation holds one per code.
+        taken = {c for t in self._find("things", {"$and": [{"codes": {"$in": codes}},
+                                                           {"visibility": "org"}]}, s)
+                 if t["_id"] != thing_id for c in t["codes"]}
+        self._update("things", {"_id": thing_id}, {"$addToSet": {
+            "aliases": {"$each": aliases}, "codes": {"$each": [c for c in codes if c not in taken]}}}, s)
+
+    def _publish(self, item_id: str, s: Any) -> None:
+        """An organisation item makes the things it names organisation things, and the names its
+        merges held back join them. A private thing whose code an organisation thing already holds
+        is folded into that one instead: its links and merges move there and its private names stay
+        behind, so the organisation holds one thing per code and no private name reaches it."""
+        ends = {l[e] for l in self._find("links", {"item": item_id}, s) for e in ("subject", "object")}
+        for t in self._find("things", {"$and": [{"_id": {"$in": list(ends)}},
+                                                {"visibility": "private"}]}, s):
+            held = t["codes"] and self._find("things", {"$and": [
+                {"codes": {"$in": t["codes"]}}, {"visibility": "org"},
+                {"rule_version": t["rule_version"]}]}, s)
+            if held:
+                self._fold(t, held[0]["_id"], item_id, s)
+            else:
+                # ponytail: a thing stays org after its last org item retires; a reprocess resets it.
+                self._update("things", {"_id": t["_id"]}, {"$set": {"visibility": "org"}}, s)
+        for m in self._find("merges", {"$and": [{"item": item_id}, {"applied": False},
+                                                {"undone": None}]}, s):
+            self._add_names(m["thing"], m["aliases"], m["codes"], s)
+            self._update("merges", {"_id": m["_id"]}, {"$set": {"applied": True}}, s)
+
+    def _fold(self, thing: dict, into: str, item_id: str, s: Any) -> None:
+        for end in ("subject", "object"):
+            self._update("links", {end: thing["_id"]}, {"$set": {end: into}}, s)
+        self._update("merges", {"thing": thing["_id"]}, {"$set": {"thing": into}}, s)
+        self._update("things", {"_id": into}, {"$addToSet": {"owners": {"$each": thing["owners"]}}}, s)
+        self._delete("things", {"_id": thing["_id"]}, s)
+        mention = {k: thing[k] for k in ("category", "name", "aliases", "codes", "description")}
+        self._insert("merges", [_doc(Merge(item=item_id, thing=into, mention=mention, method="code",
+                                           rule_version=thing["rule_version"], at=_now(),
+                                           aliases=[], codes=[]))], s)
 
     # ---- system reads for processing and reports; a user's request never makes these ----
-    def things_by_codes(self, codes: list[str]) -> list[Thing]:
-        """Things holding any of ``codes``. Not scoped: a standard code names one entity whoever's
-        item mentioned it first, and no two things may share one (architecture §11)."""
-        query = {"$and": [{"codes": {"$in": codes}}, {"rule_version": self.rule_version()}]}
-        return [Thing.model_validate(d) for d in self._find("things", query)]
-
     def item_passages(self, item_id: str) -> list[Passage]:
         query = {"$and": [{"item": item_id}, {"rule_version": self.rule_version()}]}
         return [Passage.model_validate(d) for d in self._find("passages", query)]
@@ -133,8 +175,42 @@ class Store:
     def all_links(self) -> list[Link]:
         return [Link.model_validate(d) for d in self._find("links", {"rule_version": self.rule_version()})]
 
+    def item_links(self, item_id: str) -> list[Link]:
+        query = {"$and": [{"item": item_id}, {"rule_version": self.rule_version()}]}
+        return [Link.model_validate(d) for d in self._find("links", query)]
+
+    def things_by_ids(self, ids: list[str]) -> list[Thing]:
+        return [Thing.model_validate(d) for d in self._find("things", {"_id": {"$in": ids}})]
+
+    def get_merge(self, merge_id: str) -> Merge | None:
+        docs = self._find("merges", {"_id": merge_id})
+        return Merge.model_validate(docs[0]) if docs else None
+
+    def remove_link(self, item_id: str, link_id: str) -> bool:
+        """An admin removes a wrong link of an item at review (owner decision §9.6)."""
+        query = {"$and": [{"_id": link_id}, {"item": item_id}]}
+        if not self._find("links", query):
+            return False
+        self._delete("links", query)
+        return True
+
+    def undo_merge(self, merge: Merge, thing: Thing, by: str, at: str) -> None:
+        """The mention was not that thing: it becomes ``thing``, the names and codes the merge added
+        leave the old one, and the item's links move to the new one, in one transaction."""
+        with self._transaction() as s:
+            if merge.applied:
+                self._update("things", {"_id": merge.thing}, {"$pull": {
+                    "aliases": {"$in": merge.aliases}, "codes": {"$in": merge.codes}}}, s)
+            self._insert("things", [_doc(thing)], s)
+            for end in ("subject", "object"):
+                self._update("links", {"$and": [{"item": merge.item}, {end: merge.thing}]},
+                             {"$set": {end: thing.id}}, s)
+            self._update("merges", {"_id": merge.id}, {"$set": {"undone": {"by": by, "at": at}}}, s)
+
     def merges(self, item_id: str) -> list[Merge]:
-        return [Merge.model_validate(d) for d in self._find("merges", {"item": item_id})]
+        """An item's merges that stand (not undone)."""
+        query = {"$and": [{"item": item_id}, {"undone": None}]}
+        return [Merge.model_validate(d) for d in self._find("merges", query)]
 
     def save_move(self, item: Item) -> None:
         """Save a moved item and copy its visibility onto its passages and links, in one
@@ -146,9 +222,7 @@ class Store:
             for coll in ("passages", "links"):
                 self._update(coll, own, {"$set": {"visibility": item.visibility}}, s)
             if item.visibility == "org":
-                ends = {l[e] for l in self._find("links", own, s) for e in ("subject", "object")}
-                # ponytail: a thing stays org after its last org item retires; a reprocess resets it.
-                self._update("things", {"_id": {"$in": list(ends)}}, {"$set": {"visibility": "org"}}, s)
+                self._publish(item.id, s)
 
     def _stamped(self, item_id: str, records: list[R]) -> list[dict]:
         item = self.get_item(item_id)
@@ -158,6 +232,12 @@ class Store:
         return [_doc(r.model_copy(update=stamp)) for r in records]
 
     # ---- scoped reads: the only reads a user's request makes ----
+    def open_items(self, user: str, admin: bool, **match: Any) -> list[Item]:
+        """The items ``user`` may open (item pages, lists, the admin queue), narrowed by ``match``;
+        processing reads them by id through :meth:`get_item`."""
+        query = {"$and": [item_access(user, admin), match]}
+        return [Item.model_validate(d) for d in self._find("items", query)]
+
     def items(self, user: str, scope: Scope, **match: Any) -> list[Item]:
         return self._read("items", Item, user, scope, match, versioned=False)
 
@@ -166,6 +246,12 @@ class Store:
 
     def things(self, user: str, scope: Scope, **match: Any) -> list[Thing]:
         return self._read("things", Thing, user, scope, match, owner_field="owners")
+
+    def things_by_codes(self, user: str, codes: list[str]) -> list[Thing]:
+        """Things holding any of ``codes`` that ``user`` may read, organisation things first: a code
+        match on arrival never reaches another user's private thing."""
+        found = self._read("things", Thing, user, "both", {"codes": {"$in": codes}}, owner_field="owners")
+        return sorted(found, key=lambda t: t.visibility != "org")
 
     def links(self, user: str, scope: Scope, **match: Any) -> list[Link]:
         return self._read("links", Link, user, scope, match)
@@ -250,6 +336,9 @@ class MemoryStore(Store):
                     for x in v["$each"] if isinstance(v, dict) else [v]:
                         if x not in d.setdefault(k, []):
                             d[k].append(x)
+                for k, v in update.get("$pull", {}).items():
+                    gone = v["$in"] if isinstance(v, dict) else [v]
+                    d[k] = [x for x in d.get(k, []) if x not in gone]
 
     def _delete(self, coll, query, session=None):
         for i in [i for i, d in self.data[coll].items() if _matches(d, query)]:
@@ -279,9 +368,10 @@ INDEXES = {
     "passages": [IndexModel([("item", ASCENDING)]),
                  IndexModel([("rule_version", ASCENDING), ("visibility", ASCENDING), ("owner", ASCENDING)])],
     "things": [IndexModel([("rule_version", ASCENDING), ("visibility", ASCENDING), ("owners", ASCENDING)]),
-               # No two things share a standard code (architecture §11).
+               # No two organisation things share a standard code (architecture §11); two users'
+               # private brains may each hold one.
                IndexModel([("rule_version", ASCENDING), ("codes", ASCENDING)], unique=True,
-                          partialFilterExpression={"codes.0": {"$exists": True}})],
+                          partialFilterExpression={"codes.0": {"$exists": True}, "visibility": "org"})],
     "merges": [IndexModel([("item", ASCENDING)])],
     "links": [IndexModel([("item", ASCENDING)]),
               IndexModel([("subject", ASCENDING)]),
@@ -343,7 +433,15 @@ class MongoStore(Store):
 
     def ensure_indexes(self) -> None:
         for coll, indexes in INDEXES.items():
-            self.collections[coll].create_indexes(indexes)
+            c, have = self.collections[coll], self.collections[coll].index_information()
+            for want in (i.document for i in indexes):
+                old = have.get(want["name"])
+                # An index keeps its name when its options change, and Atlas will not redefine one
+                # in place: replace it (the code index became organisation-only at T22).
+                if old and ((old.get("unique", False), old.get("partialFilterExpression"))
+                            != (want.get("unique", False), want.get("partialFilterExpression"))):
+                    c.drop_index(want["name"])
+            c.create_indexes(indexes)
 
     def ensure_search_indexes(self, dimensions: int) -> None:
         for coll, indexes in search_indexes(dimensions).items():

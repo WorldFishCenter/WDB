@@ -33,10 +33,12 @@ class HistoryEntry(BaseModel):
     at: str
     actor: str
     note: str | None = None
+    name: str = ""  # the actor's name when it happened, for display; "" for the system
 
 
 class Item(_Record):
     owner: str
+    owner_name: str = ""  # for display; ``owner`` (the Clerk user id) is what grants access
     state: State = State.PROCESSING
     visibility: Visibility = "hidden"
     share: bool = False  # the owner asked at upload to share with the organisation
@@ -103,3 +105,10 @@ class Merge(_Record):
     model: str | None = None  # who decided, for a "model" match
     rule_version: int
     at: str
+    # The names and codes the mention adds to the thing; None on a merge logged before T22 recorded
+    # them, which therefore cannot be undone.
+    aliases: list[str] | None = None
+    codes: list[str] | None = None
+    # False while they wait for the item's approval: the thing has readers the item does not.
+    applied: bool = True
+    undone: dict | None = None  # who undid it, and when

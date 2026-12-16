@@ -68,6 +68,19 @@ The renderer targets the **actual** JSON captured from the running API in STEP 0
 
 The TypeScript types in [`lib/contract.ts`](lib/contract.ts) mirror these shapes.
 
+## Add and review (`/add`, `/items/[id]`, `/review`) — the new core
+
+| Route | Who | What it does |
+| --- | --- | --- |
+| `/add` | everyone | add a file, link, note or idea, private unless "Share with the organisation" is ticked; your items below |
+| `/items/[id]` | the owner, admins, anyone once in the organisation | summary, kind, state, what it is about and the connections it states, with quotes; the owner edits and shares; an admin reviewing it approves, returns with a reason, removes wrong links and undoes wrong matches |
+| `/review` | admins | items waiting to join the organisation |
+
+[`lib/items.ts`](lib/items.ts) → the same-origin proxy [`app/api/core/[...path]/route.ts`](app/api/core)
+→ `WDB_API_URL` ([`wdb_api/items.py`](../wdb_api/items.py)). A file goes from the browser straight to
+storage through an upload session the API opens for it. The nav shows these pages; `/contribute`
+and `/curate` below stay reachable by URL until the old system is removed (T21).
+
 ## Ingestion — the write side (`/contribute` + `/curate`), wired to a REAL backend
 
 Two routes realizing the write-side flow from

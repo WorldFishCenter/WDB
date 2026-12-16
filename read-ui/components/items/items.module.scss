@@ -1,0 +1,120 @@
+// Add, item pages and the review queue: what the ingestion styles (ingest.module.scss) do not have.
+
+.narrow {
+  max-width: 820px;
+}
+
+// The four things one can add, as one segmented choice.
+.choice {
+  display: inline-flex;
+  margin-bottom: var(--wf-space-5);
+  border: 1px solid var(--wf-rule-input);
+  border-radius: var(--wf-radius-md);
+  overflow: hidden;
+
+  button {
+    padding: 8px 18px;
+    border: 0;
+    background: var(--wf-paper);
+    font-size: var(--wf-text-body);
+    font-weight: 600;
+    color: var(--wf-ink-3);
+
+    & + button {
+      border-left: 1px solid var(--wf-rule-input);
+    }
+
+    &[aria-pressed="true"] {
+      background: var(--wf-ink);
+      color: var(--wf-paper);
+    }
+  }
+}
+
+.check {
+  display: flex;
+  gap: var(--wf-space-3);
+  align-items: flex-start;
+  margin-top: var(--wf-space-6);
+  font-size: var(--wf-text-body);
+
+  input {
+    margin-top: 4px;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wf-space-3);
+  align-items: center;
+  margin-top: var(--wf-space-6);
+}
+
+.section {
+  margin-top: var(--wf-space-9);
+
+  h2 {
+    margin: 0 0 var(--wf-space-4);
+    font-size: var(--wf-text-body-lg);
+    font-weight: 650;
+  }
+}
+
+// A list of items, or of links: one row each.
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: var(--wf-space-4);
+    align-items: baseline;
+    padding: var(--wf-space-3) 0;
+    border-top: 1px solid var(--wf-rule);
+  }
+
+  a {
+    font-weight: 600;
+    color: var(--wf-ink);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.meta {
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-muted);
+  white-space: nowrap;
+}
+
+.tag {
+  padding: 1px 8px;
+  border: 1px solid var(--wf-rule-strong);
+  border-radius: 999px;
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-2);
+  white-space: nowrap;
+}
+
+.quote {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--wf-font-serif);
+  font-style: italic;
+  color: var(--wf-ink-3);
+}
+
+.inferred {
+  border-style: dashed;
+  border-color: var(--wf-inferred-line);
+}

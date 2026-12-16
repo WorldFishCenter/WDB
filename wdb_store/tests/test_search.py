@@ -91,14 +91,17 @@ def test_thing_candidates_come_from_what_the_user_may_read(store):
 
 
 def test_a_merge_adds_names_and_codes_once_and_is_logged(store):
+    item = gate.receive(A)
+    store.add_item(item)
     mz = _thing("Mozambique", [1, 0, 0], [A], codes=["iso3166:MZ"])
     store.add_things([mz])
     for _ in range(2):
-        store.merge_thing(mz.id, ["Moçambique"], ["gaul:170"], Merge(
-            item="i", thing=mz.id, mention={"name": "Moçambique"}, method="code", rule_version=1, at="t"))
-    (got,) = store.things_by_codes(["gaul:170"])
+        store.merge_thing(Merge(item=item.id, thing=mz.id, mention={"name": "Moçambique"}, method="code",
+                                rule_version=1, at="t", aliases=["Moçambique"], codes=["gaul:170"]))
+    (got,) = store.things_by_codes(A, ["gaul:170"])
     assert (got.aliases, got.codes) == (["Moçambique"], ["iso3166:MZ", "gaul:170"])
-    assert len(store.merges("i")) == 2
+    assert len(store.merges(item.id)) == 2 and all(m.applied for m in store.merges(item.id))
+    assert store.things_by_codes(B, ["gaul:170"]) == []
 
 
 def test_replacing_links_keeps_one_set_per_rule_version(store):
@@ -109,3 +112,22 @@ def test_replacing_links_keeps_one_set_per_rule_version(store):
         store.replace_links(item.id, [Link(rule_version=1, subject=item.id, relation="about",
                                            object=t.id, quote=quote, basis="extracted", model="m")])
     assert [l.quote for l in store.links(A, "mine")] == ["second"]
+
+
+def test_undoing_a_merge_takes_back_what_it_added_and_moves_the_items_links(store):
+    item = gate.receive(A)
+    store.add_item(item)
+    mz = _thing("Mozambique", [1, 0, 0], [A], codes=["iso3166:MZ"])
+    store.add_things([mz])
+    store.add_links(item.id, [Link(rule_version=1, subject=item.id, relation="about", object=mz.id,
+                                   basis="extracted", model="m")])
+    store.merge_thing(Merge(item=item.id, thing=mz.id, mention={"name": "Mosambik"}, method="model",
+                            rule_version=1, at="t", aliases=["Mosambik"], codes=["gaul:170"]))
+    (merge,) = store.merges(item.id)
+    own = _thing("Mosambik", [0, 1, 0], [A])
+
+    store.undo_merge(merge, own, by="admin_1", at="t2")
+    (old,) = store.things_by_ids([mz.id])
+    assert (old.aliases, old.codes) == ([], ["iso3166:MZ"])
+    assert [l.object for l in store.item_links(item.id)] == [own.id]
+    assert store.merges(item.id) == [] and store.get_merge(merge.id).undone == {"by": "admin_1", "at": "t2"}

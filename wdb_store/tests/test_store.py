@@ -53,17 +53,35 @@ def _atlas(store):
         pytest.skip("Atlas enforces this, the in-memory store does not")
 
 
-def test_two_things_cannot_share_a_standard_code(store):
+def test_two_organisation_things_cannot_share_a_standard_code(store):
     _atlas(store)
     from pymongo.errors import BulkWriteError
 
-    store.add_things([Thing(rule_version=1, category="place", name="Mozambique", codes=["iso3166:MZ"])])
-    store.add_things([Thing(rule_version=1, category="place", name="no code"),
-                      Thing(rule_version=1, category="place", name="also no code")])
+    def mz(**kw):
+        return Thing(rule_version=1, category="place", name="Mozambique", codes=["iso3166:MZ"], **kw)
+
+    # Two users' private brains may each hold one; the organisation's may not hold two.
+    store.add_things([mz(owners=["a"]), mz(owners=["b"]), mz(visibility="org")])
+    store.add_things([Thing(rule_version=1, category="place", name="no code", visibility="org"),
+                      Thing(rule_version=1, category="place", name="also no code", visibility="org")])
     with pytest.raises(BulkWriteError):
-        store.add_things([Thing(rule_version=1, category="place", name="Moçambique",
-                                codes=["iso3166:MZ"])])
-    store.add_things([Thing(rule_version=2, category="place", name="Mozambique", codes=["iso3166:MZ"])])
+        store.add_things([mz(visibility="org")])
+    store.add_things([Thing(rule_version=2, category="place", name="Mozambique", codes=["iso3166:MZ"],
+                            visibility="org")])
+
+
+def test_index_setup_replaces_the_code_index_an_earlier_version_made(store):
+    _atlas(store)
+    from pymongo import ASCENDING
+    from pymongo.operations import IndexModel
+
+    things = store.collections["things"]
+    things.drop_indexes()
+    things.create_indexes([IndexModel([("rule_version", ASCENDING), ("codes", ASCENDING)], unique=True,
+                                      partialFilterExpression={"codes.0": {"$exists": True}})])
+    store.ensure_indexes()
+    code_index = things.index_information()["rule_version_1_codes_1"]
+    assert code_index["partialFilterExpression"]["visibility"] == "org"
 
 
 def test_the_search_index_definitions_are_accepted(store):

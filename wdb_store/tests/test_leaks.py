@@ -111,3 +111,34 @@ def test_a_callers_match_narrows_the_scope_never_widens_it(store, match):
         match = {"item": item.id}
     for scope in SCOPES:
         assert store.passages(B, scope, **match) == []
+
+
+def _private_item_about(store, owner, thing, h):
+    item = gate.receive(owner, share=True, content_hash=h)
+    store.add_item(item)
+    store.add_links(item.id, [Link(rule_version=1, subject=item.id, relation="about",
+                                   object=thing.id, basis="extracted", model="m")])
+    gate.apply(store, item.id, "ready", by=None)  # → pending: still private
+    return item
+
+
+def test_approving_folds_a_private_thing_into_the_organisation_thing_with_its_code(store):
+    """Two users each hold a private Mozambique; once both are approved, everyone reads one, and
+    the second owner's private names for it are not carried over."""
+    theirs = Thing(rule_version=1, category="place", name="Mozambique", codes=["iso3166:MZ"])
+    mine = Thing(rule_version=1, category="place", name="Moçambique", aliases=["my private name"],
+                 codes=["iso3166:MZ"])
+    store.add_things([theirs, mine])
+    c_item = _private_item_about(store, "user_c", theirs, "c")
+    a_item = _private_item_about(store, A, mine, "a")
+
+    gate.apply(store, c_item.id, "approve", by=ADMIN)
+    assert mine.id not in _seen(store, B, "both")["things"]
+    gate.apply(store, a_item.id, "approve", by=ADMIN)
+
+    org = [t for t in store.things(B, "org") if "iso3166:MZ" in t.codes]
+    assert [t.id for t in org] == [theirs.id]
+    assert "my private name" not in org[0].aliases + [org[0].name]
+    assert {l.object for l in store.links(B, "org", item=a_item.id)} == {theirs.id}
+    folded = store.merges(a_item.id)
+    assert [(m.thing, m.method, m.mention["name"]) for m in folded] == [(theirs.id, "code", "Moçambique")]
