@@ -1,8 +1,9 @@
 """Embedding and reranking (architecture §5 step 4, §7): API calls, no local models.
 
 One :class:`Embedder` interface serves passages (T17) and things (T18); a :class:`Reranker` orders
-search candidates. The live classes call the provider's REST API with the standard library; the
-Replay classes return recorded vectors and scores, for tests.
+search candidates. The live classes call Voyage's REST API (``VOYAGE_API_KEY``) with the standard
+library, chosen by the bake-off in docs/platform-roadmap.md; the Replay classes return recorded
+vectors and scores, for tests.
 """
 
 from __future__ import annotations
@@ -77,38 +78,6 @@ class VoyageReranker:
         self.tokens += r["usage"]["total_tokens"]
         scores = [0.0] * len(texts)
         for d in r["data"]:
-            scores[d["index"]] = d["relevance_score"]
-        return scores
-
-
-class CohereEmbedder:
-    def __init__(self, model: str = "embed-v4.0", dimensions: int = 1536) -> None:
-        self.model, self.dimensions, self.tokens = model, dimensions, 0
-
-    def __call__(self, texts: list[str], *, query: bool) -> list[list[float]]:
-        out: list[list[float]] = []
-        for batch in _batches(texts, 96):
-            r = _post("https://api.cohere.com/v2/embed", "COHERE_API_KEY", {
-                "model": self.model, "texts": batch, "embedding_types": ["float"],
-                "input_type": "search_query" if query else "search_document",
-                "output_dimension": self.dimensions})
-            out += r["embeddings"]["float"]
-            self.tokens += r["meta"]["billed_units"]["input_tokens"]
-        return out
-
-
-class CohereReranker:
-    def __init__(self, model: str = "rerank-v4.0-pro") -> None:
-        self.model, self.searches = model, 0
-
-    def __call__(self, query: str, texts: list[str]) -> list[float]:
-        if not texts:
-            return []
-        r = _post("https://api.cohere.com/v2/rerank", "COHERE_API_KEY",
-                  {"model": self.model, "query": query, "documents": texts})
-        self.searches += r["meta"]["billed_units"].get("search_units", 1)
-        scores = [0.0] * len(texts)
-        for d in r["results"]:
             scores[d["index"]] = d["relevance_score"]
         return scores
 

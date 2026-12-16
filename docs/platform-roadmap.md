@@ -418,7 +418,7 @@ in the other columns).
 
 ### Passage search bake-off — 2026-12-16 (T17)
 
-`python -m wdb_process.bakeoff` ran the knowledge base's 26 originals and overview notes through
+`python -m wdb_process.bakeoff` (in commit `24cb472`; removed after the choice) ran the knowledge base's 26 originals and overview notes through
 read, describe (`claude-opus-5-5`) and passages into Atlas Local, then searched the scorecard's
 reviewed B questions (16, English) and L questions with sources (4, reported only: users ask in
 English). Each passage is about 1,500 characters, embedded under its item's title and summary;

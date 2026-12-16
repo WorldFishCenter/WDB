@@ -77,15 +77,10 @@ docker run -d --name wdb-atlas-local -p 27018:27017 mongodb/mongodb-atlas-local
 WDB_ATLAS_LOCAL_URI="mongodb://localhost:27018/?directConnection=true" uv run pytest wdb_store
 ```
 
-Passage search uses an embedding and a reranking API (`VOYAGE_API_KEY` in `.env`). The
-embedder and reranker were chosen by a bake-off on the scorecard's B and L questions, which runs
-the local knowledge base through the new processing into Atlas Local; it prints aggregate numbers
-and keeps per-question results in `knowledge_base/.bakeoff/`:
-
-```bash
-WDB_ATLAS_LOCAL_URI="mongodb://localhost:27018/?directConnection=true" \
-  uv run --env-file .env python -m wdb_process.bakeoff
-```
+Passage search uses Voyage's embedding and reranking API (`VOYAGE_API_KEY` in `.env`), chosen by
+a bake-off on the scorecard's B and L questions. The bake-off script ran the local knowledge base
+through the new processing into Atlas Local; it is kept in commit `24cb472`
+(`wdb_process/bakeoff.py`, with the Cohere candidates), not on `main`'s current tree.
 
 Reading an XLSX table (`wdb_process`) uses DuckDB's `excel` extension, which DuckDB downloads once
 per machine on first use; after that the tests run offline.
