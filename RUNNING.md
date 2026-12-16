@@ -62,13 +62,20 @@ uv run pytest          # all four suites in one run (uses testpaths + --import-m
 ```
 
 Per-suite counts (the green baseline): **mode_c 41 (`tests/`), wdb_contract 13, mode_a 21,
-mode_b 39, wdb_router 32, wdb_api 31, wdb_ingest 65, scorecard 10** — 252 passed, 35 skipped. The combined run uses
+mode_b 39, wdb_router 32, wdb_api 31, wdb_ingest 65, wdb_store 34, scorecard 10** — 287 passed, 61 skipped. The combined run uses
 `--import-mode=importlib` because some suites share test-file basenames (`test_gate.py`,
 `test_pipeline.py`). `@pytest.mark.live` tests self-skip when what they need is missing, so offline
 CI still passes: the reranker-refusal test without the models, live synthesis without
 `ANTHROPIC_API_KEY`, and the wdb_ingest tests' Atlas run (34) without `WDB_MONGODB_URI`. To run
 those against Atlas (they use throwaway `test_*` collections and drop them):
 `uv run --env-file .env pytest wdb_ingest -m live -x` (`-x` stops at the first failure: a wrong host otherwise waits 30 s per test).
+The new store's tests (`wdb_store`) also run against MongoDB Atlas Local in Docker, which has
+transactions and Atlas Search; `@pytest.mark.integration` tests skip without it:
+
+```bash
+docker run -d --name wdb-atlas-local -p 27018:27017 mongodb/mongodb-atlas-local
+WDB_ATLAS_LOCAL_URI="mongodb://localhost:27018/?directConnection=true" uv run pytest wdb_store
+```
 
 ## Scorecard
 

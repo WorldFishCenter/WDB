@@ -1,0 +1,59 @@
+"""One object per item in GCS (``wdb-kb``): ``items/<item_id>/<file name>``, never overwritten.
+
+Who may read a file is decided in Atlas: callers reach an item through the store's scope filter
+before asking for its file.
+"""
+
+from __future__ import annotations
+
+import re
+
+BUCKET = "wdb-kb"
+
+
+def object_path(item_id: str, name: str) -> str:
+    """``items/<item_id>/<name>``; refuses anything that could reach outside the item's folder."""
+    if not re.fullmatch(r"[0-9a-f]{32}", item_id):
+        raise ValueError(f"Not an item id: {item_id!r}")
+    if name in ("", ".", "..") or any(c in name for c in "/\\\0"):
+        raise ValueError(f"Not a file name: {name!r}")
+    return f"items/{item_id}/{name}"
+
+
+class GcsFiles:
+    """The browser uploads straight to the object through a resumable upload session the API opens
+    for that one path (Cloud Run caps a request at 32 MB)."""
+
+    def __init__(self, bucket: str = BUCKET, client=None) -> None:
+        from google.cloud import storage  # imported here: it is slow and warns about grpcio
+
+        self.bucket = (client or storage.Client()).bucket(bucket)
+
+    def upload_url(self, item_id: str, name: str, *, content_type: str, size: int,
+                   origin: str | None = None) -> str:
+        # if_generation_match=0: the upload fails if the object exists, so an original never changes.
+        return self.bucket.blob(object_path(item_id, name)).create_resumable_upload_session(
+            content_type=content_type, size=size, origin=origin, if_generation_match=0)
+
+    def read(self, item_id: str, name: str) -> bytes:
+        return self.bucket.blob(object_path(item_id, name)).download_as_bytes()
+
+
+class MemoryFiles:
+    """In memory, for unit tests; :meth:`put` stands in for the browser's upload."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, bytes] = {}
+
+    def upload_url(self, item_id: str, name: str, *, content_type: str, size: int,
+                   origin: str | None = None) -> str:
+        return f"memory://{object_path(item_id, name)}"
+
+    def put(self, url: str, data: bytes) -> None:
+        path = url.removeprefix("memory://")
+        if path in self.objects:
+            raise FileExistsError(path)
+        self.objects[path] = data
+
+    def read(self, item_id: str, name: str) -> bytes:
+        return self.objects[object_path(item_id, name)]

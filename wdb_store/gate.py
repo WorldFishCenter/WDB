@@ -1,0 +1,104 @@
+"""The item states (architecture §6), moved only by :func:`apply`."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Literal
+
+from .models import HistoryEntry, Item, State, Visibility
+
+if TYPE_CHECKING:
+    from .store import Store
+
+S = State
+
+
+class GateError(Exception):
+    """A move the gate refuses. ``forbidden`` → 403 (wrong actor); else → 409 (wrong state)."""
+
+    def __init__(self, message: str, *, forbidden: bool = False) -> None:
+        super().__init__(message)
+        self.forbidden = forbidden
+
+
+@dataclass(frozen=True)
+class Caller:
+    user: str
+    admin: bool = False
+
+
+@dataclass(frozen=True)
+class Transition:
+    action: str
+    who: Literal["system", "owner", "admin"]
+    from_states: frozenset[State]
+    to_state: State
+
+
+TRANSITIONS = {t.action: t for t in (
+    # "ready" goes to PENDING instead when the owner chose to share at upload.
+    Transition("ready", "system", frozenset({S.PROCESSING}), S.PRIVATE),
+    Transition("fail", "system", frozenset({S.PROCESSING}), S.FAILED),
+    Transition("retry", "owner", frozenset({S.FAILED}), S.PROCESSING),
+    Transition("share", "owner", frozenset({S.PRIVATE, S.RETURNED}), S.PENDING),
+    # An admin may approve their own item during testing (roadmap §9.1); history records it.
+    Transition("approve", "admin", frozenset({S.PENDING}), S.ORG),
+    Transition("return", "admin", frozenset({S.PENDING}), S.RETURNED),
+    Transition("retire", "admin", frozenset({S.ORG}), S.RETIRED),
+)}
+
+# What each state lets readers see; copied onto the item's passages and links.
+VISIBILITY: dict[State, Visibility] = {
+    S.PROCESSING: "hidden", S.FAILED: "hidden", S.RETIRED: "hidden",
+    S.PRIVATE: "private", S.PENDING: "private", S.RETURNED: "private",
+    S.ORG: "org",
+}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def receive(owner: str, *, share: bool = False, **fields) -> Item:
+    """A new item, in PROCESSING, with its first history entry."""
+    return Item(owner=owner, share=share, **fields,
+                history=[HistoryEntry(state=S.PROCESSING, at=_now(), actor=owner)])
+
+
+def apply(store: Store, item_id: str, action: str, *, by: Caller | None,
+          note: str | None = None) -> Item:
+    """**The only** way an item changes state: check the actor and state, move, record, cascade.
+
+    ``by`` is None for a system move (processing) and the caller otherwise. The store saves the
+    item and copies its visibility onto its passages and links in one transaction.
+    """
+    t = TRANSITIONS.get(action)
+    if t is None:
+        raise GateError(f"Unknown action: {action!r}", forbidden=True)
+    item = store.get_item(item_id)
+    if item is None:
+        raise LookupError(f"No item {item_id!r}")
+
+    if t.who == "system" and by is not None:
+        raise GateError(f"{action!r} is a system move; no caller may request it.", forbidden=True)
+    if t.who == "owner" and (by is None or by.user != item.owner):
+        raise GateError(f"Only the item's owner may {action!r}.", forbidden=True)
+    if t.who == "admin" and (by is None or not by.admin):
+        raise GateError(f"Only an admin may {action!r}.", forbidden=True)
+    if item.state not in t.from_states:
+        raise GateError(f"Cannot {action!r} from {item.state.value} (needs one of "
+                        f"{sorted(s.value for s in t.from_states)}).")
+    if action == "return" and not note:
+        raise GateError("Returning an item needs a reason.")
+
+    to = S.PENDING if action == "ready" and item.share else t.to_state
+    moved = item.model_copy(update={
+        "state": to,
+        "visibility": VISIBILITY[to],
+        "history": [*item.history,
+                    HistoryEntry(state=to, at=_now(), actor=by.user if by else "system", note=note)],
+    })
+    # ponytail: last write wins if two moves of one item race; compare-and-set on state if that bites.
+    store.save_move(moved)
+    return moved
