@@ -2,7 +2,7 @@
 
 from wdb_store import gate
 from wdb_store.gate import Caller
-from wdb_store.models import Passage
+from wdb_store.models import Link, Merge, Passage, Thing
 from wdb_store.store import MongoStore
 
 A, B = "user_a", "user_b"
@@ -73,3 +73,39 @@ def test_replacing_passages_leaves_other_rule_versions(store):
     assert [p.text for p in store.passages(A, "mine")] == ["v2 second"]
     store.set_setting("rule_version", 1)
     assert [p.text for p in store.passages(A, "mine")] == ["v1 text"]
+
+
+def _thing(name, vector, owners, visibility="private", codes=()):
+    return Thing(rule_version=1, category="place", name=name, embedding=vector, owners=owners,
+                 visibility=visibility, codes=list(codes))
+
+
+def test_thing_candidates_come_from_what_the_user_may_read(store):
+    mine, theirs, org = (_thing("Kariba", [1, 0, 0], [A]), _thing("Kariba lake", [1, 0, 0], [B]),
+                         _thing("Lake Kariba", [0.9, 0.1, 0], [B], "org"))
+    store.add_things([mine, theirs, org])
+    _searchable(store)
+    found = store.search_things(A, "both", [1, 0, 0], k=5)
+    assert [t.name for t in found] == ["Kariba", "Lake Kariba"] and found[0].embedding is None
+    assert [t.name for t in store.search_things(B, "mine", [1, 0, 0], k=5)] == ["Kariba lake", "Lake Kariba"]
+
+
+def test_a_merge_adds_names_and_codes_once_and_is_logged(store):
+    mz = _thing("Mozambique", [1, 0, 0], [A], codes=["iso3166:MZ"])
+    store.add_things([mz])
+    for _ in range(2):
+        store.merge_thing(mz.id, ["Moçambique"], ["gaul:170"], Merge(
+            item="i", thing=mz.id, mention={"name": "Moçambique"}, method="code", rule_version=1, at="t"))
+    (got,) = store.things_by_codes(["gaul:170"])
+    assert (got.aliases, got.codes) == (["Moçambique"], ["iso3166:MZ", "gaul:170"])
+    assert len(store.merges("i")) == 2
+
+
+def test_replacing_links_keeps_one_set_per_rule_version(store):
+    item = _item(store, A, [("text", [1, 0, 0])])
+    t = _thing("Mozambique", [1, 0, 0], [A])
+    store.add_things([t])
+    for quote in ("first", "second"):
+        store.replace_links(item.id, [Link(rule_version=1, subject=item.id, relation="about",
+                                           object=t.id, quote=quote, basis="extracted", model="m")])
+    assert [l.quote for l in store.links(A, "mine")] == ["second"]

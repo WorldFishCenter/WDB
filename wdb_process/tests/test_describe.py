@@ -25,19 +25,19 @@ def replay():
     return ReplayDescriber({content_hash(MD): DOC, content_hash(CSV): TABLE})
 
 
-def test_a_document_is_described_and_records_how(store, files, add, replay, embedder):
-    item = process(store, files, add("ana", "survey.md", MD).id, replay, embedder)
+def test_a_document_is_described_and_records_how(store, files, add, replay, embedder, nothing):
+    item = process(store, files, add("ana", "survey.md", MD).id, replay, embedder, nothing, nothing)
     assert (item.kind, item.title, item.authors, item.date, item.language) == (
         "document", "Mangrove survey, Inhambane", ["A. Nhantumbo"], "2023", "en")
     assert item.summary.startswith("A survey of mangrove cover")
     step = item.steps["describe"]
     assert (step["model"], step["served_by"], step["rule_version"]) == (DEFAULT_MODEL, DEFAULT_MODEL, 1)
     assert store.get_item(item.id) == item
-    assert item.state.value == "processing"  # "ready" waits for passages, things and links
+    assert item.state.value == "private"  # ready once passages, things and links are in
 
 
-def test_a_table_gets_its_column_meanings(store, files, add, replay, embedder):
-    item = process(store, files, add("ana", "catch.csv", CSV).id, replay, embedder)
+def test_a_table_gets_its_column_meanings(store, files, add, replay, embedder, nothing):
+    item = process(store, files, add("ana", "catch.csv", CSV).id, replay, embedder, nothing, nothing)
     assert item.kind == "dataset" and item.date is None
     assert [(c["name"], c["meaning"]) for c in item.table] == [("site", "Landing site."),
                                                                ("catch_kg", "Catch weight in kg.")]
@@ -52,24 +52,24 @@ def test_claude_reads_locations_or_the_profile_and_rows(store, files, add):
     assert '"name": "catch_kg"' in prompt and "Beira,3.5" in prompt
 
 
-def test_describing_again_calls_claude_only_when_rules_or_model_change(store, files, add, replay, embedder):
+def test_describing_again_calls_claude_only_when_rules_or_model_change(store, files, add, replay, embedder, nothing):
     item = add("ana", "survey.md", MD)
-    process(store, files, item.id, replay, embedder)
-    process(store, files, item.id, replay, embedder)
+    process(store, files, item.id, replay, embedder, nothing, nothing)
+    process(store, files, item.id, replay, embedder, nothing, nothing)
     assert len(replay.calls) == 1
 
     store.set_setting("models", {"describe": "claude-sonnet-5-5"})
-    assert process(store, files, item.id, replay, embedder).steps["describe"]["model"] == "claude-sonnet-5-5"
+    assert process(store, files, item.id, replay, embedder, nothing, nothing).steps["describe"]["model"] == "claude-sonnet-5-5"
     store.set_setting("rule_version", 2)
-    process(store, files, item.id, replay, embedder)
+    process(store, files, item.id, replay, embedder, nothing, nothing)
     assert len(replay.calls) == 3
 
 
-def test_an_unreadable_or_undescribed_item_fails_with_its_reason(store, files, add, replay, embedder):
-    bad = process(store, files, add("ana", "pivot.csv", b"site,2021,2022\nBeira,1,2\n").id, replay, embedder)
+def test_an_unreadable_or_undescribed_item_fails_with_its_reason(store, files, add, replay, embedder, nothing):
+    bad = process(store, files, add("ana", "pivot.csv", b"site,2021,2022\nBeira,1,2\n").id, replay, embedder, nothing, nothing)
     assert bad.state.value == "failed" and "pivot table" in bad.history[-1].note
 
-    other = process(store, files, add("ana", "other.md", b"# Other\n\nA text nobody recorded.").id, replay, embedder)
+    other = process(store, files, add("ana", "other.md", b"# Other\n\nA text nobody recorded.").id, replay, embedder, nothing, nothing)
     assert other.state.value == "failed" and "No recorded description" in other.history[-1].note
 
 
@@ -90,8 +90,8 @@ def test_the_live_describer_asks_for_structured_output_with_fallbacks():
 
 @pytest.mark.live
 @pytest.mark.skipif(not os.environ.get("ANTHROPIC_API_KEY"), reason="needs ANTHROPIC_API_KEY")
-def test_live_describe_smoke(store, files, add, embedder):  # pragma: no cover - network
-    item = process(store, files, add("ana", "survey.md", MD).id, LiveDescriber(), embedder)
+def test_live_describe_smoke(store, files, add, embedder, nothing):  # pragma: no cover - network
+    item = process(store, files, add("ana", "survey.md", MD).id, LiveDescriber(), embedder, nothing, nothing)
     assert item.title and item.summary and item.language == "en"
 
 

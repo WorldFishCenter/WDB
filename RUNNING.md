@@ -62,7 +62,7 @@ uv run pytest          # all four suites in one run (uses testpaths + --import-m
 ```
 
 Per-suite counts (the green baseline): **mode_c 41 (`tests/`), wdb_contract 13, mode_a 21,
-mode_b 39, wdb_router 32, wdb_api 31, wdb_ingest 65, wdb_store 38, wdb_process 38, scorecard 10** — 329 passed, 66 skipped. The combined run uses
+mode_b 39, wdb_router 32, wdb_api 31, wdb_ingest 65, wdb_store 41, wdb_process 68, scorecard 10** — 362 passed, 69 skipped. The combined run uses
 `--import-mode=importlib` because some suites share test-file basenames (`test_gate.py`,
 `test_pipeline.py`). `@pytest.mark.live` tests self-skip when what they need is missing, so offline
 CI still passes: the reranker-refusal test without the models, live synthesis without
@@ -81,6 +81,11 @@ Passage search uses Voyage's embedding and reranking API (`VOYAGE_API_KEY` in `.
 a bake-off on the scorecard's B and L questions. The bake-off script ran the local knowledge base
 through the new processing into Atlas Local; it is kept in commit `24cb472`
 (`wdb_process/bakeoff.py`, with the Cohere candidates), not on `main`'s current tree.
+
+Processing calls Claude three times per item (describe, extract, match) and Voyage for passage
+and thing vectors. Each job's model id is in the store's `settings` under `models`
+(`describe`, `extract`, `match`); all three default to `claude-opus-5-5`, and changing one
+reprocesses only the steps that use it. The tests replay recorded answers and run offline.
 
 Reading an XLSX table (`wdb_process`) uses DuckDB's `excel` extension, which DuckDB downloads once
 per machine on first use; after that the tests run offline.
