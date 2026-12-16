@@ -1,0 +1,92 @@
+"""The records of the new core (architecture §4.2): items, passages, things and links."""
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import Literal
+from uuid import uuid4
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Visibility = Literal["hidden", "private", "org"]
+Scope = Literal["org", "mine", "both"]
+
+
+class State(str, Enum):
+    PROCESSING = "processing"
+    PRIVATE = "private"
+    PENDING = "pending"
+    RETURNED = "returned"
+    ORG = "org"
+    FAILED = "failed"
+    RETIRED = "retired"
+
+
+class _Record(BaseModel):
+    # `_id` in Atlas, `id` in Python.
+    model_config = ConfigDict(validate_by_name=True, validate_by_alias=True, serialize_by_alias=True)
+    id: str = Field(default_factory=lambda: uuid4().hex, alias="_id")
+
+
+class HistoryEntry(BaseModel):
+    state: State
+    at: str
+    actor: str
+    note: str | None = None
+
+
+class Item(_Record):
+    owner: str
+    state: State = State.PROCESSING
+    visibility: Visibility = "hidden"
+    share: bool = False  # the owner asked at upload to share with the organisation
+    kind: Literal["document", "dataset", "note", "idea"] | None = None
+    title: str = ""
+    summary: str = ""
+    authors: list[str] = []
+    date: str | None = None
+    language: str | None = None
+    file: str | None = None
+    text: str | None = None
+    url: str | None = None
+    content_hash: str = ""
+    table: list[dict] | None = None
+    supersedes: str | None = None
+    history: list[HistoryEntry] = []
+
+
+class Passage(_Record):
+    item: str = ""
+    owner: str = ""
+    visibility: Visibility = "hidden"
+    rule_version: int
+    text: str
+    location: dict = {}
+    embedding: list[float] | None = None
+
+
+class Thing(_Record):
+    rule_version: int
+    category: Literal["person", "organisation", "place", "project", "publication", "dataset",
+                      "species", "topic"]
+    name: str
+    aliases: list[str] = []
+    codes: list[str] = []  # "scheme:value", e.g. "iso3166:MZ"
+    description: str = ""
+    embedding: list[float] | None = None
+    visibility: Literal["private", "org"] = "private"
+    owners: list[str] = []  # whose items mention it: who sees it while it is private
+
+
+class Link(_Record):
+    item: str = ""
+    owner: str = ""
+    visibility: Visibility = "hidden"
+    rule_version: int
+    subject: str
+    relation: str
+    object: str
+    quote: str = ""
+    passage: str | None = None
+    basis: Literal["extracted", "inferred"]
+    model: str

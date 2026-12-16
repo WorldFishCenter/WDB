@@ -53,6 +53,7 @@ dependencies = [
     "pyjwt[crypto]>=2.10",
     # The contribution workflow's state on Atlas when WDB_MONGODB_URI is set (SQLite otherwise).
     "pymongo>=4.15",
+    "google-cloud-storage>=3.0",
 ]
 
 [project.optional-dependencies]
@@ -89,6 +90,7 @@ packages = [
     "wdb_router",
     "wdb_api",
     "wdb_ingest",
+    "wdb_store",
     "cost_sim",
     "scorecard",
 ]
@@ -101,8 +103,9 @@ packages = [
 # All four suites under one run. `--import-mode=importlib` is required: tests/ and
 # mode_b/tests/ both define test_gate.py, and mode_a/tests/ and mode_b/tests/ both
 # define test_pipeline.py — duplicate basenames the legacy prepend importer rejects.
-testpaths = ["tests", "wdb_contract/tests", "mode_a/tests", "mode_b/tests", "wdb_router/tests", "wdb_api/tests", "wdb_ingest/tests", "scorecard/tests"]
+testpaths = ["tests", "wdb_contract/tests", "mode_a/tests", "mode_b/tests", "wdb_router/tests", "wdb_api/tests", "wdb_ingest/tests", "wdb_store/tests", "scorecard/tests"]
 addopts = "--import-mode=importlib"
 markers = [
     "live: exercises real models / network (Chroma + cross-encoder, or the Anthropic API); self-skips when unavailable",
+    "integration: runs against MongoDB Atlas Local in Docker (WDB_ATLAS_LOCAL_URI); self-skips when unset",
 ]

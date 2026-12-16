@@ -81,7 +81,7 @@ and the API streams it or signs a short-lived URL after checking.
 |---|---|
 | `kind` | `document`, `dataset`, `note` or `idea`. Set by the system, changeable by the owner. |
 | `title`, `summary`, `authors`, `date`, `language` | Drafted by the system (§5), editable at review. |
-| `owner`, `state`, `visibility` | Who added it; where it is in its life (§6); `private` or `org`. |
+| `owner`, `state`, `visibility` | Who added it; where it is in its life (§6); `private`, `org`, or `hidden` while processing, failed or retired (set from the state by `gate.apply()`). |
 | `file` / `text` / `url` | The GCS path of the original, the text of a note or idea, or the source link. |
 | `content_hash` | Catches duplicates at upload; keys the processing cache. |
 | `table` | Datasets only: each column's type, meaning and value domain (what `_dict.md` holds today). |
@@ -100,7 +100,7 @@ same query.
 | `name`, `aliases` | Canonical name, and other names in any language (tilapia, tilápia, *Oreochromis niloticus*). |
 | `codes` | Standard codes where they exist: ISO 3166 / FAO GAUL, FAO ASFIS / FishBase, DOI, ROR, ORCID. |
 | `description`, `embedding` | Used to match new mentions to this thing. |
-| `visibility` | `private` while only private items mention it; `org` once an organisation item does. |
+| `visibility`, `owners` | `private` while only private items mention it, readable only by `owners` (the users whose items mention it); `org` once an organisation item does. |
 
 **`links`** — every connection, with its evidence.
 
@@ -178,8 +178,10 @@ An item's `state`, moved only by `gate.apply()`:
   `pending` once processed.
 - At approval the admin sees the summary and the links the system found, and can remove wrong
   ones (owner decision §9.6).
-- `gate.apply()` copies the item's visibility onto its passages and links, and makes a thing `org`
-  once an organisation item mentions it. A private item's links point at the organisation's things,
+- `gate.apply()` sets the item's visibility from its state (`hidden` for processing, failed and
+  retired; `private` for private, pending and returned; `org` for org), copies it onto its
+  passages and links in the same transaction, and makes a thing `org` once an organisation item
+  mentions it. A private item's links point at the organisation's things,
   so "my brain" is one query: organisation material plus mine.
 - **Scope filter:** every search, graph read and table lookup takes the user and a scope
   (*organisation*, *mine*, *both*) and goes through one function. Leak tests check every answer
