@@ -95,7 +95,10 @@ def gate(store: Store, user: str, scope: Scope, hits: list[tuple[Passage, float]
         ids = [t.id for t in things]
         about = {lk.item for lk in store.links(user, scope, **{"$or": [{"subject": {"$in": ids}},
                                                                      {"object": {"$in": ids}}]})}
-        if not about & {p.item for p, _ in hits}:
+        # A passage naming the thing counts too, so a link extraction missed cannot refuse it.
+        names = {_flat(n) for t in things for n in (t.name, *t.aliases) if n.strip()}
+        named = any(any(n in _flat(p.text) for n in names) for p, _ in hits)
+        if not named and not about & {p.item for p, _ in hits}:
             names = ", ".join(t.name for t in things)
             return UnansweredCode.NO_COVERAGE, f"no passage found is from an item about {names}"
     return None

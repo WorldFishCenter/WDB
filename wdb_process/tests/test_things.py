@@ -238,6 +238,12 @@ def test_the_quote_check_ignores_what_pdf_text_does_to_words_but_not_the_words(q
     assert quoted(quote, pdf) is found
 
 
+def test_the_quote_check_ignores_markdown_emphasis():
+    # A Markdown item's central subject was dropped, and its 23 relations with it, over "**".
+    md = "- **Peskas** (formerly PeskAAS) runs on `KoboToolbox`."
+    assert quoted("Peskas (formerly PeskAAS) runs on KoboToolbox", md)
+
+
 def test_connection_checks_count_shared_codes_connections_and_shape_links(store):
     a, b = (gate.receive(o, content_hash=o) for o in ("ana", "bea"))
     for item in (a, b):
