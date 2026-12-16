@@ -1,19 +1,31 @@
-"""The scorecard's measurements, offline: invented reference questions over the Replay fixtures.
+"""The scorecard's measurements, offline: invented reference questions over the in-memory knowledge
+base and replayed model answers.
 
-The real questions are private and never appear here; these reuse the repo's own fixture
-questions with made-up expectations.
+The real questions are private and never appear here.
 """
 
 import pytest
 
-from mode_c.fixtures.resolutions import Q4
+from wdb_answer.fixtures import DATA, DOC, memory_backends, memory_kb
 from wdb_contract import Answer, CitationA, Claim, Unanswered, UnansweredCode
-from wdb_router import replay_backends
-from wdb_router.fixtures import Q_OFFTOPIC
 
-from scorecard import _cite_check, _matches, load, score, summarize, table
+from scorecard import _cite_check, _matches, load, score, source_items, summarize, table
 
-KENYA = "What projects operate in Kenya?"
+MOZ = "Que projetos operam em Moçambique?"
+BEIRA = "Average catch per trip in Beira?"
+NORWAY = "What does Norway do?"
+SQL = "SELECT COUNT(*) AS n, ROUND(AVG(catch_kg), 2) AS avg_catch_kg FROM t WHERE site = 'Beira'"
+
+
+def place(name):
+    return {"as_written": name, "english": name, "code": "", "category": "place"}
+
+
+ROUTES = {MOZ: {"modes": ["A"], "entities": [place("Moçambique")]},
+          BEIRA: {"modes": ["C"], "entities": []},
+          NORWAY: {"modes": ["B"], "entities": [place("Norway")]}}
+PLANS = {BEIRA: {"outcome": "query", "item": DATA, "sql": SQL, "description": "Average catch:",
+                 "assumptions": [], "reason": "", "candidates": []}}
 
 TOML = f'''
 version = 1
@@ -23,28 +35,28 @@ rules = ["Invented rule for the test."]
 id = "A01"
 modes = ["A"]
 expect = "answer"
-question = "{KENYA}"
+question = "{MOZ}"
 must_include = ["a project"]
 must_not = ["a trap"]
-sources = ["fasa/fasa_about.md", "nowhere/missing.md"]
+sources = ["peskas/peskas.pdf", "nowhere/missing.md"]
 reviewed = true
 
 [[q]]
 id = "C01"
 modes = ["C"]
 expect = "answer"
-question = "{Q4}"
-must_include = ["31.88"]
+question = "{BEIRA}"
+must_include = ["3.00"]
 must_not = []
-sources = ["peskas/kenya_validated_trips.csv", "peskas/kenya_validated_trips_dict.md"]
+sources = ["moz/catch.csv", "moz/catch_dict.md"]
 reviewed = true
 
 [[q]]
 id = "C02"
 modes = ["A"]
 expect = "answer"
-question = "{Q4}"
-must_include = ["40.00"]
+question = "{BEIRA}"
+must_include = ["4.00"]
 must_not = []
 sources = []
 reviewed = true
@@ -53,7 +65,7 @@ reviewed = true
 id = "R01"
 modes = ["B"]
 expect = "refuse"
-question = "{Q_OFFTOPIC}"
+question = "{NORWAY}"
 must_include = []
 must_not = ["a made-up fact"]
 sources = []
@@ -63,7 +75,7 @@ reviewed = true
 id = "R02"
 modes = ["A"]
 expect = "refuse"
-question = "{KENYA}"
+question = "{MOZ}"
 must_include = []
 must_not = []
 sources = []
@@ -79,6 +91,10 @@ must_not = []
 sources = []
 reviewed = false
 '''
+
+
+def backends():
+    return memory_backends(memory_kb(), routes=ROUTES, plans=PLANS, score=0.1)
 
 
 class FakeJudge:
@@ -97,7 +113,7 @@ def run(tmp_path_factory):
     path.write_text(TOML)
     rules, qs = load(path)
     judge = FakeJudge()
-    b = replay_backends()
+    b = backends()
     return rules, {q["id"]: score(q, b, judge) for q in qs}, judge
 
 
@@ -115,16 +131,21 @@ def test_routing_and_expect(run):
     assert r["R02"]["got"] == "answer" and not r["R02"]["expect_ok"]
 
 
-def test_source_recall_counts_files_and_notes(run):
+def test_source_recall_counts_items(run):
     _, r, _ = run
     assert r["A01"]["source_recall"] == 0.5
-    assert r["C01"]["source_recall"] == 1.0                # the CSV and its _dict note
+    assert r["C01"]["source_recall"] == 1.0                # the CSV and its _dict note: one item
     assert r["C02"]["source_recall"] is None
+
+
+def test_old_folder_paths_map_to_the_items_they_were_loaded_as():
+    items = memory_kb()[0].items("scorecard", "org")
+    assert source_items(["peskas/peskas.pdf", "x/catch_context.md", "x/gone.md"], items) == {DOC, DATA, "x/gone.md"}
 
 
 def test_judge_runs_only_on_answers_with_checks(run):
     _, r, judge = run
-    assert judge.calls == [KENYA, Q4, Q4]                  # A01, C01, C02; not R01/R02
+    assert judge.calls == [MOZ, BEIRA, BEIRA]              # A01, C01, C02; not R01/R02
     assert r["R01"]["must_not"] == [False]                 # a refusal claims nothing
     assert r["R02"]["must_include"] == [] and r["R02"]["correct"] is False
 
@@ -156,7 +177,8 @@ def test_cite_check_reads_mode_a_path():
 def test_summary_per_group_with_refusal_precision_and_recall(run):
     _, r, _ = run
     rows = {row["group"]: row for row in summarize(list(r.values()) + [{"id": "X01", "group": "X", "error": "boom"}])}
-    assert list(rows) == ["A", "C", "X", "R", "ALL"]
+    assert list(rows) == ["A", "C", "X", "R", "ALL", "mode A", "mode B", "mode C"]
+    assert rows["mode A"]["n"] == 3 and rows["mode C"]["n"] == 1   # X01's error has no modes
     assert rows["R"]["refusal_precision"] == "1/1" and rows["R"]["refusal_recall"] == "1/2"
     assert rows["C"]["c_exact"] == "1/1" and rows["C"]["routing"] == "1/2"
     assert rows["X"]["errors"] == 1
@@ -191,7 +213,7 @@ def test_a_second_run_the_same_day_keeps_the_first(tmp_path):
 
     path = tmp_path / "questions.toml"
     path.write_text(TOML)
-    assert main(["--questions", str(path)]) == 0
-    assert main(["--questions", str(path)]) == 0
+    assert main(["--questions", str(path)], backends=backends()) == 0
+    assert main(["--questions", str(path)], backends=backends()) == 0
     names = sorted(p.name for p in (tmp_path / "results").iterdir())
     assert len(names) == 2 and names[0].endswith("-replay-2.json") and names[1].endswith("-replay.json")

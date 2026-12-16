@@ -259,8 +259,9 @@ added meanwhile are processed under both versions. Old versions are deleted afte
 
 **Kept** — the parts that are product, not plumbing:
 
-- `wdb_contract` and its rules; Mode A's reasoner and cite-check; Mode B's synthesis and refusal
-  gate; Mode C's resolver and DuckDB executor; the router's no-back-fill rule.
+- `wdb_contract` and its rules; Mode A's reasoner and cite-check; Mode B's refusal gate; Mode C's
+  grain and derived-metric guards (T20: Claude writes the DuckDB query); the router's no-back-fill
+  rule.
 - `gate.apply()` as the only thing that moves an item (with the states of §6).
 - Clerk login, the Next.js app, the Atlas connection and audit history from T10, the `wdb-kb`
   bucket from T01, the cost tracker.

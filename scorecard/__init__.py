@@ -1,4 +1,4 @@
-"""The scorecard: run the reviewed reference questions through the router and measure it.
+"""The scorecard: run the reviewed reference questions through answering and measure it.
 
 The questions live with the knowledge base (``<KB>/.scorecard/questions.toml``), never in this
 repo, because they quote private data. Only questions with ``reviewed = true`` count; the group
@@ -8,20 +8,25 @@ L non-English).
 Per question: routing (modes routed == modes expected), expect (answer / no_connection /
 refuse vs the answer's verdict), the judge's must_include / must_not, source recall, Mode A
 cite-check, and Mode C's exact numbers. Refusal precision and recall are computed over a group.
+
+Questions run on the new store (``wdb_answer``) as the user :data:`USER`, over the organisation's
+items. Their ``sources`` are still folder paths of the old knowledge base; :func:`source_items` maps
+each to the item it was loaded as (T19), so source recall compares items with the items cited.
 """
 
 from __future__ import annotations
 
-import posixpath
 import re
 import tomllib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
+from wdb_answer import answer
 from wdb_contract import CitationC, UnansweredCode, Verdict
-from wdb_router import compose, route
 from wdb_router.cli import render
 
 GROUPS = "ABCXRL"
+USER = "scorecard"  # reads only organisation items
+_NOTE = re.compile(r"_(dict|context)\.md$")
 _GOT = {Verdict.GROUNDED: "answer", Verdict.VERIFIED_NEGATIVE: "no_connection",
         Verdict.UNGROUNDED: "refuse"}
 _NUMBER = re.compile(r"-?[\d,]*\.?\d+%?")
@@ -33,16 +38,23 @@ def load(path: Path | str) -> tuple[list[str], list[dict]]:
     return data.get("rules", []), [q for q in data["q"] if q.get("reviewed") is True]
 
 
-def _cited(ans) -> set[str]:
-    """KB-relative paths the answer cites: each source file and its companion note."""
-    out: set[str] = set()
-    for claim in ans.claims:
-        for c in claim.citations:
-            out.add(c.source_file)
-            note = c.note.split("#")[0]
-            if note.endswith(".md"):  # Mode C names its note relative to the CSV's folder
-                out.add(note if "/" in note else posixpath.join(posixpath.dirname(c.source_file), note))
+def source_items(sources: list[str], items) -> set[str]:
+    """Each source's item id: a file by its name; a companion note (``_dict.md``, ``_context.md``)
+    by its original's, which it was imported into. A source no item matches stays as its path, so
+    it counts as missed."""
+    by_name = {PurePosixPath(i.file).name: i.id for i in items if i.file}
+    by_stem = {PurePosixPath(n).stem: i for n, i in by_name.items()}
+    out = set()
+    for s in sources:
+        name = PurePosixPath(s).name
+        note = _NOTE.search(name)
+        out.add((by_stem.get(name[:note.start()]) if note else by_name.get(name)) or s)
     return out
+
+
+def _cited(ans) -> set[str]:
+    """The items the answer cites."""
+    return {c.item for claim in ans.claims for c in claim.citations if c.item}
 
 
 def _result_numbers(ans) -> list[float]:
@@ -72,8 +84,8 @@ def _cite_check(ans) -> bool | None:
 
 def score(q: dict, backends, judge=None) -> dict:
     """Run one question through the router and measure it. ``judge`` None: must_* not judged."""
-    decision = route(q["question"])
-    ans = compose(q["question"], decision, backends)
+    ans = answer(q["question"], USER, "org", backends)
+    routed = sorted({r.mode for r in ans.routes})
     got = _GOT[ans.verdict]
     text = render(ans)
     inc, mnot = q.get("must_include", []), q.get("must_not", [])
@@ -86,7 +98,7 @@ def score(q: dict, backends, judge=None) -> dict:
     elif judge is not None:
         judged = judge(q["question"], text, inc, mnot)
 
-    expected_src = set(q.get("sources", []))
+    expected_src = source_items(q.get("sources", []), backends.store.items(USER, "org"))
     cited = _cited(ans)
     numbers = [x.strip() for x in inc if _NUMBER.fullmatch(x.strip())]
     c_exact = None
@@ -101,8 +113,8 @@ def score(q: dict, backends, judge=None) -> dict:
     return {
         "id": q["id"], "group": q["id"][0], "lang": q.get("lang", ""),
         "expect": q["expect"], "got": got, "expect_ok": got == q["expect"],
-        "modes_expected": sorted(q["modes"]), "modes_routed": sorted(decision.modes),
-        "routing_ok": set(decision.modes) == set(q["modes"]),
+        "modes_expected": sorted(q["modes"]), "modes_routed": routed,
+        "routing_ok": set(routed) == set(q["modes"]),
         "must_include": None if judged is None else judged["must_include"],
         "must_not": None if judged is None else judged["must_not"],
         "judge_reason": None if judged is None else judged["reason"],
@@ -121,10 +133,13 @@ def _rate(hits: list) -> str:
 
 
 def summarize(results: list[dict]) -> list[dict]:
-    """One row per group, then ALL: counts as ``hits/applicable``; recall as a mean."""
+    """One row per group, then ALL, then one per expected mode (``mode A`` holds every question
+    that expects A, blended ones too): counts as ``hits/applicable``; recall as a mean."""
     rows = []
-    for g in [*GROUPS, "ALL"]:
-        rs = [r for r in results if g == "ALL" or r["group"] == g]
+    slices = [(g, lambda r, g=g: g == "ALL" or r["group"] == g) for g in [*GROUPS, "ALL"]]
+    slices += [(f"mode {m}", lambda r, m=m: m in r.get("modes_expected", [])) for m in "ABC"]
+    for g, keep in slices:
+        rs = [r for r in results if keep(r)]
         if not rs:
             continue
         ok = [r for r in rs if "error" not in r]
