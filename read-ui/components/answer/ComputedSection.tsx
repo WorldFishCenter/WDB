@@ -3,7 +3,7 @@
 import type { Claim, Figure, Row } from "@/lib/contract";
 import { isCitationC } from "@/lib/contract";
 import { fileName, groupDigits, headlineNumber, splitComputed, splitNumbers } from "@/lib/answerFormat";
-import { useSourceViewer } from "../source/SourceViewerProvider";
+import { SourceLink } from "../source/SourceViewerProvider";
 import { Icon } from "../Icon";
 import s from "./answer.module.scss";
 
@@ -30,7 +30,6 @@ export function ComputedSection({ claims, figures }: { claims: Claim[]; figures:
 }
 
 function ComputedClaim({ claim }: { claim: Claim }) {
-  const { openSource } = useSourceViewer();
   const { statement, assumptions, confidence } = splitComputed(claim.text);
   const headline = headlineNumber(statement);
   const cites = claim.citations.filter(isCitationC);
@@ -76,10 +75,10 @@ function ComputedClaim({ claim }: { claim: Claim }) {
           <div className={`${s.sideNote} ${s.sideNoteData}`} key={i}>
             <p className={s.smallHead}>Computed from</p>
             <p>
-              <button type="button" className={s.sourceBtn} onClick={() => openSource(c.source_file)}>
+              <SourceLink cite={c} className={s.sourceBtn}>
                 <Icon name="data" size="1em" />
-                {fileName(c.source_file)}
-              </button>
+                {c.title || fileName(c.source_file)}
+              </SourceLink>
             </p>
             {c.note && <p className={s.fine}>Defined in {c.note}</p>}
           </div>

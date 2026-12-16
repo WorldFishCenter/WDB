@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -24,6 +25,31 @@ export function useSourceViewer(): SourceViewerCtx {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error("useSourceViewer must be used within <SourceViewerProvider>");
   return ctx;
+}
+
+/** A citation's source: its item page when it names an item (answering on the new store), else the
+ *  old read-only viewer for a knowledge-base path (until the old modes go at T21). */
+export function SourceLink({
+  cite,
+  className,
+  children,
+}: {
+  cite: { item?: string; source_file: string };
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const { openSource } = useSourceViewer();
+  if (cite.item)
+    return (
+      <Link href={`/items/${cite.item}`} className={className} title={`Open ${cite.source_file}`}>
+        {children}
+      </Link>
+    );
+  return (
+    <button type="button" className={className} onClick={() => openSource(cite.source_file)} title={`Open ${cite.source_file}`}>
+      {children}
+    </button>
+  );
 }
 
 export function SourceViewerProvider({ children }: { children: React.ReactNode }) {

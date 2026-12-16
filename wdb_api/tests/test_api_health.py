@@ -1,9 +1,13 @@
-"""Health endpoint + request validation — the small surface around the router pass-through."""
+"""Health endpoint + request validation — the small surface around answering."""
 
 from fastapi.testclient import TestClient
 
 from wdb_api.app import create_app
-from wdb_router.backends import replay_backends
+from wdb_answer.fixtures import memory_backends, memory_kb
+
+
+def replay_backends():
+    return memory_backends(memory_kb())
 
 
 def test_backends_build_once_on_startup_not_per_request(auth):
@@ -25,13 +29,19 @@ def test_backends_build_once_on_startup_not_per_request(auth):
 def test_health_reports_offline_replay_backend(client):
     data = client.get("/health").json()
     assert data["status"] == "ok"
-    assert data["backend"] == "replay"             # no API key in the suite → offline Replay
-    assert data["reranker_loaded"] is False        # Replay loads no cross-encoder
+    assert data["backend"] == "replay"             # injected backends → offline Replay
 
 
 def test_answer_requires_a_nonempty_question(client):
     assert client.post("/answer", json={}).status_code == 422            # missing field
     assert client.post("/answer", json={"question": ""}).status_code == 422  # empty string
+
+
+def test_without_atlas_or_keys_answering_says_what_it_needs(auth, monkeypatch):
+    monkeypatch.delenv("WDB_MONGODB_URI", raising=False)
+    with TestClient(create_app(), headers=auth()) as c:
+        assert c.get("/health").json()["backend"] == "off"
+        assert c.post("/answer", json={"question": "Anything?"}).status_code == 503
 
 
 def test_the_read_api_needs_a_signed_in_user(auth):

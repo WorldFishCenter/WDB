@@ -60,6 +60,8 @@ export interface CitationA {
   note: string; // source-location label, e.g. "Validation; Methods 2.3" ("" if none)
   locator: string; // the edge triple "src --relation--> tgt"
   confidence: Confidence; // EXTRACTED (stated) | INFERRED (flagged, not hard fact)
+  item?: string; // the item that states it (answering on the new store); absent from the old modes
+  title?: string; // that item's title
 }
 
 /** Mode B citation — the passage span + verbatim quote + matching graph node(s). */
@@ -69,6 +71,8 @@ export interface CitationB {
   location: string; // civ-kb mechanical span, e.g. "page 2 [part 4/4]"
   quote: string; // the verbatim passage text (the span) — the evidence
   nodes: string[]; // matching graph node id(s) at document grain
+  item?: string; // the item the passage is from (answering on the new store); absent from the old modes
+  title?: string; // that item's title
 }
 
 /** Mode C citation — the exact query and the rows it returned (the computation IS the citation). */
@@ -77,6 +81,8 @@ export interface CitationC {
   note: string; // companion-note section, e.g. "kenya_validated_trips_dict.md#Grain"
   sql: string; // the exact query
   result: Row[]; // the result row(s)
+  item?: string; // the item queried (answering on the new store); absent from the old modes
+  title?: string; // that item's title
 }
 
 export type Row = Record<string, string | number | boolean | null>;

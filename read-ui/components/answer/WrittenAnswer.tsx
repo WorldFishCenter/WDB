@@ -14,7 +14,7 @@ import {
   parseCiteHref,
   stackNotes,
 } from "@/lib/answerFormat";
-import { useSourceViewer } from "../source/SourceViewerProvider";
+import { SourceLink, useSourceViewer } from "../source/SourceViewerProvider";
 import { useExploration } from "@/lib/exploration";
 import s from "./answer.module.scss";
 
@@ -194,7 +194,7 @@ function MarkdownLink({ href, children, node: _node, ...rest }: React.ComponentP
         type="button"
         data-cite={id}
         className={`${s.cite} ${ctx.active === n ? s.citeActive : ""}`}
-        aria-label={`Passage ${n}, ${fileName(passage.source_file)}`}
+        aria-label={`Passage ${n}, ${passage.title || fileName(passage.source_file)}`}
         aria-expanded={isOpen}
         aria-controls={id}
         onMouseEnter={() => ctx.focus(n)}
@@ -245,9 +245,9 @@ function PassageNote({
     <>
       <span className={s.noteHead}>
         <span className={s.noteNum}>{n}</span>
-        <button type="button" className={s.noteFile} onClick={() => openSource(passage.source_file)}>
-          {fileName(passage.source_file)}
-        </button>
+        <SourceLink cite={passage} className={s.noteFile}>
+          {passage.title || fileName(passage.source_file)}
+        </SourceLink>
         {!compact && passage.location && <span className={s.noteLoc}>{passage.location}</span>}
       </span>
       {compact ? (
