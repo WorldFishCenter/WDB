@@ -62,7 +62,7 @@ uv run pytest          # all four suites in one run (uses testpaths + --import-m
 ```
 
 Per-suite counts (the green baseline): **mode_c 41 (`tests/`), wdb_contract 13, mode_a 21,
-mode_b 39, wdb_router 32, wdb_api 31, wdb_ingest 65, wdb_store 41, wdb_process 68, scorecard 10** — 362 passed, 69 skipped. The combined run uses
+mode_b 39, wdb_router 32, wdb_api 31, wdb_ingest 65, wdb_store 41, wdb_process 70, scorecard 10** — 364 passed, 69 skipped. The combined run uses
 `--import-mode=importlib` because some suites share test-file basenames (`test_gate.py`,
 `test_pipeline.py`). `@pytest.mark.live` tests self-skip when what they need is missing, so offline
 CI still passes: the reranker-refusal test without the models, live synthesis without
@@ -86,6 +86,17 @@ Processing calls Claude three times per item (describe, extract, match) and Voya
 and thing vectors. Each job's model id is in the store's `settings` under `models`
 (`describe`, `extract`, `match`); all three default to `claude-opus-5-5`, and changing one
 reprocesses only the steps that use it. The tests replay recorded answers and run offline.
+
+Today's knowledge base is loaded into the new core once (T19): every original file and overview
+note goes through processing and approval, ending as an organisation item owned by the owner, with
+its curated companion note imported as its starting description. Claude's describe and extract
+answers are saved under `knowledge_base/.load/`, so a rerun pays only for matching. It prints
+aggregate counts and the connection checks:
+
+```bash
+uv run --env-file .env python -m wdb_process.load_kb --uri "<Atlas URI>/<database>" \
+    --owner <owner's Clerk user id> [--bucket wdb-kb]   # without --bucket, files stay in memory
+```
 
 Reading an XLSX table (`wdb_process`) uses DuckDB's `excel` extension, which DuckDB downloads once
 per machine on first use; after that the tests run offline.
