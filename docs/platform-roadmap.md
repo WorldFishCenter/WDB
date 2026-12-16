@@ -445,6 +445,16 @@ extracted rather than from the curated graph. Mode C writes one DuckDB query its
 taken in T20: the `Resolution` resolver's vetted band needs grain lines the items do not carry),
 behind the resolver proof's grain and derived-metric guards.
 
+**Follow-up, same day.** Group A's fall had three causes. (1) The quote check that keeps an
+extracted thing read Markdown's `**` as words, so the Peskas timeline lost its central thing and
+the 23 relations naming it ("led by", "formerly PeskAAS", "originated in"); the check now ignores
+Markdown emphasis, and the two affected items were re-linked on `wdb` (24 more links; connection
+checks still pass). (2) A reasoned "not connected" was surfaced as an answer or a refusal; with no
+direct link between the named things it is now a verified negative naming what they meet through.
+(3) Extraction gaps the answering cannot fill (a missing inferred link, a dataset not linked to
+its producer). Re-run on the 18 questions expecting A: 14/18 correct (was 10/18), group A 10/13
+(was 6/13), no question worse ($1.64). The 72-question run was not repeated.
+
 ### Passage search bake-off — 2026-12-16 (T17)
 
 `python -m wdb_process.bakeoff` (in commit `24cb472`; removed after the choice) ran the knowledge base's 26 originals and overview notes through

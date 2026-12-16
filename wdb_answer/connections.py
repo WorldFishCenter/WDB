@@ -21,6 +21,7 @@ DEFAULT_MODEL = "claude-opus-5-5"
 MAX_EDGES = 150  # a subgraph the reasoner reads whole; stated links first when it is cut
 
 NOTE = """The links below were extracted from the items in the knowledge base; [INFERRED] links are concluded, not stated.
+If the things the question names meet only through a generic shared thing (a country, an organisation, a broad topic), set connected to false.
 """ + RULES
 
 
@@ -165,6 +166,20 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
     verdict = cite_check(list(edges.values()), False, out)
     if not verdict.honest:
         return _listing(question, g, links, f"cite-check failed [{','.join(k for k, ok in verdict.checks.items() if not ok)}]")
+
+    direct = any({lk.subject, lk.object} <= set(anchors) for lk in links)
+    if out.get("connected") is False and len(anchors) > 1 and not direct:
+        # The reasoner judged the paths between them no connection, and no link joins them directly:
+        # a verified negative, stated with what they meet through rather than as claims.
+        via = [g.names[n] for n in dict.fromkeys(e for lk in links for e in (lk.subject, lk.object))
+               if n not in anchors]
+        pair = " and ".join(g.names[a] for a in anchors)
+        ans = refusal(question, "A", UnansweredCode.NOT_CONNECTED,
+                      f"the knowledge base records no direct connection between {pair}; they meet only "
+                      f"through {', '.join(via[:5])}{' and others' if len(via) > 5 else ''}.")
+        ans.negative, ans.path = True, "reasoning"
+        ans.associations = [_association(g, lk) for lk in links]
+        return ans
 
     by_triple = {}
     for key, e in edges.items():

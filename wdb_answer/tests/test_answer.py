@@ -6,6 +6,7 @@ from wdb_answer import answer
 from wdb_answer.fixtures import DATA, DOC, QUOTE, memory_backends, memory_kb, parquet
 from wdb_answer.numbers import QueryError, run
 from wdb_contract import UnansweredCode, Verdict
+from wdb_store.models import Link
 
 
 @pytest.fixture
@@ -130,3 +131,25 @@ def test_numbers_refuse_rather_than_guess(kb, sql, code):
 def test_only_one_select_over_the_dataset_runs(sql):
     with pytest.raises(QueryError):
         run(parquet(), sql)
+
+
+def test_a_reasoned_no_with_no_direct_link_is_a_verified_negative(kb):
+    store, _ = kb
+    store.add_links(DOC, [Link(id="l4", subject="timor", relation="near", object="peskas", quote="q",
+                               rule_version=1, basis="extracted", model="m")])
+    q = "Is Timor-Leste connected to Mozambique?"
+    reasoned = {q: {"answer": "Only through Peskas.", "connected": False, "cited_edges": [], "inferred_flags": []}}
+    ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["A"], "entities": [
+        entity("Timor-Leste"), entity("Mozambique")]}}, reasoned=reasoned))
+    assert ans.verdict is Verdict.VERIFIED_NEGATIVE and ans.claims == []
+    (u,) = ans.unanswered
+    assert u.code is UnansweredCode.NOT_CONNECTED and "through Peskas" in u.detail
+
+
+def test_a_passage_naming_the_thing_covers_it_without_a_link(kb):
+    store, _ = kb
+    store.replace_links(DOC, [])  # the extraction missed every link of the item
+    q = "How does Peskas record catch?"
+    ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["B"], "entities": [
+        entity("Peskas", category="project")]}}, written={q: _written(QUOTE)}))
+    assert ans.verdict is Verdict.GROUNDED

@@ -133,12 +133,13 @@ def format_blind(text: str, *, relation: bool) -> str | None:
 # ---- the quote check ----
 
 _DASH = re.compile(r"\s*[-­‐-―−]\s*")  # hyphens, soft hyphens, dashes, minus
-_QUOTE = str.maketrans("“”„‟‘’‚‛", "\"\"\"\"''''")
+_QUOTE = str.maketrans("“”„‟‘’‚‛", "\"\"\"\"''''", "*`")
 
 
 def _norm(text: str) -> str:
-    # PDF text splits words across lines ("fish-\neries") and uses typographic dashes and quotes
-    # that Claude writes plainly; none of that changes which words were said.
+    # PDF text splits words across lines ("fish-\neries") and uses typographic dashes and quotes,
+    # and Markdown wraps words in ** and `, that Claude writes plainly; none of that changes which
+    # words were said.
     text = _DASH.sub("", unicodedata.normalize("NFKC", text).translate(_QUOTE))
     return " ".join(text.split()).casefold()
 
