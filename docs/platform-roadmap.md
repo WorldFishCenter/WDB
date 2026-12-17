@@ -52,6 +52,9 @@ nears completion.
 | T28 | **GitHub repositories** (owner, 2026-12-16): a link to a GitHub repo is read for what the repo is for (description, README, topics, docs), never its code; describe says its purpose, who uses it and what data goes in and out; things link it to its project, places and datasets. Private WorldFish repos need a GitHub token | arch §5 | A | T22 | todo | |
 | T29 | **Labels** (owner, 2026-12-16): one label per item from a fixed list (paper, report, proposal, presentation, protocol, dataset, software, note, idea); describe suggests it, the person adding confirms or changes it in one click; answers and filters can use it | arch §4.2, §5 | C | T25 | todo | |
 | T30 | **Overview page** (owner, 2026-12-16): charts of what the knowledge base holds by country, topic, label and date, with filters, always within what the viewer can see | arch §6, §7 | C | T29 | todo | |
+| T31 | **Consult** (owner, 2026-12-17): the core feature. A person brings their own document (a draft proposal, an idea, a paper) and talks with the knowledge base about it over several turns. The document stays in the conversation only; facts come only from the knowledge base, cited; WDB's own advice is visibly marked; it drafts text on request with checkable citations; conversations are private to their owner, admins included. This row: the design | [arch §7.1](architecture.md#71-consulting-t31) | B | T27 | design | |
+| T31a | **Consult, the conversation:** `Advice` and `Reply` in `wdb_contract`; the `conversations` collection, read only by its owner; `wdb_answer/consult.py` (the opening from T27's link sections, then plan → `answer()` → compose with the Citations API); an `exclude` on `answer()`; `/consult` endpoints. Offline tests: another user and an admin get 404; nothing reaches items, passages or links; advice is never a claim; a span not in its claim is dropped; refusals are shown; no conversation text in the cost log | arch §7.1 | B | T31 | todo | |
+| T31b | **Consult in the web app:** a Consult page (my conversations; a new one from pasted text or a file); the conversation (document, turns, cited claims, marked advice, gaps, what was asked, Copy with references, delete); the idea page's button becomes **Consult about this**, and `POST /ideas/{id}/check` goes; USER_GUIDE. A live run on written consultations, after the owner approves its cost | arch §7.1 | C | T31a | todo | |
 
 ---
 
@@ -367,16 +370,17 @@ makes them usable:
 
 ### Phase 4 — Workspaces: think and write with the brain (R4)
 
+Consulting (T31, [architecture §7.1](architecture.md#71-consulting-t31)) comes first and delivers
+the grounded chat: a person talks with the knowledge base about their own document, every fact
+cited, WDB's own advice marked, drafts on request with checkable references. What stays here:
+
 - A workspace = a named private project (e.g. "Grant proposal: nutrition SSF Kenya") holding files,
-  notes, a chat and drafts.
-- Chat grounded in the workspace + organisation brain, with the same citations and refusals.
+  notes, its consultations and drafts.
 - A document editor (BlockNote or Tiptap — pick after a one-day prototype) with actions such as
   "find evidence in the knowledge base", "what supports or contradicts this idea", "which
-  initiatives connect to this", "draft this section from my notes". Every factual statement the AI
-  adds about WorldFish work carries a citation; text without one is marked as draft text.
-- Answer contract extension: a `draft` kind in `wdb_contract` (generated prose allowed; claims about
-  the knowledge base must cite; uncited sentences flagged), so the "never invents" promise still
-  holds where it matters.
+  initiatives connect to this", "draft this section from my notes", each running a consultation
+  turn. Every factual statement the AI adds about WorldFish work carries a citation; text without
+  one is WDB's advice and marked as such (the contract's `Advice`, from T31).
 - Export to Word.
 - **Check:** a user writes a proposal section that cites at least one organisation source and one of
   their own files, and the export keeps the references.
@@ -531,8 +535,8 @@ out badly.
 | Matching merges two different things (two projects with similar names). | Standard codes first; Claude decides with descriptions, not names alone; the admin sees links at approval; merges are logged and can be undone. |
 | Notes and ideas read as evidence. | Cited with kind, author and date; an idea is never evidence for a factual claim (D2). |
 | Private material leaks into organisation answers. | One scope filter in code, leak tests on every mode, private items and their links never reach organisation queries. |
-| Admins can read private proposals — users may not expect it. | Shown on every private item and at sign-up. |
-| Workspace drafting erodes "never invents". | The `draft` answer kind marks uncited text; claims about WorldFish work must cite. |
+| Admins can read private proposals — users may not expect it. | Shown on every private item and at sign-up. A proposal brought to a consultation (T31) is not an item: the app gives no admin a way into it, and the UI says it is kept until its owner deletes it. |
+| Consulting and drafting erode "never invents". | Uncited text is `Advice`, marked in the UI; a claim needs a citation whose quote its mode checked; refusals are shown under every reply (T31). |
 | Clerk becomes a lock-in. | Auth check in one FastAPI dependency; WDB's own database holds ownership and visibility. |
 | Cost creep from per-item Opus calls. | Content-hash cache, Batch API for full reprocesses, Claude asked to match only when close candidates exist, cost view, D9 bump to the cheaper Opus 5.5. |
 
@@ -564,6 +568,17 @@ Added 2026-12-15:
    ([architecture.md](architecture.md)) is built next to the old one, loaded from the originals,
    switched over when the scorecard is not worse, and the old parts are deleted in one PR. Nothing
    is written to keep the old modes working (T06's bridge work stays unmerged).
+
+Added 2026-12-17 (T31, [architecture §7.1](architecture.md#71-consulting-t31)):
+
+10. **Consulting is the core feature.** A person talks with the knowledge base about their own
+    document over several turns. The document stays in the conversation only; facts come only from
+    the knowledge base, cited; WDB's advice is marked; it drafts text on request with checkable
+    citations; it replaces T27's fixed idea check.
+11. **Conversations are private to their owner, admins included,** and kept until the owner
+    deletes them. Encryption beyond the database's own is not added; the UI says who can see a
+    conversation.
+12. **The person's own document is never cited.** What a reply says about it is advice.
 
 ---
 
