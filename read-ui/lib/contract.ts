@@ -175,3 +175,29 @@ export const MODE_BLURB: Record<Mode, string> = {
   B: "A verbatim quote from a source document",
   C: "A number computed from data, with its query",
 };
+
+// ---- consulting (wdb_contract.Reply, architecture §7.1) ----
+
+/** A reply's cited claim. It may cite claims of several modes: `mode` lists them ("BC"), and each
+ * citation's shape is its own (narrow with the guards above, never by `mode`). */
+export interface ReplyClaim {
+  type: "claim";
+  mode: string;
+  text: string;
+  citations: Citation[];
+}
+
+/** WDB's own words: never a knowledge-base fact, always shown marked as advice. */
+export interface Advice {
+  type: "advice";
+  text: string;
+}
+
+export type ReplyPart = ReplyClaim | Advice;
+
+/** One consultation turn's reply: its parts in order (their texts joined are the reply) and its gaps. */
+export interface Reply {
+  parts: ReplyPart[];
+  unanswered: string[];
+  unanswered_detail: UnansweredDetail[];
+}

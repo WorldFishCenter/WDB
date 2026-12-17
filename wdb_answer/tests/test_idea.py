@@ -1,9 +1,10 @@
-"""Check my idea (T27), offline: three written ideas over the in-memory knowledge base."""
+"""The link sections of a consultation's opening (T27), offline: three written ideas over the
+in-memory knowledge base."""
 
 import pytest
 
-from wdb_answer.fixtures import BOBS, DATA, DOC, QUOTE, memory_backends, memory_kb
-from wdb_answer.idea import QUESTIONS, check
+from wdb_answer.fixtures import BOBS, DATA, DOC, memory_backends, memory_kb
+from wdb_answer.idea import QUESTIONS, link_sections
 from wdb_contract import UnansweredCode, Verdict
 from wdb_process.search import search
 from wdb_store.models import Item, Link, Passage, State, Thing
@@ -46,13 +47,12 @@ def kb():
     return store, files
 
 
-def _run(kb, idea_id, user="ana", written=True):
+def _run(kb, idea_id, user="ana"):
     store, _ = kb
-    idea = store.get_item(idea_id)
-    q = f"{QUESTIONS['before']}\n\n{idea.title}\n{idea.summary}"
-    wrote = {q: [{"text": "Peskas records catch in Mozambique.",
-                  "citations": [{"index": 0, "cited_text": QUOTE}]}]} if written else {}
-    return dict(zip(QUESTIONS, check(idea, user, memory_backends(kb, written=wrote))))
+    named = [lk.object for lk in store.item_links(idea_id) if lk.relation == "about"]
+    anchors = store.things(user, "both", _id={"$in": named})
+    ideas = frozenset({i.id for i in store.items(user, "both", kind="idea")} | {idea_id})
+    return dict(zip(QUESTIONS, link_sections(store, user, anchors, [], ideas)))
 
 
 def cited(section):
@@ -61,7 +61,6 @@ def cited(section):
 
 def test_a_covered_idea_gets_every_section_each_citing_its_items(kb):
     s = _run(kb, COVERED)
-    assert cited(s["before"]) == {DOC}
     (ds,) = s["datasets"].claims
     assert ds.text == "Mozambique catch covers Mozambique" and cited(s["datasets"]) == {DATA}
     # One stated link outranks being named alongside more of the idea's things in more items.
@@ -87,9 +86,7 @@ def test_another_users_private_items_never_reach_the_check(kb):
 
 
 def test_an_idea_naming_nothing_says_so_in_every_section(kb):
-    s = _run(kb, BARE, written=False)
-    assert [u.code for u in s["before"].unanswered] == [UnansweredCode.NO_CITABLE_PASSAGE]
-    assert s["before"].unanswered[0].part == QUESTIONS["before"]
+    s = _run(kb, BARE)
     assert [u.code for u in s["datasets"].unanswered] == [UnansweredCode.NO_ENTITY_MATCH]
     assert [u.code for u in s["people"].unanswered] == [UnansweredCode.NO_RELATIONSHIP]
     assert [u.code for u in s["gaps"].unanswered] == [UnansweredCode.NO_ENTITY_MATCH]

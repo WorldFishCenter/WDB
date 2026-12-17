@@ -23,7 +23,7 @@ ROUTES = {
 WRITTEN = {ASK: [{"text": "Peskas records catch at landing sites.", "citations": [{"index": 0, "cited_text": QUOTE}]}]}
 CITED = {"text": "Peskas records catch at landing sites in Mozambique.",
          "citations": [{"index": 0, "cited_text": "landing sites in Mozambique"}]}
-ADVICE = {"text": " You could build on its landing-site data.", "citations": []}
+ADVICE = {"text": "\n\nAdvice: You could build on its landing-site data.", "citations": []}
 
 
 def _b(kb, replies, asks=None, score=0.9):
@@ -45,20 +45,20 @@ def test_the_opening_cites_the_knowledge_base_marks_advice_and_states_gaps(kb):
     claim, advice = reply.parts
     assert isinstance(claim, Claim) and isinstance(advice, Advice)
     assert claim.mode == "B" and {c.item for c in claim.citations} == {DOC}
-    assert advice.text == ADVICE["text"]
-    assert "".join(p.text for p in reply.parts) == CITED["text"] + ADVICE["text"]
+    assert advice.text == "\n\nYou could build on its landing-site data."  # the marker is the UI's job
     gaps = {(u.part, u.code) for u in reply.unanswered}
     assert ("Atlantis", UnansweredCode.NO_COVERAGE) in gaps
     # The link sections and the question it asked are all shown as asked.
     assert [a.question for a in reply.asked][-1] == ASK and len(reply.asked) == 4
 
 
-def test_a_span_not_in_its_claim_is_advice_never_evidence(kb):
+def test_an_uncited_fact_is_never_shown_and_marked_advice_is(kb):
     made_up = {"text": "Peskas ran in Atlantis in 2019.", "citations": [{"index": 0, "cited_text": "Atlantis in 2019"}]}
     far = {"text": " And more.", "citations": [{"index": 9, "cited_text": QUOTE}]}
-    reply = opening(_conv(), "ana", _b(kb, {OPENING: [made_up, far]}))
-    assert reply.claims == [] and [type(p) for p in reply.parts] == [Advice]
-    assert reply.parts[0].text == made_up["text"] + far["text"]
+    summary = {"text": "\n\nThe results were mixed.", "citations": []}
+    reply = opening(_conv(), "ana", _b(kb, {OPENING: [made_up, far, summary, ADVICE]}))
+    assert reply.claims == []
+    assert "".join(p.text for p in reply.parts).split() == ["You", "could", "build", "on", "its", "landing-site", "data."]
 
 
 def test_another_users_private_item_never_reaches_a_reply(kb):
@@ -147,3 +147,34 @@ def test_the_live_composer_sends_history_as_turns_and_evidence_last():
     assert [c["type"] for c in msgs[-1]["content"]] == ["search_result", "text"]
     assert all(c["type"] == "text" for m in msgs[:-1] for c in (m["content"] if isinstance(m["content"], list) else []))
     assert LivePlanner(Client)("m", "the doc", history, "now?") == ["q"]
+
+
+def test_only_paragraphs_marked_advice_are_advice():
+    from wdb_answer.consult import paragraphs
+
+    c = ["cited"]
+    out = paragraphs([["Peskas runs", c], [" in Kenya. It grew.\n\nAdvice: talk to ", []], ["Ana", c],
+                      [" first.\n\nWDB's advice: read it.", []]])
+    assert [(t, bool(cited), adv) for t, cited, adv in out] == [
+        ("Peskas runs", True, False), (" in Kenya. It grew.", False, False), ("\n\n", False, False),
+        ("talk to ", False, True), ("Ana", True, True), (" first.", False, True), ("\n\n", False, False),
+        ("read it.", False, True)]
+
+
+def test_a_claim_keeps_its_whole_sentence_and_only_whole_uncited_sentences_are_advice():
+    from wdb_answer.consult import sentences
+
+    c = ["cited"]
+    pieces = [["You could start there. The Peskas paper says Peskas is ", []],
+              ["scaled to East Africa", c],
+              [" with government partners. Ask them first.\n\nAlso, ", []],
+              ["WorldFish runs it", c],
+              [".", []]]
+    out = sentences(pieces)
+    assert out == [
+        ["You could start there.", []],
+        [" The Peskas paper says Peskas is scaled to East Africa with government partners.", c],
+        [" Ask them first.\n\n", []],
+        ["Also, WorldFish runs it.", c],
+        ["", []]]
+    assert "".join(t for t, _ in out) == "".join(t for t, _ in pieces)

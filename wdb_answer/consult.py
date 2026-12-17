@@ -15,6 +15,8 @@ the API keeps the conversation.
 from __future__ import annotations
 
 import json
+import re
+from concurrent.futures import ThreadPoolExecutor
 from typing import Protocol
 
 from wdb_contract import Advice, Citation, CitationA, CitationB, CitationC, Claim, Reply, RouterAnswer
@@ -48,10 +50,13 @@ PLAN_SCHEMA = {
 
 COMPOSE_SYSTEM = """You are WDB, WorldFish's knowledge base, in a conversation with a colleague about their own document, which comes first. Help them as someone who remembers everything the knowledge base holds and how it connects: what was done before, what it found, who did it, what data exists, and what is missing.
 FACTS: state facts about WorldFish's work (projects, results, places, species, datasets, people, organisations, publications, figures) ONLY from the search results in the last message, and cite every one. Never use outside knowledge for such facts. When the results do not cover something the colleague asks, say plainly that the knowledge base does not hold it.
-ADVICE: you may add your own advice: suggestions, how to use or build on what exists, what to read next, questions back. Write it without citations; it is shown marked as WDB's advice. Never put a fact about WorldFish's work in advice.
+ADVICE: you may add your own advice: suggestions, how to use or build on what exists, what to read next, caveats about what the knowledge base lacks, questions back. Put it in paragraphs that begin with "Advice:"; they are shown marked as WDB's advice. Outside those paragraphs write only cited facts: an uncited sentence there is removed before the colleague sees it. Never put a fact about WorldFish's work in advice: refer to a cited fact ("the trial above") without restating it.
+SEARCH RESULTS: they are what WDB itself found when it asked the knowledge base for this message. The colleague does not see them and cannot search: never ask them to search or to send results. When there are none, the knowledge base holds nothing on what was asked: say so once, plainly, then advise.
 CONTEXT: the colleague's document and your earlier replies tell you what they mean. They are never evidence: do not present them as sources.
 DRAFTING: when asked to draft text (a "previous work" paragraph, say), write it in the document's style and cite every factual sentence.
 When it is unclear what the colleague refers to, ask which one they mean.
+WORDS: speak to the colleague of the knowledge base and its items, never of searches, results, graphs, nodes or edges.
+FORM: plain text in short paragraphs separated by a blank line. No Markdown: no headings, bold, tables or bullet symbols.
 """ + RULES
 
 
@@ -124,6 +129,8 @@ class LiveComposer:
         for h in history:
             messages += [{"role": "user", "content": [{"type": "text", "text": h["message"]}]},
                          {"role": "assistant", "content": h["reply"] or "(no reply)"}]
+        if not results:
+            message = f"(WDB asked the knowledge base and it returned nothing for this message.)\n\n{message}"
         messages.append({"role": "user", "content": [*results, {"type": "text", "text": message}]})
         messages[0]["content"].insert(0, _document(document))
         resp = self.client.messages.create(model=model, max_tokens=16000, system=COMPOSE_SYSTEM,
@@ -198,30 +205,89 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
     history = [{"message": t.message, "reply": _reply_text(t.reply)} for t in c.turns]
     exclude = _ideas(b, user, c)
     questions = b.planner(models.get("consult_plan", DEFAULT_MODEL), c.document, history, message)
-    asked = [*extra, *(answer(q, user, SCOPE, b, exclude=exclude) for q in [q for q in questions if q.strip()][:MAX_ASKS])]
+    questions = [q for q in questions if q.strip()][:MAX_ASKS]
+    # The questions are independent: asked side by side, a turn takes as long as its slowest one.
+    with ThreadPoolExecutor(max_workers=MAX_ASKS) as pool:
+        asked = [*extra, *pool.map(lambda q: answer(q, user, SCOPE, b, exclude=exclude), questions)]
 
     earlier = [claim_from(cl) for t in c.turns for a in t.asked for cl in a["claims"]]
     evidence = (earlier + [cl for a in asked for cl in a.claims])[-MAX_EVIDENCE:]
     docs = [{"title": _title(cl), "text": _support(cl)} for cl in evidence]
     blocks = b.composer(models.get("consult_compose", DEFAULT_MODEL), c.document, history, message, docs)
 
-    parts: list[Claim | Advice] = []
+    pieces = []
     for block in blocks:
         cited = list({id(cl): cl for cl in (
             evidence[x["index"]] for x in block["citations"]
             # the quote check: a span not in its claim is never shown as evidence
             if 0 <= x["index"] < len(evidence) and x["cited_text"].strip()
             and _flat(x["cited_text"]) in _flat(docs[x["index"]]["text"]))}.values())
+        pieces.append([block["text"], cited])
+    parts: list[Claim | Advice] = []
+    for text, cited, advice in paragraphs(sentences(pieces)):
         if cited:
             cites = list({repr(ct): ct for cl in cited for ct in cl.citations}.values())
-            parts.append(Claim(text=block["text"], citations=tuple(cites),
+            parts.append(Claim(text=text, citations=tuple(cites),
                                mode="".join(sorted({m for cl in cited for m in cl.mode}))))
+        elif not (advice or text.isspace()):
+            continue  # uncited and not marked advice: never shown, as Mode B drops uncited text
         elif parts and isinstance(parts[-1], Advice):
-            parts[-1] = Advice(parts[-1].text + block["text"])
+            parts[-1] = Advice(parts[-1].text + text)
         else:
-            parts.append(Advice(block["text"]))
+            parts.append(Advice(text))
     gaps = list({(u.part, u.code): u for a in asked for u in a.unanswered}.values())
     return Reply(parts=parts, unanswered=gaps, asked=asked)
+
+
+_ENDED = re.compile(r"(?:[.!?][\"'”’)\]]*|\n)\s*$")       # text that ends its sentence
+_END = re.compile(r"[.!?][\"'”’)\]]*(?=\s|$)|\n")         # the end of a sentence
+
+
+_BREAK = re.compile(r"(\n[ \t]*\n\s*)")
+_MARK = re.compile(r"^\s*(?:WDB['’]s\s+)?advice:\s*", re.I)
+
+
+def paragraphs(pieces: list[list]) -> list[tuple[str, list, bool]]:
+    """``[[text, cited]]`` → ``(text, cited, in_advice)`` cut at paragraph breaks. A paragraph is
+    advice when it begins "Advice:" (the marker is dropped: the UI marks advice itself)."""
+    out, advice, start = [], False, True
+    for text, cited in pieces:
+        for seg in _BREAK.split(text):
+            if not seg:
+                continue
+            if _BREAK.fullmatch(seg):
+                out.append((seg, [], False))
+                start = True
+                continue
+            if start and seg.strip():
+                m = _MARK.match(seg)
+                advice, start = bool(m), False
+                seg = seg[m.end():] if m and not cited else seg
+            out.append((seg, cited, advice))
+    return out
+
+
+def sentences(pieces: list[list]) -> list[list]:
+    """``[[text, cited]]`` with each claim widened to whole sentences: the Citations API starts a
+    cited block where its span starts, so the words leading into it, and the rest of a sentence it
+    leaves open, come as uncited blocks. They join the claim (as Mode B's lead-in does); only whole
+    uncited sentences stay advice."""
+    out = [list(p) for p in pieces]
+    for i, piece in enumerate(out):
+        text, cited = piece
+        if cited:
+            continue
+        prev = out[i - 1] if i and out[i - 1][1] else None
+        if prev is not None and not _ENDED.search(prev[0]):
+            m = _END.search(text)
+            cut = m.end() if m else len(text)
+            prev[0], text = prev[0] + text[:cut], text[cut:]
+        nxt = out[i + 1] if i + 1 < len(out) and out[i + 1][1] else None
+        if nxt is not None and text and not _ENDED.search(text):
+            cut = max((m.end() for m in _END.finditer(text)), default=0)
+            text, nxt[0] = text[:cut], text[cut:] + nxt[0]
+        piece[0] = text
+    return out
 
 
 def opening(c: Conversation, user: str, b: Backends) -> Reply:

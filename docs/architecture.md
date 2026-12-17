@@ -229,12 +229,12 @@ question → router → connections · passages · numbers → answer contract �
   the knowledge base records, and the UI says it under every answer.
 - **Notes and ideas** are cited with kind, author and date. An idea is never evidence for a factual
   claim.
-- **Checking an idea** (T27, `wdb_answer/idea.py`). From an idea's page: the things it is about
-  (its own links) anchor four sections, each a `RouterAnswer`. Work done before is Mode B asked
-  about the idea; datasets about its places and species, and people and organisations linked to
-  what it names, are read from the links without a model; what the knowledge base lacks is the
-  things no other item mentions. Every idea is left out of the evidence; nothing is stored. It
-  becomes the opening of a consultation (§7.1).
+- **What the knowledge base holds around a text** (T27, `wdb_answer/idea.py`). From the things a
+  text names: datasets about its places and species, and people and organisations linked to what
+  it names, read from the links without a model; and what the knowledge base lacks, the things no
+  other item mentions and the names it holds no thing for. Each section is a `RouterAnswer`; every
+  idea is left out of the evidence. T27 showed them as "Check this idea"; they are now the opening
+  of a consultation (§7.1).
 
 ### 7.1 Consulting (T31)
 
@@ -264,8 +264,8 @@ document + earlier turns + message
   are then read from the links without a model: datasets about its places and species, people and
   partners linked to what it names, and what it names that the knowledge base lacks. A first turn
   asks what work was done before on it, and what happened. This replaces "Check this idea": the
-  idea page's button becomes **Consult about this**, which opens a conversation on the idea's
-  text, and `POST /ideas/{id}/check` goes.
+  idea page's button is **Consult about this**, which opens a conversation on the idea's text;
+  `POST /ideas/{id}/check` is gone.
 - **A turn.**
   1. *Plan.* One Claude call reads the document, the earlier turns and the message, and writes up
      to three questions to the knowledge base. It writes none when the turn needs nothing new, such
@@ -285,13 +285,17 @@ document + earlier turns + message
      plain text, not structured output, because structured output gives few or no citations.
      The earlier turns are sent as the conversation they were, and the claims come only in the
      last message.
-- **Advice is marked.** Whatever the composer writes without a surviving citation is **advice**:
-  suggestions, questions back, connecting prose. It is never shown as a knowledge-base fact. The
-  UI labels it "WDB's advice, not from the knowledge base", and the composer is told that anything
-  about WorldFish's work is either cited or not said. What the reply says about the person's own
-  document is advice too: the document is never cited.
+- **Advice is marked.** The composer writes its own advice (suggestions, questions back, caveats
+  about what the knowledge base lacks) in paragraphs that begin "Advice:"; they become `Advice`,
+  which the UI sets apart as "WDB's advice, not from the knowledge base". Outside them a claim is
+  widened to its whole sentence (the words leading into a cited span, and the rest of a sentence it
+  leaves open), and any other uncited text is left out, as Mode B leaves out uncited text. So a
+  statement about WorldFish's work reaches the reader only with a citation. The first live run
+  showed why: with every uncited word counted as advice, summary sentences and even figures from a
+  study appeared as advice. What the reply says about the person's own document is advice too: the
+  document is never cited.
 - **Gaps are stated.** Every refusal from the asks (a typed `Unanswered`) is shown under the
-  reply. The composer cannot fill one, because anything it says without a citation is advice.
+  reply. The composer cannot fill one: uncited text outside advice is never shown.
 - **Drafting on request.** "Write a previous-work paragraph" gives a reply whose cited sentences
   are claims. Copy gives the text with numbered references (item title, location) that a reader
   can check.

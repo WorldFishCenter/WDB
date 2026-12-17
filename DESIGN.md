@@ -324,6 +324,8 @@ Ink on paper, with three quiet evidence hues that each mean one thing.
 
 **The Dashed Lead Rule.** Ochre and dashed means "not yet a stated fact", and carries exactly two meanings: on the Ask page, an inferred link (a lead, not a stated fact); on the write side, a gap the draft left that a person still has to fill. Either way it is drawn dashed (dashed underline, key line, tag border, field border, notice border, graph edge), and a solid line never carries it. An empty gap field shows its prompt in Faint Ink placeholder, not ochre, so an empty gap looks empty.
 
+**The Advice Voice Rule.** In a consultation reply, what the knowledge base holds is set in the serif reading voice with a numbered Reference Blue marker, its source in the margin; WDB's own advice is set inline in the sans working voice at 0.86em in Ink 3, with no colour, rule or marker. A key above the conversation names both in words, and each advice run carries a screen-reader label ("WDB's advice"). Ochre is never used for advice: advice is not a gap to fill.
+
 ## Typography
 
 **Display Font:** Source Serif 4 (with Georgia, serif)

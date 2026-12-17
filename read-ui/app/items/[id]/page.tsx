@@ -2,7 +2,7 @@
 
 import { use, useCallback, useEffect, useState } from "react";
 import { Header } from "@/components/Header";
-import { IdeaCheck } from "@/components/items/IdeaCheck";
+import { ConsultAbout } from "@/components/consult/ConsultAbout";
 import {
   editItem, itemName, itemPage, moveItem, removeLink, STATE_LABEL, undoMerge, when,
   type ItemPage, type Kind,
@@ -157,7 +157,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
         )}
 
         {item.kind === "idea" && ["private", "pending", "returned", "org"].includes(item.state) && (
-          <IdeaCheck id={id} />
+          <ConsultAbout id={id} />
         )}
 
         {can.review && merges.length > 0 && (
