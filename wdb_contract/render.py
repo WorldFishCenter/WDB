@@ -42,7 +42,8 @@ def claim_lines(claim, *, index: int | None = None, indent: str = "      ") -> l
         else f"CLAIM [{claim.mode}]: {claim.text}"
     out = [head]
     for cit in claim.citations:
-        out.extend(citation_lines(claim.mode, cit, indent=indent))
+        # A citation's type is its mode: a consultation's claim may cite several modes (Reply).
+        out.extend(citation_lines(type(cit).__name__[-1], cit, indent=indent))
     return out
 
 

@@ -283,8 +283,8 @@ document + earlier turns + message
      a quote that its mode checked. The document and the earlier replies tell the composer what the
      person means. They are never search results, so neither can be cited as evidence. The reply is
      plain text, not structured output, because structured output gives few or no citations.
-     Earlier turns' claims come first and in a fixed order, so the cached prefix holds from one
-     turn to the next.
+     The earlier turns are sent as the conversation they were, and the claims come only in the
+     last message.
 - **Advice is marked.** Whatever the composer writes without a surviving citation is **advice**:
   suggestions, questions back, connecting prose. It is never shown as a knowledge-base fact. The
   UI labels it "WDB's advice, not from the knowledge base", and the composer is told that anything
@@ -298,7 +298,8 @@ document + earlier turns + message
 - **Contract.** `wdb_contract` gains `Advice` (text only) and `Reply`, which holds the ordered
   parts (`Claim | Advice`), the `unanswered` from the asks, and the asks themselves, each a
   `RouterAnswer`, shown as "what WDB asked the knowledge base". `Claim` keeps rule 1: no claim
-  exists without a citation.
+  exists without a citation. A reply's claim that cites claims of several modes lists them in its
+  `mode` ("BC"); each citation keeps its own shape, and rendering follows the citation's type.
 - **Private to its owner, admins included.** Conversations live in their own collection, and the
   store reads one only when `owner` is the caller. There is no admin clause, no scope and no
   `item_access`, and conversations appear in no admin view. A conversation's text never reaches
@@ -311,8 +312,8 @@ document + earlier turns + message
   choose its own searches in a loop costs more calls and more time, and measured gains in
   faithfulness from it are small.
 - **Models.** `consult_plan` and `consult_compose` in `settings`, `claude-opus-5-5` by default. The
-  document and earlier turns are sent with prompt caching, so a later turn pays the cached rate for
-  them.
+  document opens every plan and compose call with a cache breakpoint, so a later turn reads it at
+  the cached rate.
 - **Measured** on a few written consultations kept in `knowledge_base/`, at least one about
   something outside the knowledge base. Each claim in a reply is scored on its own. The measures:
   the questions asked (did the plan ask what the turn needed), expected items cited, refusals where

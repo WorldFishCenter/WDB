@@ -254,6 +254,14 @@ def merge(into: Answer, fragment: Answer) -> Answer:
 
 
 @dataclass(frozen=True)
+class Advice:
+    """WDB's own words in a consultation (architecture §7.1): a suggestion, a question back,
+    connecting prose. Never a knowledge-base fact, and always shown marked as advice."""
+
+    text: str
+
+
+@dataclass(frozen=True)
 class Route:
     """One part of the question sent to one mode, and why it was sent there."""
 
@@ -282,3 +290,21 @@ class RouterAnswer(Answer):
         if self.figures:
             m.add("C")
         return sorted(m)
+
+
+@dataclass
+class Reply:
+    """One consultation turn's reply (architecture §7.1): its parts in order, what the knowledge
+    base could not answer, and the questions WDB asked it, each answered by the modes.
+
+    The parts' texts joined give the reply as written. A claim here may cite claims of several
+    modes; its ``mode`` then lists them ("BC"), and each citation's shape is its own type.
+    """
+
+    parts: list[Claim | Advice] = field(default_factory=list)
+    unanswered: list[Unanswered] = field(default_factory=list)
+    asked: list[RouterAnswer] = field(default_factory=list)
+
+    @property
+    def claims(self) -> list[Claim]:
+        return [p for p in self.parts if isinstance(p, Claim)]

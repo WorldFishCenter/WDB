@@ -12,6 +12,11 @@ is T23.
 | --- | --- | --- |
 | `POST /answer` | `{"question": "…"}` | the serialized `RouterAnswer`, from the organisation's items and the caller's own |
 | `POST /ideas/{id}/check` | — | `{item, sections: [{key, answer}]}`: `before`, `datasets`, `people`, `gaps`, each a serialized `RouterAnswer`, from what the caller may read; 404 if the caller may not open the idea, 409 if it is not an idea WDB has read |
+| `POST /consult` | `{title?, text}`, `{title?, file_name, file_data}` (base64) or `{item}` (an idea) | the new conversation `{id, title, document, item, created, turns}`, its first turn the opening; 413 above 200,000 characters or 20 MB |
+| `GET /consult` | — | the caller's conversations `[{id, title, created, turns}]`, newest first |
+| `GET /consult/{id}` | — | the conversation; 404 for anyone but its owner, admins included |
+| `POST /consult/{id}/turns` | `{"message": "…"}` | the turn `{message, asked, reply, at}`: `asked` serialized `RouterAnswer`s, `reply` `{parts: [claim \| {type: "advice", text}], unanswered, unanswered_detail}` |
+| `DELETE /consult/{id}` | — | 204; the conversation is gone for good |
 | `GET /health`  | — | `{status, backend: "live"\|"replay"\|"off", cost_tracking}` |
 | `GET /cost` · `/cost/report` | — | model calls and cost since startup (JSON · text) |
 

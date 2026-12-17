@@ -4,6 +4,7 @@ Import the shape from here, never re-declare it; merge fragments with :func:`mer
 """
 
 from .contract import (
+    Advice,
     Answer,
     Citation,
     CitationA,
@@ -12,6 +13,7 @@ from .contract import (
     Claim,
     ClaimWithoutCitation,
     Figure,
+    Reply,
     Route,
     RouterAnswer,
     Unanswered,
@@ -31,6 +33,7 @@ from .render import (
 )
 
 __all__ = [
+    "Advice",
     "Answer",
     "Citation",
     "CitationA",
@@ -39,6 +42,7 @@ __all__ = [
     "Claim",
     "ClaimWithoutCitation",
     "Figure",
+    "Reply",
     "Route",
     "RouterAnswer",
     "Unanswered",
