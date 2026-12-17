@@ -43,7 +43,7 @@ is done in the web app (R1); a few admins decide what enters the organisation's 
 ## 3. The picture
 
 ```
-  Web app (Next.js, Vercel)  — Ask · Add · My items · Review (admin) · Item pages
+  Web app (Next.js, Vercel)  — Ask · Consult · Add · My items · Review (admin) · Item pages
         │  Clerk session token
         ▼
   API (FastAPI, Cloud Run)  — auth · scope filter · items · ask · review
@@ -115,6 +115,10 @@ same query.
 | `quote`, `passage` | The words in the item that support it. |
 | `basis` | `extracted` (stated) or `inferred` (concluded). |
 | `model`, `rule_version`, `visibility` | How it was made; who may see it (copied from its item). |
+
+**`conversations`** — a person's consultations (§7.1): owner, title, their document's text, and
+the turns (message, the questions asked of the knowledge base, the reply). Read only by its owner;
+never searched, never evidence, outside every scope.
 
 **`settings`** — the current rule version, model ids per job, and the reprocess history.
 
@@ -229,7 +233,95 @@ question → router → connections · passages · numbers → answer contract �
   (its own links) anchor four sections, each a `RouterAnswer`. Work done before is Mode B asked
   about the idea; datasets about its places and species, and people and organisations linked to
   what it names, are read from the links without a model; what the knowledge base lacks is the
-  things no other item mentions. Every idea is left out of the evidence; nothing is stored.
+  things no other item mentions. Every idea is left out of the evidence; nothing is stored. It
+  becomes the opening of a consultation (§7.1).
+
+### 7.1 Consulting (T31)
+
+The core use of the knowledge base. A person brings their own context (a draft proposal, an idea,
+a paper) and talks with the knowledge base about it over several turns, as with someone who
+remembers everything WorldFish has done and how it connects. Consulting uses the answering above
+as its tools. It adds no search, mode or contract of its own.
+
+```
+document + earlier turns + message
+        │
+   plan (Claude) ─────────────► up to 3 questions to the knowledge base, or none
+        │
+   answer() for each ─────────► router → connections · passages · numbers, scope "both",
+        │                        each mode with its own refusal gate
+   compose (Claude) ──────────► Citations API over those answers' claims
+        │
+   reply: cited claims · marked advice · what the knowledge base does not have
+```
+
+- **The document** is pasted text, or a file read in memory by §5 step 2's parser. It is kept with
+  the conversation and nowhere else: it never becomes an item and is never cut into passages,
+  embedded, linked or searched. To put it in the knowledge base, the person adds it as an item on
+  purpose. Its length is capped; above the cap the person is asked to trim it.
+- **Opening.** A new conversation starts with what the knowledge base already holds on the
+  document. The things it names are matched like a question's (the router above). T27's sections
+  are then read from the links without a model: datasets about its places and species, people and
+  partners linked to what it names, and what it names that the knowledge base lacks. A first turn
+  asks what work was done before on it, and what happened. This replaces "Check this idea": the
+  idea page's button becomes **Consult about this**, which opens a conversation on the idea's
+  text, and `POST /ideas/{id}/check` goes.
+- **A turn.**
+  1. *Plan.* One Claude call reads the document, the earlier turns and the message, and writes up
+     to three questions to the knowledge base. It writes none when the turn needs nothing new, such
+     as rephrasing a draft. Each question stands alone: "it" and "that project" are replaced by the
+     names they refer to, taken from the document and the earlier turns, because the router reads
+     one question with no history. When a reference stays ambiguous, it asks nothing and the reply
+     asks the person which one they mean, rather than guessing.
+  2. *Ask.* Each question goes through `wdb_answer.answer()` unchanged: router, modes, scope
+     filter, refusal gates. An idea is never evidence. Consulting about an item leaves that item
+     out of its own evidence (an `exclude` passed down, as T27 does for passages).
+  3. *Compose.* One Claude call writes the reply with the Citations API. Each claim from this
+     turn's answers and the earlier turns' becomes one search result, with its quotes, SQL rows or
+     link. A cited span must be found in its claim (Mode B's quote check). The reply's claim then
+     carries that claim's own citations, so every citation still points to an item, a location and
+     a quote that its mode checked. The document and the earlier replies tell the composer what the
+     person means. They are never search results, so neither can be cited as evidence. The reply is
+     plain text, not structured output, because structured output gives few or no citations.
+     Earlier turns' claims come first and in a fixed order, so the cached prefix holds from one
+     turn to the next.
+- **Advice is marked.** Whatever the composer writes without a surviving citation is **advice**:
+  suggestions, questions back, connecting prose. It is never shown as a knowledge-base fact. The
+  UI labels it "WDB's advice, not from the knowledge base", and the composer is told that anything
+  about WorldFish's work is either cited or not said. What the reply says about the person's own
+  document is advice too: the document is never cited.
+- **Gaps are stated.** Every refusal from the asks (a typed `Unanswered`) is shown under the
+  reply. The composer cannot fill one, because anything it says without a citation is advice.
+- **Drafting on request.** "Write a previous-work paragraph" gives a reply whose cited sentences
+  are claims. Copy gives the text with numbered references (item title, location) that a reader
+  can check.
+- **Contract.** `wdb_contract` gains `Advice` (text only) and `Reply`, which holds the ordered
+  parts (`Claim | Advice`), the `unanswered` from the asks, and the asks themselves, each a
+  `RouterAnswer`, shown as "what WDB asked the knowledge base". `Claim` keeps rule 1: no claim
+  exists without a citation.
+- **Private to its owner, admins included.** Conversations live in their own collection, and the
+  store reads one only when `owner` is the caller. There is no admin clause, no scope and no
+  `item_access`, and conversations appear in no admin view. A conversation's text never reaches
+  the cost log's recent questions, server logs or error responses. The owner can delete a
+  conversation, which deletes it for good; otherwise it is kept. This differs from items, which
+  admins can open (§6): the app gives admins no way into a conversation, though anyone with access
+  to the database itself still has one. The UI says so where a conversation starts.
+- **Why a fixed pipeline, not an agent loop.** Plan, ask, compose is two Claude calls plus the
+  asks, the same every turn, so it replays offline and its cost is bounded. Letting the model
+  choose its own searches in a loop costs more calls and more time, and measured gains in
+  faithfulness from it are small.
+- **Models.** `consult_plan` and `consult_compose` in `settings`, `claude-opus-5-5` by default. The
+  document and earlier turns are sent with prompt caching, so a later turn pays the cached rate for
+  them.
+- **Measured** on a few written consultations kept in `knowledge_base/`, at least one about
+  something outside the knowledge base. Each claim in a reply is scored on its own. The measures:
+  the questions asked (did the plan ask what the turn needed), expected items cited, refusals where
+  expected, no statement about WorldFish's work left as advice, no idea cited as evidence, no other
+  user's private item cited, and the cost of each turn. A refusal where one is expected counts as
+  correct, so declining to answer is never scored below a cited guess.
+
+Consulting delivers Phase 4's grounded chat and its `draft` answer kind (as `Advice`). The
+workspace editor and the Word export stay in Phase 4.
 
 ---
 
