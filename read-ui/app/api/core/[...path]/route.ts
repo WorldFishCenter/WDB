@@ -16,8 +16,8 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   const init: RequestInit = {
     method: req.method,
     headers: { ...session, "content-type": "application/json" },
-    // Fetching a link happens inside the request; processing runs after the response.
-    signal: AbortSignal.timeout(60_000),
+    // Fetching a link and checking an idea happen inside the request; processing runs after it.
+    signal: AbortSignal.timeout(300_000),
   };
   if (req.method !== "GET") init.body = await req.text();
 

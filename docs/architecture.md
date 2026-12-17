@@ -225,6 +225,11 @@ question → router → connections · passages · numbers → answer contract �
   the knowledge base records, and the UI says it under every answer.
 - **Notes and ideas** are cited with kind, author and date. An idea is never evidence for a factual
   claim.
+- **Checking an idea** (T27, `wdb_answer/idea.py`). From an idea's page: the things it is about
+  (its own links) anchor four sections, each a `RouterAnswer`. Work done before is Mode B asked
+  about the idea; datasets about its places and species, and people and organisations linked to
+  what it names, are read from the links without a model; what the knowledge base lacks is the
+  things no other item mentions. Every idea is left out of the evidence; nothing is stored.
 
 ---
 

@@ -105,8 +105,8 @@ def gate(store: Store, user: str, scope: Scope, hits: list[tuple[Passage, float]
 
 
 def answer(store: Store, user: str, scope: Scope, question: str, things: list[Thing], missing: list[dict],
-           embedder, reranker, writer: Writer) -> Answer:
-    hits = search(store, user, scope, question, embedder, reranker, k=TOP_K)
+           embedder, reranker, writer: Writer, exclude: frozenset[str] = frozenset()) -> Answer:
+    hits = search(store, user, scope, question, embedder, reranker, k=TOP_K, exclude=exclude)
     if why := gate(store, user, scope, hits, things, missing):
         return refusal(question, "B", *why)
 

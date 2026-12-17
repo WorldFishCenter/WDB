@@ -12,9 +12,12 @@ CANDIDATES = 30
 
 
 def search(store: Store, user: str, scope: Scope, question: str, embedder: Embedder,
-           reranker: Reranker, k: int = 10) -> list[tuple[Passage, float]]:
-    """The ``k`` best passages ``user`` may read in ``scope``, with their reranker scores, best first."""
-    found = store.search_passages(user, scope, question, embedder([question], query=True)[0], CANDIDATES)
+           reranker: Reranker, k: int = 10, exclude: frozenset[str] = frozenset()
+           ) -> list[tuple[Passage, float]]:
+    """The ``k`` best passages ``user`` may read in ``scope``, with their reranker scores, best first;
+    none from the items in ``exclude``."""
+    found = [p for p in store.search_passages(user, scope, question, embedder([question], query=True)[0],
+                                              CANDIDATES) if p.item not in exclude]
     if not found:
         return []
     # The reranker reads each passage as it was embedded: under its item's title and summary.
