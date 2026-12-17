@@ -1,0 +1,121 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { isCitationA, isCitationB } from "@/lib/contract";
+import type { Turn } from "@/lib/consult";
+import { copyText, numberCitations, paragraphs } from "@/lib/consultFormat";
+import { GapList } from "../answer/Gaps";
+import { SourceLink } from "../SourceLink";
+import a from "../answer/answer.module.scss";
+import s from "../ingestion/ingest.module.scss";
+import c from "./consult.module.scss";
+
+/**
+ * One consultation reply (architecture §7.1): what the knowledge base holds, in the reading voice
+ * with a numbered source beside it; WDB's own advice in the muted working voice; what the knowledge
+ * base does not hold, stated; and the questions WDB asked it, for anyone who wants to check.
+ */
+export function ReplyView({ turn, scope }: { turn: Turn; scope: string }) {
+  const { parts, unanswered_detail: gaps } = turn.reply;
+  const { refs, nums } = useMemo(() => numberCitations(parts), [parts]);
+  const paras = useMemo(() => paragraphs(parts, nums), [parts, nums]);
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    await navigator.clipboard.writeText(copyText(parts));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <div className={a.row}>
+      <div className={a.main}>
+        {paras.length > 0 ? (
+          <div className={a.prose}>
+            {paras.map((para, i) => (
+              <p key={i}>
+                {para.map((seg, j) =>
+                  seg.advice ? (
+                    <span key={j} className={c.advice}>
+                      <span className="wf-sr-only">WDB’s advice: </span>
+                      {seg.text}
+                    </span>
+                  ) : (
+                    <span key={j}>
+                      {seg.text}
+                      {seg.nums.map((n) => (
+                        <a key={n} href={`#${scope}-ref-${n}`} className={a.cite} aria-label={`Source ${n}`}>
+                          {n}
+                        </a>
+                      ))}
+                    </span>
+                  ),
+                )}
+              </p>
+            ))}
+          </div>
+        ) : (
+          <p className={a.fine}>WDB wrote no reply this time; what the knowledge base does not hold is below.</p>
+        )}
+
+        {gaps.length > 0 && (
+          <div className={a.missing}>
+            <h3 className={a.missingTitle}>Not in the knowledge base</h3>
+            <GapList gaps={gaps} question="" />
+          </div>
+        )}
+
+        <div className={a.reveal}>
+          {paras.length > 0 && (
+            <button type="button" className={s.textBtn} onClick={copy}>
+              {copied ? "Copied" : refs.length ? "Copy with references" : "Copy"}
+            </button>
+          )}
+        </div>
+
+        {turn.asked.length > 0 && (
+          <details className={a.reveal}>
+            <summary>What WDB asked the knowledge base ({turn.asked.length})</summary>
+            <ul className={`${a.revealBody} ${c.asked}`}>
+              {turn.asked.map((q, i) => (
+                <li key={i}>
+                  {q.question}
+                  <span>
+                    {q.claims.length > 0
+                      ? `${q.claims.length} ${q.claims.length === 1 ? "statement" : "statements"} found`
+                      : q.unanswered_detail[0]?.detail ?? "nothing found"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+
+      {refs.length > 0 && (
+        <aside className={a.side} aria-label="Sources">
+          <ol className={c.refs}>
+            {refs.map((r, i) => (
+              <li key={i} id={`${scope}-ref-${i + 1}`}>
+                <span className={c.refNum}>{i + 1}</span>
+                <span>
+                  <SourceLink cite={r}>{r.title || r.source_file}</SourceLink>
+                  {isCitationB(r) ? (
+                    <>
+                      {r.location && `, ${r.location}`}
+                      <span className={c.refQuote}>“{r.quote.trim()}”</span>
+                    </>
+                  ) : isCitationA(r) ? (
+                    <span className={c.refQuote}>{r.locator}</span>
+                  ) : (
+                    <span className={c.refQuote}>computed from the data</span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </aside>
+      )}
+    </div>
+  );
+}

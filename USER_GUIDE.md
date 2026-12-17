@@ -3,8 +3,8 @@
 ![Version](https://img.shields.io/badge/version-0.0.5-blue) · [CHANGELOG](CHANGELOG.md)
 
 The Digital Brain (WDB) is a web app. You sign in with your email (you need an invitation: ask an
-admin), then **ask** questions, **add** what you know, and, if you are an admin, **review** what
-others share. Nothing needs installing.
+admin), then **ask** questions, **consult** it about your own work, **add** what you know, and, if
+you are an admin, **review** what others share. Nothing needs installing.
 
 ## Ask
 
@@ -55,19 +55,28 @@ an answer's reference) to see all this. Its state is shown in words:
 
 On your own item you can correct its title, summary and kind.
 
-## Check an idea
+## Consult
 
-On an idea's page, **Check this idea** shows what the knowledge base already holds to make it real,
-from what you can see:
+On the **Consult** page, bring your own text: a draft proposal, an idea, a paper. Paste it or choose
+a file (PDF, Word, Markdown or text). On an idea's page, **Consult about this** does the same with
+the idea. WDB first tells you what the knowledge base already holds on it: work done before and what
+happened, datasets about its places and species, people and partners linked to what it names, and
+what the knowledge base does not have. Then talk it through: ask questions, ask for advice, or ask
+it to draft text such as a "previous work" paragraph.
 
-- **Work done before**, and what happened, quoted from the documents;
-- **Datasets** about the places and species it names;
-- **People and partners** linked to what it names;
-- **What the knowledge base does not have**: the things it names that no other item mentions.
+Read a reply like this:
 
-Every point links to the items it comes from; a section with nothing found says so. Other people's
-ideas are never used as evidence. The check is not saved, and your idea stays private unless you
-share it.
+- **Serif text with a numbered source** comes from the knowledge base. Each number opens its source
+  beside the reply: the item, and the quote, link or query behind the statement.
+- **Grey text** is WDB's own advice. It is not from the knowledge base, and WDB never puts a fact
+  about WorldFish's work there.
+- **Not in the knowledge base** lists what it could not find, rather than making it up.
+- **What WDB asked the knowledge base** shows the questions it asked for this reply.
+
+**Copy with references** copies the reply as plain text with its numbered references, ready to paste
+into your document. Your text is used only in the conversation and is not added to the knowledge
+base (add it on the **Add** page if you want it there). **Only you can see your conversations, not
+even WDB's admins.** They are kept until you delete them. A reply takes a minute or two.
 
 ## Review (admins)
 

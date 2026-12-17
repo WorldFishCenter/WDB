@@ -14,7 +14,7 @@ function gapsOf(answer: RouterAnswer): Gap[] {
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-function GapList({ gaps, question }: { gaps: Gap[]; question: string }) {
+export function GapList({ gaps, question }: { gaps: Gap[]; question: string }) {
   return (
     <ul className={s.missingList}>
       {gaps.map((g, i) => {

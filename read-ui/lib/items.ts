@@ -3,8 +3,6 @@
  * `/api/core/*` proxy. The server decides who may see and do what; `can` on an item page says so.
  */
 
-import type { RouterAnswer } from "./contract";
-
 export type ItemState = "processing" | "private" | "pending" | "returned" | "org" | "failed" | "retired";
 export type Kind = "document" | "dataset" | "note" | "idea";
 
@@ -77,7 +75,7 @@ export type AddInput =
 
 const BASE = "/api/core";
 
-async function call<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
+export async function call<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     method: init?.method ?? "GET",
     cache: "no-store",
@@ -131,14 +129,6 @@ export const moveItem = (id: string, action: "share" | "approve" | "return", not
 export const removeLink = (id: string, linkId: string) =>
   call(`/items/${id}/links/${linkId}`, { method: "DELETE" });
 export const undoMerge = (mergeId: string) => call(`/merges/${mergeId}/undo`, { method: "POST" });
-
-/** One section of an idea's check, in the §6 answer contract. */
-export interface IdeaSection {
-  key: "before" | "datasets" | "people" | "gaps";
-  answer: RouterAnswer;
-}
-export const checkIdea = (id: string) =>
-  call<{ item: string; sections: IdeaSection[] }>(`/ideas/${id}/check`, { method: "POST" });
 
 /** What a person sees for each state, in plain words. */
 export const STATE_LABEL: Record<ItemState, string> = {

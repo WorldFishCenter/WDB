@@ -12,10 +12,9 @@ Every endpoint but ``/health`` needs a signed-in user's Clerk session token (:mo
   from what the signed-in user may read (organisation items and their own).
 * ``GET  /cost``          — JSON cost summary for the running session (live mode).
 * ``GET  /cost/report``   — human-readable ASCII cost report.
-* ``POST /ideas/{id}/check`` — check an idea (T27): what the knowledge base offers to make it real,
-  in four sections, each a §6 :class:`RouterAnswer`.
 * ``/consult`` — consultations (T31, architecture §7.1): ``POST /consult`` starts one on a text, a
-  file or an idea and returns it with its opening; ``GET /consult`` lists the caller's;
+  file or an idea (its page's "Consult about this") and returns it with its opening, which
+  replaced T27's idea check; ``GET /consult`` lists the caller's;
   ``GET``/``DELETE /consult/{id}``; ``POST /consult/{id}/turns`` replies to a message. Only the
   owner reaches a conversation, admins included; its text never enters the cost log.
 * Adding and reviewing: ``/items``, ``/review``, ``/merges`` (:mod:`wdb_api.items`).
@@ -41,13 +40,12 @@ from cost_sim.rates import label as _model_label
 from cost_sim.tracker import CostLog, TrackingClient
 from wdb_answer import Backends, answer, live_backends
 from wdb_answer import consult
-from wdb_answer.idea import QUESTIONS, check
 from wdb_process.read import read_document
 from wdb_process.receive import Unreadable
 from wdb_store.models import Conversation, State, Turn
 
 from .auth import Caller, current_user
-from .items import By, Core, _core
+from .items import Core, _core
 from .items import router as items_router
 from .serialize import serialize_answer, serialize_reply
 
@@ -265,19 +263,6 @@ def create_app(
             })
 
         return serialized
-
-    @app.post("/ideas/{item_id}/check")
-    def check_idea(item_id: str, request: Request, by: By) -> dict:
-        """Check an idea the caller may open, from what the caller may read; nothing is stored."""
-        b = _backends(request)
-        found = b.store.open_items(by.user, by.admin, _id=item_id)
-        if not found:
-            raise HTTPException(404, "No such item.")
-        idea = found[0]
-        if idea.kind != "idea" or idea.state not in (State.PRIVATE, State.PENDING, State.RETURNED, State.ORG):
-            raise HTTPException(409, "Only an idea WDB has finished reading can be checked.")
-        return {"item": idea.id, "sections": [{"key": k, "answer": serialize_answer(ra)}
-                                              for k, ra in zip(QUESTIONS, check(idea, by.user, b))]}
 
     # ---- consultations: owner only; never logged, never in an error's body (architecture §7.1) ----
     def _document(req: ConsultRequest, b: Backends, who: Caller) -> tuple[str, str, str | None]:

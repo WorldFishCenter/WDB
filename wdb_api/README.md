@@ -11,7 +11,6 @@ is T23.
 | Method & path | Body | Returns |
 | --- | --- | --- |
 | `POST /answer` | `{"question": "…"}` | the serialized `RouterAnswer`, from the organisation's items and the caller's own |
-| `POST /ideas/{id}/check` | — | `{item, sections: [{key, answer}]}`: `before`, `datasets`, `people`, `gaps`, each a serialized `RouterAnswer`, from what the caller may read; 404 if the caller may not open the idea, 409 if it is not an idea WDB has read |
 | `POST /consult` | `{title?, text}`, `{title?, file_name, file_data}` (base64) or `{item}` (an idea) | the new conversation `{id, title, document, item, created, turns}`, its first turn the opening; 413 above 200,000 characters or 20 MB |
 | `GET /consult` | — | the caller's conversations `[{id, title, created, turns}]`, newest first |
 | `GET /consult/{id}` | — | the conversation; 404 for anyone but its owner, admins included |

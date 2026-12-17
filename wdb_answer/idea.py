@@ -1,12 +1,11 @@
-"""Check my idea (roadmap T27, architecture §7): what the knowledge base offers to make an idea real.
+"""What the knowledge base holds around a text (T27, now a consultation's opening, architecture
+§7.1): from the things the text names, read from the links in the caller's scope without a model,
+each point citing its items:
 
-The idea's own links (``idea —about→ thing``, found when it was processed) name what it is about;
-each section reads from there, in the caller's scope, and cites its items:
-
-* work done before, and what happened: passages (Mode B), asked about the idea;
-* datasets that cover its places and species: the links, no model;
-* people and partners who worked on it: the links, no model;
-* what the knowledge base does not have: the things it names that no other item mentions.
+* datasets that cover its places and species;
+* people and partners linked to what it names;
+* what the knowledge base does not have: the things it names that no other item mentions, and the
+  names it holds no thing for.
 
 An item of kind idea is never evidence (architecture §7), so every idea is left out of every
 section. An empty section is a typed refusal, never filled from another.
@@ -17,9 +16,9 @@ from __future__ import annotations
 from collections import defaultdict
 
 from wdb_contract import Answer, Claim, Route, RouterAnswer, Unanswered, UnansweredCode, merge, refusal
-from wdb_store.models import Item, Link, Thing
+from wdb_store.models import Link, Thing
 
-from . import Backends, connections, passages
+from . import connections
 from .cite import label
 
 SCOPE = "both"
@@ -27,10 +26,9 @@ MAX_PEOPLE = 15   # ponytail: the most-connected first; page through the rest if
 MAX_ITEMS = 3     # items cited per person
 
 QUESTIONS = {
-    "before": "What work has been done before on this idea, and what happened?",
-    "datasets": "Which datasets cover the places and species this idea names?",
-    "people": "Which people and partners worked on what this idea names?",
-    "gaps": "What does the knowledge base not have on this idea?",
+    "datasets": "Which datasets cover the places and species it names?",
+    "people": "Which people and partners worked on what it names?",
+    "gaps": "What does the knowledge base not have on it?",
 }
 
 
@@ -42,7 +40,7 @@ def _datasets(g: connections.Graph, links: list[Link], anchors: list[Thing]) -> 
     q = QUESTIONS["datasets"]
     spots = {t.id: t.name for t in anchors if t.category in ("place", "species")}
     if not spots:
-        return refusal(q, "A", UnansweredCode.NO_ENTITY_MATCH, "the idea names no place or species")
+        return refusal(q, "A", UnansweredCode.NO_ENTITY_MATCH, "it names no place or species")
     found: dict[str, list[Link]] = defaultdict(list)
     for lk in links:
         if lk.relation == "about" and lk.object in spots and g.items[lk.item].kind == "dataset":
@@ -110,7 +108,7 @@ def _gaps(links: list[Link], anchors: list[Thing], missing: list[dict]) -> Answe
     q = QUESTIONS["gaps"]
     if not anchors and not missing:
         return refusal(q, "A", UnansweredCode.NO_ENTITY_MATCH,
-                       "WDB found nothing specific the idea names (a place, species, project, organisation, "
+                       "WDB found nothing specific it names (a place, species, project, organisation, "
                        "person or dataset), so it cannot say what the knowledge base lacks on it")
     seen = {e for lk in links for e in (lk.subject, lk.object)}
     return Answer(unanswered=[
@@ -134,20 +132,3 @@ def link_sections(store, user: str, anchors: list[Thing], missing: list[dict],
         _section("people", "A", "links to the things it names", _people(g, links, anchors, who)),
         _section("gaps", "A", "the things it names that no other item mentions", _gaps(links, anchors, missing)),
     ]
-
-
-def check(idea: Item, user: str, b: Backends) -> list[RouterAnswer]:
-    """The four sections for ``idea``, from what ``user`` may read: before, datasets, people, gaps."""
-    store = b.store
-    ideas = frozenset({i.id for i in store.items(user, SCOPE, kind="idea")} | {idea.id})
-    named = [lk.object for lk in store.item_links(idea.id) if lk.relation == "about"]
-    anchors = store.things(user, SCOPE, _id={"$in": named})
-
-    q = f"{QUESTIONS['before']}\n\n{idea.title}\n{idea.summary or idea.text or ''}".strip()
-    before = passages.answer(store, user, SCOPE, q, anchors, [], b.embedder, b.reranker, b.writer,
-                             exclude=ideas)
-    before = Answer(claims=before.claims, unanswered=[
-        Unanswered(part=QUESTIONS["before"], mode=u.mode, code=u.code, detail=u.detail)
-        for u in before.unanswered])
-    return [_section("before", "B", "passages, ideas left out", before),
-            *link_sections(store, user, anchors, [], ideas)]

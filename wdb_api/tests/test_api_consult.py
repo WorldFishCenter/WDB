@@ -15,7 +15,7 @@ ASK = "What has Peskas done in Mozambique?"
 IDEA = "i" * 32
 ROUTE = {"modes": ["B"], "entities": [{"as_written": "Peskas", "english": "Peskas", "code": "", "category": "project"}]}
 REPLY = [{"text": "Peskas records catch in Mozambique.", "citations": [{"index": 0, "cited_text": QUOTE}]},
-         {"text": " Start from its landing-site data.", "citations": []}]
+         {"text": "\n\nAdvice: Start from its landing-site data.", "citations": []}]
 
 
 def _backends(kb=None, **kw):
@@ -46,7 +46,7 @@ def test_the_owner_starts_a_conversation_and_gets_a_cited_opening(c):
     (t,) = conv["turns"]
     claim, advice = t["reply"]["parts"]
     assert claim["type"] == "claim" and claim["citations"][0]["item"] == DOC
-    assert advice == {"type": "advice", "text": " Start from its landing-site data."}
+    assert advice == {"type": "advice", "text": "\n\nStart from its landing-site data."}
     assert t["asked"][-1]["question"] == ASK and "owner" not in conv
     assert c.get("/consult").json() == [{"id": conv["id"], "title": DOCUMENT, "created": conv["created"],
                                          "turns": 1}]
