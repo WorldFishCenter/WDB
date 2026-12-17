@@ -14,11 +14,18 @@ Every endpoint but ``/health`` needs a signed-in user's Clerk session token (:mo
 * ``GET  /cost/report``   — human-readable ASCII cost report.
 * ``POST /ideas/{id}/check`` — check an idea (T27): what the knowledge base offers to make it real,
   in four sections, each a §6 :class:`RouterAnswer`.
+* ``/consult`` — consultations (T31, architecture §7.1): ``POST /consult`` starts one on a text, a
+  file or an idea and returns it with its opening; ``GET /consult`` lists the caller's;
+  ``GET``/``DELETE /consult/{id}``; ``POST /consult/{id}/turns`` replies to a message. Only the
+  owner reaches a conversation, admins included; its text never enters the cost log.
 * Adding and reviewing: ``/items``, ``/review``, ``/merges`` (:mod:`wdb_api.items`).
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
+import logging
 import os
 import time
 import traceback
@@ -33,13 +40,16 @@ from pydantic import BaseModel, Field
 from cost_sim.rates import label as _model_label
 from cost_sim.tracker import CostLog, TrackingClient
 from wdb_answer import Backends, answer, live_backends
+from wdb_answer import consult
 from wdb_answer.idea import QUESTIONS, check
-from wdb_store.models import State
+from wdb_process.read import read_document
+from wdb_process.receive import Unreadable
+from wdb_store.models import Conversation, State, Turn
 
 from .auth import Caller, current_user
 from .items import By, Core, _core
 from .items import router as items_router
-from .serialize import serialize_answer
+from .serialize import serialize_answer, serialize_reply
 
 
 def _fmt_usd(v: float) -> str:
@@ -140,6 +150,31 @@ class AnswerRequest(BaseModel):
     """The request body for ``POST /answer`` — just the natural-language question."""
     question: str = Field(..., min_length=1,
                           description="the natural-language question to route across Modes A/B/C")
+
+
+MAX_FILE = 20 * 1024 * 1024  # bytes of a file brought to a consultation
+
+
+class ConsultRequest(BaseModel):
+    """What a consultation is about: exactly one of a text, a file (name and base64 bytes) or an idea."""
+    title: str = ""
+    text: str | None = None
+    file_name: str | None = None
+    file_data: str | None = None
+    item: str | None = None
+
+
+class TurnRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=20_000)
+
+
+def _turn(message: str, reply) -> Turn:
+    return Turn(message=message, asked=[serialize_answer(a) for a in reply.asked],
+                reply=serialize_reply(reply))
+
+
+def _conversation(c: Conversation) -> dict:
+    return c.model_dump(mode="json", by_alias=False, exclude={"owner"})
 
 
 def create_app(
@@ -243,6 +278,95 @@ def create_app(
             raise HTTPException(409, "Only an idea WDB has finished reading can be checked.")
         return {"item": idea.id, "sections": [{"key": k, "answer": serialize_answer(ra)}
                                               for k, ra in zip(QUESTIONS, check(idea, by.user, b))]}
+
+    # ---- consultations: owner only; never logged, never in an error's body (architecture §7.1) ----
+    def _document(req: ConsultRequest, b: Backends, who: Caller) -> tuple[str, str, str | None]:
+        """The document's text, its title and the item it is, from exactly one source."""
+        if sum(x is not None for x in (req.text, req.file_data, req.item)) != 1:
+            raise HTTPException(422, "Give exactly one of a text, a file or an idea.")
+        if req.item is not None:
+            found = b.store.open_items(who.id, False, _id=req.item)  # no admin opening: admin=False
+            if not found:
+                raise HTTPException(404, "No such item.")
+            item = found[0]
+            if item.kind != "idea" or item.state not in (State.PRIVATE, State.PENDING, State.RETURNED, State.ORG):
+                raise HTTPException(409, "Only an idea WDB has finished reading can be consulted about.")
+            return item.text or item.summary, req.title or item.title, item.id
+        if req.file_data is not None:
+            try:
+                data = base64.b64decode(req.file_data, validate=True)
+            except (binascii.Error, ValueError):
+                raise HTTPException(422, "The file is not valid base64.") from None
+            if len(data) > MAX_FILE:
+                raise HTTPException(413, "The file is too large: bring a shorter one, or paste the part that matters.")
+            try:
+                text = "\n\n".join(blk["text"] for blk in read_document(req.file_name or "", data))
+            except Unreadable as exc:
+                raise HTTPException(422, str(exc)) from None
+            return text, req.title or req.file_name or "", None
+        return req.text, req.title, None
+
+    def _failed(exc: Exception) -> JSONResponse:
+        # The error's type only, in the log and nowhere its text: the conversation stays with its owner.
+        logging.getLogger("wdb_api.consult").error("consult reply failed: %s", type(exc).__name__)
+        return JSONResponse({"error": "WDB could not reply this time. Try again."}, status_code=500)
+
+    @app.post("/consult")
+    def start_consult(req: ConsultRequest, request: Request, who: Caller = Depends(current_user)):
+        """Start a consultation and reply with what the knowledge base already holds on the document."""
+        b = _backends(request)
+        text, title, item = _document(req, b, who)
+        text = text.strip()
+        if not text:
+            raise HTTPException(422, "The document is empty.")
+        if len(text) > consult.MAX_DOCUMENT:
+            raise HTTPException(413, f"The document is longer than {consult.MAX_DOCUMENT:,} characters: "
+                                     "bring the part you want to talk about.")
+        c = Conversation(owner=who.id, title=(title or text.splitlines()[0])[:120], document=text, item=item)
+        try:
+            reply = consult.opening(c, who.id, b)
+        except Exception as exc:
+            return _failed(exc)
+        c.turns = [_turn(consult.OPENING, reply)]
+        b.store.add_conversation(c)
+        return _conversation(b.store.conversation(who.id, c.id))
+
+    @app.get("/consult")
+    def list_consults(request: Request, who: Caller = Depends(current_user)) -> list[dict]:
+        """The caller's own conversations, newest first."""
+        return [{"id": c.id, "title": c.title, "created": c.created, "turns": len(c.turns)}
+                for c in _backends(request).store.conversations(who.id)]
+
+    def _own(request: Request, who: Caller, conversation_id: str) -> Conversation:
+        c = _backends(request).store.conversation(who.id, conversation_id)
+        if c is None:
+            raise HTTPException(404, "No such conversation.")
+        return c
+
+    @app.get("/consult/{conversation_id}")
+    def get_consult(conversation_id: str, request: Request, who: Caller = Depends(current_user)) -> dict:
+        return _conversation(_own(request, who, conversation_id))
+
+    @app.post("/consult/{conversation_id}/turns")
+    def consult_turn(conversation_id: str, req: TurnRequest, request: Request,
+                     who: Caller = Depends(current_user)):
+        """Reply to the caller's message; the turn is kept with the conversation."""
+        c = _own(request, who, conversation_id)
+        b = _backends(request)
+        message = req.message.strip()
+        try:
+            reply = consult.turn(c, message, who.id, b)
+        except Exception as exc:
+            return _failed(exc)
+        t = _turn(message, reply)
+        b.store.add_turn(who.id, c.id, t)
+        return b.store.conversation(who.id, c.id).turns[-1].model_dump(mode="json")
+
+    @app.delete("/consult/{conversation_id}", status_code=204)
+    def delete_consult(conversation_id: str, request: Request, who: Caller = Depends(current_user)) -> None:
+        """Delete the conversation for good."""
+        _own(request, who, conversation_id)
+        _backends(request).store.delete_conversation(who.id, conversation_id)
 
     @app.get("/cost", dependencies=signed)
     def get_cost(request: Request) -> dict:

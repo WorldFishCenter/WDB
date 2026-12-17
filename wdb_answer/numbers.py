@@ -136,8 +136,9 @@ def _rows_text(rows: list[dict]) -> str:
     return "; ".join(", ".join(f"{k} = {v}" for k, v in r.items()) for r in rows)
 
 
-def answer(store: Store, files, user: str, scope: Scope, question: str, writer: SqlWriter) -> Answer:
-    datasets = [d for d in store.items(user, scope, kind="dataset") if d.table]
+def answer(store: Store, files, user: str, scope: Scope, question: str, writer: SqlWriter,
+           exclude: frozenset[str] = frozenset()) -> Answer:
+    datasets = [d for d in store.items(user, scope, kind="dataset") if d.table and d.id not in exclude]
     if not datasets:
         return refusal(question, "C", UnansweredCode.NO_TABLE_RESOLVED, "the knowledge base holds no dataset")
     by_id = {d.id: d for d in datasets}

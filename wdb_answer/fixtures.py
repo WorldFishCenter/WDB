@@ -11,6 +11,7 @@ from wdb_store.models import Item, Link, Passage, State, Thing
 from wdb_store.store import MemoryStore, _doc
 
 from . import Backends
+from .consult import ReplayComposer, ReplayPlanner
 from .numbers import ReplaySqlWriter
 from .passages import ReplayWriter
 from .route import ReplayRouter
@@ -73,8 +74,10 @@ def memory_kb():
     return store, files
 
 
-def memory_backends(kb, routes=None, reasoned=None, written=None, plans=None, score=0.9) -> Backends:
+def memory_backends(kb, routes=None, reasoned=None, written=None, plans=None, score=0.9,
+                    asks=None, replies=None) -> Backends:
     store, files = kb
     flat = Flat(score)
     return Backends(store, files, ReplayRouter(routes or {}), ReplayReasoner(reasoned or {}),
-                    ReplayWriter(written or {}), ReplaySqlWriter(plans or {}), flat, flat.rerank)
+                    ReplayWriter(written or {}), ReplaySqlWriter(plans or {}), flat, flat.rerank,
+                    ReplayPlanner(asks or {}), ReplayComposer(replies or {}))

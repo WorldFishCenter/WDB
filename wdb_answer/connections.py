@@ -38,8 +38,8 @@ class Graph:
             self.adj[link.object].append(link)
 
 
-def load(store: Store, user: str, scope: Scope) -> Graph:
-    items = {i.id: i for i in store.items(user, scope)}
+def load(store: Store, user: str, scope: Scope, exclude: frozenset[str] = frozenset()) -> Graph:
+    items = {i.id: i for i in store.items(user, scope) if i.id not in exclude}
     names = {t.id: t.name for t in store.things(user, scope)} | {i: label(it) for i, it in items.items()}
     links = [lk for lk in store.links(user, scope)
              if lk.subject in names and lk.object in names and lk.item in items]
@@ -136,11 +136,11 @@ def _listing(question: str, g: Graph, links: list[Link], why: str) -> Answer:
 
 
 def answer(store: Store, user: str, scope: Scope, question: str, things: list[Thing],
-           reasoner: Reasoner) -> Answer:
+           reasoner: Reasoner, exclude: frozenset[str] = frozenset()) -> Answer:
     if not things:
         return refusal(question, "A", UnansweredCode.NO_ENTITY_MATCH,
                        "the question names nothing the knowledge base holds")
-    g = load(store, user, scope)
+    g = load(store, user, scope, exclude)
     anchors = [t.id for t in things if t.id in g.names]
     if not anchors:
         return refusal(question, "A", UnansweredCode.NO_ENTITY_MATCH,

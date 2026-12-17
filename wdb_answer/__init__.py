@@ -35,6 +35,8 @@ class Backends:
     sql_writer: Any   # numbers.SqlWriter
     embedder: Any     # wdb_process.embed.Embedder
     reranker: Any     # wdb_process.embed.Reranker
+    planner: Any = None   # consult.Planner (architecture §7.1)
+    composer: Any = None  # consult.Composer
 
 
 def live_backends(store: Store, files, client_factory: Callable[[str], Any] | None = None) -> Backends:
@@ -43,6 +45,7 @@ def live_backends(store: Store, files, client_factory: Callable[[str], Any] | No
     from .reasoner import LiveReasoner
     from wdb_process.embed import VoyageEmbedder, VoyageReranker
 
+    from .consult import LiveComposer, LivePlanner
     from .numbers import LiveSqlWriter
     from .passages import LiveWriter
     from .route import LiveRouter
@@ -52,19 +55,22 @@ def live_backends(store: Store, files, client_factory: Callable[[str], Any] | No
     return Backends(store, files, LiveRouter(client("route")),
                     LiveReasoner(client("mode_a"), model=model, max_tokens=16000),
                     LiveWriter(client("mode_b")), LiveSqlWriter(client("mode_c")),
-                    VoyageEmbedder(), VoyageReranker())
+                    VoyageEmbedder(), VoyageReranker(),
+                    LivePlanner(client("consult_plan")), LiveComposer(client("consult_compose")))
 
 
-def answer(question: str, user: str, scope: Scope, b: Backends) -> RouterAnswer:
+def answer(question: str, user: str, scope: Scope, b: Backends,
+           exclude: frozenset[str] = frozenset()) -> RouterAnswer:
+    """``exclude``: items that are never evidence for this answer (a consultation's own item)."""
     routed = route(b.store, user, scope, question, b.router, b.embedder, b.reranker)
     named = ", ".join(t.name for t in routed.things) or "nothing found"
     ra = RouterAnswer(question=question,
                       routes=[Route(mode=m, reason=f"{REASONS[m]}; names: {named}") for m in routed.modes])
     if "A" in routed.modes:
-        merge(ra, connections.answer(b.store, user, scope, question, routed.things, b.reasoner))
+        merge(ra, connections.answer(b.store, user, scope, question, routed.things, b.reasoner, exclude))
     if "B" in routed.modes:
         merge(ra, passages.answer(b.store, user, scope, question, routed.things, routed.missing,
-                                  b.embedder, b.reranker, b.writer))
+                                  b.embedder, b.reranker, b.writer, exclude=exclude))
     if "C" in routed.modes:
-        merge(ra, numbers.answer(b.store, b.files, user, scope, question, b.sql_writer))
+        merge(ra, numbers.answer(b.store, b.files, user, scope, question, b.sql_writer, exclude))
     return ra

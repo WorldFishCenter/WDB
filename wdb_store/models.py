@@ -112,3 +112,22 @@ class Merge(_Record):
     # False while they wait for the item's approval: the thing has readers the item does not.
     applied: bool = True
     undone: dict | None = None  # who undid it, and when
+
+
+class Turn(BaseModel):
+    """One turn of a consultation: the person's message and WDB's reply, both as the API sends them."""
+    message: str
+    asked: list[dict] = []  # each a serialized RouterAnswer: what WDB asked the knowledge base
+    reply: dict = {}        # the serialized Reply
+    at: str = ""
+
+
+class Conversation(_Record):
+    """A person's consultation (architecture §7.1). Read only by its owner: never by scope, by an
+    admin or as evidence."""
+    owner: str
+    title: str = ""
+    document: str             # the person's own text; stays here, never an item or a passage
+    item: str | None = None   # the item consulted about, left out of its own evidence
+    turns: list[Turn] = []
+    created: str = ""

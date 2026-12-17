@@ -105,9 +105,10 @@ def _people(g: connections.Graph, links: list[Link], anchors: list[Thing], who: 
                                                for p in ranked for lk in cites[p]])
 
 
-def _gaps(links: list[Link], anchors: list[Thing]) -> Answer:
+def _gaps(links: list[Link], anchors: list[Thing], missing: list[dict]) -> Answer:
+    """The things named that only ideas mention, and the names the knowledge base has no thing for."""
     q = QUESTIONS["gaps"]
-    if not anchors:
+    if not anchors and not missing:
         return refusal(q, "A", UnansweredCode.NO_ENTITY_MATCH,
                        "WDB found nothing specific the idea names (a place, species, project, organisation, "
                        "person or dataset), so it cannot say what the knowledge base lacks on it")
@@ -115,7 +116,24 @@ def _gaps(links: list[Link], anchors: list[Thing]) -> Answer:
     return Answer(unanswered=[
         Unanswered(part=t.name, mode="A", code=UnansweredCode.NO_COVERAGE,
                    detail="the knowledge base holds nothing else about it: only ideas mention it")
-        for t in anchors if t.id not in seen])
+        for t in anchors if t.id not in seen] + [
+        Unanswered(part=e["as_written"], mode="A", code=UnansweredCode.NO_COVERAGE,
+                   detail="the knowledge base holds nothing about it")
+        for e in missing])
+
+
+def link_sections(store, user: str, anchors: list[Thing], missing: list[dict],
+                  ideas: frozenset[str]) -> list[RouterAnswer]:
+    """Datasets, people and gaps for what a text names, read from the links in the caller's scope
+    without a model; the items in ``ideas`` are never evidence."""
+    g = connections.load(store, user, SCOPE)
+    links = [lk for lk in g.links if lk.item not in ideas]
+    who = {t.id for t in store.things(user, SCOPE, category={"$in": ["person", "organisation"]})}
+    return [
+        _section("datasets", "A", "links to the places and species it names", _datasets(g, links, anchors)),
+        _section("people", "A", "links to the things it names", _people(g, links, anchors, who)),
+        _section("gaps", "A", "the things it names that no other item mentions", _gaps(links, anchors, missing)),
+    ]
 
 
 def check(idea: Item, user: str, b: Backends) -> list[RouterAnswer]:
@@ -124,9 +142,6 @@ def check(idea: Item, user: str, b: Backends) -> list[RouterAnswer]:
     ideas = frozenset({i.id for i in store.items(user, SCOPE, kind="idea")} | {idea.id})
     named = [lk.object for lk in store.item_links(idea.id) if lk.relation == "about"]
     anchors = store.things(user, SCOPE, _id={"$in": named})
-    g = connections.load(store, user, SCOPE)
-    links = [lk for lk in g.links if lk.item not in ideas]
-    who = {t.id for t in store.things(user, SCOPE, category={"$in": ["person", "organisation"]})}
 
     q = f"{QUESTIONS['before']}\n\n{idea.title}\n{idea.summary or idea.text or ''}".strip()
     before = passages.answer(store, user, SCOPE, q, anchors, [], b.embedder, b.reranker, b.writer,
@@ -134,9 +149,5 @@ def check(idea: Item, user: str, b: Backends) -> list[RouterAnswer]:
     before = Answer(claims=before.claims, unanswered=[
         Unanswered(part=QUESTIONS["before"], mode=u.mode, code=u.code, detail=u.detail)
         for u in before.unanswered])
-    return [
-        _section("before", "B", "passages, ideas left out", before),
-        _section("datasets", "A", "links to the places and species it names", _datasets(g, links, anchors)),
-        _section("people", "A", "links to the things it names", _people(g, links, anchors, who)),
-        _section("gaps", "A", "the things it names that no other item mentions", _gaps(links, anchors)),
-    ]
+    return [_section("before", "B", "passages, ideas left out", before),
+            *link_sections(store, user, anchors, [], ideas)]

@@ -18,12 +18,12 @@ from pymongo import ASCENDING, MongoClient
 from pymongo.operations import IndexModel, SearchIndexModel
 from pymongo.server_api import ServerApi
 
-from .models import Item, Link, Merge, Passage, Scope, State, Thing, _Record
+from .models import Conversation, Item, Link, Merge, Passage, Scope, State, Thing, Turn, _Record
 from .scope import item_access, scope_filter
 
 R = TypeVar("R", bound=_Record)
 RRF_K = 60  # reciprocal rank fusion's usual constant
-COLLECTIONS = ("items", "passages", "things", "links", "merges", "settings")
+COLLECTIONS = ("items", "passages", "things", "links", "merges", "settings", "conversations")
 RULE_VERSION = 1  # until settings names another
 
 
@@ -278,6 +278,30 @@ class Store:
         return [Thing.model_validate(d | {"embedding": None})
                 for d in self._vector_search("things", vector, query, k)]
 
+    # ---- conversations: every read and write names the owner; no scope, no admin (architecture §7.1) ----
+    def add_conversation(self, c: Conversation) -> None:
+        self._insert("conversations", [_doc(c.model_copy(update={"created": c.created or _now()}))])
+
+    def conversation(self, owner: str, conversation_id: str) -> Conversation | None:
+        docs = self._find("conversations", {"_id": conversation_id, "owner": owner})
+        return Conversation.model_validate(docs[0]) if docs else None
+
+    def conversations(self, owner: str) -> list[Conversation]:
+        """The owner's conversations, newest first."""
+        docs = self._find("conversations", {"owner": owner})
+        return sorted((Conversation.model_validate(d) for d in docs), key=lambda c: c.created, reverse=True)
+
+    def add_turn(self, owner: str, conversation_id: str, turn: Turn) -> None:
+        c = self.conversation(owner, conversation_id)
+        if c is None:
+            raise LookupError(f"No conversation {conversation_id!r}")
+        turns = [t.model_dump(mode="json") for t in c.turns] + [turn.model_copy(
+            update={"at": turn.at or _now()}).model_dump(mode="json")]
+        self._update("conversations", {"_id": conversation_id, "owner": owner}, {"$set": {"turns": turns}})
+
+    def delete_conversation(self, owner: str, conversation_id: str) -> None:
+        self._delete("conversations", {"_id": conversation_id, "owner": owner})
+
     def _read(self, coll: str, model: type[R], user: str, scope: Scope, match: dict, *,
               owner_field: str = "owner", versioned: bool = True) -> list[R]:
         # $and: a caller's match can narrow the scope, never widen it.
@@ -373,6 +397,7 @@ INDEXES = {
                IndexModel([("rule_version", ASCENDING), ("codes", ASCENDING)], unique=True,
                           partialFilterExpression={"codes.0": {"$exists": True}, "visibility": "org"})],
     "merges": [IndexModel([("item", ASCENDING)])],
+    "conversations": [IndexModel([("owner", ASCENDING)])],
     "links": [IndexModel([("item", ASCENDING)]),
               IndexModel([("subject", ASCENDING)]),
               IndexModel([("object", ASCENDING)]),

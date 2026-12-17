@@ -100,3 +100,17 @@ def serialize_answer(answer) -> dict:
         "unanswered": [u.text for u in answer.unanswered],           # unchanged wire shape
         "unanswered_detail": [serialize_unanswered(u) for u in answer.unanswered],
     }
+
+
+def serialize_reply(reply) -> dict:
+    """One consultation :class:`~wdb_contract.Reply` → dict: its parts in order, each a claim with its
+    native citations or ``{"type": "advice", "text"}``, and its gaps. The answers it asked are
+    serialized on their own, with :func:`serialize_answer`."""
+    from wdb_contract import Advice
+
+    return {
+        "parts": [{"type": "advice", "text": p.text} if isinstance(p, Advice)
+                  else {"type": "claim", **serialize_claim(p)} for p in reply.parts],
+        "unanswered": [u.text for u in reply.unanswered],
+        "unanswered_detail": [serialize_unanswered(u) for u in reply.unanswered],
+    }

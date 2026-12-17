@@ -32,7 +32,8 @@ extracted text, no scorecard questions or per-question results.
 ## Models
 
 Each job's model is an exact id in the store's `settings` under `models` (`describe`, `extract`,
-`match` for processing; `route`, `connections`, `passages`, `numbers` for answering); all default
+`match` for processing; `route`, `connections`, `passages`, `numbers` for answering;
+`consult_plan`, `consult_compose` for consulting); all default
 to `claude-opus-5-5`. Never a floating alias. Changing a processing model means a full reprocess
 ([architecture §8](docs/architecture.md#8-when-the-rules-change-full-reprocess)); a cheaper model
 goes in only where the scorecard shows no loss.

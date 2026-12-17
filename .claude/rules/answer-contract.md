@@ -23,7 +23,9 @@ Spec: [docs/architecture.md](../../docs/architecture.md) §7. Declaration:
    triple plus its EXTRACTED/INFERRED tag, `CitationB` the passage location + verbatim quote,
    `CitationC` the SQL plus its result rows. Each names its `item` and that item's `title`;
    `source_file` is the original file's name. Keep the three shapes distinct; render them through
-   `wdb_contract.render`.
+   `wdb_contract.render`, which follows each citation's type. A consultation's claim (`Reply`,
+   architecture §7.1) may cite several modes; its `mode` then lists them ("BC"). Uncited words in a
+   reply are `Advice`, never a `Claim`.
 3. **`Verdict` distinguishes the two ways an answer carries no claims.** `VERIFIED_NEGATIVE` means
    the links were consulted and the answer is *no* (set with `negative=True`), and it is
    `answered`. `UNGROUNDED` means nothing could be grounded. Branch on `verdict`; deriving it from
