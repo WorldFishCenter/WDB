@@ -11,6 +11,7 @@ is T23.
 | Method & path | Body | Returns |
 | --- | --- | --- |
 | `POST /answer` | `{"question": "…"}` | the serialized `RouterAnswer`, from the organisation's items and the caller's own |
+| `POST /ideas/{id}/check` | — | `{item, sections: [{key, answer}]}`: `before`, `datasets`, `people`, `gaps`, each a serialized `RouterAnswer`, from what the caller may read; 404 if the caller may not open the idea, 409 if it is not an idea WDB has read |
 | `GET /health`  | — | `{status, backend: "live"\|"replay"\|"off", cost_tracking}` |
 | `GET /cost` · `/cost/report` | — | model calls and cost since startup (JSON · text) |
 

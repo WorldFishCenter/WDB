@@ -55,6 +55,20 @@ an answer's reference) to see all this. Its state is shown in words:
 
 On your own item you can correct its title, summary and kind.
 
+## Check an idea
+
+On an idea's page, **Check this idea** shows what the knowledge base already holds to make it real,
+from what you can see:
+
+- **Work done before**, and what happened, quoted from the documents;
+- **Datasets** about the places and species it names;
+- **People and partners** linked to what it names;
+- **What the knowledge base does not have**: the things it names that no other item mentions.
+
+Every point links to the items it comes from; a section with nothing found says so. Other people's
+ideas are never used as evidence. The check is not saved, and your idea stays private unless you
+share it.
+
 ## Review (admins)
 
 The **Review** page lists items waiting to join the organisation, oldest first. On each, check the

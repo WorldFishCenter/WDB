@@ -12,6 +12,8 @@ Every endpoint but ``/health`` needs a signed-in user's Clerk session token (:mo
   from what the signed-in user may read (organisation items and their own).
 * ``GET  /cost``          — JSON cost summary for the running session (live mode).
 * ``GET  /cost/report``   — human-readable ASCII cost report.
+* ``POST /ideas/{id}/check`` — check an idea (T27): what the knowledge base offers to make it real,
+  in four sections, each a §6 :class:`RouterAnswer`.
 * Adding and reviewing: ``/items``, ``/review``, ``/merges`` (:mod:`wdb_api.items`).
 """
 
@@ -31,9 +33,11 @@ from pydantic import BaseModel, Field
 from cost_sim.rates import label as _model_label
 from cost_sim.tracker import CostLog, TrackingClient
 from wdb_answer import Backends, answer, live_backends
+from wdb_answer.idea import QUESTIONS, check
+from wdb_store.models import State
 
 from .auth import Caller, current_user
-from .items import Core, _core
+from .items import By, Core, _core
 from .items import router as items_router
 from .serialize import serialize_answer
 
@@ -226,6 +230,19 @@ def create_app(
             })
 
         return serialized
+
+    @app.post("/ideas/{item_id}/check")
+    def check_idea(item_id: str, request: Request, by: By) -> dict:
+        """Check an idea the caller may open, from what the caller may read; nothing is stored."""
+        b = _backends(request)
+        found = b.store.open_items(by.user, by.admin, _id=item_id)
+        if not found:
+            raise HTTPException(404, "No such item.")
+        idea = found[0]
+        if idea.kind != "idea" or idea.state not in (State.PRIVATE, State.PENDING, State.RETURNED, State.ORG):
+            raise HTTPException(409, "Only an idea WDB has finished reading can be checked.")
+        return {"item": idea.id, "sections": [{"key": k, "answer": serialize_answer(ra)}
+                                              for k, ra in zip(QUESTIONS, check(idea, by.user, b))]}
 
     @app.get("/cost", dependencies=signed)
     def get_cost(request: Request) -> dict:
