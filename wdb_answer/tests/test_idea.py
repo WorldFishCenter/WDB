@@ -29,7 +29,8 @@ def kb():
         Thing(id="bobsfriend", rule_version=1, category="person", name="Bob's friend", owners=["bob"])])
     store.add_links(DOC, [Link(id="l5", subject=DOC, relation="about", object="joana", quote="Joana", **LINK),
                           Link(id="l6", subject="wf", relation="runs", object="peskas", quote="WorldFish runs", **LINK)])
-    store.add_links(DATA, [Link(id="l7", subject=DATA, relation="about", object="mz", quote="Mozambique", **LINK)])
+    store.add_links(DATA, [Link(id="l7", subject=DATA, relation="about", object="mz", quote="Mozambique", **LINK),
+                           Link(id="l10", subject=DATA, relation="about", object="joana", quote="Joana", **LINK)])
     # Bob's private note names a person about Mozambique: never in Ana's check.
     store.add_links(BOBS, [Link(id="l8", subject=BOBS, relation="about", object="mz", quote="q", **LINK),
                            Link(id="l9", subject=BOBS, relation="about", object="bobsfriend", quote="q", **LINK)])
@@ -63,8 +64,10 @@ def test_a_covered_idea_gets_every_section_each_citing_its_items(kb):
     assert cited(s["before"]) == {DOC}
     (ds,) = s["datasets"].claims
     assert ds.text == "Mozambique catch covers Mozambique" and cited(s["datasets"]) == {DATA}
+    # One stated link outranks being named alongside more of the idea's things in more items.
     people = [c.text for c in s["people"].claims]
-    assert people == ["Joana — linked to Peskas, named in 1 item about them", "WorldFish — linked to Peskas"]
+    assert people == ["WorldFish runs Peskas", "Joana is named in 2 items about Mozambique, Peskas"]
+    assert [c.locator for c in s["people"].claims[0].citations] == ["WorldFish --runs--> Peskas"]
     assert [(u.part, u.code) for u in s["gaps"].unanswered] == [("Seaweed", UnansweredCode.NO_COVERAGE)]
 
 

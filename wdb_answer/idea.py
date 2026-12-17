@@ -58,42 +58,48 @@ def _datasets(g: connections.Graph, links: list[Link], anchors: list[Thing]) -> 
 
 
 def _people(g: connections.Graph, links: list[Link], anchors: list[Thing], who: set[str]) -> Answer:
-    """A person or organisation linked to a thing the idea names, or named in an item about one;
-    the most connected first."""
+    """A person or organisation linked to a thing the idea names, or named in an item about one.
+    A stated link outranks any number of co-mentions: a few broad items name everyone at once."""
     ids = {t.id for t in anchors}
     who = who - ids
-    shares: dict[str, set[str]] = defaultdict(set)       # person → the idea's things they meet
+    direct: dict[str, set[str]] = defaultdict(set)      # person → the idea's things a link joins them to
+    named: dict[str, set[str]] = defaultdict(set)       # person → those an item about them also names
+    items: dict[str, set[str]] = defaultdict(set)       # person → the items naming them with those
     cites: dict[str, list[Link]] = defaultdict(list)
-    about: dict[str, list[Link]] = defaultdict(list)     # item → its about-links
+    about: dict[str, list[Link]] = defaultdict(list)    # item → its about-links
     for lk in links:
         if lk.relation == "about":
             about[lk.item].append(lk)
         elif {lk.subject, lk.object} & ids and {lk.subject, lk.object} & who:
             p, a = (lk.subject, lk.object) if lk.subject in who else (lk.object, lk.subject)
-            shares[p].add(a)
+            direct[p].add(a)
             cites[p].append(lk)
-    items: dict[str, set[str]] = defaultdict(set)
     for item, lks in about.items():
         met = [lk for lk in lks if lk.object in ids]
         if not met:
             continue
         for lk in (lk for lk in lks if lk.object in who):
-            shares[lk.object] |= {m.object for m in met}
+            named[lk.object] |= {m.object for m in met}
             items[lk.object].add(item)
             if len(items[lk.object]) <= MAX_ITEMS:
                 cites[lk.object] += [lk, met[0]]
-    if not shares:
+    people = direct.keys() | named.keys()
+    if not people:
         names = ", ".join(t.name for t in anchors)
         return refusal(QUESTIONS["people"], "A", UnansweredCode.NO_RELATIONSHIP,
                        f"the knowledge base records no person or organisation linked to {names}")
-    ranked = sorted(shares, key=lambda p: (-len(shares[p]), -len(items[p]), g.names[p]))[:MAX_PEOPLE]
+    ranked = sorted(people, key=lambda p: (-len(direct[p]), -len(direct[p] | named[p]), -len(items[p]),
+                                           g.names[p]))[:MAX_PEOPLE]
     claims = []
     for p in ranked:
-        n = len(items[p])
-        via = f", named in {n} item{'s' if n != 1 else ''} about them" if n else ""
-        claims.append(Claim(text=f"{g.names[p]} — linked to {', '.join(sorted(g.names[a] for a in shares[p]))}"
-                                 f"{via}",
-                            citations=tuple(connections._citation(g, lk) for lk in {lk.id: lk for lk in cites[p]}.values()),
+        parts = list(dict.fromkeys(f"{g.names[lk.subject]} {lk.relation} {g.names[lk.object]}"
+                                   for lk in cites[p] if lk.relation != "about"))
+        if n := len(items[p]):
+            parts.append(f"{'' if parts else g.names[p] + ' is '}named in {n} item{'s' if n != 1 else ''} "
+                         f"about {', '.join(sorted(g.names[a] for a in named[p]))}")
+        claims.append(Claim(text="; ".join(parts),
+                            citations=tuple(connections._citation(g, lk)
+                                            for lk in {lk.id: lk for lk in cites[p]}.values()),
                             mode="A"))
     return Answer(claims=claims, associations=[connections._association(g, lk)
                                                for p in ranked for lk in cites[p]])
