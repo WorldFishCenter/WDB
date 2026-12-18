@@ -413,19 +413,26 @@ Gentle, small corners and hairline borders. Markers, tags and inline code use 4p
 ## Components
 
 ### Buttons
-Quiet and inky.
-- **Shape:** gently rounded (6px).
-- **Primary:** Ink fill with Paper text, weight 600; 10px 24px at 15px in the large composer, 8px 18px at 13px in the docked one.
-- **Hover / Focus:** fill turns Reference Blue (0.15s ease); focus is the 2px blue outline. Disabled at 35% opacity.
-- **Secondary:** Paper fill, Control Edge border, Ink 2 text at 13px/600, 7px 14px; hover darkens the border to Ink 3 and fills Ground.
-- **Link buttons:** 12-13px/600 Reference Blue, underlined 1px at 0.2em offset ("Show full passage", "How this was computed" with a rotating chevron drawn in CSS).
+Quiet and inky. One set for every view (read-ui/styles/_controls.scss), in two sizes only.
+- **Shape:** gently rounded (6px), 1px border, 600 weight.
+- **Regular** (38px tall, 0 16px, 15px): a form's actions (Add, Save, Edit, Share, Consult about this) and Send on the start page.
+- **Small** (30px tall, 0 12px, 13px): in a row, a toolbar, a margin or the docked composer (Confirm, Send, New conversation, Ask about this, Show all).
+- **Primary:** Ink fill and border, Paper text; hover turns Reference Blue (0.15s ease).
+- **Secondary:** Paper, Control Edge border, Ink 2 text; hover darkens the border to Ink 3 and fills Ground.
+- **Danger:** the secondary shape with Error Red text; hover gives a red border on danger-bg.
+- **Focus / Disabled:** the 2px blue outline; disabled at 45% opacity. A link set as a button is never underlined.
+- **Text buttons:** 13px/600 Reference Blue, underlined 1px at 0.2em offset, deepening to Night Reference Blue ("Show full passage", "How this was computed" with a rotating chevron drawn in CSS, "Delete").
 
 ### Segmented control
-A 2px-padded Paper track with a Strong Hairline border (6px). Options are 13px/600 Muted Ink; the selected one is filled Ink with Paper text (4px corners). Used for the list / graph switch on connections.
+A 2px-padded Paper track with a Strong Hairline border (6px), as tall as a small button (30px). Options are 13px/600 Muted Ink, 0 12px; the selected one is filled Ink with Paper text (4px corners). The one switch between a few choices: list / graph on connections, map / list and a thing's depth on the Map, and what to add on Add.
+
+### Pills
+A state or a fact in a row, never a control: 12px/500 Ink 2 on Paper with a 1px Strong Hairline, fully rounded, 1px 8px ("In the organisation", "drafted by WDB"). An inferred one takes the dashed inferred-line border.
 
 ### Inputs / Fields
 - **Style:** Paper fill, 1px Control Edge border, no inner outline.
 - **Focus:** border turns Reference Blue and gains the 3px blue focus ring (0.15s).
+- **Select:** the field's box with one drawn Ink 3 chevron, the same in every browser: 38px in a form, 30px at 13px inside a row of text (an item's type).
 
 ### Navigation
 A sticky 60px Paper bar with a bottom hairline: wordmark left (graph glyph in Muted Ink, "WorldFish Digital Brain" 16px/650), then Ask / Map / Add / Review as 13px/500 Muted Ink links whose hover draws a 2px Strong Hairline underline and whose active state is Ink, 600, with a 2px Ink underline (inset shadow, no layout shift). A status dot sits right only when the service is not working normally (Replay ochre "Recorded answers", Down red "Service offline"); a working service shows nothing. Phones keep a shorter nav label set.
@@ -453,15 +460,6 @@ A read-only panel (up to 720px) sliding in from the right over an ink scrim (0.2
 
 ### Outline rail
 "In this answer" (section links with tabular counts) and "Where WDB looked", each a 12px/600 muted title over 13px items; links get a Ground fill on hover.
-
-### Write side: buttons
-Same ink-and-paper pair as the Ask page, sized for working: 15px/600, 9px 16px, 6px corners, 1px border (0.15s).
-- **Primary:** Ink fill and border, Paper text; hover turns Reference Blue.
-- **Secondary:** Paper, Control Edge border, Ink 2 text; hover darkens the border to Ink 3 and fills Ground.
-- **Danger:** the secondary shape with Error Red text; hover gives a red border on danger-bg. Used for "Send back" and the drawer's discard.
-- **Small:** 13px, 6px 12px (the maintainer's handoff).
-- **Text button:** 13px/600 Reference Blue, underlined at 0.2em, deepening to Night Reference Blue ("Show all N", sample files).
-- Disabled at 45% opacity.
 
 ### Stage board and contribution card (signature)
 Four Ground columns, one per stage, with no border. The column head is a 15px/650 Ink 2 title (Ink in the viewer's own column), a 13px/600 tabular Muted Ink count pushed right, and a 13px muted hint. A card is a full-width Paper button (6px, 1px Hairline, 12px 16px): the filename at 15px/600 Ink on one line with an ellipsis, a 12px muted meta line, then an 8px-spaced 13px/500 Ink 3 status line toned four ways: plain; gap (Lead Ochre, 600, "N gaps"); back (Error Red, 600); done (Live Green with a check icon). Hover sharpens the border to Control Edge and lifts the soft shadow; the card whose drawer is open has an Ink border.
