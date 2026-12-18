@@ -38,8 +38,9 @@ you may not open are both 404); every state change is `wdb_store.gate.apply`.
 | `GET /items` | anyone | your own items |
 | `GET /items/{id}` | owner, admin, anyone for an organisation item | the item, its links, the things they name (never `owners`), its merges (owner and admin), and what you `can` do |
 | `PATCH /items/{id}` | owner (private, pending, returned), admin (pending, org) | edit title, summary, kind |
-| `POST /items/{id}/share` · `approve` · `return` | owner · admin · admin (`note` required) | one gate move |
+| `POST /items/{id}/share` · `approve` · `return` · `retry` | owner · admin · admin (`note` required) · owner | one gate move; `retry` reads a failed item again |
 | `GET /review` | admin | pending items, oldest first |
+| `POST /requeue?minutes=60` | admin | read again the items left being read for over `minutes` |
 | `GET /graph` | anyone | the map (T40): the things and links you may read (`scope_filter`, both scopes), each thing with the items that mention it, and those items' title and kind |
 | `GET /items/{id}/things?q=` | who may edit the item | things a curated link on it may join (every reader of the item may read them); no `q`: the item's own |
 | `POST /items/{id}/links` · `PATCH /items/{id}/links/{link}` | who may edit the item | add or change a curated link: `subject`, `relation`, `object`, `note` (T24); the format-blind check applies |
@@ -49,7 +50,10 @@ you may not open are both 404); every state change is `wdb_store.gate.apply`.
 
 Processing goes on the Cloud Tasks queue when `WDB_TASKS_QUEUE` is set: the queue calls
 `POST /tasks/process/{id}` with a Google identity token for `WDB_TASKS_SA`, audience `WDB_TASKS_URL`
-(anything else is 401), and retries a failure. Without a queue it runs after the response, in this process. It needs Atlas
+(anything else is 401). A call WDB's AI service refuses (a 4xx from Anthropic or Voyage other than
+408, 409 or 429: no credit, a bad key) fails the item with a plain note and answers 200; any other
+error answers 500, so the queue retries, and its last attempt (`X-CloudTasks-TaskRetryCount` against
+`QUEUE_ATTEMPTS`) fails the item instead. No item is left being read. Without a queue it runs after the response, in this process, as a last attempt. It needs Atlas
 (`WDB_MONGODB_URI`; else 503) and GCS credentials; it runs live models only when both
 `ANTHROPIC_API_KEY` and `VOYAGE_API_KEY` are set, else Replay with nothing recorded, so every new
 item fails with "No recorded description".

@@ -180,7 +180,9 @@ safely.
 7. **Ready.** The item, its passages and its links become visible to the owner (§6).
 
 Processing is triggered through a queue (Cloud Tasks) that calls the API's processing endpoint,
-so a failure is retried and the upload request returns at once. In tests and on a laptop the steps
+so a failure that may pass (a timeout, a rate limit) is retried and the upload request returns at
+once. A call WDB's AI service refuses (no credit, a bad key) fails the item at once, and the queue's
+last attempt fails it too: no item stays in `processing` for good. In tests and on a laptop the steps
 run inline with Replay backends.
 
 ---
@@ -196,7 +198,7 @@ An item's `state`, moved only by `gate.apply()`:
 | `pending` | owner + admins; in the admin queue | admin approves → `org`; returns → `returned` |
 | `returned` | owner + admins, with the admin's reason | owner edits and shares again → `pending` |
 | `org` | everyone; feeds organisation answers | admin retires → `retired` |
-| `failed` | owner, with the reason | retry → `processing` |
+| `failed` | owner, with the reason | owner retries → `processing` |
 | `retired` | admins; kept for history, out of every answer | — |
 
 - Uploading is private by default; "share with the organisation" at upload goes straight on to

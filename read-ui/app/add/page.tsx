@@ -7,7 +7,7 @@ import { Header } from "@/components/Header";
 import { BrandMark } from "@/components/BrandMark";
 import { Icon } from "@/components/Icon";
 import { TypePicker } from "@/components/items/TypePicker";
-import { addFile, addItem, editItem, itemName, myItems, sha256, STATE_LABEL, when, type AddInput, type FileSteps, type Item, type ItemType, type Row } from "@/lib/items";
+import { addFile, addItem, editItem, itemName, moveItem, myItems, sha256, STATE_LABEL, when, type AddInput, type FileSteps, type Item, type ItemType, type Row } from "@/lib/items";
 import { admit, FILE_TYPES, MAX_BATCH, parseLinks, readable, sendAll, summary, type Status } from "@/lib/batch";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
@@ -67,11 +67,13 @@ export default function AddPage() {
     return () => clearInterval(timer);
   }, [reading]);
 
-  async function retype(id: string, type: ItemType) {
+  const retype = (id: string, type: ItemType) => change(() => editItem(id, { type }));
+
+  async function change(run: () => Promise<unknown>) {
     setBusy(true);
     setListError(null);
     try {
-      await editItem(id, { type });
+      await run();
       setItems(await myItems());
     } catch (e) {
       setListError((e as Error).message);
@@ -330,6 +332,12 @@ export default function AddPage() {
                   </span>
                   <TypePicker item={i} canEdit={i.can.edit} busy={busy} onSave={(t) => retype(i.id, t)} />
                   <span className={x.tag}>{STATE_LABEL[i.state]}</span>
+                  {i.can.retry && (
+                    <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
+                      aria-label={`Try ${itemName(i)} again`} onClick={() => change(() => moveItem(i.id, "retry"))}>
+                      Try again
+                    </button>
+                  )}
                   <span className={x.meta}>{when(i.history[0].at)}</span>
                 </li>
               ))}

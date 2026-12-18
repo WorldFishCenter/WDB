@@ -10,9 +10,10 @@ from __future__ import annotations
 import os
 from collections.abc import Callable
 from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
 from pydantic import BaseModel
 
 from wdb_answer import Backends, live_backends
@@ -122,8 +123,9 @@ def _open(b: Backends, by: Caller, item_id: str) -> Item:
     return found[0]
 
 
-def _process(b: Backends, item_id: str) -> Item:
-    return process(b.store, b.files, item_id, b.describer, b.embedder, b.extractor, b.matcher)
+def _process(b: Backends, item_id: str, last: bool = True) -> Item:
+    """Without a queue nothing retries, so every try is the last."""
+    return process(b.store, b.files, item_id, b.describer, b.embedder, b.extractor, b.matcher, last=last)
 
 
 def _enqueue(b: Backends, item_id: str, tasks: BackgroundTasks) -> None:
@@ -186,10 +188,29 @@ def uploaded(item_id: str, b: BackendsDep, by: By, tasks: BackgroundTasks) -> di
     return {"item": _item(item)}
 
 
+QUEUE_ATTEMPTS = 3  # the wdb-process queue's max attempts (RUNNING.md): change both together
+
+
 @router.post("/tasks/process/{item_id}", dependencies=[Depends(from_queue)])
-def process_task(item_id: str, b: BackendsDep) -> dict:
-    """The queue's call: process the item. An error answers 500, so Cloud Tasks retries."""
-    return {"state": _process(b, item_id).state}
+def process_task(item_id: str, b: BackendsDep,
+                 retries: Annotated[int, Header(alias="X-CloudTasks-TaskRetryCount")] = 0) -> dict:
+    """The queue's call: process the item. An error that may pass answers 500, so Cloud Tasks
+    retries; on the queue's last attempt it fails the item instead."""
+    return {"state": _process(b, item_id, last=retries + 1 >= QUEUE_ATTEMPTS).state}
+
+
+@router.post("/requeue")
+def requeue(b: BackendsDep, by: By, tasks: BackgroundTasks, minutes: int = 60) -> dict:
+    """An admin reads again the items left being read for over ``minutes`` (an attempt takes at
+    most 15)."""
+    if not by.admin:
+        raise HTTPException(403, "Only an admin re-queues items.")
+    since = datetime.now(timezone.utc) - timedelta(minutes=minutes)
+    stuck = [i.id for i in b.store.open_items(by.user, True, state=State.PROCESSING.value)
+             if datetime.fromisoformat(i.history[-1].at) < since]
+    for item_id in stuck:
+        _enqueue(b, item_id, tasks)
+    return {"requeued": stuck}
 
 
 @router.get("/items")
@@ -351,14 +372,17 @@ class MoveBody(BaseModel):
 
 
 @router.post("/items/{item_id}/{action}")
-def move(item_id: str, action: Literal["share", "approve", "return"], body: MoveBody,
-         b: BackendsDep, by: By) -> dict:
-    """Share (owner), approve or return with a reason (admin): each is one gate move."""
+def move(item_id: str, action: Literal["share", "approve", "return", "retry"], body: MoveBody,
+         b: BackendsDep, by: By, tasks: BackgroundTasks) -> dict:
+    """Share or retry a failed item (owner), approve or return with a reason (admin): each is one
+    gate move."""
     _open(b, by, item_id)
     try:
         moved = gate.apply(b.store, item_id, action, by=by, note=(body.note or "").strip() or None)
     except gate.GateError as e:
         raise HTTPException(403 if e.forbidden else 409, str(e)) from e
+    if action == "retry":
+        _enqueue(b, item_id, tasks)
     return {"item": _item(moved)}
 
 

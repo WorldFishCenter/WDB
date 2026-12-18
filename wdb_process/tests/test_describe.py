@@ -158,3 +158,63 @@ def test_a_note_is_what_its_writer_said_and_a_github_repository_is_a_code_reposi
     written = process(store, files, written.id, replay, embedder, nothing, nothing)
     assert (written.type, written.kind) == ("note", "note")
 
+
+
+def _status(cls, code, message):
+    import httpx
+
+    response = httpx.Response(code, request=httpx.Request("POST", "https://api.anthropic.com"))
+    return cls(message, response=response, body=None)
+
+
+def _raising(error):
+    def describer(model, content_hash, prompt):
+        raise error
+    return describer
+
+
+def _refusals():
+    import anthropic
+
+    from wdb_process.embed import VoyageError
+
+    return [
+        (_status(anthropic.BadRequestError, 400, "Your credit balance is too low to access the Anthropic API."),
+         "its credit has run out"),
+        (_status(anthropic.AuthenticationError, 401, "invalid x-api-key"), "refused its key"),
+        (VoyageError("https://api.voyageai.com/v1/embeddings: 403 forbidden", 403), "refused its key"),
+        (_status(anthropic.NotFoundError, 404, "model: claude-x"), "(error 404)"),
+    ]
+
+
+def _passing():
+    import anthropic
+    import httpx
+
+    from wdb_process.embed import VoyageError
+
+    return [
+        _status(anthropic.RateLimitError, 429, "rate limited"),
+        _status(anthropic.InternalServerError, 529, "overloaded"),
+        anthropic.APITimeoutError(request=httpx.Request("POST", "https://api.anthropic.com")),
+        VoyageError("https://api.voyageai.com/v1/embeddings: 503 unavailable", 503),
+    ]
+
+
+@pytest.mark.parametrize("error,says", _refusals())
+def test_a_refusal_a_retry_cannot_fix_fails_the_item_with_a_plain_note(store, files, add, embedder, nothing,
+                                                                        error, says):
+    item = process(store, files, add("ana", "survey.md", MD).id, _raising(error), embedder, nothing, nothing)
+    assert item.state.value == "failed" and says in item.history[-1].note
+    assert store.get_item(item.id).state.value == "failed"
+
+
+@pytest.mark.parametrize("error", _passing())
+def test_a_passing_error_is_raised_for_the_queue_until_the_last_try_fails_the_item(store, files, add, embedder,
+                                                                                    nothing, error):
+    item_id = add("ana", "survey.md", MD).id
+    with pytest.raises(type(error)):
+        process(store, files, item_id, _raising(error), embedder, nothing, nothing)
+    assert store.get_item(item_id).state.value == "processing"
+    item = process(store, files, item_id, _raising(error), embedder, nothing, nothing, last=True)
+    assert item.state.value == "failed" and "after several tries" in item.history[-1].note

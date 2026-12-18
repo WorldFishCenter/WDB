@@ -124,6 +124,12 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
               Share with the organisation
             </button>
           )}
+          {can.retry && (
+            <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy}
+              onClick={() => act(() => moveItem(id, "retry"))}>
+              Try again
+            </button>
+          )}
         </div>
 
         {can.review && <Review busy={busy} act={act} id={id} />}

@@ -31,6 +31,15 @@ class Reranker(Protocol):
         """A relevance score per text, in the texts' order; higher is more relevant."""
 
 
+class VoyageError(RuntimeError):
+    """Voyage refused a call; ``status_code`` as on Anthropic's errors, so processing tells the two apart
+    the same way (:func:`wdb_process.refused`)."""
+
+    def __init__(self, message: str, status_code: int) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
 def _post(url: str, key_env: str, body: dict) -> dict:
     """POST JSON; waits and retries on a rate limit or a server error."""
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={
@@ -41,7 +50,7 @@ def _post(url: str, key_env: str, body: dict) -> dict:
                 return json.load(resp)
         except urllib.error.HTTPError as e:
             if e.code != 429 and e.code < 500 or attempt == 7:
-                raise RuntimeError(f"{url}: {e.code} {e.read().decode(errors='replace')}") from e
+                raise VoyageError(f"{url}: {e.code} {e.read().decode(errors='replace')}", e.code) from e
             time.sleep(float(e.headers.get("Retry-After") or 2 ** attempt))
     raise AssertionError("unreachable")
 

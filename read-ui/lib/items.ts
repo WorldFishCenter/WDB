@@ -50,6 +50,7 @@ export interface Can {
   edit: boolean;
   share: boolean;
   review: boolean;
+  retry: boolean; // read a failed item again
   consult: boolean;
 }
 
@@ -175,8 +176,10 @@ export const reviewQueue = () => call<Row[]>("/review");
 export const itemPage = (id: string) => call<ItemPage>(`/items/${id}`);
 export const editItem = (id: string, fields: Partial<Pick<Item, "title" | "summary" | "grain" | "type">>) =>
   call<{ item: Item }>(`/items/${id}`, { method: "PATCH", body: fields });
-export const moveItem = (id: string, action: "share" | "approve" | "return", note?: string) =>
+export const moveItem = (id: string, action: "share" | "approve" | "return" | "retry", note?: string) =>
   call<{ item: Item }>(`/items/${id}/${action}`, { method: "POST", body: { note: note ?? null } });
+/** Admin: read again the items left being read for over an hour; returns their ids. */
+export const requeueStuck = () => call<{ requeued: string[] }>("/requeue", { method: "POST" });
 export const removeLink = (id: string, linkId: string) =>
   call(`/items/${id}/links/${linkId}`, { method: "DELETE" });
 export const linkableThings = (id: string, q: string) =>

@@ -43,7 +43,9 @@ with answering's seams: WDB's one setup, built once (`wdb_api.items.backends`; t
 ## Processing
 
 `wdb_process.process` runs read → describe → passages → things and links, then the gate's `ready`
-or `fail`; a failure states what to fix (an untidy table says how). Claude calls go through the
+or `fail`; a failure states what to fix (an untidy table says how). A call WDB's AI service refuses
+(`wdb_process.refused`: a 4xx other than 408/409/429) fails the item too; any other error is raised
+for the queue to retry, until `process(..., last=True)` on its last attempt fails it. Claude calls go through the
 `Describer` Protocol (describe, extract and match each have a Live and a Replay adapter), Voyage
 through `Embedder`. Every stored link keeps its quote, basis (`extracted`/`inferred`), model and
 rule version; a curated link (T24, `Store.put_curated_link`) keeps its note, author and date instead,

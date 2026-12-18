@@ -82,7 +82,7 @@ an answer's reference) to see all this. Its state is shown in words:
 | Waiting for review | you shared it; an admin will look at it |
 | Returned to you | an admin sent it back with a reason; fix it and share again |
 | In the organisation | approved: everyone's answers can use it |
-| Could not be read | the item page says why; add a fixed copy |
+| Could not be read | the item page says why; **Try again** reads it again (when WDB's AI service was down), or add a fixed copy |
 
 On your own item you can correct its title and summary.
 
@@ -140,6 +140,9 @@ can open another conversation meanwhile.
 The **Review** page lists items waiting to join the organisation, oldest first. On each, check the
 summary, the connections and, for a dataset, what one row records; remove any connection that is wrong, undo a wrong match (two different
 things taken for one), then **approve** it or **return** it with a reason the owner will see.
+
+**Read again items stuck being read**, at the bottom of the page, puts back on the queue every
+item still being read an hour after its last change.
 
 ## Something wrong?
 

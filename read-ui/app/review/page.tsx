@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Header } from "@/components/Header";
 import { BrandMark } from "@/components/BrandMark";
 import { TypePicker } from "@/components/items/TypePicker";
-import { editItem, itemName, reviewQueue, when, type ItemType, type Row } from "@/lib/items";
+import { editItem, itemName, requeueStuck, reviewQueue, when, type ItemType, type Row } from "@/lib/items";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
@@ -14,6 +14,7 @@ export default function ReviewPage() {
   const [items, setItems] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [requeued, setRequeued] = useState<number | null>(null);
 
   useEffect(() => {
     reviewQueue().then(setItems, (e: Error) => setError(e.message));
@@ -25,6 +26,18 @@ export default function ReviewPage() {
     try {
       await editItem(id, { type });
       setItems(await reviewQueue());
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  }
+
+  async function requeue() {
+    setBusy(true);
+    setError(null);
+    try {
+      const { requeued } = await requeueStuck();
+      setRequeued(requeued.length);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -65,6 +78,16 @@ export default function ReviewPage() {
               ))}
             </ul>
           )}
+        </section>
+        <section className={x.section}>
+          <button type="button" className={s.btn} disabled={busy} onClick={requeue}>
+            Read again items stuck being read
+          </button>
+          <p className={s.labelHint} role="status">
+            {requeued === null
+              ? "For items left being read for over an hour, as when WDB’s AI service was down."
+              : requeued === 0 ? "No item was stuck." : `${requeued} ${requeued === 1 ? "item is" : "items are"} being read again.`}
+          </p>
         </section>
       </main>
     </>

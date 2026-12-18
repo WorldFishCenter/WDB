@@ -127,6 +127,7 @@ class Allowed:
     edit: bool     # the description and the curated links
     share: bool
     review: bool   # approve or return
+    retry: bool    # read a failed item again
     consult: bool  # bring it to a conversation: an idea WDB has read, that the reader may open as themselves
 
 
@@ -136,7 +137,7 @@ def allowed(item: Item, by: Caller) -> Allowed:
         return _actor(t, item, by) and item.state in t.from_states
 
     seen = VISIBILITY[item.state]
-    return Allowed(edit=can_edit(item, by), share=may("share"), review=may("approve"),
+    return Allowed(edit=can_edit(item, by), share=may("share"), review=may("approve"), retry=may("retry"),
                    consult=item.kind == "idea" and (seen == "org" or (seen == "private" and by.user == item.owner)))
 
 
