@@ -86,16 +86,48 @@ GCP project `worldfish-ai-services`, region `europe-west1` (with Atlas and the `
 | Atlas access | all egress leaves through Cloud NAT `wdb-nat` (router `wdb-router`) from the static IP `wdb-egress`, the only address on Atlas's access list for Cloud Run |
 | Sign-in | Clerk application `WDB`, production instance on `wdb.worldfish.digital` as a secondary application, since another app holds the root domain (Frontend API `clerk.wdb.worldfish.digital`; DNS: the five CNAMEs Clerk lists under Domains), set up like development (invitation-only, email code, the session-token claims above); the API's `CLERK_JWKS_URL` points at it and `CLERK_AUTHORIZED_PARTIES` is `https://wdb.worldfish.digital` |
 | Web app | Vercel project `wdb` (team `worldfish`, root `read-ui/`) at `https://wdb.worldfish.digital`; `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` (Clerk's production instance) and `WDB_API_URL` in its production environment settings; DNS: `wdb` CNAME to the value Vercel shows under Domains |
+| Deploy from GitHub | [ci.yaml](.github/workflows/ci.yaml) signs in to Google with Workload Identity Federation (pool `github`, provider `wdb`, only this repository's `main`) as service account `wdb-deploy`; no key is stored in GitHub |
 
-Ship a new API version from a clean checkout of `main`:
+Every push to `main` ships both. Vercel builds the web app. GitHub Actions
+([ci.yaml](.github/workflows/ci.yaml)) runs the [tests](#tests), builds the API image, deploys
+`wdb-api` and runs [.github/smoke.sh](.github/smoke.sh): `/health` is ok, and every API path the
+web app calls answers 401 signed out, never 404. A pull request runs the same tests. The deploy
+job is skipped until the repository variable `GCP_WIF_PROVIDER` is set.
+
+One-time set-up, by an owner of the project:
 
 ```bash
-P=worldfish-ai-services; IMG=europe-west1-docker.pkg.dev/$P/wdb/api:$(git rev-parse --short HEAD)
-gcloud builds submit --project $P --region europe-west1 --tag $IMG .   # .gcloudignore keeps the KB out
-gcloud run deploy wdb-api --project $P --region europe-west1 --image $IMG
+P=worldfish-ai-services; N=475683818267; R=europe-west1; D=wdb-deploy@$P.iam.gserviceaccount.com
+REPO=1257433448   # WorldFishCenter/WDB's id: a renamed or re-created repository does not match
+gcloud services enable sts.googleapis.com --project $P
+gcloud iam service-accounts create wdb-deploy --project $P --display-name "WDB deploy from GitHub Actions"
+gcloud artifacts repositories add-iam-policy-binding wdb --project $P --location $R \
+  --member serviceAccount:$D --role roles/artifactregistry.writer          # push the image
+gcloud run services add-iam-policy-binding wdb-api --project $P --region $R \
+  --member serviceAccount:$D --role roles/run.developer                    # deploy this one service
+gcloud iam service-accounts add-iam-policy-binding wdb-api@$P.iam.gserviceaccount.com --project $P \
+  --member serviceAccount:$D --role roles/iam.serviceAccountUser           # it runs as wdb-api
+gcloud iam workload-identity-pools create github --project $P --location global
+gcloud iam workload-identity-pools providers create-oidc wdb --project $P --location global \
+  --workload-identity-pool github --issuer-uri https://token.actions.githubusercontent.com \
+  --attribute-mapping google.subject=assertion.sub,attribute.repository_id=assertion.repository_id \
+  --attribute-condition "assertion.repository_id=='$REPO' && assertion.ref=='refs/heads/main'"
+gcloud iam service-accounts add-iam-policy-binding $D --project $P --role roles/iam.workloadIdentityUser \
+  --member principalSet://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/github/attribute.repository_id/$REPO
+gh variable set GCP_WIF_PROVIDER --repo WorldFishCenter/WDB \
+  --body projects/$N/locations/global/workloadIdentityPools/github/providers/wdb
 ```
 
-The web app deploys itself on every push to `main`. Change a secret with
+By hand, only while Actions cannot deploy, from a clean checkout of `main`:
+
+```bash
+P=worldfish-ai-services; IMG=europe-west1-docker.pkg.dev/$P/wdb/api:$(git rev-parse HEAD)
+gcloud builds submit --project $P --region europe-west1 --tag $IMG .   # .gcloudignore keeps the KB out
+gcloud run deploy wdb-api --project $P --region europe-west1 --image $IMG
+.github/smoke.sh https://wdb-api-lhktrrddha-ew.a.run.app
+```
+
+Change a secret with
 `gcloud secrets versions add <NAME> --data-file=-` and redeploy. A new environment variable:
 `gcloud run services update wdb-api --update-env-vars …`.
 
@@ -105,6 +137,8 @@ The web app deploys itself on every push to `main`. Change a secret with
 uv run pytest                        # offline: Replay backends, in-memory store
 cd read-ui && npm run lint && npm run typecheck && npm test && npm run build
 ```
+
+GitHub Actions runs both on every pull request and push to `main` ([ci.yaml](.github/workflows/ci.yaml)).
 
 `@pytest.mark.live` tests call real model APIs and skip without the keys. The store's
 `@pytest.mark.integration` tests run against MongoDB Atlas Local in Docker (transactions, Atlas
