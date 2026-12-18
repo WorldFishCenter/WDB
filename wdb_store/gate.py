@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Literal
 
-from .models import HistoryEntry, Item, State, Visibility
+from .models import HistoryEntry, Item, Link, State, Visibility
 
 if TYPE_CHECKING:
     from .store import Store
@@ -57,6 +57,10 @@ VISIBILITY: dict[State, Visibility] = {
 }
 
 
+_REFUSED = {"system": "{action!r} is a system move; no caller may request it.",
+            "owner": "Only the item's owner may {action!r}.", "admin": "Only an admin may {action!r}."}
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
@@ -81,12 +85,8 @@ def apply(store: Store, item_id: str, action: str, *, by: Caller | None,
     if item is None:
         raise LookupError(f"No item {item_id!r}")
 
-    if t.who == "system" and by is not None:
-        raise GateError(f"{action!r} is a system move; no caller may request it.", forbidden=True)
-    if t.who == "owner" and (by is None or by.user != item.owner):
-        raise GateError(f"Only the item's owner may {action!r}.", forbidden=True)
-    if t.who == "admin" and (by is None or not by.admin):
-        raise GateError(f"Only an admin may {action!r}.", forbidden=True)
+    if not _actor(t, item, by):
+        raise GateError(_REFUSED[t.who].format(action=action), forbidden=True)
     if item.state not in t.from_states:
         raise GateError(f"Cannot {action!r} from {item.state.value} (needs one of "
                         f"{sorted(s.value for s in t.from_states)}).")
@@ -113,3 +113,34 @@ EDITABLE = {"owner": frozenset({S.PRIVATE, S.PENDING, S.RETURNED}), "admin": fro
 def can_edit(item: Item, by: Caller) -> bool:
     return ((by.user == item.owner and item.state in EDITABLE["owner"])
             or (by.admin and item.state in EDITABLE["admin"]))
+
+
+def _actor(t: Transition, item: Item, by: Caller | None) -> bool:
+    if t.who == "system":
+        return by is None
+    return by is not None and (by.user == item.owner if t.who == "owner" else by.admin)
+
+
+@dataclass(frozen=True)
+class Allowed:
+    """What a reader may do with an item now, as the item page shows it."""
+    edit: bool     # the description and the curated links
+    share: bool
+    review: bool   # approve or return
+    consult: bool  # bring it to a conversation: an idea WDB has read, that the reader may open as themselves
+
+
+def allowed(item: Item, by: Caller) -> Allowed:
+    def may(action: str) -> bool:
+        t = TRANSITIONS[action]
+        return _actor(t, item, by) and item.state in t.from_states
+
+    seen = VISIBILITY[item.state]
+    return Allowed(edit=can_edit(item, by), share=may("share"), review=may("approve"),
+                   consult=item.kind == "idea" and (seen == "org" or (seen == "private" and by.user == item.owner)))
+
+
+def can_remove_link(item: Item, link: Link, by: Caller) -> bool:
+    """An admin removes a wrong link WDB found, whatever the item's state; whoever may edit the item
+    removes a curated one."""
+    return by.admin or (link.basis == "curated" and can_edit(item, by))

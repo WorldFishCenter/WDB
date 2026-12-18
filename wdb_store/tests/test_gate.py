@@ -5,7 +5,7 @@ import pytest
 
 from wdb_store import gate
 from wdb_store.gate import Caller, GateError
-from wdb_store.models import State as S
+from wdb_store.models import Link, State as S
 
 OWNER = Caller("owner_1")
 ADMIN = Caller("admin_1", admin=True)
@@ -105,3 +105,35 @@ def test_only_the_gate_saves_a_move():
     found = subprocess.run(["git", "grep", "-l", r"\.save_move(", "--", "*.py", ":!*/tests/*"],
                            cwd=repo, capture_output=True, text=True, check=True).stdout.split()
     assert found == ["wdb_store/gate.py"]
+
+
+# Who may do what, by state: (edit, share, review, consult) for an idea, as its owner, an admin
+# and another reader see it. Derived by the gate from TRANSITIONS and EDITABLE; the page shows it.
+ALLOWED = {  #           owner                       admin                       other
+    S.PROCESSING: ((0, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0)),
+    S.FAILED:     ((0, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0)),
+    S.PRIVATE:    ((1, 1, 0, 1), (0, 0, 0, 0), (0, 0, 0, 0)),
+    S.PENDING:    ((1, 0, 0, 1), (1, 0, 1, 0), (0, 0, 0, 0)),
+    S.RETURNED:   ((1, 1, 0, 1), (0, 0, 0, 0), (0, 0, 0, 0)),
+    S.ORG:        ((0, 0, 0, 1), (1, 0, 0, 1), (0, 0, 0, 1)),
+    S.RETIRED:    ((0, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0)),
+}
+
+
+@pytest.mark.parametrize("state", list(S))
+def test_what_each_reader_may_do_in_each_state(state):
+    idea = gate.receive(OWNER.user, kind="idea").model_copy(update={"state": state})
+    for by, expected in zip((OWNER, ADMIN, Caller("other")), ALLOWED[state]):
+        a = gate.allowed(idea, by)
+        assert (a.edit, a.share, a.review, a.consult) == tuple(map(bool, expected)), (state, by)
+    assert not gate.allowed(idea.model_copy(update={"kind": "note"}), OWNER).consult
+
+
+@pytest.mark.parametrize("state", list(S))
+def test_an_admin_removes_any_link_and_an_editor_only_a_curated_one(state):
+    item = gate.receive(OWNER.user).model_copy(update={"state": state})
+    found, curated = (Link(rule_version=1, subject="a", relation="r", object="b", basis=b, model="")
+                      for b in ("extracted", "curated"))
+    assert gate.can_remove_link(item, found, ADMIN) and gate.can_remove_link(item, curated, ADMIN)
+    assert not gate.can_remove_link(item, found, OWNER)
+    assert gate.can_remove_link(item, curated, OWNER) == gate.can_edit(item, OWNER)

@@ -165,3 +165,21 @@ def test_a_curated_link_on_a_private_item_reaches_no_one_else_until_approved(sto
     gate.apply(store, item.id, "approve", by=ADMIN)
     assert curated.id in {lk.id for lk in store.links(B, "org")}
     assert other.id in {t.id for t in store.things(B, "org")}
+
+
+def test_the_store_refuses_a_curated_link_to_a_thing_not_every_reader_may_read(store):
+    """Without HTTP: a script or backfill calling the store directly cannot leak a private thing."""
+    item, mine = _seed(store, A)
+    gate.apply(store, item.id, "ready", by=None)
+    _, theirs = _seed(store, B)
+    link = Link(rule_version=1, subject=mine.id, relation="works with", object=theirs.id, note="n",
+                basis="curated", model="")
+    with pytest.raises(ValueError):
+        store.put_curated_link(item.id, link)
+    assert theirs.id not in {lk.object for lk in store.links(A, "mine")}
+
+    gate.apply(store, item.id, "share", by=Caller(A))
+    gate.apply(store, item.id, "approve", by=ADMIN)
+    _, private = _seed(store, A)  # A's own, but not the organisation's
+    with pytest.raises(ValueError):
+        store.put_curated_link(item.id, link.model_copy(update={"object": private.id}))

@@ -105,11 +105,20 @@ class Store:
                                             FOUND]}, s)
             self._insert_links(docs, s)
 
+    def linkable(self, item: Item) -> list[Thing]:
+        """The things a curated link on ``item`` may join: those every reader of the item may read, so
+        a link never shows one reader another's private thing, nor publishes a private one."""
+        return self.things(item.owner, "org" if item.visibility == "org" else "both")
+
     def put_curated_link(self, item_id: str, link: Link) -> None:
         """Add a person's link to an item, or replace the curated link with its id (T24). It is
-        stamped and published like a link processing found."""
+        stamped and published like a link processing found. ``ValueError`` when it is not curated or
+        joins a thing not every reader of the item may read."""
         if link.basis != "curated":
             raise ValueError("Only a curated link is put by hand.")
+        item = self.get_item(item_id)
+        if item is None or not {link.subject, link.object} <= {t.id for t in self.linkable(item)}:
+            raise ValueError("Pick things everyone who reads this item may read.")
         docs = self._stamped(item_id, [link])
         with self._transaction() as s:
             self._delete("links", {"$and": [{"_id": link.id}, {"item": item_id},

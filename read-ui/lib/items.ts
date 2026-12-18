@@ -75,12 +75,13 @@ export interface Merge {
   applied: boolean;
 }
 
+/** What the reader may do with the item now, as the gate decides it (`wdb_store.gate.allowed`). */
 export interface ItemPage {
   item: Item;
-  links: Link[];
+  links: (Link & { can_remove: boolean })[];
   things: Record<string, Thing>;
   merges: Merge[];
-  can: { edit: boolean; share: boolean; review: boolean };
+  can: { edit: boolean; share: boolean; review: boolean; consult: boolean };
 }
 
 export type AddInput =
