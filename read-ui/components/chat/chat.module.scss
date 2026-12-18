@@ -3,6 +3,8 @@
 // 300, the Shared Row Rule), the composer docked under the reading column. Flat paper: only the
 // composer field, the drawer and its scrim lift off the page.
 
+@use "../../styles/controls" as ui;
+
 $drawer: 1400px; // below it the side list is a drawer: the sheet keeps its margin of quotes
 $bar: 52px;
 
@@ -88,22 +90,10 @@ $bar: 52px;
 }
 
 .newBtn {
-  display: flex;
-  align-items: center;
-  gap: var(--wf-space-2);
-  padding: 8px var(--wf-space-3);
-  border: 1px solid var(--wf-rule-input);
-  border-radius: var(--wf-radius-md);
-  font-size: var(--wf-text-meta);
-  font-weight: 600;
-  color: var(--wf-ink-2);
-  text-decoration: none;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  @include ui.btn($small: true);
 
-  &:hover {
-    border-color: var(--wf-ink-3);
-    background: var(--wf-ground);
-    color: var(--wf-ink);
+  & {
+    justify-content: flex-start;
   }
 }
 
@@ -249,21 +239,8 @@ p.sideRow {
   display: none;
 
   @media (max-width: $drawer) {
-    display: inline-flex;
     flex: none;
-    align-items: center;
-    gap: var(--wf-space-2);
-    padding: 6px 10px;
-    border: 1px solid var(--wf-rule-input);
-    border-radius: var(--wf-radius-md);
-    background: var(--wf-paper);
-    font-size: var(--wf-text-meta);
-    font-weight: 600;
-    color: var(--wf-ink-2);
-
-    &:hover {
-      background: var(--wf-ground);
-    }
+    @include ui.btn($small: true);
   }
 
   @media (max-width: 640px) {
@@ -549,45 +526,21 @@ p.sideRow {
 
 // ---------------------------------------------------------------- buttons
 .primary {
-  display: inline-flex;
   margin-top: var(--wf-space-6);
-  padding: 9px 16px;
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-ink);
-  font-size: var(--wf-text-body);
-  font-weight: 600;
-  color: var(--wf-paper);
-  text-decoration: none;
-  transition: background 0.15s ease;
-
-  &:hover {
-    background: var(--wf-doc);
-    color: var(--wf-paper);
-  }
-}
-
-.textBtn,
-.danger {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: var(--wf-text-meta);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  white-space: nowrap;
+  @include ui.btn($primary: true);
 }
 
 .textBtn {
-  color: var(--wf-doc);
-
-  &:hover {
-    color: var(--wf-accent-strong);
-  }
+  @include ui.text-btn;
 }
 
 .danger {
-  color: var(--wf-danger);
+  @include ui.text-btn;
+
+  &,
+  &:hover {
+    color: var(--wf-danger);
+  }
 }
 
 // ---------------------------------------------------------------- composer
@@ -643,7 +596,7 @@ p.sideRow {
   field-sizing: content;
   overflow-y: auto;
   font-family: var(--wf-font-serif);
-  font-size: 17px;
+  font-size: var(--wf-read-lead);
   line-height: 1.5;
   color: var(--wf-ink);
 
@@ -667,8 +620,9 @@ p.sideRow {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: var(--wf-control-h-sm);
   margin-left: -6px;
-  padding: 6px var(--wf-space-2);
+  padding: 0 var(--wf-space-2);
   border: 0;
   border-radius: var(--wf-radius-md);
   background: none;
@@ -685,25 +639,11 @@ p.sideRow {
 
 .send {
   margin-left: auto;
-  padding: 8px 18px;
-  border: 0;
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-ink);
-  font-size: var(--wf-text-meta);
-  font-weight: 600;
-  color: var(--wf-paper);
-  transition: background 0.15s ease, opacity 0.15s ease;
-
-  &:hover:not(:disabled) {
-    background: var(--wf-doc);
-  }
-
-  &:disabled {
-    opacity: 0.35;
-  }
+  @include ui.btn($primary: true, $small: true);
 
   .composerLarge & {
-    padding: 10px 24px;
+    min-height: var(--wf-control-h);
+    padding: 0 var(--wf-space-5);
     font-size: var(--wf-text-body);
   }
 }
@@ -750,18 +690,7 @@ p.sideRow {
 
 .chipAction {
   flex: none;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: var(--wf-text-caption);
-  font-weight: 600;
-  color: var(--wf-doc);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-
-  &:hover {
-    color: var(--wf-accent-strong);
-  }
+  @include ui.text-btn;
 
   @media (max-width: 640px) {
     display: none;

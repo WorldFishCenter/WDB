@@ -1,32 +1,22 @@
 // Add, item pages and the review queue: what the ingestion styles (ingest.module.scss) do not have.
 
+@use "../../styles/controls" as ui;
+
+// A custom property, so the width holds whichever module's styles load last.
 .narrow {
-  max-width: 820px;
+  --page-max: 820px;
 }
 
 // The four things one can add, as one segmented choice.
 .choice {
-  display: inline-flex;
   margin-bottom: var(--wf-space-5);
-  border: 1px solid var(--wf-rule-input);
-  border-radius: var(--wf-radius-md);
-  overflow: hidden;
+  @include ui.segmented;
 
   button {
-    padding: 8px 18px;
-    border: 0;
-    background: var(--wf-paper);
-    font-size: var(--wf-text-body);
-    font-weight: 600;
-    color: var(--wf-ink-3);
-
-    & + button {
-      border-left: 1px solid var(--wf-rule-input);
-    }
+    @include ui.seg-btn;
 
     &[aria-pressed="true"] {
-      background: var(--wf-ink);
-      color: var(--wf-paper);
+      @include ui.seg-on;
     }
   }
 }
@@ -68,9 +58,11 @@
   padding: 0;
   list-style: none;
 
+  // What follows the text moves under it when the row runs out of room, never squeezes it.
   li {
     display: flex;
-    gap: var(--wf-space-4);
+    flex-wrap: wrap;
+    gap: var(--wf-space-2) var(--wf-space-4);
     align-items: baseline;
     padding: var(--wf-space-3) 0;
     border-top: 1px solid var(--wf-rule);
@@ -88,8 +80,55 @@
 }
 
 .grow {
-  flex: 1;
+  flex: 1 1 18rem;
   min-width: 0;
+}
+
+// A list of items (yours, the review queue): its name, then the same facts in columns that line up.
+.items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  column-gap: var(--wf-space-4);
+
+  li {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    justify-items: start;
+  }
+
+  @media (max-width: 640px) {
+    display: block;
+
+    li {
+      display: flex;
+      gap: var(--wf-space-2) var(--wf-space-3);
+    }
+
+    .grow {
+      flex-basis: 100%;
+    }
+  }
+}
+
+// An item's facts above its title: what it is, its state, when and where from; spaced, never dotted.
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wf-space-2) var(--wf-space-3);
+  margin-bottom: var(--wf-space-3);
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-muted);
+}
+
+// A long address keeps to one line.
+.from {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .meta {
@@ -99,12 +138,7 @@
 }
 
 .tag {
-  padding: 1px 8px;
-  border: 1px solid var(--wf-rule-strong);
-  border-radius: 999px;
-  font-size: var(--wf-text-meta);
-  color: var(--wf-ink-2);
-  white-space: nowrap;
+  @include ui.pill;
 }
 
 .quote {
@@ -144,9 +178,12 @@
   }
 }
 
-// An item's type: a compact picker that sits in a row (the element raises it over the form's .select).
-select.typeSelect {
-  width: auto;
-  padding: 4px 8px;
+// An item's type: a compact picker that sits in a row, or its name where it cannot be changed.
+.typeSelect {
+  @include ui.select($small: true);
+}
+
+.typeText {
   font-size: var(--wf-text-meta);
+  color: var(--wf-ink-2);
 }

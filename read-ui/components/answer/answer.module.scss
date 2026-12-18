@@ -2,6 +2,8 @@
 // passage's quote beside the line that cites it. Every row of the sheet shares one grid so the
 // margin lines up from section to section.
 
+@use "../../styles/controls" as ui;
+
 .page {
   max-width: 1440px;
   margin: 0 auto;
@@ -414,20 +416,7 @@
 }
 
 .linkBtn {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-family: var(--wf-font-sans);
-  font-size: var(--wf-text-caption);
-  font-weight: 600;
-  color: var(--wf-doc);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  text-decoration-thickness: 1px;
-
-  &:hover {
-    color: var(--wf-accent-strong);
-  }
+  @include ui.text-btn;
 }
 
 .noteBack {
@@ -734,35 +723,15 @@
 
 // ---------------------------------------------------------------- connections
 .segmented {
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--wf-rule-strong);
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-paper);
+  @include ui.segmented;
 }
 
 .segBtn {
-  padding: 4px 12px;
-  border: 0;
-  border-radius: var(--wf-radius-sm);
-  background: none;
-  font-size: var(--wf-text-meta);
-  font-weight: 600;
-  color: var(--wf-ink-muted);
-  transition: background 0.15s ease, color 0.15s ease;
-
-  &:hover {
-    color: var(--wf-ink);
-  }
+  @include ui.seg-btn;
 }
 
 .segOn {
-  background: var(--wf-ink);
-  color: var(--wf-paper);
-
-  &:hover {
-    color: var(--wf-paper);
-  }
+  @include ui.seg-on;
 }
 
 .reasoned + .reasoned,
@@ -896,19 +865,7 @@
 
 .secondaryBtn {
   margin-top: var(--wf-space-5);
-  padding: 7px 14px;
-  border: 1px solid var(--wf-rule-input);
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-paper);
-  font-size: var(--wf-text-meta);
-  font-weight: 600;
-  color: var(--wf-ink-2);
-  transition: border-color 0.15s ease, background 0.15s ease;
-
-  &:hover {
-    border-color: var(--wf-ink-3);
-    background: var(--wf-ground);
-  }
+  @include ui.btn($small: true);
 }
 
 .graphFrame {

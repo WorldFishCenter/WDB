@@ -48,7 +48,7 @@ export default function ReviewPage() {
           ) : items.length === 0 ? (
             <p className={s.columnEmpty}>Nothing to review. Items people share with the organisation appear here.</p>
           ) : (
-            <ul className={x.rows}>
+            <ul className={`${x.rows} ${x.items}`}>
               {items.map((i) => (
                 <li key={i.id}>
                   <span className={x.grow}>

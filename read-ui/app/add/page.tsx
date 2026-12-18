@@ -31,19 +31,29 @@ export default function AddPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<Row[] | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [stale, setStale] = useState(false); // a look again failed while WDB reads an item
 
   useEffect(() => {
-    myItems().then(setItems, (e: Error) => setError(e.message));
+    myItems().then(setItems, (e: Error) => setListError(e.message));
   }, []);
+
+  // While WDB reads an item, look again so its state changes here without a reload.
+  const reading = !!items?.some((i) => i.state === "processing");
+  useEffect(() => {
+    if (!reading) return;
+    const timer = setInterval(() => myItems().then((r) => (setItems(r), setStale(false)), () => setStale(true)), 3000);
+    return () => clearInterval(timer);
+  }, [reading]);
 
   async function retype(id: string, type: ItemType) {
     setBusy(true);
-    setError(null);
+    setListError(null);
     try {
       await editItem(id, { type });
       setItems(await myItems());
     } catch (e) {
-      setError((e as Error).message);
+      setListError((e as Error).message);
     }
     setBusy(false);
   }
@@ -185,12 +195,23 @@ export default function AddPage() {
 
         <section className={x.section} aria-labelledby="yours">
           <h2 id="yours">Your items</h2>
+          {listError && (
+            <div className={`${s.notice} ${s.noticeDanger}`} role="alert">
+              <strong>{items === null ? "Your items cannot be loaded" : "That didn’t go through"}</strong>
+              <p>{listError}</p>
+            </div>
+          )}
+          {reading && (
+            <p className={s.labelHint}>
+              {stale ? "The list could not refresh: reload the page to see the latest." : "This list updates by itself while WDB reads."}
+            </p>
+          )}
           {items === null ? (
-            <p className={s.columnEmpty}>Loading…</p>
+            !listError && <p className={s.columnEmpty}>Loading…</p>
           ) : items.length === 0 ? (
             <p className={s.columnEmpty}>Nothing yet. What you add appears here.</p>
           ) : (
-            <ul className={x.rows}>
+            <ul className={`${x.rows} ${x.items}`}>
               {items.map((i) => (
                 <li key={i.id}>
                   <span className={x.grow}>

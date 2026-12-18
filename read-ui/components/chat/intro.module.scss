@@ -29,7 +29,7 @@
 .standfirst {
   margin: var(--wf-space-3) 0 var(--wf-space-7);
   font-family: var(--wf-font-serif);
-  font-size: 17px;
+  font-size: var(--wf-read-lead);
   line-height: 1.55;
   color: var(--wf-ink-2);
 }
@@ -74,7 +74,7 @@
 .exampleQ {
   display: block;
   font-family: var(--wf-font-serif);
-  font-size: 17px;
+  font-size: var(--wf-read-lead);
   line-height: 1.45;
   color: var(--wf-ink);
   transition: color 0.15s ease;

@@ -1,6 +1,8 @@
 // The Map (T40): the knowledge base drawn on the Ground shelf, clusters as white sheets, and a
 // gazetteer panel on Paper beside it.
 
+@use "../../styles/controls" as ui;
+
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
@@ -122,7 +124,7 @@
   margin: 0;
   font-family: var(--wf-font-serif);
   font-size: 26px;
-  font-weight: 600;
+  font-weight: 650;
   line-height: var(--wf-leading-tight);
   letter-spacing: -0.01em;
   color: var(--wf-ink);
@@ -165,7 +167,7 @@
   input {
     flex: 1;
     min-width: 0;
-    height: 34px;
+    height: calc(var(--wf-control-h-sm) - 2px); // the switch beside it is a small control
     border: 0;
     outline: 0;
     background: none;
@@ -228,33 +230,15 @@
 }
 
 .segmented {
-  display: inline-flex;
-  flex: none;
-  padding: 2px;
-  border: 1px solid var(--wf-rule-strong);
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-paper);
+  @include ui.segmented;
 }
 
 .segBtn {
-  padding: 5px 12px;
-  border: 0;
-  border-radius: var(--wf-radius-sm);
-  background: none;
-  font-size: var(--wf-text-meta);
-  font-weight: 600;
-  color: var(--wf-ink-muted);
-  transition: background 0.15s ease, color 0.15s ease;
-
-  &:hover {
-    color: var(--wf-ink);
-  }
+  @include ui.seg-btn;
 }
 
-.segOn,
-.segOn:hover {
-  background: var(--wf-ink);
-  color: var(--wf-paper);
+.segOn {
+  @include ui.seg-on;
 }
 
 .sections {
@@ -387,19 +371,7 @@
 
 .linkBtn {
   margin-top: var(--wf-space-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: var(--wf-text-meta);
-  font-weight: 600;
-  color: var(--wf-doc);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
-
-  &:hover {
-    color: var(--wf-accent-strong);
-  }
+  @include ui.text-btn;
 }
 
 // ---------------------------------------------------------------- one thing
@@ -443,18 +415,7 @@
 .ask {
   align-self: flex-start;
   margin-top: var(--wf-space-2);
-  padding: 8px 18px;
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-ink);
-  font-size: var(--wf-text-meta);
-  font-weight: 600;
-  color: var(--wf-paper);
-  text-decoration: none;
-  transition: background 0.15s ease;
-
-  &:hover {
-    background: var(--wf-doc);
-  }
+  @include ui.btn($primary: true, $small: true);
 }
 
 .depth {
