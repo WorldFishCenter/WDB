@@ -53,3 +53,6 @@ model_eval/
 # invariants) are WDB's own and committed.
 /.agents/
 /.claude/skills/
+
+# The top folder has no packages, only the npm run dev shortcut
+/package-lock.json
