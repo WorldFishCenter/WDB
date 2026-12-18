@@ -395,6 +395,15 @@ p.sideRow {
   margin-top: var(--wf-space-6);
 }
 
+// The heading was already there while waiting; only the answer below it is new.
+.fresh > :not(header) {
+  transition: opacity 0.2s ease-out;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
 .who {
   margin: 0 0 var(--wf-space-2);
   font-size: var(--wf-text-caption);

@@ -530,6 +530,21 @@
         "purpose": "The \"How this was computed\" chevron turning open."
       },
       {
+        "name": "disclosure-open",
+        "value": "block-size 0.2s var(--wf-ease-out)",
+        "purpose": "A reveal opening to its height where the browser can interpolate it; at once elsewhere."
+      },
+      {
+        "name": "answer-arrival",
+        "value": "opacity 0.2s ease-out",
+        "purpose": "An answer taking the waiting entry's place; entries already there on opening do not fade."
+      },
+      {
+        "name": "inline-note",
+        "value": "opacity 0.15s ease-out",
+        "purpose": "A margin note opening under its line on narrow screens."
+      },
+      {
         "name": "map-focus",
         "value": "250ms ease-out-cubic",
         "purpose": "The Map's camera easing to a chosen thing or cluster; instant under reduced motion."
