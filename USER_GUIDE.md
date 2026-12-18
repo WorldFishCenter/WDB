@@ -3,13 +3,17 @@
 ![Version](https://img.shields.io/badge/version-0.0.5-blue) · [CHANGELOG](CHANGELOG.md)
 
 The Digital Brain (WDB) is a web app. You sign in with your email (you need an invitation: ask an
-admin), then **ask** questions, **consult** it about your own work, **add** what you know, and, if
-you are an admin, **review** what others share. Nothing needs installing.
+admin), then **ask** questions and talk through your own work in one conversation window, **add**
+what you know, and, if you are an admin, **review** what others share. Nothing needs installing.
 
 ## Ask
 
-Type a question on the **Ask** page, in plain words, in any language. The answer can have up to
-four parts, each in its own colour:
+**Ask** opens a new conversation. Type a question in plain words, in any language, and press Enter
+(Shift+Enter adds a line). Your conversations are listed on the left, newest first; open one to go
+on with it, or **New conversation** to start again. On a smaller screen the list opens from
+**Conversations** above the thread.
+
+The first answer to a question can have up to four parts, each in its own colour:
 
 - **From documents** — a written answer; each numbered reference opens the passage it quotes.
 - **Computed from data** — a figure calculated from a dataset, with the query and the rows behind it.
@@ -18,6 +22,9 @@ four parts, each in its own colour:
 - **Not found** — anything the brain cannot answer is listed, never made up.
 
 Answers use only what you may see: the organisation's items and your own.
+
+Ask a follow-up in the same conversation ("and in Tanzania?", "who led it?"): WDB reads the earlier
+turns, so "it" and "that project" mean what you meant.
 
 ## Add
 
@@ -55,14 +62,17 @@ an answer's reference) to see all this. Its state is shown in words:
 
 On your own item you can correct its title, summary and kind.
 
-## Consult
+### Bring your own work
 
-On the **Consult** page, bring your own text: a draft proposal, an idea, a paper. Paste it or choose
-a file (PDF, Word, Markdown or text). On an idea's page, **Consult about this** does the same with
-the idea. WDB first tells you what the knowledge base already holds on it: work done before and what
-happened, datasets about its places and species, people and partners linked to what it names, and
-what the knowledge base does not have. Then talk it through: ask questions, ask for advice, or ask
-it to draft text such as a "previous work" paragraph.
+In any conversation, bring your own text: a draft proposal, an idea, a paper. **Attach a draft**
+(PDF, Word, Markdown or text), drop the file on the conversation, or paste it: a long paste becomes
+the draft, with **Put it in the message instead** if you meant it as a message. On an idea's page,
+**Consult about this** opens a new conversation with the idea brought in. Add a message, or just
+press **Send**: WDB first tells you what the knowledge base already holds on it: work done before
+and what happened, datasets about its places and species, people and partners linked to what it
+names, and what the knowledge base does not have. Then talk it through: ask questions, ask for
+advice, or ask it to draft text such as a "previous work" paragraph. A conversation holds one draft;
+start a new one for another.
 
 Read a reply like this:
 
@@ -74,9 +84,12 @@ Read a reply like this:
 - **What WDB asked the knowledge base** shows the questions it asked for this reply.
 
 **Copy with references** copies the reply as plain text with its numbered references, ready to paste
-into your document. Your text is used only in the conversation and is not added to the knowledge
-base (add it on the **Add** page if you want it there). **Only you can see your conversations, not
-even WDB's admins.** They are kept until you delete them. A reply takes a minute or two.
+into your document. Your draft is used only in the conversation, shown above it, and is never added
+to the knowledge base or cited (add it on the **Add** page if you want it there).
+
+**Only you can see your conversations, not even WDB's admins**, your questions included. They are
+kept until you delete them (**Delete** above the conversation). A reply takes a minute or two; you
+can open another conversation meanwhile.
 
 ## Review (admins)
 

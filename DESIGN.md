@@ -132,17 +132,17 @@ components:
     padding: "7px 14px"
   button-secondary-hover:
     backgroundColor: "{colors.ground}"
-  question-field-large:
+  composer:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
     rounded: "{rounded.xl}"
-    padding: "12px 12px 12px 20px"
-  question-field-compact:
-    backgroundColor: "{colors.paper}"
+    padding: "10px 10px 10px 16px"
+  draft-chip:
+    backgroundColor: "{colors.ground}"
     textColor: "{colors.ink}"
     typography: "{typography.label}"
-    rounded: "{rounded.lg}"
-    padding: "3px 3px 3px 12px"
+    rounded: "{rounded.md}"
+    padding: "8px 8px 8px 12px"
   cite-marker:
     backgroundColor: "{colors.doc-bg}"
     textColor: "{colors.doc}"
@@ -362,10 +362,20 @@ Margin notes are absolutely positioned in the margin column at the height of the
 Responsive behaviour:
 - **Below 1340px** the outline rail leaves the side and moves under the sheet as an auto-fit row of blocks (min 220px) above a hairline; the sheet becomes the single column (max 1028px).
 - **Below 1080px** the margin column disappears: notes become inline, opened by tapping their marker, and side notes follow their section. The column is max 680px.
-- **Below 1000px** the top bar drops its compact question field; **below 900px** the wordmark shortens to "WDB".
+- **Below 900px** the wordmark shortens to "WDB".
 - **Below 640px** page padding drops to 20px, titles shrink, the status shows only its dot.
 
-The start page reuses the row grid with a 64px gutter: serif title, standfirst, the large question field and a ruled list of example questions in the column; the "what you get" key in the margin, which moves under the column below 1080px.
+The start page is a new conversation: it reuses the row grid with a 64px gutter: serif title, standfirst, the large composer and a ruled list of example questions in the column; the "what an answer contains" key in the margin (with WDB's advice as its fifth entry), which moves under the column below 1080px.
+
+### Conversation window (Ask)
+The window is the same centred 1440px frame (padding 0 32px; 0 20px on phones): a 264px side list, a 48px gap, then the thread. The side list is sticky under the top bar and scrolls on its own, with a right hairline: **New conversation** (secondary), the person's conversations grouped Today / Previous 7 days / Older under 12px/600 muted labels, each a one-line 13px row (a document mark when it holds a draft; the open one on Ground, Ink, 600; "Answering…" while a reply is on its way), and at the foot, over a hairline, the lock and "Only you can see your conversations, WDB's admins included."
+
+The thread opens with a sticky 52px bar under the top bar (the conversation's title 15px/650, "Started … · only you can see it" in caption, **Delete** right with an inline "Delete for good / Keep it"), then the sheet (680 / 48 / 300, max 1028px): a one-line key (the evidence squares with their words, "Not found", and a sample of each voice), the draft shelf when there is one, then the entries. The composer is docked under the reading column, sticky at the bottom, over a 24px fade into Paper.
+
+Responsive behaviour:
+- **Below 1400px** the side list becomes a drawer from the left (min(320px, 88vw), Overlay shadow, ink scrim at 0.28), opened from **Conversations** in the thread bar and closed by Escape, the scrim or moving to a conversation; the sheet keeps its margin.
+- **Below 1080px** the sheet and the composer narrow to the 680px column and notes go inline, as on any answer.
+- **Below 760px** the bar's "Started …" line goes; **below 640px** the drawer button keeps only its icon and the draft chip drops "Put it in the message instead".
 
 Spacing is a 4px base (4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80). The top bar is 60px tall and sticky.
 
@@ -380,12 +390,14 @@ Responsive behaviour:
 ### Named Rules
 **The Shared Row Rule.** Anything that sits beside the reading column uses the sheet's row grid (680 / 48 / 300), never its own columns, so margin content aligns across the whole answer.
 
+**The Notebook Rule.** A conversation is a notebook of entries on one sheet, not a chat of bubbles. Each entry is headed by the person's own words in the serif (24px/650; a long message 18px/1.6 regular, folded to six lines past 600 characters) under a caption "You · time · brought <draft>", and WDB's answer or reply follows on the row grid with its sources in the margin. Entries are 64px apart over a hairline. No avatars, no tinted bubbles, no right-aligned messages; a message just sent opens at its heading, because answers are read from the top.
+
 ## Elevation & Depth
 
 The page itself is flat: structure comes from 1px hairlines, a 2px ink rule over computed figures, and the Ground shelf for code, table heads and hovered outline links. Shadows exist only for what floats above the page or invites input.
 
 ### Shadow Vocabulary
-- **Soft** (`box-shadow: 0 1px 2px rgba(16,24,40,0.05), 0 2px 6px rgba(16,24,40,0.05)`): the large question field, graph overlay panels, and a contribution card on hover only (state, not rest).
+- **Soft** (`box-shadow: 0 1px 2px rgba(16,24,40,0.05), 0 2px 6px rgba(16,24,40,0.05)`): the composer, graph overlay panels, and a contribution card on hover only (state, not rest).
 - **Card** (`box-shadow: 0 4px 14px rgba(16,24,40,0.08)`): dropdowns such as graph search results.
 - **Overlay** (`box-shadow: 0 12px 40px rgba(16,24,40,0.16)`): the source drawer, the contribution drawer and the full-graph modal, over an ink scrim (rgba(29,33,37,0.28-0.36); 0.28 on the write side).
 - **Focus ring** (`box-shadow: 0 0 0 3px rgba(43,76,140,0.22)`): fields on focus-within; elsewhere focus is a 2px Reference Blue outline offset 2px.
@@ -402,7 +414,7 @@ Gentle, small corners and hairline borders. Markers, tags and inline code use 4p
 ### Buttons
 Quiet and inky.
 - **Shape:** gently rounded (6px).
-- **Primary:** Ink fill with Paper text, weight 600; 11px 26px at 15px in the large field, 5px 14px at 13px in the compact one.
+- **Primary:** Ink fill with Paper text, weight 600; 10px 24px at 15px in the large composer, 8px 18px at 13px in the docked one.
 - **Hover / Focus:** fill turns Reference Blue (0.15s ease); focus is the 2px blue outline. Disabled at 35% opacity.
 - **Secondary:** Paper fill, Control Edge border, Ink 2 text at 13px/600, 7px 14px; hover darkens the border to Ink 3 and fills Ground.
 - **Link buttons:** 12-13px/600 Reference Blue, underlined 1px at 0.2em offset ("Show full passage", "How this was computed" with a rotating chevron drawn in CSS).
@@ -411,11 +423,17 @@ Quiet and inky.
 A 2px-padded Paper track with a Strong Hairline border (6px). Options are 13px/600 Muted Ink; the selected one is filled Ink with Paper text (4px corners). Used for the list / graph switch on connections.
 
 ### Inputs / Fields
-- **Style:** Paper fill, 1px Control Edge border, no inner outline. The large start-page field is 10px-rounded with a soft shadow and sets the question in the serif at 19px over two lines; the compact top-bar field is 8px-rounded, 13px sans.
+- **Style:** Paper fill, 1px Control Edge border, no inner outline.
 - **Focus:** border turns Reference Blue and gains the 3px blue focus ring (0.15s).
 
 ### Navigation
-A sticky 60px Paper bar with a bottom hairline: wordmark left (graph glyph in Muted Ink, "WorldFish Digital Brain" 16px/650), then Ask / Contribute / Curate / Explore the graph as 13px/500 Muted Ink links whose hover draws a 2px Strong Hairline underline and whose active state is Ink, 600, with a 2px Ink underline (inset shadow, no layout shift). The compact question field and a status dot (Live green, Replay ochre, Down red) sit right. Phones keep a shorter nav label set.
+A sticky 60px Paper bar with a bottom hairline: wordmark left (graph glyph in Muted Ink, "WorldFish Digital Brain" 16px/650), then Ask / Contribute / Curate / Explore the graph as 13px/500 Muted Ink links whose hover draws a 2px Strong Hairline underline and whose active state is Ink, 600, with a 2px Ink underline (inset shadow, no layout shift). A status dot (Live green, Replay ochre, Down red) sits right. Phones keep a shorter nav label set.
+
+### Composer
+A 10px-rounded Paper field with a 1px Control Edge border and the Soft shadow; focus turns the border Reference Blue and adds the focus ring. The message is set in the serif (17px docked, 19px over two lines on the start page) and grows to eight lines, then scrolls. Under it, **Attach a draft** (13px/600 Ink 3 with the paper-clip icon, Ground on hover) and **Send** (primary, right). Enter sends, Shift+Enter adds a line. Below the field one 12px muted line says who sees the conversation and that a draft is never added or cited. A draft waits above the message as a **draft chip**: Ground, 1px hairline, 6px; the document icon, its name (13px/600) and size or length (12px muted), a 28px remove button, and for a long paste the link "Put it in the message instead".
+
+### Draft shelf
+The draft a conversation holds sits above the first entry on the Ground shelf (8px, 12px 16px, no border, no shadow): the document icon, "Your draft · name · N characters" (13px, the label 600 Ink), the caption "Only in this conversation: never added to the knowledge base, never cited. What WDB says about it is advice." with a link to add it (or, for an idea, to open it), and **Show**, which opens the text in the serif at 16px/1.6 in a hairlined Paper box that scrolls past 24em.
 
 ### Passage marker and margin note (signature)
 The raised `[n]` marker is an 11px/700 Reference Blue numeral on a doc-bg chip (4px). Hover or an active note inverts it to blue with white. Its margin note is sans 13px Ink 2 with a 1px doc-rule left rule: a blue number, the source filename (600, underlined in Strong Hairline), its location in caption size, then the quote in serif italic 14px, clamped to three lines until opened (scrolls past 22em). The active note fills doc-bg and its rule turns Reference Blue. Notes glide to their position with `top 0.2s cubic-bezier(0.22, 1, 0.36, 1)`.
@@ -491,7 +509,8 @@ At the head of the "Being published" column on Curate: a Paper panel (6px, 1px S
 - **Don't** bring back a dark theme, glowing accents or a dashboard of panels; the owner rejected the dark "AI brain" look.
 - **Don't** let colour alone carry an honesty signal (source type, inferred, not found).
 - **Don't** add uppercase eyebrows or kickers above headings; labels are sentence case.
-- **Don't** put shadows on blocks that sit on the page; shadows are for drawers, modals, dropdowns and the large question field.
+- **Don't** put shadows on blocks that sit on the page; shadows are for drawers, modals, dropdowns and the composer.
+- **Don't** set a person's message as a bubble or give the conversation avatars; each turn is an entry headed by their words (The Notebook Rule).
 - **Don't** use an evidence colour decoratively or for a fourth meaning.
 - **Don't** set an answer as chat bubbles or show sources as a carousel; quotes live in the margin beside their line.
 - **Don't** colour an empty gap's prompt ochre; the dashed ochre box marks the gap and the prompt stays placeholder ink.

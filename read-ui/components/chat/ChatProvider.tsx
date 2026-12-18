@@ -1,0 +1,123 @@
+"use client";
+
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  addTurn,
+  deleteConversation,
+  getConversation,
+  listConversations,
+  startConversation,
+  type Conversation,
+  type ConversationSummary,
+  type Message,
+} from "@/lib/conversations";
+
+/** The key of a conversation that does not exist yet: its first message is on its way. */
+export const NEW = "new";
+
+/**
+ * A message waiting for its reply, or one that failed (its error set) so the composer gives it back.
+ * `done`: the new conversation it started, shown until the address moves to it.
+ */
+export interface Pending {
+  input: Message;
+  error: string | null;
+  done?: string;
+}
+
+interface Chat {
+  list: ConversationSummary[] | null;
+  listError: string | null;
+  cache: Record<string, Conversation>;
+  pending: Record<string, Pending>;
+  announce: string;
+  drawer: boolean;
+  setDrawer: (open: boolean) => void;
+  load: (id: string) => Promise<void>;
+  send: (id: string | null, m: Message) => Promise<void>;
+  remove: (id: string) => Promise<void>;
+}
+
+const Ctx = createContext<Chat | null>(null);
+
+export function useChat(): Chat {
+  const chat = useContext(Ctx);
+  if (!chat) throw new Error("useChat outside ChatProvider");
+  return chat;
+}
+
+/**
+ * The window's state, held by the layout so it outlives a page: the side list, the conversations
+ * opened, and every message still waiting for WDB (a reply can take minutes, and the person may
+ * open another conversation meanwhile).
+ */
+export function ChatProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [list, setList] = useState<ConversationSummary[] | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [cache, setCache] = useState<Record<string, Conversation>>({});
+  const [pending, setPending] = useState<Record<string, Pending>>({});
+  const [announce, setAnnounce] = useState("");
+  const [drawer, setDrawer] = useState(false);
+
+  const refresh = useCallback(
+    () => listConversations().then((l) => (setList(l), setListError(null)), (e: Error) => setListError(e.message)),
+    [],
+  );
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+  // Moving to another conversation closes the drawer (react.dev: adjusting state when a prop changes).
+  const [path, setPath] = useState(pathname);
+  if (path !== pathname) {
+    setPath(pathname);
+    setDrawer(false);
+    if (pending[NEW]?.done) setPending(({ [NEW]: _shown, ...rest }) => rest);
+  }
+
+  const load = useCallback(async (id: string) => {
+    const c = await getConversation(id);
+    setCache((all) => ({ ...all, [id]: c }));
+  }, []);
+
+  const send = useCallback(
+    async (id: string | null, m: Message) => {
+      const key = id ?? NEW;
+      setPending((p) => ({ ...p, [key]: { input: m, error: null } }));
+      setAnnounce("");
+      try {
+        const c = id ? (await addTurn(id, m), await getConversation(id)) : await startConversation(m);
+        setCache((all) => ({ ...all, [c.id]: c }));
+        setAnnounce("WDB replied.");
+        if (!id && window.location.pathname === "/") {
+          // The start page shows the new conversation until the address follows; no flash of the start page.
+          setPending((p) => ({ ...p, [NEW]: { input: m, error: null, done: c.id } }));
+          router.replace(`/c/${c.id}`);
+        } else {
+          setPending(({ [key]: _done, ...rest }) => rest);
+        }
+        refresh();
+      } catch (e) {
+        setPending((p) => ({ ...p, [key]: { input: m, error: (e as Error).message } }));
+      }
+    },
+    [router, refresh],
+  );
+
+  const remove = useCallback(
+    async (id: string) => {
+      await deleteConversation(id);
+      setList((l) => l?.filter((c) => c.id !== id) ?? l);
+      router.push("/");
+    },
+    [router],
+  );
+
+  const value = useMemo(
+    () => ({ list, listError, cache, pending, announce, drawer, setDrawer, load, send, remove }),
+    [list, listError, cache, pending, announce, drawer, load, send, remove],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

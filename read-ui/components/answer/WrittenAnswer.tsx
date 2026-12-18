@@ -25,11 +25,11 @@ import s from "./answer.module.scss";
  * On narrow screens the margin folds away and a tapped marker opens its note inline instead.
  * Passages the text never cites still appear, after the prose.
  */
-export function WrittenAnswer({ claims }: { claims: Claim[] }) {
+export function WrittenAnswer({ claims, scope = "" }: { claims: Claim[]; scope?: string }) {
   return (
     <>
       {claims.map((claim, i) => (
-        <OneAnswer key={i} claim={claim} scope={`b${i}`} />
+        <OneAnswer key={i} claim={claim} scope={`${scope}b${i}`} />
       ))}
     </>
   );

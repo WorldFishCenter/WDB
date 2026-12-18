@@ -1,40 +1,9 @@
-// Consulting (architecture §7.1): the conversation is set on the answer sheet's row grid (DESIGN.md,
-// the Shared Row Rule). The knowledge base speaks in the serif reading voice with numbered sources;
-// WDB's own advice is set in the sans working voice, muted, and the key says so in words.
+// A consultation reply (architecture §7.1), on the answer sheet's row grid (DESIGN.md, the Shared Row
+// Rule). The knowledge base speaks in the serif reading voice with numbered sources; WDB's own
+// advice is set in the sans working voice, muted, and the window's key says so in words.
 
-.page {
-  --col: 680px;
-  --margin: 300px;
-  --gutter: 48px;
-  max-width: 1028px;
-  margin: 0 auto;
-  padding: var(--wf-space-9) var(--wf-space-7) var(--wf-space-11);
 
-  @media (max-width: 1080px) {
-    max-width: 680px;
-  }
 
-  @media (max-width: 640px) {
-    padding: var(--wf-space-7) var(--wf-space-5) var(--wf-space-10);
-  }
-}
-
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--wf-space-2) var(--wf-space-6);
-  margin: var(--wf-space-4) 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--wf-text-meta);
-  color: var(--wf-ink-muted);
-}
-
-.keyKb {
-  font-family: var(--wf-font-serif);
-  font-size: 15px;
-  color: var(--wf-ink);
-}
 
 .advice {
   font-family: var(--wf-font-sans);
@@ -42,25 +11,7 @@
   color: var(--wf-ink-3);
 }
 
-.turn {
-  margin-top: var(--wf-space-9);
-  padding-top: var(--wf-space-4);
-  border-top: 1px solid var(--wf-rule);
-}
 
-.message {
-  margin: 0 0 var(--wf-space-5);
-  font-size: var(--wf-text-body);
-  color: var(--wf-ink-2);
-  white-space: pre-wrap;
-
-  b {
-    display: block;
-    margin-bottom: var(--wf-space-1);
-    font-size: var(--wf-text-meta);
-    color: var(--wf-ink-muted);
-  }
-}
 
 .refs {
   margin: 0;
@@ -101,17 +52,6 @@
   color: var(--wf-ink-3);
 }
 
-.document {
-  margin-top: var(--wf-space-6);
-  max-height: 24em;
-  overflow: auto;
-  padding: var(--wf-space-4);
-  border: 1px solid var(--wf-rule);
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-ground);
-  font-size: var(--wf-text-meta);
-  white-space: pre-wrap;
-}
 
 .asked {
   margin: 0;
@@ -128,8 +68,4 @@
     display: block;
     color: var(--wf-ink-muted);
   }
-}
-
-.compose {
-  margin-top: var(--wf-space-9);
 }

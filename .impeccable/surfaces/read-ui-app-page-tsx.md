@@ -1,13 +1,15 @@
 ---
 version: 1
 slug: "read-ui-app-page-tsx"
-primary_target: "read-ui/app/page.tsx"
-related_targets: []
+primary_target: "read-ui/app/(chat)/page.tsx"
+related_targets: ["read-ui/components/chat/Thread.tsx", "read-ui/app/(chat)/layout.tsx"]
 ---
 
 # Ask page (read-ui) — surface brief
 
-Scope: the Ask page (`/`) in its idle, loading, answer, refusal and error states, plus the shared
+Scope: the Ask page, since T32 the one conversation window (`/` and `/c/[id]`: side list, thread
+of entries, docked composer; DESIGN.md, Conversation window and The Notebook Rule), in its idle,
+loading, answer, reply, refusal and error states, plus the shared
 shell and tokens that Contribute and Curate inherit (their own brief:
 `.impeccable/surfaces/read-ui-app-ingestion-contribute-page-tsx.md`). Visitor mode:
 **Operate** (a working tool), with the answer column held to **Read** standards.

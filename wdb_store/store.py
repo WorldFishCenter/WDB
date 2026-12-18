@@ -280,7 +280,9 @@ class Store:
 
     # ---- conversations: every read and write names the owner; no scope, no admin (architecture §7.1) ----
     def add_conversation(self, c: Conversation) -> None:
-        self._insert("conversations", [_doc(c.model_copy(update={"created": c.created or _now()}))])
+        now = _now()
+        turns = [t.model_copy(update={"at": t.at or now}) for t in c.turns]
+        self._insert("conversations", [_doc(c.model_copy(update={"created": c.created or now, "turns": turns}))])
 
     def conversation(self, owner: str, conversation_id: str) -> Conversation | None:
         docs = self._find("conversations", {"_id": conversation_id, "owner": owner})
@@ -291,13 +293,14 @@ class Store:
         docs = self._find("conversations", {"owner": owner})
         return sorted((Conversation.model_validate(d) for d in docs), key=lambda c: c.created, reverse=True)
 
-    def add_turn(self, owner: str, conversation_id: str, turn: Turn) -> None:
+    def add_turn(self, owner: str, conversation_id: str, turn: Turn, **fields: Any) -> None:
+        """``fields``: the conversation's own fields that change with this turn (a draft brought)."""
         c = self.conversation(owner, conversation_id)
         if c is None:
             raise LookupError(f"No conversation {conversation_id!r}")
         turns = [t.model_dump(mode="json") for t in c.turns] + [turn.model_copy(
             update={"at": turn.at or _now()}).model_dump(mode="json")]
-        self._update("conversations", {"_id": conversation_id, "owner": owner}, {"$set": {"turns": turns}})
+        self._update("conversations", {"_id": conversation_id, "owner": owner}, {"$set": {"turns": turns, **fields}})
 
     def delete_conversation(self, owner: str, conversation_id: str) -> None:
         self._delete("conversations", {"_id": conversation_id, "owner": owner})

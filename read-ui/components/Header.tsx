@@ -14,25 +14,16 @@ export interface Health {
 
 const NAV = [
   { href: "/", label: "Ask" },
-  { href: "/consult", label: "Consult" },
   { href: "/add", label: "Add" },
   { href: "/review", label: "Review", adminOnly: true },
 ];
 
 /**
  * The one app bar for every view: the product name, where you can go, and — in plain words — the
- * state of the service the view depends on. `center` holds the compact question field on an
- * answer; `status` lets a view replace the read-API status with its own.
+ * state of the service the view depends on. `status` lets a view replace the read-API status with
+ * its own.
  */
-export function Header({
-  health,
-  center,
-  status,
-}: {
-  health?: Health | null;
-  center?: React.ReactNode;
-  status?: React.ReactNode;
-}) {
+export function Header({ health, status }: { health?: Health | null; status?: React.ReactNode }) {
   const pathname = usePathname();
   const { user } = useUser();
   const admin = user?.publicMetadata?.role === "admin";
@@ -52,7 +43,8 @@ export function Header({
 
         <nav className={styles.nav} aria-label="Main">
           {NAV.filter((n) => admin || !n.adminOnly).map((n) => {
-            const active = n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
+            // Ask is the conversation window: a new conversation and every one of the person's.
+            const active = n.href === "/" ? pathname === "/" || pathname.startsWith("/c/") : pathname.startsWith(n.href);
             return (
               <Link
                 key={n.href}
@@ -65,8 +57,6 @@ export function Header({
             );
           })}
         </nav>
-
-        {center && <div className={styles.center}>{center}</div>}
 
         <div className={styles.status}>
           {status ?? <ApiStatus health={health} />}

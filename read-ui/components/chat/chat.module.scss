@@ -1,0 +1,837 @@
+// The one conversation window (DESIGN.md, "The research notebook"): the person's conversations in
+// a side list, and the thread as a notebook of entries on the answer sheet's row grid (680 / 48 /
+// 300, the Shared Row Rule), the composer docked under the reading column. Flat paper: only the
+// composer field, the drawer and its scrim lift off the page.
+
+$drawer: 1400px; // below it the side list is a drawer: the sheet keeps its margin of quotes
+$bar: 52px;
+
+// ---------------------------------------------------------------- window
+.window {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--wf-space-7);
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  column-gap: var(--wf-space-9);
+
+  @media (max-width: $drawer) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (max-width: 640px) {
+    padding: 0 var(--wf-space-5);
+  }
+}
+
+.main {
+  min-width: 0;
+}
+
+// ---------------------------------------------------------------- side list
+.side {
+  position: sticky;
+  top: 60px;
+  height: calc(100dvh - 60px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: var(--wf-space-6) var(--wf-space-5) var(--wf-space-5) 0;
+  border-right: 1px solid var(--wf-rule);
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (max-width: $drawer) {
+    position: fixed;
+    inset: 60px auto 0 0;
+    z-index: 95;
+    width: min(320px, 88vw);
+    height: auto;
+    padding: var(--wf-space-5);
+    background: var(--wf-paper);
+    border-right: 0;
+    box-shadow: var(--wf-shadow-3);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.22s;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
+
+.sideOpen {
+  @media (max-width: $drawer) {
+    transform: none;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+}
+
+.scrim {
+  display: none;
+
+  @media (max-width: $drawer) {
+    display: block;
+    position: fixed;
+    inset: 60px 0 0;
+    z-index: 94;
+    background: rgba(29, 33, 37, 0.28);
+  }
+}
+
+.newBtn {
+  display: flex;
+  align-items: center;
+  gap: var(--wf-space-2);
+  padding: 8px var(--wf-space-3);
+  border: 1px solid var(--wf-rule-input);
+  border-radius: var(--wf-radius-md);
+  font-size: var(--wf-text-meta);
+  font-weight: 600;
+  color: var(--wf-ink-2);
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--wf-ink-3);
+    background: var(--wf-ground);
+    color: var(--wf-ink);
+  }
+}
+
+.group {
+  margin-top: var(--wf-space-6);
+}
+
+.groupTitle {
+  margin: 0 0 var(--wf-space-1) var(--wf-space-3);
+  font-size: var(--wf-text-caption);
+  font-weight: 600;
+  color: var(--wf-ink-muted);
+}
+
+.sideRow {
+  display: flex;
+  align-items: center;
+  gap: var(--wf-space-2);
+  margin: 0;
+  padding: 6px var(--wf-space-3);
+  border-radius: var(--wf-radius-md);
+  font-size: var(--wf-text-meta);
+  line-height: 1.45;
+  color: var(--wf-ink-2);
+  text-decoration: none;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: var(--wf-ground);
+    color: var(--wf-ink);
+  }
+
+  &[aria-current="page"] {
+    background: var(--wf-ground);
+    color: var(--wf-ink);
+    font-weight: 600;
+  }
+}
+
+// the conversation still being started, above the groups
+p.sideRow {
+  margin-top: var(--wf-space-5);
+}
+
+.sideTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sideMeta {
+  flex: none;
+  font-size: var(--wf-text-caption);
+  font-weight: 400;
+  color: var(--wf-ink-muted);
+}
+
+.sideDraft {
+  display: inline-flex;
+  flex: none;
+  color: var(--wf-ink-faint);
+}
+
+.sideEmpty {
+  margin: var(--wf-space-6) 0 0;
+  padding: 0 var(--wf-space-3);
+  font-size: var(--wf-text-meta);
+  line-height: 1.5;
+  color: var(--wf-ink-3);
+}
+
+.sideSkeleton {
+  display: grid;
+  gap: var(--wf-space-3);
+  margin-top: var(--wf-space-7);
+  padding: 0 var(--wf-space-3);
+
+  span {
+    height: 10px;
+    border-radius: 3px;
+    background: var(--wf-ground);
+
+    &:nth-child(2) {
+      width: 80%;
+    }
+
+    &:nth-child(3) {
+      width: 62%;
+    }
+  }
+}
+
+.sideFoot {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wf-space-2);
+  margin: auto 0 0;
+  padding: var(--wf-space-4) var(--wf-space-3) 0;
+  border-top: 1px solid var(--wf-rule);
+  font-size: var(--wf-text-caption);
+  line-height: 1.5;
+  color: var(--wf-ink-muted);
+
+  svg {
+    flex: none;
+    margin-top: 2px;
+  }
+}
+
+// a long list keeps its distance from the line under it
+.side > :nth-last-child(2) {
+  margin-bottom: var(--wf-space-7);
+}
+
+// ---------------------------------------------------------------- thread
+.thread {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 60px);
+}
+
+.bar {
+  position: sticky;
+  top: 60px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--wf-space-3);
+  height: $bar;
+  // the bar's words line up with the centred sheet below
+  padding-inline: max(0px, calc((100% - 1028px) / 2));
+  border-bottom: 1px solid var(--wf-rule);
+  background: var(--wf-paper);
+
+  @media (max-width: 1080px) {
+    padding-inline: max(0px, calc((100% - 680px) / 2));
+  }
+}
+
+.drawerBtn {
+  display: none;
+
+  @media (max-width: $drawer) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--wf-space-2);
+    padding: 6px 10px;
+    border: 1px solid var(--wf-rule-input);
+    border-radius: var(--wf-radius-md);
+    background: var(--wf-paper);
+    font-size: var(--wf-text-meta);
+    font-weight: 600;
+    color: var(--wf-ink-2);
+
+    &:hover {
+      background: var(--wf-ground);
+    }
+  }
+
+  @media (max-width: 640px) {
+    span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+}
+
+.barTitle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--wf-text-body);
+  font-weight: 650;
+  color: var(--wf-ink);
+}
+
+.barMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: var(--wf-text-caption);
+  color: var(--wf-ink-muted);
+  white-space: nowrap;
+
+  @media (max-width: 760px) {
+    display: none;
+  }
+}
+
+.barActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wf-space-4);
+  margin-left: auto;
+  flex: none;
+}
+
+.barError {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--wf-text-caption);
+  color: var(--wf-danger);
+}
+
+.sheet {
+  --col: 680px;
+  --margin: 300px;
+  --gutter: 48px;
+  flex: 1;
+  width: 100%;
+  max-width: 1028px;
+  margin: 0 auto;
+  padding: var(--wf-space-6) 0 var(--wf-space-9);
+
+  @media (max-width: 1080px) {
+    max-width: 680px;
+  }
+}
+
+// How to read the entries: the evidence key, then the two voices with a sample of each.
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wf-space-1) var(--wf-space-5);
+  margin: 0 0 var(--wf-space-5);
+  padding: 0;
+  list-style: none;
+  font-size: var(--wf-text-caption);
+  line-height: 1.6;
+  color: var(--wf-ink-muted);
+
+  li {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+}
+
+.key li.voices {
+  display: block;
+}
+
+// a sample of each voice, at the size it is read in a reply
+.keyKb {
+  font-family: var(--wf-font-serif);
+  font-size: 15px;
+  color: var(--wf-ink);
+}
+
+.adviceSample {
+  font-family: var(--wf-font-sans);
+  font-size: 13px;
+  color: var(--wf-ink-3);
+}
+
+// The person's own draft: a quiet shelf, never a card.
+.draft {
+  margin-bottom: var(--wf-space-2);
+  padding: var(--wf-space-3) var(--wf-space-4);
+  border-radius: var(--wf-radius-lg);
+  background: var(--wf-ground);
+}
+
+.draftHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wf-space-3);
+
+  > svg {
+    flex: none;
+    margin-top: 1px;
+    color: var(--wf-ink-3);
+  }
+}
+
+.draftText {
+  flex: 1;
+  min-width: 0;
+
+  p {
+    margin: 0;
+    font-size: var(--wf-text-meta);
+    line-height: 1.5;
+    color: var(--wf-ink-2);
+    overflow-wrap: anywhere;
+  }
+
+  b {
+    font-weight: 600;
+    color: var(--wf-ink);
+  }
+}
+
+.draftText p.draftNote {
+  margin-top: 2px;
+  font-size: var(--wf-text-caption);
+  color: var(--wf-ink-3);
+}
+
+.draftBody {
+  margin-top: var(--wf-space-3);
+  max-height: 24em;
+  overflow: auto;
+  padding: var(--wf-space-4) var(--wf-space-5);
+  border: 1px solid var(--wf-rule);
+  border-radius: var(--wf-radius-md);
+  background: var(--wf-paper);
+  font-family: var(--wf-font-serif);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--wf-ink-2);
+  white-space: pre-wrap;
+}
+
+// One entry: the person's words head it; the answer or reply follows on the row grid.
+.entry,
+.entryFirst {
+  scroll-margin-top: calc(60px + #{$bar} + var(--wf-space-4));
+
+  > header + div {
+    margin-top: var(--wf-space-5);
+  }
+}
+
+.entry {
+  margin-top: var(--wf-space-10);
+  padding-top: var(--wf-space-6);
+  border-top: 1px solid var(--wf-rule);
+}
+
+.entryFirst {
+  margin-top: var(--wf-space-6);
+}
+
+.who {
+  margin: 0 0 var(--wf-space-2);
+  font-size: var(--wf-text-caption);
+  font-weight: 600;
+  color: var(--wf-ink-muted);
+
+  b {
+    font-weight: 600;
+    color: var(--wf-ink-2);
+  }
+}
+
+.ask {
+  font-family: var(--wf-font-serif);
+  font-size: 24px;
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--wf-ink);
+  text-wrap: balance;
+
+  @media (max-width: 640px) {
+    font-size: 21px;
+  }
+}
+
+.askLong {
+  font-family: var(--wf-font-serif);
+  font-size: var(--wf-read-size);
+  line-height: 1.6;
+  font-weight: 400;
+  color: var(--wf-ink-2);
+  white-space: pre-wrap;
+}
+
+.folded {
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+// ---------------------------------------------------------------- waiting, failed, gone
+.progress {
+  position: relative;
+  height: 2px;
+  margin: var(--wf-space-5) 0 var(--wf-space-7);
+  background: var(--wf-rule);
+  overflow: hidden;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 30%;
+    background: var(--wf-doc);
+    animation: sweep 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      width: 100%;
+      opacity: 0.35;
+    }
+  }
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+.skeleton {
+  display: grid;
+  gap: 14px;
+
+  span {
+    display: block;
+    height: 12px;
+    border-radius: 3px;
+    background: var(--wf-ground);
+  }
+}
+
+.failed {
+  margin: var(--wf-space-5) 0;
+  padding: var(--wf-space-4) var(--wf-space-5);
+  border: 1px solid var(--wf-danger-rule);
+  border-radius: var(--wf-radius-lg);
+  background: var(--wf-danger-bg);
+  font-size: var(--wf-text-body);
+  color: var(--wf-ink-2);
+
+  h3 {
+    font-size: var(--wf-text-body);
+    font-weight: 650;
+    color: var(--wf-danger);
+  }
+
+  p {
+    margin: var(--wf-space-2) 0 0;
+  }
+}
+
+.loading {
+  padding: var(--wf-space-9) 0;
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-muted);
+}
+
+.gone {
+  max-width: var(--col);
+  padding: var(--wf-space-10) 0;
+  font-size: var(--wf-text-body);
+  line-height: 1.55;
+  color: var(--wf-ink-2);
+
+  p {
+    margin: var(--wf-space-2) 0 0;
+  }
+}
+
+.goneTitle {
+  margin-bottom: var(--wf-space-3);
+  font-family: var(--wf-font-serif);
+  font-size: 24px;
+  font-weight: 650;
+  color: var(--wf-ink);
+}
+
+// ---------------------------------------------------------------- buttons
+.primary {
+  display: inline-flex;
+  margin-top: var(--wf-space-6);
+  padding: 9px 16px;
+  border-radius: var(--wf-radius-md);
+  background: var(--wf-ink);
+  font-size: var(--wf-text-body);
+  font-weight: 600;
+  color: var(--wf-paper);
+  text-decoration: none;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: var(--wf-doc);
+    color: var(--wf-paper);
+  }
+}
+
+.textBtn,
+.danger {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--wf-text-meta);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  white-space: nowrap;
+}
+
+.textBtn {
+  color: var(--wf-doc);
+
+  &:hover {
+    color: var(--wf-accent-strong);
+  }
+}
+
+.danger {
+  color: var(--wf-danger);
+}
+
+// ---------------------------------------------------------------- composer
+// Docked under the reading column; the thread passes beneath a short fade into paper.
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  width: 100%;
+  max-width: 1028px;
+  margin: 0 auto;
+  padding: var(--wf-space-6) 0 max(var(--wf-space-5), env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), var(--wf-paper) var(--wf-space-6));
+
+  @media (max-width: 1080px) {
+    max-width: 680px;
+  }
+}
+
+.composer {
+  max-width: 680px;
+}
+
+.composerLarge {
+  width: 100%;
+}
+
+.form {
+  display: grid;
+  gap: var(--wf-space-2);
+  padding: 10px 10px 10px var(--wf-space-4);
+  border: 1px solid var(--wf-rule-input);
+  border-radius: var(--wf-radius-xl);
+  background: var(--wf-paper);
+  box-shadow: var(--wf-shadow-soft);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:focus-within {
+    border-color: var(--wf-doc);
+    box-shadow: var(--wf-shadow-soft), var(--wf-focus-ring);
+  }
+}
+
+.field {
+  width: 100%;
+  min-height: 1.5em;
+  max-height: calc(8 * 1.5em + 12px);
+  padding: 6px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  resize: none;
+  field-sizing: content;
+  overflow-y: auto;
+  font-family: var(--wf-font-serif);
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--wf-ink);
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  .composerLarge & {
+    min-height: calc(2 * 1.5em + 12px);
+    font-size: 19px;
+  }
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--wf-space-2);
+}
+
+.attach {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -6px;
+  padding: 6px var(--wf-space-2);
+  border: 0;
+  border-radius: var(--wf-radius-md);
+  background: none;
+  font-size: var(--wf-text-meta);
+  font-weight: 600;
+  color: var(--wf-ink-3);
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--wf-ground);
+    color: var(--wf-ink);
+  }
+}
+
+.send {
+  margin-left: auto;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: var(--wf-radius-md);
+  background: var(--wf-ink);
+  font-size: var(--wf-text-meta);
+  font-weight: 600;
+  color: var(--wf-paper);
+  transition: background 0.15s ease, opacity 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--wf-doc);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+  }
+
+  .composerLarge & {
+    padding: 10px 24px;
+    font-size: var(--wf-text-body);
+  }
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: var(--wf-space-3);
+  margin-right: 6px;
+  padding: var(--wf-space-2) var(--wf-space-2) var(--wf-space-2) var(--wf-space-3);
+  border: 1px solid var(--wf-rule);
+  border-radius: var(--wf-radius-md);
+  background: var(--wf-ground);
+
+  > svg {
+    flex: none;
+    color: var(--wf-ink-3);
+  }
+}
+
+.chipText {
+  flex: 1;
+  min-width: 0;
+
+  b,
+  span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  b {
+    font-size: var(--wf-text-meta);
+    font-weight: 600;
+    color: var(--wf-ink);
+  }
+
+  span {
+    font-size: var(--wf-text-caption);
+    color: var(--wf-ink-muted);
+  }
+}
+
+.chipAction {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--wf-text-caption);
+  font-weight: 600;
+  color: var(--wf-doc);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+
+  &:hover {
+    color: var(--wf-accent-strong);
+  }
+
+  @media (max-width: 640px) {
+    display: none;
+  }
+}
+
+.chipRemove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--wf-radius-sm);
+  background: none;
+  color: var(--wf-ink-3);
+
+  &:hover {
+    background: var(--wf-paper);
+    color: var(--wf-ink);
+  }
+}
+
+.chipProblem {
+  margin: 0;
+  font-size: var(--wf-text-meta);
+  color: var(--wf-danger);
+}
+
+.privacy {
+  margin: var(--wf-space-2) 0 0;
+  padding: 0 var(--wf-space-1);
+  font-size: var(--wf-text-caption);
+  line-height: 1.5;
+  color: var(--wf-ink-muted);
+}

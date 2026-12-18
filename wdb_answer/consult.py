@@ -69,7 +69,8 @@ def _transcript(history: list[dict]) -> str:
 
 def _document(document: str) -> dict:
     # The document opens every call, so later turns read it at the cached rate.
-    return {"type": "text", "text": f"<document>\n{document}\n</document>", "cache_control": {"type": "ephemeral"}}
+    text = document or "(The colleague brought no document: they are asking questions.)"
+    return {"type": "text", "text": f"<document>\n{text}\n</document>", "cache_control": {"type": "ephemeral"}}
 
 
 class Planner(Protocol):
@@ -293,10 +294,11 @@ def sentences(pieces: list[list]) -> list[list]:
     return out
 
 
-def opening(c: Conversation, user: str, b: Backends) -> Reply:
-    """The first turn: what the knowledge base holds on the document. The things it names are
-    matched like a question's; T27's link sections are read from them; then a turn on :data:`OPENING`."""
+def opening(c: Conversation, user: str, b: Backends, message: str = OPENING) -> Reply:
+    """The turn a document arrives with: what the knowledge base holds on it. The things it names are
+    matched like a question's; T27's link sections are read from them; then a turn on the person's
+    message, or :data:`OPENING` when they brought the document without one."""
     routed = route(b.store, user, SCOPE, c.document, b.router, b.embedder, b.reranker)
-    return turn(c, OPENING, user, b,
+    return turn(c, message, user, b,
                 extra=link_sections(b.store, user, routed.things, routed.missing, _ideas(b, user, c)))
 

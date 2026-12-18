@@ -8,15 +8,15 @@ Endpoints:
 Every endpoint but ``/health`` needs a signed-in user's Clerk session token (:mod:`wdb_api.auth`).
 
 * ``GET  /health``        — liveness + answering backend (``live`` / ``replay`` / ``off``).
-* ``POST /answer``        — ``{"question": "…"}`` → full §6 :class:`RouterAnswer` JSON, answered
-  from what the signed-in user may read (organisation items and their own).
 * ``GET  /cost``          — JSON cost summary for the running session (live mode).
 * ``GET  /cost/report``   — human-readable ASCII cost report.
-* ``/consult`` — consultations (T31, architecture §7.1): ``POST /consult`` starts one on a text, a
-  file or an idea (its page's "Consult about this") and returns it with its opening, which
-  replaced T27's idea check; ``GET /consult`` lists the caller's;
-  ``GET``/``DELETE /consult/{id}``; ``POST /consult/{id}/turns`` replies to a message. Only the
-  owner reaches a conversation, admins included; its text never enters the cost log.
+* ``/conversations`` — the one conversation window (T32, architecture §7.1). ``POST /conversations``
+  starts one with a message, a draft (a text, a file or an idea: its page's "Consult about this"),
+  or both; ``POST /conversations/{id}/turns`` adds the next. WDB picks the tools: a first question
+  with no draft is answered exactly as :func:`wdb_answer.answer` answers it; a draft gets what the
+  knowledge base holds on it; anything later is a consultation turn. ``GET /conversations`` lists
+  the caller's; ``GET``/``DELETE /conversations/{id}``. Only the owner reaches a conversation,
+  admins included; its text never enters the cost log, a log line or an error's body.
 * Adding and reviewing: ``/items``, ``/review``, ``/merges`` (:mod:`wdb_api.items`).
 """
 
@@ -27,7 +27,6 @@ import binascii
 import logging
 import os
 import time
-import traceback
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -144,31 +143,21 @@ def _live_env() -> bool:
 
 # ── App factory ───────────────────────────────────────────────────────────── #
 
-class AnswerRequest(BaseModel):
-    """The request body for ``POST /answer`` — just the natural-language question."""
-    question: str = Field(..., min_length=1,
-                          description="the natural-language question to route across Modes A/B/C")
+MAX_FILE = 20 * 1024 * 1024  # bytes of a file brought to a conversation
 
 
-MAX_FILE = 20 * 1024 * 1024  # bytes of a file brought to a consultation
-
-
-class ConsultRequest(BaseModel):
-    """What a consultation is about: exactly one of a text, a file (name and base64 bytes) or an idea."""
-    title: str = ""
+class MessageRequest(BaseModel):
+    """A message, a draft (at most one of a text, a file as name and base64 bytes, or an idea), or both."""
+    message: str = Field("", max_length=20_000)
     text: str | None = None
     file_name: str | None = None
     file_data: str | None = None
     item: str | None = None
 
 
-class TurnRequest(BaseModel):
-    message: str = Field(..., min_length=1, max_length=20_000)
-
-
-def _turn(message: str, reply) -> Turn:
+def _turn(message: str, reply, brought: str | None = None) -> Turn:
     return Turn(message=message, asked=[serialize_answer(a) for a in reply.asked],
-                reply=serialize_reply(reply))
+                reply=serialize_reply(reply), brought=brought)
 
 
 def _conversation(c: Conversation) -> dict:
@@ -226,49 +215,33 @@ def create_app(
                                            lambda slot: TrackingClient(real, state.cost_log, slot))
         return state.backends
 
-    @app.post("/answer")
-    def post_answer(req: AnswerRequest, request: Request, who: Caller = Depends(current_user)) -> dict:
-        """Answer from what the caller may read and return the full §6 contract, serialized faithfully."""
-        backends = _backends(request)
-        ts = time.time()
-        try:
-            result = answer(req.question.strip(), who.id, "both", backends)
-        except Exception as exc:
-            tb = traceback.format_exc()
-            return JSONResponse(
-                {"error": str(exc), "traceback": tb},
-                status_code=500,
-            )
-        serialized = serialize_answer(result)
+    def _log_cost(request: Request, since: float) -> None:
+        """Each turn's model calls and cost, for the cost report; never its text (architecture §7.1)."""
+        recs = request.app.state.cost_log.since(since)
+        if not recs:
+            return
+        log = request.app.state.request_log
+        log.append({
+            "idx": len(log) + 1,
+            "question": "(a conversation turn)",
+            "modes": sorted({r.slot[-1].upper() for r in recs if r.slot.startswith("mode_")}),
+            "cost_usd": sum(r.cost_usd for r in recs),
+            "in_tok": sum(r.in_tok for r in recs),
+            "out_tok": sum(r.out_tok for r in recs),
+            "ts": since,
+            "error": None,
+            "calls": [{"slot": r.slot, "model": r.model, "in_tok": r.in_tok, "out_tok": r.out_tok,
+                       "cost_usd": round(r.cost_usd, 6)} for r in recs],
+        })
 
-        log: CostLog = request.app.state.cost_log
-        recs = log.since(ts)
-        if recs:
-            q = req.question.strip()
-            request.app.state.request_log.append({
-                "idx": len(request.app.state.request_log) + 1,
-                "question": q,
-                "modes": sorted({r.slot[-1].upper() for r in recs if r.slot.startswith("mode_")}),
-                "cost_usd": sum(r.cost_usd for r in recs),
-                "in_tok": sum(r.in_tok for r in recs),
-                "out_tok": sum(r.out_tok for r in recs),
-                "ts": ts,
-                "error": None,
-                "calls": [
-                    {"slot": r.slot, "model": r.model,
-                     "in_tok": r.in_tok, "out_tok": r.out_tok,
-                     "cost_usd": round(r.cost_usd, 6)}
-                    for r in recs
-                ],
-            })
-
-        return serialized
-
-    # ---- consultations: owner only; never logged, never in an error's body (architecture §7.1) ----
-    def _document(req: ConsultRequest, b: Backends, who: Caller) -> tuple[str, str, str | None]:
-        """The document's text, its title and the item it is, from exactly one source."""
-        if sum(x is not None for x in (req.text, req.file_data, req.item)) != 1:
-            raise HTTPException(422, "Give exactly one of a text, a file or an idea.")
+    # ---- conversations: owner only; never logged, never in an error's body (architecture §7.1) ----
+    def _draft(req: MessageRequest, b: Backends, who: Caller) -> tuple[str, str, str | None] | None:
+        """The draft's text, its name and the item it is; None when the message brings none."""
+        given = sum(x is not None for x in (req.text, req.file_data, req.item))
+        if given > 1:
+            raise HTTPException(422, "Bring one draft at a time: a text, a file or an idea.")
+        if not given:
+            return None
         if req.item is not None:
             found = b.store.open_items(who.id, False, _id=req.item)  # no admin opening: admin=False
             if not found:
@@ -276,8 +249,8 @@ def create_app(
             item = found[0]
             if item.kind != "idea" or item.state not in (State.PRIVATE, State.PENDING, State.RETURNED, State.ORG):
                 raise HTTPException(409, "Only an idea WDB has finished reading can be consulted about.")
-            return item.text or item.summary, req.title or item.title, item.id
-        if req.file_data is not None:
+            text, name, item_id = item.text or item.summary, item.title, item.id
+        elif req.file_data is not None:
             try:
                 data = base64.b64decode(req.file_data, validate=True)
             except (binascii.Error, ValueError):
@@ -288,38 +261,60 @@ def create_app(
                 text = "\n\n".join(blk["text"] for blk in read_document(req.file_name or "", data))
             except Unreadable as exc:
                 raise HTTPException(422, str(exc)) from None
-            return text, req.title or req.file_name or "", None
-        return req.text, req.title, None
+            name, item_id = req.file_name or "", None
+        else:
+            text, name, item_id = req.text, "", None
+        text = text.strip()
+        if not text:
+            raise HTTPException(422, "The draft is empty.")
+        if len(text) > consult.MAX_DOCUMENT:
+            raise HTTPException(413, f"The draft is longer than {consult.MAX_DOCUMENT:,} characters: "
+                                     "bring the part you want to talk about.")
+        first = text.splitlines()[0]
+        return text, name or (first if len(first) <= 60 else first[:60].rsplit(" ", 1)[0] + "…"), item_id
+
+    def _reply(c: Conversation, message: str, draft, who: Caller, b: Backends) -> Turn:
+        """WDB picks the tools; the person never chooses between asking and consulting."""
+        if draft:  # a draft arrives: what the knowledge base holds on it, then the message
+            c.document, c.document_name, c.item = draft
+            message = message or consult.OPENING
+            return _turn(message, consult.opening(c, who.id, b, message), brought=c.document_name)
+        if not c.document and not c.turns:  # a question on its own: answered exactly as Ask answers it
+            return Turn(message=message, asked=[serialize_answer(answer(message, who.id, "both", b))])
+        return _turn(message, consult.turn(c, message, who.id, b))
 
     def _failed(exc: Exception) -> JSONResponse:
         # The error's type only, in the log and nowhere its text: the conversation stays with its owner.
-        logging.getLogger("wdb_api.consult").error("consult reply failed: %s", type(exc).__name__)
+        logging.getLogger("wdb_api.conversations").error("reply failed: %s", type(exc).__name__)
         return JSONResponse({"error": "WDB could not reply this time. Try again."}, status_code=500)
 
-    @app.post("/consult")
-    def start_consult(req: ConsultRequest, request: Request, who: Caller = Depends(current_user)):
-        """Start a consultation and reply with what the knowledge base already holds on the document."""
+    def _message(req: MessageRequest, draft) -> str:
+        message = req.message.strip()
+        if not message and not draft:
+            raise HTTPException(422, "Write a message or bring a draft.")
+        return message
+
+    @app.post("/conversations")
+    def start_conversation(req: MessageRequest, request: Request, who: Caller = Depends(current_user)):
+        """Start a conversation with its first message, a draft, or both; it comes back with the reply."""
         b = _backends(request)
-        text, title, item = _document(req, b, who)
-        text = text.strip()
-        if not text:
-            raise HTTPException(422, "The document is empty.")
-        if len(text) > consult.MAX_DOCUMENT:
-            raise HTTPException(413, f"The document is longer than {consult.MAX_DOCUMENT:,} characters: "
-                                     "bring the part you want to talk about.")
-        c = Conversation(owner=who.id, title=(title or text.splitlines()[0])[:120], document=text, item=item)
+        draft = _draft(req, b, who)
+        message = _message(req, draft)
+        c = Conversation(owner=who.id, title=(draft[1] if draft else message.splitlines()[0])[:120])
+        ts = time.time()
         try:
-            reply = consult.opening(c, who.id, b)
+            t = _reply(c, message, draft, who, b)
         except Exception as exc:
             return _failed(exc)
-        c.turns = [_turn(consult.OPENING, reply)]
+        _log_cost(request, ts)
+        c.turns = [t]
         b.store.add_conversation(c)
         return _conversation(b.store.conversation(who.id, c.id))
 
-    @app.get("/consult")
-    def list_consults(request: Request, who: Caller = Depends(current_user)) -> list[dict]:
+    @app.get("/conversations")
+    def list_conversations(request: Request, who: Caller = Depends(current_user)) -> list[dict]:
         """The caller's own conversations, newest first."""
-        return [{"id": c.id, "title": c.title, "created": c.created, "turns": len(c.turns)}
+        return [{"id": c.id, "title": c.title, "created": c.created, "turns": len(c.turns), "draft": bool(c.document)}
                 for c in _backends(request).store.conversations(who.id)]
 
     def _own(request: Request, who: Caller, conversation_id: str) -> Conversation:
@@ -328,27 +323,32 @@ def create_app(
             raise HTTPException(404, "No such conversation.")
         return c
 
-    @app.get("/consult/{conversation_id}")
-    def get_consult(conversation_id: str, request: Request, who: Caller = Depends(current_user)) -> dict:
+    @app.get("/conversations/{conversation_id}")
+    def get_conversation(conversation_id: str, request: Request, who: Caller = Depends(current_user)) -> dict:
         return _conversation(_own(request, who, conversation_id))
 
-    @app.post("/consult/{conversation_id}/turns")
-    def consult_turn(conversation_id: str, req: TurnRequest, request: Request,
-                     who: Caller = Depends(current_user)):
-        """Reply to the caller's message; the turn is kept with the conversation."""
+    @app.post("/conversations/{conversation_id}/turns")
+    def add_turn(conversation_id: str, req: MessageRequest, request: Request,
+                 who: Caller = Depends(current_user)):
+        """Reply to the caller's next message; the turn is kept with the conversation."""
         c = _own(request, who, conversation_id)
         b = _backends(request)
-        message = req.message.strip()
+        draft = _draft(req, b, who)
+        if draft and c.document:
+            raise HTTPException(409, "This conversation already has a draft: start a new one for another.")
+        message = _message(req, draft)
+        ts = time.time()
         try:
-            reply = consult.turn(c, message, who.id, b)
+            t = _reply(c, message, draft, who, b)
         except Exception as exc:
             return _failed(exc)
-        t = _turn(message, reply)
-        b.store.add_turn(who.id, c.id, t)
+        _log_cost(request, ts)
+        fields = {"document": c.document, "document_name": c.document_name, "item": c.item} if draft else {}
+        b.store.add_turn(who.id, c.id, t, **fields)
         return b.store.conversation(who.id, c.id).turns[-1].model_dump(mode="json")
 
-    @app.delete("/consult/{conversation_id}", status_code=204)
-    def delete_consult(conversation_id: str, request: Request, who: Caller = Depends(current_user)) -> None:
+    @app.delete("/conversations/{conversation_id}", status_code=204)
+    def delete_conversation(conversation_id: str, request: Request, who: Caller = Depends(current_user)) -> None:
         """Delete the conversation for good."""
         _own(request, who, conversation_id)
         _backends(request).store.delete_conversation(who.id, conversation_id)
