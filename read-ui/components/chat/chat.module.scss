@@ -334,42 +334,6 @@ p.sideRow {
   }
 }
 
-// How to read the entries: the evidence key, then the two voices with a sample of each.
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--wf-space-1) var(--wf-space-5);
-  margin: 0 0 var(--wf-space-5);
-  padding: 0;
-  list-style: none;
-  font-size: var(--wf-text-caption);
-  line-height: 1.6;
-  color: var(--wf-ink-muted);
-
-  li {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 5px;
-  }
-}
-
-.key li.voices {
-  display: block;
-}
-
-// a sample of each voice, at the size it is read in a reply
-.keyKb {
-  font-family: var(--wf-font-serif);
-  font-size: 15px;
-  color: var(--wf-ink);
-}
-
-.adviceSample {
-  font-family: var(--wf-font-sans);
-  font-size: 13px;
-  color: var(--wf-ink-3);
-}
-
 // The person's own draft: a quiet shelf, never a card.
 .draft {
   margin-bottom: var(--wf-space-2);

@@ -124,6 +124,10 @@ test("cleanQuote drops heading marks and collapses whitespace", () => {
   assert.equal(cleanQuote("## Summary\nValidated   trip\nrecords"), "Summary Validated trip records");
 });
 
+test("cleanQuote drops Markdown emphasis marks but keeps the words", () => {
+  assert.equal(cleanQuote("Runs in **Malaysia, Kenya** and __Timor__; 2 * 3"), "Runs in Malaysia, Kenya and Timor; 2 * 3");
+});
+
 const passage = (quote: string): CitationB => ({ type: "B", source_file: "peskas.pdf", note: "", location: "page 2", quote,
   nodes: [], item: "d1", title: "Peskas overview" });
 const stretch = (text: string, ...quotes: string[]): Claim => ({ mode: "B", text, citations: quotes.map(passage) });

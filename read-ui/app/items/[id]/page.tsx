@@ -2,6 +2,7 @@
 
 import { use, useCallback, useEffect, useId, useState } from "react";
 import { Header } from "@/components/Header";
+import { cleanQuote } from "@/lib/answerFormat";
 import { ConsultAbout } from "@/components/consult/ConsultAbout";
 import {
   addLink, editItem, editLink, itemName, itemPage, linkableThings, moveItem, removeLink, STATE_LABEL,
@@ -175,9 +176,11 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
                   <li key={l.id}>
                     <span className={x.grow}>
                       <b>{name(l.object)}</b> <span className={x.meta}>{things[l.object]?.category}</span>
-                      {l.quote && <q className={x.quote}>{l.quote}</q>}
+                      {l.quote && <q className={x.quote}>{cleanQuote(l.quote)}</q>}
                     </span>
-                    {l.can_remove && <RemoveLink busy={busy} onRemove={() => act(() => removeLink(id, l.id))} />}
+                    {l.can_remove && (
+                      <RemoveLink busy={busy} what={name(l.object)} onRemove={() => act(() => removeLink(id, l.id))} />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -195,14 +198,15 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
                           {l.basis === "curated" ? (
                             <span className={x.quote}>{l.note}</span>
                           ) : (
-                            l.quote && <q className={x.quote}>{l.quote}</q>
+                            l.quote && <q className={x.quote}>{cleanQuote(l.quote)}</q>
                           )}
                         </span>
-                        <span className={`${x.tag} ${l.basis === "inferred" ? x.inferred : ""}`}>
-                          {l.basis === "curated"
-                            ? `added by ${l.author_name} · ${when(l.at)}`
-                            : l.basis === "inferred" ? "concluded" : "stated"}
-                        </span>
+                        {/* A stated link is the norm and goes untagged; the tag marks the exceptions. */}
+                        {l.basis !== "extracted" && (
+                          <span className={`${x.tag} ${l.basis === "inferred" ? x.inferred : ""}`}>
+                            {l.basis === "curated" ? `added by ${l.author_name} · ${when(l.at)}` : "concluded"}
+                          </span>
+                        )}
                         {l.basis === "curated" && can.edit && (
                           <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
                             onClick={() => setLinkForm(l)}>
@@ -210,7 +214,8 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
                           </button>
                         )}
                         {l.can_remove && (
-                          <RemoveLink busy={busy} onRemove={() => act(() => removeLink(id, l.id))} />
+                          <RemoveLink busy={busy} what={`${name(l.subject)} ${l.relation} ${name(l.object)}`}
+                            onRemove={() => act(() => removeLink(id, l.id))} />
                         )}
                       </li>
                     ))}
@@ -364,9 +369,10 @@ function Review({ id, busy, act }: { id: string; busy: boolean; act: (run: () =>
   );
 }
 
-function RemoveLink({ busy, onRemove }: { busy: boolean; onRemove: () => void }) {
+/** Quiet on every row, so a list of links is not a column of red buttons; named for screen readers. */
+function RemoveLink({ busy, what, onRemove }: { busy: boolean; what: string; onRemove: () => void }) {
   return (
-    <button type="button" className={`${s.btn} ${s.small} ${s.danger}`} disabled={busy} onClick={onRemove}>
+    <button type="button" className={x.remove} disabled={busy} onClick={onRemove} aria-label={`Remove: ${what}`}>
       Remove
     </button>
   );

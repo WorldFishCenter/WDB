@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { RouterAnswer, UnansweredDetail } from "@/lib/contract";
 import { fileName } from "@/lib/answerFormat";
 import { Icon } from "../Icon";
@@ -43,7 +44,7 @@ export function NotFound({ answer, scope = "" }: { answer: RouterAnswer; scope?:
         <div className={s.missing}>
           <h2 id={`${scope}not-found-title`} className={s.missingTitle}>
             <span className={`${s.sq} ${s.sqMissing}`} aria-hidden />
-            {gaps.length === 1 ? "One part was not found in the knowledge base" : `${gaps.length} parts were not found in the knowledge base`}
+            Not in the knowledge base
           </h2>
           <GapList gaps={gaps} question={answer.question} />
         </div>
@@ -77,7 +78,7 @@ export function Refusal({ answer, scope = "" }: { answer: RouterAnswer; scope?: 
     ? "The graph was searched for a direct link and for any path of two steps or fewer. There is none, so the answer is no. This is a checked result, not missing coverage."
     : disambiguate
       ? "Nothing was computed, because the question matches several tables. Ask again and name the country or dataset you mean."
-      : "No document, dataset or graph link answers it, so WDB returns nothing rather than inventing an answer.";
+      : "No document, dataset or recorded link answers it, so WDB returns nothing rather than inventing an answer.";
 
   return (
     <section className={`${s.row} ${s.refusal}`} aria-labelledby={`${scope}refusal-title`}>
@@ -101,7 +102,7 @@ export function Refusal({ answer, scope = "" }: { answer: RouterAnswer; scope?: 
         )}
         {gaps.length > 0 && (
           <details className={s.reveal}>
-            <summary>{negative ? "What was checked" : "Details"}</summary>
+            <summary>What WDB checked</summary>
             <div className={s.revealBody}>
               {gaps.map((g, i) => (
                 <p key={i} className={s.fine}>
@@ -115,11 +116,19 @@ export function Refusal({ answer, scope = "" }: { answer: RouterAnswer; scope?: 
       <aside className={s.side}>
         <div className={`${s.sideNote} ${s.sideNoteRefusal}`}>
           <p>
-            {negative
-              ? "A checked “no” is an answer. If you expected a link, the source notes may not state it yet: add it through Contribute."
-              : disambiguate
-                ? "Each of these tables could hold the answer. Ask again with the country or dataset named, and WDB can compute it."
-                : "If this should be covered, the material may not be in the knowledge base yet. You can add it through Contribute."}
+            {negative ? (
+              <>
+                A checked “no” is an answer. If you expected a link, the source notes may not state it yet:{" "}
+                <Link href="/add">add what states it</Link>.
+              </>
+            ) : disambiguate ? (
+              "Each of these tables could hold the answer. Ask again with the country or dataset named, and WDB can compute it."
+            ) : (
+              <>
+                If this should be covered, the material may not be in the knowledge base yet:{" "}
+                <Link href="/add">add it</Link>.
+              </>
+            )}
           </p>
         </div>
       </aside>

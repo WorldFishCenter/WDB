@@ -13,13 +13,14 @@ what you know, and, if you are an admin, **review** what others share. Nothing n
 on with it, or **New conversation** to start again. On a smaller screen the list opens from
 **Conversations** above the thread.
 
-The first answer to a question can have up to four parts, each in its own colour:
+The first answer to a question opens with one line saying what it is based on, then up to four parts,
+each headed by where it comes from:
 
-- **From documents** — a written answer; each numbered reference opens the passage it quotes.
-- **Computed from data** — a figure calculated from a dataset, with the query and the rows behind it.
-- **Connections** — how projects, datasets, places and people link, each with the item that says so.
+- **From the documents** — a written answer; each numbered reference opens the passage it quotes.
+- **Computed from the data** — a figure calculated from a dataset, with the query and the rows behind it.
+- **How it connects** — how projects, datasets, places and people link, each with the item that says so.
   Links marked **Inferred** are leads, not stated facts. "See them as a graph" draws them.
-- **Not found** — anything the brain cannot answer is listed, never made up.
+- **Not in the knowledge base** — anything the brain cannot answer is listed, never made up.
 
 Answers use only what you may see: the organisation's items and your own.
 
@@ -87,9 +88,10 @@ start a new one for another.
 
 Read a reply like this:
 
-- **Serif text with a numbered source** comes from the knowledge base. Each number opens its source
-  beside the reply: the item, and the quote, link or query behind the statement.
-- **Grey text** is WDB's own advice. It is not from the knowledge base, and WDB never puts a fact
+- **Text with a numbered source** comes from the knowledge base. Each number opens its source
+  beside the reply: the item, and the quote, link or query behind the statement. A statement
+  resting on many sources carries one range, such as 3–42.
+- **WDB's advice:** opens WDB's own advice, set smaller and in grey. It is not from the knowledge base, and WDB never puts a fact
   about WorldFish's work there.
 - **Not in the knowledge base** lists what it could not find, rather than making it up.
 - **What WDB asked the knowledge base** shows the questions it asked for this reply.

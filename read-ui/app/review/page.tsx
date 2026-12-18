@@ -32,7 +32,7 @@ export default function ReviewPage() {
           {items === null ? (
             !error && <p className={s.columnEmpty}>Loading…</p>
           ) : items.length === 0 ? (
-            <p className={s.columnEmpty}>Nothing to review.</p>
+            <p className={s.columnEmpty}>Nothing to review. Items people share with the organisation appear here.</p>
           ) : (
             <ul className={x.rows}>
               {items.map((i) => (

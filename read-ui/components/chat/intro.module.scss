@@ -115,13 +115,6 @@
     color: var(--wf-ink);
   }
 
-  // Advice's own sample: the working voice, muted, as replies set it (The Advice Voice Rule).
-  dt.adviceTerm {
-    font-size: calc(var(--wf-text-body) * 0.86);
-    font-weight: 400;
-    color: var(--wf-ink-3);
-  }
-
   dd {
     margin: 2px 0 0 15px;
     font-size: var(--wf-text-meta);
@@ -130,7 +123,13 @@
   }
 }
 
+// Advice is no source, so it takes the square's place without a colour.
+.sqNone {
+  visibility: hidden;
+}
+
 .sideMore {
+  text-wrap: pretty;
   margin: var(--wf-space-7) 0 0;
   padding-top: var(--wf-space-4);
   border-top: 1px solid var(--wf-rule);

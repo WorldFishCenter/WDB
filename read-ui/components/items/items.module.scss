@@ -119,3 +119,27 @@
   border-style: dashed;
   border-color: var(--wf-inferred-line);
 }
+
+// Removing a link: a quiet text action on each row that only turns red when pointed at.
+.remove {
+  flex: none;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font-size: var(--wf-text-meta);
+  font-weight: 600;
+  color: var(--wf-ink-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--wf-rule-strong);
+  text-underline-offset: 0.2em;
+  transition: color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    color: var(--wf-danger);
+    text-decoration-color: currentColor;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+  }
+}

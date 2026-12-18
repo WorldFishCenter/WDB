@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { isCitationA, isCitationB, type Reply } from "@/lib/contract";
 import type { Turn } from "@/lib/conversations";
-import { copyText, numberCitations, paragraphs } from "@/lib/consultFormat";
+import { cleanQuote } from "@/lib/answerFormat";
+import { copyText, markerRuns, numberCitations, paragraphs } from "@/lib/consultFormat";
 import { GapList } from "../answer/Gaps";
 import { SourceLink } from "../SourceLink";
 import a from "../answer/answer.module.scss";
@@ -37,15 +38,20 @@ export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scop
                 {para.map((seg, j) =>
                   seg.advice ? (
                     <span key={j} className={c.advice}>
-                      <span className="wf-sr-only">WDB’s advice: </span>
+                      {(j === 0 || !para[j - 1].advice) && <span className={c.adviceLabel}>WDB’s advice: </span>}
                       {seg.text}
                     </span>
                   ) : (
                     <span key={j}>
                       {seg.text}
-                      {seg.nums.map((n) => (
-                        <a key={n} href={`#${scope}-ref-${n}`} className={a.cite} aria-label={`Source ${n}`}>
-                          {n}
+                      {markerRuns(seg.nums).map(([from, to]) => (
+                        <a
+                          key={from}
+                          href={`#${scope}-ref-${from}`}
+                          className={a.cite}
+                          aria-label={from === to ? `Source ${from}` : `Sources ${from} to ${to}`}
+                        >
+                          {from === to ? from : `${from}–${to}`}
                         </a>
                       ))}
                     </span>
@@ -103,7 +109,7 @@ export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scop
                   {isCitationB(r) ? (
                     <>
                       {r.location && `, ${r.location}`}
-                      <span className={c.refQuote}>“{r.quote.trim()}”</span>
+                      <span className={c.refQuote}>“{cleanQuote(r.quote)}”</span>
                     </>
                   ) : isCitationA(r) ? (
                     <span className={c.refQuote}>{`${r.subject} ${r.relation} ${r.object}`}</span>

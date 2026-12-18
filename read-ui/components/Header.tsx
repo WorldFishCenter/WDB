@@ -77,9 +77,9 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
   );
 }
 
+/** Said only when it changes what a reader can expect: a working service needs no badge. */
 function ApiStatus({ health }: { health?: Health | null }) {
-  if (health === undefined) return null;
-  if (health === null) return <StatusDot tone="idle" label="Connecting…" />;
+  if (!health) return null;
   if (!health.ok)
     return <StatusDot tone="down" label="Service offline" title={`Cannot reach ${health.target}`} />;
   if (health.backend === "replay")
@@ -90,7 +90,7 @@ function ApiStatus({ health }: { health?: Health | null }) {
         title="Replay mode: the service answers only questions it has recorded answers for."
       />
     );
-  return <StatusDot tone="ok" label="Live" title={`Connected to ${health.target}`} />;
+  return null;
 }
 
 export function StatusDot({
@@ -98,7 +98,7 @@ export function StatusDot({
   label,
   title,
 }: {
-  tone: "ok" | "replay" | "down" | "idle";
+  tone: "replay" | "down";
   label: string;
   title?: string;
 }) {

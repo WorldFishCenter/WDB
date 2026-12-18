@@ -175,7 +175,7 @@ export function Composer({
       </form>
       <p className={c.privacy}>
         {!canAttach && "This conversation has a draft: start a new one for another. "}
-        Only you can see this conversation. A draft stays here: it is never added to the knowledge base or cited.
+        WDB answers only from WorldFish’s knowledge base. A draft you bring is never added to it or cited.
       </p>
     </div>
   );
