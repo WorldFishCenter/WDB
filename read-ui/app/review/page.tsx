@@ -21,10 +21,7 @@ export default function ReviewPage() {
       <Header />
       <main className={`${s.page} ${x.narrow}`}>
         <h1 className={s.title}>Review</h1>
-        <p className={s.lead}>
-          Items people have shared with the organisation. Open one to read its summary and the links WDB
-          found, remove wrong links or matches, then approve it or return it with a reason.
-        </p>
+        <p className={s.lead}>Items shared with the organisation. Check each one, then approve or return it.</p>
         {error && (
           <div className={`${s.notice} ${s.noticeDanger} ${s.noticeAfter}`} role="alert">
             <strong>The queue cannot be loaded</strong>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import styles from "./header.module.scss";
 
 export interface Health {
@@ -20,11 +21,20 @@ const NAV = [
 
 /**
  * The one app bar for every view: the product name, where you can go, and — in plain words — the
- * state of the service the view depends on. `status` lets a view replace the read-API status with
- * its own.
+ * state of the service, checked here so every view shows it. `health` fixes it (the offline
+ * preview); `status` lets a view replace the read-API status with its own.
  */
 export function Header({ health, status }: { health?: Health | null; status?: React.ReactNode }) {
   const pathname = usePathname();
+  const [checked, setChecked] = useState<Health | null>(null);
+
+  useEffect(() => {
+    if (health !== undefined) return;
+    fetch("/api/health")
+      .then((r) => r.json())
+      .then(setChecked)
+      .catch(() => setChecked({ ok: false, target: "unknown" }));
+  }, [health]);
   const { user } = useUser();
   const admin = user?.publicMetadata?.role === "admin";
 
@@ -59,7 +69,7 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
         </nav>
 
         <div className={styles.status}>
-          {status ?? <ApiStatus health={health} />}
+          {status ?? <ApiStatus health={health !== undefined ? health : checked} />}
           <UserButton />
         </div>
       </div>

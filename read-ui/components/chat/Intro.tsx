@@ -40,12 +40,7 @@ export function Intro({
       <div className={a.row}>
         <div className={a.main}>
           <h1 className={styles.introTitle}>Ask WorldFish’s knowledge base</h1>
-          <p className={styles.standfirst}>
-            The Digital Brain links datasets, documents and notes from across WorldFish’s initiatives. Ask a question in
-            plain words: the answer is drawn only from those sources, every part shows where it came from, and anything
-            the knowledge base does not cover is said plainly. Or bring a draft, an idea or a paper and talk it through:
-            WDB says what the knowledge base already holds on it, who worked on it and what is missing.
-          </p>
+          <p className={styles.standfirst}>Answered only from WorldFish’s own sources, every part cited.</p>
           {aboutError && (
             <div className={c.failed} role="alert">
               <h3>The idea could not be brought in</h3>

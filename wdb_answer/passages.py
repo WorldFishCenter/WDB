@@ -5,6 +5,8 @@ into, and an answer with no surviving citation is a refusal."""
 
 from __future__ import annotations
 
+import re
+
 from wdb_contract import Answer, CitationB, Claim, UnansweredCode, refusal
 from wdb_process.search import search
 from wdb_store.models import Passage, Scope, Thing
@@ -76,7 +78,7 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
     except NoRecording:  # offline with nothing recorded: nothing is cited, so it refuses
         blocks = []
 
-    claims, lead = [], ""
+    pieces = []
     for block in blocks:
         cites = []
         for c in block["citations"]:
@@ -86,12 +88,43 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
             item = items[p.item]
             cites.append(CitationB(source_file=source_name(item), note="", location=_location(p),
                                    quote=c["cited_text"], nodes=(), item=item.id, title=item.title))
+        pieces.append([block["text"], cites])
+    # Untrimmed, so the claims join back into the one text the reader shows.
+    claims, lead = [], ""
+    for text, cites in sentences(pieces):
         if cites:
-            claims.append(Claim(text=(lead + block["text"]).strip(), citations=tuple(cites), mode="B"))
+            claims.append(Claim(text=lead + text, citations=tuple(cites), mode="B"))
             lead = ""
         else:
-            lead += block["text"]
+            lead += text
     if not claims:
         return refusal(question, "B", UnansweredCode.NO_CITABLE_PASSAGE,
                        "the answer cited no passage that could be checked")
     return Answer(claims=claims)
+
+
+_ENDED = re.compile(r"(?:[.!?][\"'”’)\]]*|\n)\s*$")       # text that ends its sentence
+_END = re.compile(r"[.!?][\"'”’)\]]*(?=\s|$)|\n")         # the end of a sentence
+
+
+def sentences(pieces: list[list]) -> list[list]:
+    """``[[text, cited]]`` with each claim widened to whole sentences: the Citations API starts a
+    cited block where its span starts, so the words leading into it, and the rest of a sentence it
+    leaves open, come as uncited blocks. They join the claim (as Mode B's lead-in does); only whole
+    uncited sentences stay apart."""
+    out = [list(p) for p in pieces]
+    for i, piece in enumerate(out):
+        text, cited = piece
+        if cited:
+            continue
+        prev = out[i - 1] if i and out[i - 1][1] else None
+        if prev is not None and not _ENDED.search(prev[0]):
+            m = _END.search(text)
+            cut = m.end() if m else len(text)
+            prev[0], text = prev[0] + text[:cut], text[cut:]
+        nxt = out[i + 1] if i + 1 < len(out) and out[i + 1][1] else None
+        if nxt is not None and text and not _ENDED.search(text):
+            cut = max((m.end() for m in _END.finditer(text)), default=0)
+            text, nxt[0] = text[:cut], text[cut:] + nxt[0]
+        piece[0] = text
+    return out
