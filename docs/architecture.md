@@ -227,6 +227,16 @@ question → router → connections · passages · numbers → answer contract �
   of a path in the knowledge-base folder.
 - **Speaking for the knowledge base.** Lists, counts and "which/all/only" answers say they are what
   the knowledge base records, and the UI says it under every answer.
+- **How answers read** (T31c). The owner's guidelines are a plain file,
+  [wdb_answer/GUIDELINES.md](../wdb_answer/GUIDELINES.md), the tool's own CLAUDE.md: ponytail's
+  (answer first, cut filler but never content, never verbose, no sections the question does not
+  need, every item of a list named) and the four behaviours of CLAUDE.md's coding guidelines, for
+  answers (say which reading of an ambiguous question is answered; simple without losing accuracy;
+  what explains the answer stays, nothing unrelated; every part answered or stated as not found). Every mode and consulting read it with the honesty
+  rules (`HONESTY` in `cite.py`, which the file cannot change), and a test fails if a prompt stops
+  reading either. Consulting adds reuse first, at most one question back, and, when drafting,
+  changing only what was asked (§7.1). Like any change to answering, an edit merges when the
+  scorecard is not worse.
 - **Notes and ideas** are cited with kind, author and date. An idea is never evidence for a factual
   claim.
 - **What the knowledge base holds around a text** (T27, `wdb_answer/idea.py`). From the things a

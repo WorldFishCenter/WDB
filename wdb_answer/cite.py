@@ -1,15 +1,23 @@
-"""What every mode shares: how an item is named in a citation, and the rules every answer keeps
-(architecture §7: answers speak for the knowledge base; an idea is never evidence)."""
+"""What every mode shares: how an item is named in a citation, and the rules every answer keeps:
+honesty (architecture §7: answers speak for the knowledge base; an idea is never evidence) and the
+owner's style (roadmap T31c)."""
 
 from __future__ import annotations
 
-from pathlib import PurePosixPath
+import re
+from pathlib import Path, PurePosixPath
 
 from wdb_store.models import Item
 
-RULES = """Speak for the knowledge base, not the world: a list, a count, or a "which", "all" or "only" answer says it is what the knowledge base records ("the knowledge base records three projects…"), never that nothing else exists.
+# How an answer reads: the owner's guidelines, a plain file like a CLAUDE.md (roadmap T31c). Its
+# <!-- comments --> are for the people editing it and are not sent.
+STYLE = re.sub(r"<!--.*?-->", "", (Path(__file__).parent / "GUIDELINES.md").read_text(), flags=re.S).strip()
+
+HONESTY = """Speak for the knowledge base, not the world: a list, a count, or a "which", "all" or "only" answer says it is what the knowledge base records ("the knowledge base records three projects…"), never that nothing else exists.
 An item of kind "idea" is someone's proposal, not evidence: never use it to support a factual claim.
 Write in the question's language."""
+
+RULES = HONESTY + "\n" + STYLE
 
 
 def source_name(item: Item) -> str:

@@ -34,6 +34,9 @@ dev = [
 # Flat layout: each top-level dir is a package of the single `wdb` distribution.
 packages = ["wdb_contract", "wdb_store", "wdb_process", "wdb_answer", "wdb_api", "cost_sim", "scorecard"]
 
+[tool.setuptools.package-data]
+wdb_answer = ["GUIDELINES.md"]  # the answering guidelines every prompt reads
+
 [tool.pytest.ini_options]
 # `--import-mode=importlib`: two suites share a test file name (test_search.py).
 testpaths = ["wdb_contract/tests", "wdb_store/tests", "wdb_process/tests", "wdb_answer/tests", "wdb_api/tests", "scorecard/tests"]
