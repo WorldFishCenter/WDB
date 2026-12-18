@@ -38,7 +38,7 @@ cd read-ui && npm run dev                          # the web app → http://loca
 ```
 
 `GET :8000/health` returns `"backend": "live"` when `WDB_MONGODB_URI`, `ANTHROPIC_API_KEY` and
-`VOYAGE_API_KEY` are all set; otherwise `"off"`, and `/answer` answers 503 naming what is missing.
+`VOYAGE_API_KEY` are all set; otherwise `"off"`, and `/conversations` answers 503 naming what is missing.
 Adding works with Atlas alone but then runs Replay with nothing recorded, so every item fails
 honestly; with both API keys, **each item added costs a describe, an extract and a match call, plus
 embeddings**. Processing runs in the API process after the response (Cloud Tasks at T23).

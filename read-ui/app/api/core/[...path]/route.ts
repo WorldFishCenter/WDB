@@ -30,7 +30,8 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       { status: 502 },
     );
   }
-  return new NextResponse(await upstream.arrayBuffer(), {
+  // A 204 (a deletion) carries no body; Response refuses one.
+  return new NextResponse(upstream.status === 204 ? null : await upstream.arrayBuffer(), {
     status: upstream.status,
     headers: { "content-type": upstream.headers.get("content-type") || "application/json" },
   });

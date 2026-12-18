@@ -43,7 +43,7 @@ is done in the web app (R1); a few admins decide what enters the organisation's 
 ## 3. The picture
 
 ```
-  Web app (Next.js, Vercel)  — Ask · Consult · Add · My items · Review (admin) · Item pages
+  Web app (Next.js, Vercel)  — Ask (one conversation window) · Add · My items · Review (admin) · Item pages
         │  Clerk session token
         ▼
   API (FastAPI, Cloud Run)  — auth · scope filter · items · ask · review
@@ -116,9 +116,10 @@ same query.
 | `basis` | `extracted` (stated) or `inferred` (concluded). |
 | `model`, `rule_version`, `visibility` | How it was made; who may see it (copied from its item). |
 
-**`conversations`** — a person's consultations (§7.1): owner, title, their document's text, and
-the turns (message, the questions asked of the knowledge base, the reply). Read only by its owner;
-never searched, never evidence, outside every scope.
+**`conversations`** — a person's conversations (§7.1): owner, title, the draft's text and name if
+they brought one, and the turns (message, the answer or the questions asked of the knowledge base,
+the reply, the draft brought with it). Read only by its owner; never searched, never evidence,
+outside every scope.
 
 **`settings`** — the current rule version, model ids per job, and the reprocess history.
 
@@ -246,12 +247,28 @@ question → router → connections · passages · numbers → answer contract �
   idea is left out of the evidence. T27 showed them as "Check this idea"; they are now the opening
   of a consultation (§7.1).
 
-### 7.1 Consulting (T31)
+### 7.1 Consulting (T31) in one conversation window (T32)
 
 The core use of the knowledge base. A person brings their own context (a draft proposal, an idea,
 a paper) and talks with the knowledge base about it over several turns, as with someone who
 remembers everything WorldFish has done and how it connects. Consulting uses the answering above
 as its tools. It adds no search, mode or contract of its own.
+
+**One window** (T32). Asking and consulting are one conversation, as in modern chat tools; the
+person never chooses between them. Their conversations sit in a side list, private to them. WDB
+picks the tools for each message (`wdb_api.app`):
+
+- a draft arrives with it (attached, dropped, pasted, or an idea's **Consult about this**): the
+  draft becomes the conversation's context and the reply is the opening below, on the person's
+  message, or on the opening question when they wrote none. A conversation holds one draft;
+- the conversation's first message, with no draft: `answer()`, exactly as a question was answered
+  before T32, shown as an answer (the scorecard measures the same call);
+- any later message: a consultation turn, so "it" and "that project" resolve from the earlier turns.
+  Without a draft the document slot says there is none; the prompts are the same.
+
+Questions are therefore kept as conversations too, private and deleted only by their owner. The
+window sets each turn as an entry headed by the person's words, the answer or reply below with its
+sources in the margin (DESIGN.md).
 
 ```
 document + earlier turns + message
@@ -269,13 +286,13 @@ document + earlier turns + message
   the conversation and nowhere else: it never becomes an item and is never cut into passages,
   embedded, linked or searched. To put it in the knowledge base, the person adds it as an item on
   purpose. Its length is capped; above the cap the person is asked to trim it.
-- **Opening.** A new conversation starts with what the knowledge base already holds on the
-  document. The things it names are matched like a question's (the router above). T27's sections
+- **Opening.** The turn a document arrives with starts with what the knowledge base already holds
+  on it. The things it names are matched like a question's (the router above). T27's sections
   are then read from the links without a model: datasets about its places and species, people and
-  partners linked to what it names, and what it names that the knowledge base lacks. A first turn
-  asks what work was done before on it, and what happened. This replaces "Check this idea": the
-  idea page's button is **Consult about this**, which opens a conversation on the idea's text;
-  `POST /ideas/{id}/check` is gone.
+  partners linked to what it names, and what it names that the knowledge base lacks. Then a turn on
+  the person's message, or, without one, on what work was done before on it, and what happened. This replaces "Check this idea": the
+  idea page's button is **Consult about this**, which opens the window with the idea brought as
+  the draft; `POST /ideas/{id}/check` is gone.
 - **A turn.**
   1. *Plan.* One Claude call reads the document, the earlier turns and the message, and writes up
      to three questions to the knowledge base. It writes none when the turn needs nothing new, such

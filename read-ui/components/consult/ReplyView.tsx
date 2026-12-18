@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { isCitationA, isCitationB } from "@/lib/contract";
-import type { Turn } from "@/lib/consult";
+import { isCitationA, isCitationB, type Reply } from "@/lib/contract";
+import type { Turn } from "@/lib/conversations";
 import { copyText, numberCitations, paragraphs } from "@/lib/consultFormat";
 import { GapList } from "../answer/Gaps";
 import { SourceLink } from "../SourceLink";
@@ -15,7 +15,7 @@ import c from "./consult.module.scss";
  * with a numbered source beside it; WDB's own advice in the muted working voice; what the knowledge
  * base does not hold, stated; and the questions WDB asked it, for anyone who wants to check.
  */
-export function ReplyView({ turn, scope }: { turn: Turn; scope: string }) {
+export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scope: string }) {
   const { parts, unanswered_detail: gaps } = turn.reply;
   const { refs, nums } = useMemo(() => numberCitations(parts), [parts]);
   const paras = useMemo(() => paragraphs(parts, nums), [parts, nums]);

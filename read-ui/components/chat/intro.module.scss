@@ -1,19 +1,16 @@
-// The start page and the loading / error states. The answer itself is styled in
-// components/answer/answer.module.scss, whose row grid this page reuses so the margin lines up.
+// A new conversation: the start page inside the window. It reuses the answer sheet's row grid
+// (components/answer/answer.module.scss) so the margin lines up with a conversation's.
 
 .intro {
   --col: 680px;
   --margin: 300px;
   --gutter: 64px;
-  max-width: 1440px;
+  max-width: 1044px;
   margin: 0 auto;
-  padding: var(--wf-space-11) var(--wf-space-7) var(--wf-space-11);
-  display: grid;
-  grid-template-columns: minmax(0, 1044px);
-  justify-content: center;
+  padding: var(--wf-space-10) 0 var(--wf-space-11);
 
   @media (max-width: 640px) {
-    padding: var(--wf-space-8) var(--wf-space-5) var(--wf-space-10);
+    padding: var(--wf-space-8) 0 var(--wf-space-10);
   }
 }
 
@@ -119,6 +116,13 @@
     color: var(--wf-ink);
   }
 
+  // Advice's own sample: the working voice, muted, as replies set it (The Advice Voice Rule).
+  dt.adviceTerm {
+    font-size: calc(var(--wf-text-body) * 0.86);
+    font-weight: 400;
+    color: var(--wf-ink-3);
+  }
+
   dd {
     margin: 2px 0 0 15px;
     font-size: var(--wf-text-meta);
@@ -133,70 +137,4 @@
   border-top: 1px solid var(--wf-rule);
   font-size: var(--wf-text-meta);
   color: var(--wf-ink-3);
-}
-
-// ---------------------------------------------------------------- loading
-.progress {
-  position: relative;
-  height: 2px;
-  margin: var(--wf-space-6) 0 var(--wf-space-8);
-  background: var(--wf-rule);
-  overflow: hidden;
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 30%;
-    background: var(--wf-doc);
-    animation: sweep 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-  }
-}
-
-@keyframes sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(340%);
-  }
-}
-
-.skeleton {
-  display: grid;
-  gap: 14px;
-
-  span {
-    display: block;
-    height: 12px;
-    border-radius: 3px;
-    background: var(--wf-ground);
-  }
-}
-
-// ---------------------------------------------------------------- error
-.error {
-  margin-top: var(--wf-space-7);
-  padding: var(--wf-space-5);
-  border: 1px solid var(--wf-danger-rule);
-  border-radius: var(--wf-radius-lg);
-  background: var(--wf-danger-bg);
-  color: var(--wf-ink-2);
-
-  p {
-    margin: var(--wf-space-2) 0 0;
-  }
-}
-
-.errorTitle {
-  font-size: var(--wf-text-body-lg);
-  color: var(--wf-danger);
-}
-
-.errorHint code {
-  padding: 1px 6px;
-  border: 1px solid var(--wf-rule);
-  border-radius: var(--wf-radius-sm);
-  background: var(--wf-paper);
-  color: var(--wf-ink);
 }

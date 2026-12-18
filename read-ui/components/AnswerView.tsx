@@ -15,94 +15,100 @@ import s from "./answer/answer.module.scss";
  * One answer, set as an annotated paper: the question as title, a line saying what it was drawn
  * from, anything not found, then the computed figures, the written answer with its passages in
  * the margin, and the graph links. The outline rail sits to the left on wide screens.
+ * `inThread`: an entry of a conversation, whose heading is the person's own words, so it has no
+ * title and no rail; `scope` keeps its ids apart from the other entries'.
  */
-export function AnswerView({ answer }: { answer: RouterAnswer }) {
+export function AnswerView({ answer, scope = "", inThread = false }: { answer: RouterAnswer; scope?: string; inThread?: boolean }) {
   // A new answer is a fresh exploration (graph selection, hover links).
   return (
     <ExplorationProvider key={answer.question}>
-      <Paper answer={answer} />
+      <Paper answer={answer} scope={scope} inThread={inThread} />
     </ExplorationProvider>
   );
 }
 
-function Paper({ answer }: { answer: RouterAnswer }) {
+function Paper({ answer, scope, inThread }: { answer: RouterAnswer; scope: string; inThread: boolean }) {
   const [graphView, setGraphView] = useState<"list" | "graph">("list");
   const by = (m: Mode) => answer.claims.filter((c) => c.mode === m);
   const [a, b, c] = [by("A"), by("B"), by("C")];
   const cov = coverage(answer);
   const refusal = answer.claims.length === 0 && answer.figures.length === 0 && answer.verdict !== "GROUNDED";
 
+  const sheet = (
+    <article className={inThread ? undefined : s.sheet}>
+      <header className={s.row}>
+        <div className={s.main}>
+          {!inThread && <h1 className={s.title}>{answer.question}</h1>}
+          {!refusal && <CoverageLine cov={cov} />}
+        </div>
+      </header>
+
+      {refusal ? (
+        <Refusal answer={answer} scope={scope} />
+      ) : (
+        <>
+          {cov.missing > 0 && <NotFound answer={answer} scope={scope} />}
+
+          {(c.length > 0 || answer.figures.length > 0) && (
+            <Section id={`${scope}computed`} sq={s.sqData} title="Computed from data" count={cov.computed}>
+              <ComputedSection claims={c} figures={answer.figures} />
+            </Section>
+          )}
+
+          {b.length > 0 && (
+            <Section id={`${scope}written`} sq={s.sqDoc} title="Written answer" count={cov.passages} countLabel="passages">
+              <WrittenAnswer claims={b} scope={scope} />
+            </Section>
+          )}
+
+          {a.length > 0 && (
+            <Section
+              id={`${scope}connections`}
+              sq={s.sqGraph}
+              title="How it connects"
+              count={a.length}
+              countLabel="links"
+              tools={
+                answer.associations.length > 0 && (
+                  <div className={s.segmented} role="group" aria-label="Show connections as">
+                    {(["list", "graph"] as const).map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        className={`${s.segBtn} ${graphView === v ? s.segOn : ""}`}
+                        aria-pressed={graphView === v}
+                        onClick={() => setGraphView(v)}
+                      >
+                        {v === "list" ? "List" : "Graph"}
+                      </button>
+                    ))}
+                  </div>
+                )
+              }
+            >
+              <Connections
+                claims={a}
+                associations={answer.associations}
+                view={graphView}
+                onView={setGraphView}
+              />
+            </Section>
+          )}
+        </>
+      )}
+
+      <footer className={s.row}>
+        <p className={`${s.main} ${s.fine}`}>
+          Answered from what the knowledge base records, not from the wider world.
+        </p>
+      </footer>
+    </article>
+  );
+  if (inThread) return sheet;
+
   return (
     <div className={s.page}>
-      <article className={s.sheet}>
-        <header className={s.row}>
-          <div className={s.main}>
-            <h1 className={s.title}>{answer.question}</h1>
-            {!refusal && <CoverageLine cov={cov} />}
-          </div>
-        </header>
-
-        {refusal ? (
-          <Refusal answer={answer} />
-        ) : (
-          <>
-            {cov.missing > 0 && <NotFound answer={answer} />}
-
-            {(c.length > 0 || answer.figures.length > 0) && (
-              <Section id="computed" sq={s.sqData} title="Computed from data" count={cov.computed}>
-                <ComputedSection claims={c} figures={answer.figures} />
-              </Section>
-            )}
-
-            {b.length > 0 && (
-              <Section id="written" sq={s.sqDoc} title="Written answer" count={cov.passages} countLabel="passages">
-                <WrittenAnswer claims={b} />
-              </Section>
-            )}
-
-            {a.length > 0 && (
-              <Section
-                id="connections"
-                sq={s.sqGraph}
-                title="How it connects"
-                count={a.length}
-                countLabel="links"
-                tools={
-                  answer.associations.length > 0 && (
-                    <div className={s.segmented} role="group" aria-label="Show connections as">
-                      {(["list", "graph"] as const).map((v) => (
-                        <button
-                          key={v}
-                          type="button"
-                          className={`${s.segBtn} ${graphView === v ? s.segOn : ""}`}
-                          aria-pressed={graphView === v}
-                          onClick={() => setGraphView(v)}
-                        >
-                          {v === "list" ? "List" : "Graph"}
-                        </button>
-                      ))}
-                    </div>
-                  )
-                }
-              >
-                <Connections
-                  claims={a}
-                  associations={answer.associations}
-                  view={graphView}
-                  onView={setGraphView}
-                />
-              </Section>
-            )}
-          </>
-        )}
-
-        <footer className={s.row}>
-          <p className={`${s.main} ${s.fine}`}>
-            Answered from what the knowledge base records, not from the wider world.
-          </p>
-        </footer>
-      </article>
-
+      {sheet}
       <aside className={s.outline}>
         <Outline answer={answer} cov={cov} refusal={refusal} />
       </aside>

@@ -21,7 +21,7 @@ def test_backends_build_once_on_startup_not_per_request(auth):
 
     with TestClient(create_app(backends_factory=counting_factory), headers=auth()) as client:
         for _ in range(3):
-            client.post("/answer", json={"question": "What projects operate in Kenya?"})
+            client.post("/conversations", json={"message": "What projects operate in Kenya?"})
         client.get("/health")
     assert calls["n"] == 1                         # built once on startup, reused every request
 
@@ -32,22 +32,22 @@ def test_health_reports_offline_replay_backend(client):
     assert data["backend"] == "replay"             # injected backends → offline Replay
 
 
-def test_answer_requires_a_nonempty_question(client):
-    assert client.post("/answer", json={}).status_code == 422            # missing field
-    assert client.post("/answer", json={"question": ""}).status_code == 422  # empty string
+def test_a_conversation_needs_a_message_or_a_draft(client):
+    assert client.post("/conversations", json={}).status_code == 422
+    assert client.post("/conversations", json={"message": "  "}).status_code == 422
 
 
 def test_without_atlas_or_keys_answering_says_what_it_needs(auth, monkeypatch):
     monkeypatch.delenv("WDB_MONGODB_URI", raising=False)
     with TestClient(create_app(), headers=auth()) as c:
         assert c.get("/health").json()["backend"] == "off"
-        assert c.post("/answer", json={"question": "Anything?"}).status_code == 503
+        assert c.post("/conversations", json={"message": "Anything?"}).status_code == 503
 
 
 def test_the_read_api_needs_a_signed_in_user(auth):
     with TestClient(create_app(backends_factory=replay_backends)) as c:
-        assert c.post("/answer", json={"question": "What projects operate in Kenya?"}).status_code == 401
+        assert c.post("/conversations", json={"message": "What projects operate in Kenya?"}).status_code == 401
         assert c.get("/cost").status_code == 401
         assert c.get("/health").status_code == 200
-        r = c.post("/answer", json={"question": "What projects operate in Kenya?"}, headers=auth())
+        r = c.post("/conversations", json={"message": "What projects operate in Kenya?"}, headers=auth())
         assert r.status_code == 200

@@ -1,0 +1,155 @@
+"""``/conversations`` (T31, T32): WDB picks the tools for each message; a conversation reaches only
+its owner, admins included; a draft never enters the knowledge base, the cost log or an error's body."""
+
+import base64
+
+import pytest
+
+from wdb_answer.consult import OPENING
+from wdb_answer.fixtures import DOC, QUOTE, memory_backends, memory_kb
+from wdb_store.models import Item, State
+from wdb_store.store import _doc
+
+DOCUMENT = "A secret proposal: extend Peskas in Mozambique."
+ASK = "What has Peskas done in Mozambique?"
+DRAFT_IT = "Draft a previous-work paragraph."
+IDEA = "i" * 32
+ROUTE = {"modes": ["B"], "entities": [{"as_written": "Peskas", "english": "Peskas", "code": "", "category": "project"}]}
+REPLY = [{"text": "Peskas records catch in Mozambique.", "citations": [{"index": 0, "cited_text": QUOTE}]},
+         {"text": "\n\nAdvice: Start from its landing-site data.", "citations": []}]
+
+
+def _backends(kb=None, **kw):
+    kb = kb or memory_kb()
+    return memory_backends(kb, routes={DOCUMENT: ROUTE, ASK: ROUTE},
+                           written={ASK: [{"text": "Peskas records catch.", "citations": [{"index": 0, "cited_text": QUOTE}]}]},
+                           asks={OPENING: [ASK], DRAFT_IT: [ASK], "And then?": [ASK]},
+                           replies={OPENING: REPLY, DRAFT_IT: REPLY, "And then?": REPLY}, **kw)
+
+
+@pytest.fixture
+def kb():
+    return memory_kb()
+
+
+@pytest.fixture
+def c(make_client, kb):
+    return make_client(_backends(kb))
+
+
+def _start(c, **body):
+    r = c.post("/conversations", json=body or {"text": DOCUMENT})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _turn(c, conv, **body):
+    return c.post(f"/conversations/{conv['id']}/turns", json=body)
+
+
+def test_a_draft_gets_a_cited_opening(c):
+    conv = _start(c)
+    (t,) = conv["turns"]
+    claim, advice = t["reply"]["parts"]
+    assert claim["type"] == "claim" and claim["citations"][0]["item"] == DOC
+    assert advice == {"type": "advice", "text": "\n\nStart from its landing-site data."}
+    assert t["message"] == OPENING and t["brought"] == DOCUMENT and t["at"] == conv["created"]
+    assert t["asked"][-1]["question"] == ASK and "owner" not in conv
+    assert c.get("/conversations").json() == [{"id": conv["id"], "title": DOCUMENT, "created": conv["created"],
+                                               "turns": 1, "draft": True}]
+    r = _turn(c, conv, message="And then?")
+    assert r.status_code == 200 and r.json()["message"] == "And then?" and r.json()["reply"]["parts"]
+    assert len(c.get(f"/conversations/{conv['id']}").json()["turns"]) == 2
+
+
+def test_a_draft_with_a_message_opens_on_the_message(c):
+    (t,) = _start(c, text=DOCUMENT, message=DRAFT_IT)["turns"]
+    assert t["message"] == DRAFT_IT and t["reply"]["parts"][0]["type"] == "claim"
+
+
+def test_a_question_then_a_follow_up_with_its_context(c):
+    conv = _start(c, message=ASK)
+    assert conv["title"] == ASK and conv["document"] == "" and conv["turns"][0]["reply"] == {}
+    assert c.get("/conversations").json()[0]["draft"] is False
+    t = _turn(c, conv, message="And then?").json()
+    assert [a["question"] for a in t["asked"]] == [ASK]   # the planner made it stand alone
+    assert [p["type"] for p in t["reply"]["parts"]] == ["claim", "advice"]
+
+
+def test_a_draft_brought_later_opens_on_it_and_only_one_per_conversation(c):
+    conv = _start(c, message=ASK)
+    r = _turn(c, conv, text=DOCUMENT)
+    assert r.status_code == 200 and r.json()["message"] == OPENING and r.json()["brought"] == DOCUMENT
+    kept = c.get(f"/conversations/{conv['id']}").json()
+    assert kept["document"] == DOCUMENT and kept["document_name"] == DOCUMENT and len(kept["turns"]) == 2
+    assert _turn(c, conv, text="Another draft").status_code == 409
+
+
+def test_a_pasted_draft_is_named_by_its_first_words(c):
+    conv = _start(c, text="A proposal to extend landing-site monitoring of Peskas into two new provinces\n\nBody.")
+    assert conv["document_name"] == "A proposal to extend landing-site monitoring of Peskas into…"
+
+
+def test_a_file_is_read_in_memory(c):
+    data = base64.b64encode(DOCUMENT.encode()).decode()
+    conv = _start(c, file_name="proposal.md", file_data=data)
+    assert conv["document"] == DOCUMENT and conv["title"] == conv["document_name"] == "proposal.md"
+    assert conv["turns"][0]["brought"] == "proposal.md"
+
+
+def test_a_message_or_one_bounded_draft(c):
+    assert c.post("/conversations", json={}).status_code == 422
+    assert c.post("/conversations", json={"text": DOCUMENT, "item": IDEA}).status_code == 422
+    assert c.post("/conversations", json={"text": "  "}).status_code == 422
+    assert c.post("/conversations", json={"text": "x" * 200_001}).status_code == 413
+    assert c.post("/conversations", json={"file_name": "a.md", "file_data": "not base64!"}).status_code == 422
+
+
+def test_an_idea_is_consulted_about_by_whoever_may_open_it(make_client, auth, kb):
+    store, _ = kb
+    store._insert("items", [_doc(Item(id=IDEA, owner="user_ana", state=State.PRIVATE, visibility="private",
+                                      kind="idea", title="Peskas idea", text=DOCUMENT))])
+    c = make_client(_backends(kb))
+    conv = _start(c, item=IDEA)
+    assert conv["item"] == IDEA and conv["title"] == "Peskas idea" and conv["document"] == DOCUMENT
+    assert c.post("/conversations", json={"item": IDEA}, headers=auth(role="admin", user="user_admin")).status_code == 404
+    assert c.post("/conversations", json={"item": DOC}).status_code == 409
+
+
+@pytest.mark.parametrize("who", [dict(user="user_bea"), dict(role="admin", user="user_admin")])
+def test_no_one_else_reaches_a_conversation_admins_included(c, auth, who):
+    conv = _start(c)
+    other = auth(**who)
+    assert c.get("/conversations", headers=other).json() == []
+    assert c.get(f"/conversations/{conv['id']}", headers=other).status_code == 404
+    assert c.post(f"/conversations/{conv['id']}/turns", json={"message": "And then?"}, headers=other).status_code == 404
+    assert c.delete(f"/conversations/{conv['id']}", headers=other).status_code == 404
+    assert len(c.get(f"/conversations/{conv['id']}").json()["turns"]) == 1
+
+
+def test_the_owner_deletes_it_for_good(c):
+    conv = _start(c)
+    assert c.delete(f"/conversations/{conv['id']}").status_code == 204
+    assert c.get(f"/conversations/{conv['id']}").status_code == 404 and c.get("/conversations").json() == []
+
+
+def test_the_draft_never_reaches_the_knowledge_base_or_the_cost_log(c, kb):
+    store, _ = kb
+    before = {k: len(store.data[k]) for k in ("items", "passages", "things", "links")}
+    _start(c)
+    _start(c, message=ASK)
+    assert {k: len(store.data[k]) for k in before} == before
+    assert "secret" not in c.get("/cost").text and ASK not in c.get("/cost").text
+
+
+@pytest.mark.parametrize("body", [{"text": DOCUMENT}, {"message": DOCUMENT}])
+def test_a_failed_reply_says_so_without_the_text(make_client, kb, body):
+    b = _backends(kb)
+
+    def broken(*args, **kw):
+        raise RuntimeError(f"model choked on {DOCUMENT}")
+
+    b.composer = b.router = broken
+    r = make_client(b).post("/conversations", json=body)
+    assert r.status_code == 500 and "secret" not in r.text and "traceback" not in r.text
+    assert r.json() == {"error": "WDB could not reply this time. Try again."}

@@ -1,7 +1,12 @@
-"""``POST /answer`` over the new store: each mode's answer and refusal reaches the wire, citations
-point to items, and a question is answered only from what the caller may read."""
+"""A question that opens a conversation with no draft is answered exactly as Ask answered it (T32):
+each mode's answer and refusal reaches the wire, citations point to items, and a question is
+answered only from what the caller may read."""
 
+import json
+
+from wdb_answer import answer
 from wdb_answer.fixtures import DATA, DOC, QUOTE, memory_backends, memory_kb
+from wdb_api.serialize import serialize_answer
 
 MOZ, BEIRA, NORWAY, PAIR = ("Que projetos operam em Moçambique?", "Average catch per trip in Beira?",
                             "What does Norway say about catch?", "How is Timor-Leste connected to Kenya?")
@@ -21,12 +26,32 @@ PLANS = {BEIRA: {"outcome": "query", "item": DATA, "sql": SQL, "description": "A
                  "assumptions": [], "reason": "", "candidates": []}}
 
 
+def _backends():
+    return memory_backends(memory_kb(), routes=ROUTES, written=WRITTEN, plans=PLANS)
+
+
 def _client(make_client):
-    return make_client(memory_backends(memory_kb(), routes=ROUTES, written=WRITTEN, plans=PLANS))
+    return make_client(_backends())
+
+
+def ask(c, question, **kw):
+    """The first turn of a new conversation on ``question``: its answer, as the window gets it."""
+    r = c.post("/conversations", json={"message": question}, **kw)
+    assert r.status_code == 200, r.text
+    (turn,) = r.json()["turns"]
+    assert turn["reply"] == {} and turn["brought"] is None
+    (data,) = turn["asked"]
+    return data
+
+
+def test_a_first_question_gets_exactly_what_answer_gives(make_client):
+    for q in (MOZ, BEIRA, NORWAY, PAIR):
+        wire = json.loads(json.dumps(serialize_answer(answer(q, "user_ana", "both", _backends()))))
+        assert ask(_client(make_client), q) == wire
 
 
 def test_a_blended_answer_keeps_each_modes_citation_and_points_to_items(make_client):
-    data = _client(make_client).post("/answer", json={"question": MOZ}).json()
+    data = ask(_client(make_client), MOZ)
     assert data["verdict"] == "GROUNDED" and data["modes_grounded"] == ["A", "B"]
     passage = next(c for c in data["claims"] if c["mode"] == "B")["citations"][0]
     assert (passage["item"], passage["title"], passage["quote"]) == (DOC, "Peskas overview", QUOTE)
@@ -34,20 +59,20 @@ def test_a_blended_answer_keeps_each_modes_citation_and_points_to_items(make_cli
 
 
 def test_numbers_carry_their_query_and_rows(make_client):
-    data = _client(make_client).post("/answer", json={"question": BEIRA}).json()
+    data = ask(_client(make_client), BEIRA)
     (cit,) = data["claims"][0]["citations"]
     assert cit["item"] == DATA and cit["result"] == [{"n": 2, "avg_catch_kg": 3.0}]
 
 
 def test_a_refusal_is_stated_with_its_code_never_back_filled(make_client):
-    data = _client(make_client).post("/answer", json={"question": NORWAY}).json()
+    data = ask(_client(make_client), NORWAY)
     assert data["answered"] is False and data["claims"] == []
     assert [u["code"] for u in data["unanswered_detail"]] == ["NO_COVERAGE"]
 
 
 def test_another_users_private_links_never_answer(make_client, auth):
     c = _client(make_client)
-    ana = c.post("/answer", json={"question": PAIR}).json()
+    ana = ask(c, PAIR)
     assert ana["verdict"] == "VERIFIED_NEGATIVE"            # Bob's private link is not Ana's to see
-    bob = c.post("/answer", json={"question": PAIR}, headers=auth(user="bob")).json()
+    bob = ask(c, PAIR, headers=auth(user="bob"))
     assert bob["verdict"] == "GROUNDED"

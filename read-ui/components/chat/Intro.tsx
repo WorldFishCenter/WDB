@@ -1,0 +1,116 @@
+"use client";
+
+import Link from "next/link";
+import type { Draft, Message } from "@/lib/conversations";
+import a from "@/components/answer/answer.module.scss";
+import { Composer } from "./Composer";
+import c from "./chat.module.scss";
+import styles from "./intro.module.scss";
+
+/** Real questions, one per kind of answer, so a first-time visitor sees what WDB can do. */
+const EXAMPLES: { question: string; kind: string }[] = [
+  {
+    question: "Which datasets feed Peskas, how does Peskas validate catch survey data, and what is the average total catch per trip in Kwale?",
+    kind: "Documents, data and graph links together",
+  },
+  { question: "Average total catch per trip by county in Kenya?", kind: "A figure computed from a dataset" },
+  { question: "What projects operate in Kenya?", kind: "Connections recorded in the knowledge graph" },
+  {
+    question: "Which projects operate in Kenya, and what is the total catch landed in Mombasa?",
+    kind: "Partly answerable: shows what is missing",
+  },
+  {
+    question: "What is the impact of salmon cage farming on fjord water quality in Norway?",
+    kind: "Outside the knowledge base: shows an honest refusal",
+  },
+];
+
+/** A new conversation: what WDB is, the composer, and questions to start from. */
+export function Intro({
+  onSend,
+  about,
+  aboutError,
+}: {
+  onSend: (m: Message) => void;
+  about: Draft | null;
+  aboutError: string | null;
+}) {
+  return (
+    <div className={styles.intro}>
+      <div className={a.row}>
+        <div className={a.main}>
+          <h1 className={styles.introTitle}>Ask WorldFish’s knowledge base</h1>
+          <p className={styles.standfirst}>
+            The Digital Brain links datasets, documents and notes from across WorldFish’s initiatives. Ask a question in
+            plain words: the answer is drawn only from those sources, every part shows where it came from, and anything
+            the knowledge base does not cover is said plainly. Or bring a draft, an idea or a paper and talk it through:
+            WDB says what the knowledge base already holds on it, who worked on it and what is missing.
+          </p>
+          {aboutError && (
+            <div className={c.failed} role="alert">
+              <h3>The idea could not be brought in</h3>
+              <p>{aboutError}</p>
+            </div>
+          )}
+          <Composer onSend={onSend} busy={false} large canAttach initialDraft={about} />
+
+          <h2 className={styles.examplesTitle}>Try a question</h2>
+          <ul className={styles.examples}>
+            {EXAMPLES.map((ex) => (
+              <li key={ex.question}>
+                <button type="button" className={styles.example} onClick={() => onSend({ message: ex.question, draft: null })}>
+                  <span className={styles.exampleQ}>{ex.question}</span>
+                  <span className={styles.exampleKind}>{ex.kind}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <aside className={`${a.side} ${styles.introSide}`}>
+          <h2 className={styles.sideTitle}>What an answer contains</h2>
+          <dl className={styles.kinds}>
+            <div>
+              <dt>
+                <span className={`${a.sq} ${a.sqDoc}`} aria-hidden />
+                From documents
+              </dt>
+              <dd>A written answer whose numbered references open the exact passage they quote.</dd>
+            </div>
+            <div>
+              <dt>
+                <span className={`${a.sq} ${a.sqData}`} aria-hidden />
+                Computed from data
+              </dt>
+              <dd>Figures calculated from WorldFish datasets, with the query and rows behind them.</dd>
+            </div>
+            <div>
+              <dt>
+                <span className={`${a.sq} ${a.sqGraph}`} aria-hidden />
+                Graph links
+              </dt>
+              <dd>How projects, datasets, places and people connect across initiatives.</dd>
+            </div>
+            <div>
+              <dt>
+                <span className={`${a.sq} ${a.sqMissing}`} aria-hidden />
+                Not found
+              </dt>
+              <dd>Parts the knowledge base cannot answer are listed, never filled in.</dd>
+            </div>
+            <div>
+              <dt className={styles.adviceTerm}>WDB’s advice</dt>
+              <dd>
+                When you bring a draft, WDB may suggest what to build on. Its advice is set in grey, apart from what
+                the knowledge base holds.
+              </dd>
+            </div>
+          </dl>
+          <p className={styles.sideMore}>
+            Something missing? <Link href="/add">Add it to the knowledge base</Link>.
+          </p>
+        </aside>
+      </div>
+    </div>
+  );
+}

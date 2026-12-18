@@ -17,7 +17,11 @@ export type IconName =
   | "minus" //   zoom out
   | "fit" //    fit to view
   | "check" //  done
-  | "upload"; // add a file
+  | "upload" // add a file
+  | "attach" // bring a draft into a conversation
+  | "lock" //   private to its owner
+  | "menu" //   open the conversations drawer
+  | "close"; // remove, dismiss
 
 const PATHS: Record<IconName, React.ReactNode> = {
   doc: (
@@ -64,6 +68,15 @@ const PATHS: Record<IconName, React.ReactNode> = {
   minus: <path d="M5.5 12h13" />,
   fit: <path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15" />,
   check: <path d="M5 12.5 10 17.5 19 7" />,
+  attach: <path d="m20 11.5-7.8 7.8a5 5 0 0 1-7.07-7.07l8.13-8.13a3.33 3.33 0 0 1 4.71 4.71l-8.13 8.13a1.67 1.67 0 0 1-2.36-2.36l7.48-7.48" />,
+  lock: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="1.5" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" />,
+  close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   upload: (
     <>
       <path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9" />

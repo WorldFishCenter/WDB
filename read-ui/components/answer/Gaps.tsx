@@ -35,13 +35,13 @@ export function GapList({ gaps, question }: { gaps: Gap[]; question: string }) {
  * Parts of a grounded answer the knowledge base could not answer. Shown before the answer, never
  * in a footer, so absence is never mistaken for a complete answer.
  */
-export function NotFound({ answer }: { answer: RouterAnswer }) {
+export function NotFound({ answer, scope = "" }: { answer: RouterAnswer; scope?: string }) {
   const gaps = gapsOf(answer);
   return (
-    <section id="not-found" className={s.row} aria-labelledby="not-found-title">
+    <section id={`${scope}not-found`} className={s.row} aria-labelledby={`${scope}not-found-title`}>
       <div className={s.main}>
         <div className={s.missing}>
-          <h2 id="not-found-title" className={s.missingTitle}>
+          <h2 id={`${scope}not-found-title`} className={s.missingTitle}>
             <span className={`${s.sq} ${s.sqMissing}`} aria-hidden />
             {gaps.length === 1 ? "One part was not found in the knowledge base" : `${gaps.length} parts were not found in the knowledge base`}
           </h2>
@@ -62,7 +62,7 @@ export function NotFound({ answer }: { answer: RouterAnswer }) {
  * checked and records no connection, a correct "no" — and UNGROUNDED, where the knowledge base
  * does not cover the question. Both are honest; only one is a refusal.
  */
-export function Refusal({ answer }: { answer: RouterAnswer }) {
+export function Refusal({ answer, scope = "" }: { answer: RouterAnswer; scope?: string }) {
   const negative = answer.verdict === "VERIFIED_NEGATIVE";
   const gaps = gapsOf(answer);
   const candidates = [...new Set(gaps.flatMap((g) => g.candidates))];
@@ -80,9 +80,9 @@ export function Refusal({ answer }: { answer: RouterAnswer }) {
       : "No document, dataset or graph link answers it, so WDB returns nothing rather than inventing an answer.";
 
   return (
-    <section className={`${s.row} ${s.refusal}`} aria-labelledby="refusal-title">
+    <section className={`${s.row} ${s.refusal}`} aria-labelledby={`${scope}refusal-title`}>
       <div className={s.main}>
-        <h2 id="refusal-title" className={s.refusalTitle}>
+        <h2 id={`${scope}refusal-title`} className={s.refusalTitle}>
           {title}
         </h2>
         <p className={s.refusalLead}>{lead}</p>

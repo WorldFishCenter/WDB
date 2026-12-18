@@ -10,14 +10,20 @@ is T23.
 
 | Method & path | Body | Returns |
 | --- | --- | --- |
-| `POST /answer` | `{"question": "…"}` | the serialized `RouterAnswer`, from the organisation's items and the caller's own |
-| `POST /consult` | `{title?, text}`, `{title?, file_name, file_data}` (base64) or `{item}` (an idea) | the new conversation `{id, title, document, item, created, turns}`, its first turn the opening; 413 above 200,000 characters or 20 MB |
-| `GET /consult` | — | the caller's conversations `[{id, title, created, turns}]`, newest first |
-| `GET /consult/{id}` | — | the conversation; 404 for anyone but its owner, admins included |
-| `POST /consult/{id}/turns` | `{"message": "…"}` | the turn `{message, asked, reply, at}`: `asked` serialized `RouterAnswer`s, `reply` `{parts: [claim \| {type: "advice", text}], unanswered, unanswered_detail}` |
-| `DELETE /consult/{id}` | — | 204; the conversation is gone for good |
+| `POST /conversations` | `{message?, text?}`, `{message?, file_name, file_data}` (base64) or `{message?, item}` (an idea): a message, a draft, or both | the new conversation `{id, title, document, document_name, item, created, turns}` with its first turn; 422 with neither, 413 above 200,000 characters or 20 MB |
+| `POST /conversations/{id}/turns` | the same | the turn `{message, asked, reply, brought, at}`; 409 for a second draft |
+| `GET /conversations` | — | the caller's conversations `[{id, title, created, turns, draft}]`, newest first |
+| `GET /conversations/{id}` | — | the conversation; 404 for anyone but its owner, admins included |
+| `DELETE /conversations/{id}` | — | 204; the conversation is gone for good |
 | `GET /health`  | — | `{status, backend: "live"\|"replay"\|"off", cost_tracking}` |
-| `GET /cost` · `/cost/report` | — | model calls and cost since startup (JSON · text) |
+| `GET /cost` · `/cost/report` | — | model calls and cost since startup, per turn, never its text (JSON · text) |
+
+**WDB picks the tools for each message** (architecture §7.1). A draft brought with it gets what the
+knowledge base holds on the draft, then a consultation turn on the message (the opening question when
+there is none): `asked` are the serialized `RouterAnswer`s, `reply` `{parts: [claim \| {type:
+"advice", text}], unanswered, unanswered_detail}`, `brought` the draft's name. A conversation's first
+message with no draft is answered exactly as `wdb_answer.answer` answers it: `asked` holds that one
+`RouterAnswer` and `reply` is `{}`. Any later message is a consultation turn.
 
 ### Adding and reviewing ([`items.py`](items.py))
 
@@ -41,7 +47,7 @@ Processing runs after the response, in this process (Cloud Tasks at T23). It nee
 `ANTHROPIC_API_KEY` and `VOYAGE_API_KEY` are set, else Replay with nothing recorded, so every new
 item fails with "No recorded description".
 
-### `POST /answer` response shape
+### `RouterAnswer` shape (a turn's `asked`)
 
 ```jsonc
 {

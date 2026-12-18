@@ -11,7 +11,6 @@
 import { useEffect, useState } from "react";
 import { AnswerView } from "@/components/AnswerView";
 import { Header } from "@/components/Header";
-import { QueryForm } from "@/components/QueryForm";
 import type { RouterAnswer } from "@/lib/contract";
 
 import markdown_blend from "@/fixtures/markdown_blend.json";
@@ -63,17 +62,7 @@ export default function PreviewPage() {
   if (bare) {
     return (
       <>
-        <Header
-          health={{ ok: true, target: "fixture", backend: "live" }}
-          center={
-            <QueryForm
-              key={fixture.key}
-              initial={fixture.data.question}
-              loading={false}
-              onSubmit={(q) => (window.location.href = `/?q=${encodeURIComponent(q)}`)}
-            />
-          }
-        />
+        <Header health={{ ok: true, target: "fixture", backend: "live" }} />
         <main>
           <AnswerView answer={fixture.data} />
         </main>

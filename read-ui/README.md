@@ -2,10 +2,14 @@
 
 A local **Next.js + SCSS** app over the API ([`wdb_api`](../wdb_api)), behind Clerk sign-in.
 
-- **Ask (`/`)** — you ask a question; it sets the answer as a short **annotated paper**: the written
-  answer in a reading column, each numbered reference's verbatim quote in the margin beside the line
-  that cites it, any computed figure with its query and rows, and the connections behind the answer,
-  with the answer's own links drawn as a graph one toggle away. Every reference opens its item.
+- **Ask (`/`, `/c/[id]`)** — the one conversation window: your conversations in a side list, the
+  thread as a notebook of entries, each headed by your words. A question's answer is set as a short
+  **annotated paper**: the written answer in a reading column, each numbered reference's verbatim
+  quote in the margin beside the line that cites it, any computed figure with its query and rows,
+  and the connections behind the answer, with the answer's own links drawn as a graph one toggle
+  away. A draft (attached, dropped, pasted or an idea's **Consult about this**, `/?about=<id>`) gets
+  replies whose cited sentences carry their sources in the margin and whose advice is set apart.
+  `/?q=…` starts a conversation with that question. Every reference opens its item.
 - **Add (`/add`), item pages (`/items/[id]`), Review (`/review`)** — adding, reading and reviewing
   items (below).
 
@@ -43,9 +47,8 @@ the user's Clerk session token:
 
 | Route | Proxies to | Purpose |
 | --- | --- | --- |
-| `POST /api/answer` | `POST {WDB_API_URL}/answer` | the question → the full §6 answer, verbatim |
 | `GET /api/health` | `GET {WDB_API_URL}/health` | backend (live / off) + reachability |
-| `/api/core/[...path]` | `{WDB_API_URL}/…` | items, review and merges ([`lib/items.ts`](lib/items.ts)) |
+| `/api/core/[...path]` | `{WDB_API_URL}/…` | conversations ([`lib/conversations.ts`](lib/conversations.ts)), items, review and merges ([`lib/items.ts`](lib/items.ts)) |
 
 ## Built against the real contract
 
