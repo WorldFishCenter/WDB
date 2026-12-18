@@ -343,7 +343,7 @@
   flex-direction: column;
   background: var(--wf-paper);
   box-shadow: var(--wf-shadow-3);
-  animation: slide 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: slide 0.24s var(--wf-ease-out);
 }
 
 @keyframes slide {

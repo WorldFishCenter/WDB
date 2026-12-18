@@ -70,6 +70,13 @@ export function Thread({ id }: { id: string | null }) {
     }
   }, [known]);
   const asking = !!pending && !pending.error;
+  // The answer that takes the waiting entry's place fades in; entries there on opening do not.
+  const [wasAsking, setWasAsking] = useState(asking);
+  const [fresh, setFresh] = useState(-1);
+  if (asking !== wasAsking) {
+    setWasAsking(asking);
+    if (!asking) setFresh((conv?.turns.length ?? 0) - 1);
+  }
   useEffect(() => {
     if (asking) reveal(waiting.current, true);
   }, [asking]);
@@ -154,7 +161,7 @@ export function Thread({ id }: { id: string | null }) {
       <div className={c.sheet}>
         {conv?.document && <DraftStrip conv={conv} />}
         {turns.map((t, i) => (
-          <Entry key={i} ref={i === turns.length - 1 ? last : undefined} turn={t} scope={`t${i}`} first={i === 0} />
+          <Entry key={i} ref={i === turns.length - 1 ? last : undefined} turn={t} scope={`t${i}`} first={i === 0} fresh={i === fresh} />
         ))}
         {pending && <Waiting ref={waiting} pending={pending} first={turns.length === 0} followUp={turns.length > 0} />}
       </div>
@@ -247,9 +254,25 @@ function Head({ id, message, at, brought }: { id: string; message: string; at: s
   );
 }
 
-function Entry({ turn, scope, first, ref }: { turn: Turn; scope: string; first: boolean; ref?: React.Ref<HTMLElement> }) {
+function Entry({
+  turn,
+  scope,
+  first,
+  fresh,
+  ref,
+}: {
+  turn: Turn;
+  scope: string;
+  first: boolean;
+  fresh: boolean;
+  ref?: React.Ref<HTMLElement>;
+}) {
   return (
-    <article ref={ref} className={first ? c.entryFirst : c.entry} aria-labelledby={`${scope}-ask`}>
+    <article
+      ref={ref}
+      className={`${first ? c.entryFirst : c.entry} ${fresh ? c.fresh : ""}`}
+      aria-labelledby={`${scope}-ask`}
+    >
       <Head id={`${scope}-ask`} message={heading(turn.message, turn.brought)} at={turn.at} brought={turn.brought} />
       {isReply(turn) ? (
         <ReplyView turn={turn} scope={scope} />

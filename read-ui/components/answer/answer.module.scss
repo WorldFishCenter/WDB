@@ -324,7 +324,6 @@
   position: absolute;
   left: 0;
   right: 0;
-  transition: top 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease;
 }
 
 // Inline notes exist for narrow screens only, opened by tapping their marker.
@@ -336,6 +335,11 @@
   @media (max-width: 1080px) {
     &.noteOpen {
       display: block;
+      transition: opacity 0.15s var(--wf-ease-out);
+
+      @starting-style {
+        opacity: 0;
+      }
     }
   }
 }
@@ -514,6 +518,23 @@
 
 .reveal {
   margin-top: var(--wf-space-4);
+  interpolate-size: allow-keywords;
+
+  // Opens to its height where the browser can animate it, at once elsewhere.
+  &::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: clip;
+    transition:
+      block-size 0.2s var(--wf-ease-out),
+      opacity 0.2s var(--wf-ease-out),
+      content-visibility 0.2s allow-discrete;
+  }
+
+  &[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
 
   > summary {
     display: inline-flex;

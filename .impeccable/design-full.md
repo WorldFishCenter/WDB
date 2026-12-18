@@ -444,7 +444,7 @@ A 10px-rounded Paper field with a 1px Control Edge border and the Soft shadow; f
 The draft a conversation holds sits above the first entry on the Ground shelf (8px, 12px 16px, no border, no shadow): the document icon, "Your draft · name · N characters" (13px, the label 600 Ink), the caption "Only in this conversation: never added to the knowledge base, never cited. What WDB says about it is advice." with a link to add it (or, for an idea, to open it), and **Show**, which opens the text in the serif at 16px/1.6 in a hairlined Paper box that scrolls past 24em.
 
 ### Passage marker and margin note (signature)
-The raised `[n]` marker is an 11px/700 Reference Blue numeral on a doc-bg chip (4px). Hover or an active note inverts it to blue with white. Its margin note is sans 13px Ink 2 with a 1px doc-rule left rule: a blue number, the source filename (600, underlined in Strong Hairline), its location in caption size, then the quote in serif italic 14px, clamped to three lines until opened (scrolls past 22em). The active note fills doc-bg and its rule turns Reference Blue. Notes glide to their position with `top 0.2s cubic-bezier(0.22, 1, 0.36, 1)`.
+The raised `[n]` marker is an 11px/700 Reference Blue numeral on a doc-bg chip (4px). Hover or an active note inverts it to blue with white. Its margin note is sans 13px Ink 2 with a 1px doc-rule left rule: a blue number, the source filename (600, underlined in Strong Hairline), its location in caption size, then the quote in serif italic 14px, clamped to three lines until opened (scrolls past 22em). The active note fills doc-bg and its rule turns Reference Blue. Notes take their position without moving, so they never trail a resize.
 
 ### Computed figure
 A 2px Ink rule, the 48px Table Green figure, a 15px Ink 3 caption with numbers in 600, then a "How this was computed" reveal holding the SQL (Ground, 6px, mono 12.5px) and a result table (13px, Ground head, hairline rows). Bar charts use 14px Table Green bars on a data-bg track (2px corners). Its source sits beside it as a data-tinted side note.
@@ -502,7 +502,7 @@ At the head of the "Being published" column on Curate: a Paper panel (6px, 1px S
 - **Do** keep ochre and dashed for exactly two meanings: an inferred link on the Ask page, and a gap a person still has to fill on the write side.
 - **Do** set write-side titles, the "to do" sentence and note prose and fields in the serif, and the board, cards, pills, buttons and tables in the sans.
 - **Do** put the viewer's own column first in the page order, and let grid placement return each column to its stage slot on wider screens.
-- **Do** honour reduced motion; transitions are 0.15-0.22s and the note glide uses cubic-bezier(0.22, 1, 0.36, 1).
+- **Do** honour reduced motion; transitions are 0.15-0.22s and deliberate motion uses --wf-ease-out, cubic-bezier(0.22, 1, 0.36, 1).
 
 ### Don't:
 - **Don't** bring back a dark theme, glowing accents or a dashboard of panels; the owner rejected the dark "AI brain" look.
