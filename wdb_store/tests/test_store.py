@@ -120,7 +120,9 @@ def test_reprocessing_and_undoing_a_merge_keep_curated_links(store):
 def test_putting_a_curated_link_again_replaces_it_and_only_curated_links_are_put(store):
     item = gate.receive("u")
     store.add_item(item)
-    curated = _curated("a", "b")
+    a, b = (Thing(rule_version=1, category="place", name=n, owners=["u"]) for n in "ab")
+    store.add_things([a, b])
+    curated = _curated(a.id, b.id)
     store.put_curated_link(item.id, curated)
     store.put_curated_link(item.id, curated.model_copy(update={"relation": "funds"}))
     assert [lk.relation for lk in store.item_links(item.id)] == ["funds"]

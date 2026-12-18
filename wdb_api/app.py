@@ -42,7 +42,8 @@ from wdb_answer import Backends, answer, live_backends
 from wdb_answer import consult
 from wdb_process.read import read_document
 from wdb_process.receive import Unreadable
-from wdb_store.models import Conversation, State, Turn
+from wdb_store import gate
+from wdb_store.models import Conversation, Turn
 
 from .auth import Caller, current_user
 from .items import Core, _core
@@ -253,7 +254,7 @@ def create_app(
             if not found:
                 raise HTTPException(404, "No such item.")
             item = found[0]
-            if item.kind != "idea" or item.state not in (State.PRIVATE, State.PENDING, State.RETURNED, State.ORG):
+            if not gate.allowed(item, gate.Caller(who.id)).consult:
                 raise HTTPException(409, "Only an idea WDB has finished reading can be consulted about.")
             text, name, item_id = item.text or item.summary, item.title, item.id
         elif req.file_data is not None:

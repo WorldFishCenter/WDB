@@ -86,7 +86,7 @@ def test_add_review_and_approve_end_to_end(as_, core):
     note = ana.get(f"/items/{r['item']['id']}").json()
     assert (note["item"]["state"], note["item"]["kind"]) == ("private", "note")
     assert {t["name"] for t in note["things"].values()} == {"Peskas", "Mozambique"}
-    assert note["can"] == {"edit": True, "share": True, "review": False}
+    assert note["can"] == {"edit": True, "share": True, "review": False, "consult": False}
 
     # Nobody else opens it, or finds it in their list; adding it again finds it.
     assert bea.get(f"/items/{note['item']['id']}").status_code == 404
@@ -119,6 +119,10 @@ def test_add_review_and_approve_end_to_end(as_, core):
     # The admin undoes the merge: the idea's own Moçambique; the note's Mozambique keeps its code.
     page = admin.get(f"/items/{idea_id}").json()
     assert page["can"]["review"] and page["merges"]
+    # Only its owner consults about a private idea: an admin opens it to review, not as a reader.
+    assert not page["can"]["consult"] and ana.get(f"/items/{idea_id}").json()["can"]["consult"]
+    assert all(lk["can_remove"] for lk in page["links"])
+    assert not any(lk["can_remove"] for lk in ana.get(f"/items/{idea_id}").json()["links"])
     new = admin.post(f"/merges/{merge['id']}/undo").json()["thing"]
     assert (new["name"], new["codes"]) == ("Moçambique", [])
     page = admin.get(f"/items/{idea_id}").json()
@@ -137,7 +141,7 @@ def test_add_review_and_approve_end_to_end(as_, core):
     assert seen.status_code == 404  # the note itself is still ana's alone
     org = bea.get(f"/items/{idea_id}").json()
     assert org["item"]["title"] == "Counting fishers" and org["merges"] == []
-    assert org["can"] == {"edit": False, "share": False, "review": False}
+    assert org["can"] == {"edit": False, "share": False, "review": False, "consult": True}
     for t in ana.get(f"/items/{note['item']['id']}").json()["things"].values():
         assert "owners" not in t and "embedding" not in t
 
@@ -181,6 +185,10 @@ def test_curated_links_are_added_edited_and_removed_by_who_may_edit_the_item(as_
     assert ana.delete(f"/items/{note}/links/{link['id']}").status_code == 403
     assert admin.post(f"/items/{note}/links", json=body | {"object": beas}).status_code == 400
     assert admin.delete(f"/items/{note}/links/{link['id']}").json() == {"removed": link["id"]}
+    # A wrong link WDB found is often noticed after approval: an admin still removes it.
+    assert next(lk for lk in admin.get(f"/items/{note}").json()["links"] if lk["id"] == found["id"])["can_remove"]
+    assert admin.delete(f"/items/{note}/links/{found['id']}").json() == {"removed": found["id"]}
+    assert admin.delete(f"/items/{note}/links/{found['id']}").status_code == 404
     added = admin.post(f"/items/{note}/links", json=body).json()["link"]
     assert added["author_name"] == "Root"
     assert [lk["id"] for lk in bea.get(f"/items/{note}").json()["links"] if lk["basis"] == "curated"] == [added["id"]]

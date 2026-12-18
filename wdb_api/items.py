@@ -7,7 +7,7 @@ process, until the queue arrives (T23).
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -183,15 +183,12 @@ def page(item_id: str, core: CoreDep, by: By) -> dict:
     mine = by.admin or by.user == item.owner
     return {
         "item": _item(item),
-        "links": [_link(l) for l in links],
+        "links": [_link(l) | {"can_remove": gate.can_remove_link(item, l, by)} for l in links],
         "things": {t.id: _thing(t) for t in core.store.things_by_ids(ends)},
         "merges": [m.model_dump(mode="json", by_alias=False, include={
             "id", "thing", "mention", "method", "model", "at", "applied"})
                    for m in core.store.merges(item.id)] if mine else [],
-        # edit: the description and the curated links.
-        "can": {"edit": gate.can_edit(item, by),
-                "share": by.user == item.owner and item.state in (State.PRIVATE, State.RETURNED),
-                "review": by.admin and item.state is State.PENDING},
+        "can": asdict(gate.allowed(item, by)),
     }
 
 
@@ -221,12 +218,6 @@ def edit(item_id: str, body: EditBody, core: CoreDep, by: By) -> dict:
     return {"item": _item(item.model_copy(update=fields))}
 
 
-def _linkable(core: Core, item: Item) -> list[Thing]:
-    """The things a curated link on ``item`` may join: those every reader of the item may read, so
-    a link never shows one reader another's private thing, nor publishes a private one."""
-    return core.store.things(item.owner, "org" if item.visibility == "org" else "both")
-
-
 def _editable(core: Core, by: Caller, item_id: str) -> Item:
     item = _open(core, by, item_id)
     if not gate.can_edit(item, by):
@@ -239,7 +230,7 @@ def linkable(item_id: str, core: CoreDep, by: By, q: str = "") -> list[dict]:
     """Things a curated link on this item may join, whose name or other names hold ``q``; with no
     ``q``, the things the item already links."""
     item = _editable(core, by, item_id)
-    things = _linkable(core, item)
+    things = core.store.linkable(item)
     if q.strip():
         q = q.strip().casefold()
         # ponytail: a scan of the things in scope; a text index if there are tens of thousands.
@@ -265,9 +256,6 @@ def _curated(core: Core, by: Caller, item: Item, body: CuratedBody, **fields) ->
         raise HTTPException(400, "A connection joins two different things.")
     if why := format_blind(relation, relation=True):
         raise HTTPException(400, f"Not a connection WDB keeps: {why}.")
-    allowed = {t.id for t in _linkable(core, item)}
-    if not {body.subject, body.object} <= allowed:
-        raise HTTPException(400, "Pick things everyone who reads this item may read.")
     return Link(rule_version=core.store.rule_version(), subject=body.subject, relation=relation,
                 object=body.object, note=note, basis="curated", model="", author=by.user,
                 author_name=by.name, at=gate._now(), **fields)
@@ -278,7 +266,7 @@ def add_link(item_id: str, body: CuratedBody, core: CoreDep, by: By) -> dict:
     """The owner or an admin adds a connection the item does not state in words (T24)."""
     item = _editable(core, by, item_id)
     link = _curated(core, by, item, body)
-    core.store.put_curated_link(item.id, link)
+    _put(core, item, link)
     return {"link": _link(link)}
 
 
@@ -289,8 +277,15 @@ def edit_link(item_id: str, link_id: str, body: CuratedBody, core: CoreDep, by: 
     if not any(lk.id == link_id and lk.basis == "curated" for lk in core.store.item_links(item.id)):
         raise HTTPException(404, "No such curated link on this item.")
     link = _curated(core, by, item, body, id=link_id)
-    core.store.put_curated_link(item.id, link)
+    _put(core, item, link)
     return {"link": _link(link)}
+
+
+def _put(core: Core, item: Item, link: Link) -> None:
+    try:
+        core.store.put_curated_link(item.id, link)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 class MoveBody(BaseModel):
@@ -314,10 +309,11 @@ def remove_link(item_id: str, link_id: str, core: CoreDep, by: By) -> dict:
     """An admin removes a wrong link the system found; whoever may edit the item removes a curated one."""
     item = _open(core, by, item_id)
     link = next((lk for lk in core.store.item_links(item.id) if lk.id == link_id), None)
-    if not (by.admin or (link and link.basis == "curated" and gate.can_edit(item, by))):
-        raise HTTPException(403, "Only an admin removes links WDB found.")
-    if not core.store.remove_link(item.id, link_id):
+    if link is None:
         raise HTTPException(404, "No such link on this item.")
+    if not gate.can_remove_link(item, link, by):
+        raise HTTPException(403, "Only an admin removes links WDB found.")
+    core.store.remove_link(item.id, link_id)
     return {"removed": link_id}
 
 

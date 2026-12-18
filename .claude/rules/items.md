@@ -20,6 +20,10 @@ action up in `TRANSITIONS`, checks the actor (`system`, `owner`, `admin`) and th
 returns the item with a history entry appended: the history is the audit log (state, time, actor,
 note). A wrong actor is a 403, a wrong state a 409. Adding a state or move means declaring it there.
 
+What a reader may do with an item (`gate.allowed`: edit, share, review, consult) and whether they may
+remove a link (`gate.can_remove_link`) come from the same tables. The API sends them and the web
+app shows them: never re-derive a permission from a state or role in a handler or a page.
+
 `gate.VISIBILITY` says what each state lets readers see, and is copied onto the item's passages and
 links, so a search never has to join back to the item.
 
@@ -41,6 +45,7 @@ or `fail`; a failure states what to fix (an untidy table says how). Claude calls
 `Describer` Protocol (describe, extract and match each have a Live and a Replay adapter), Voyage
 through `Embedder`. Every stored link keeps its quote, basis (`extracted`/`inferred`), model and
 rule version; a curated link (T24, `Store.put_curated_link`) keeps its note, author and date instead,
-joins only things every reader of its item may read, and is never replaced by reprocessing or moved
+joins only things every reader of its item may read (`Store.linkable`; the store raises `ValueError`
+otherwise), and is never replaced by reprocessing or moved
 by an undone merge; the format-blind check (`extract.format_blind`) and matching on arrival (`things`)
 run before anything is stored.
