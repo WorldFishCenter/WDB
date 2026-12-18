@@ -4,7 +4,10 @@
   "private": true,
   "description": "WDB web app — ask (answers set as an annotated paper: passages in the margin, computed figures, links), add and review items, over the WDB API.",
   "engines": {
-    "node": ">=20.9"
+    "node": "26.x"
+  },
+  "allowScripts": {
+    "unrs-resolver": false
   },
   "scripts": {
     "dev": "next dev -p 3000",
