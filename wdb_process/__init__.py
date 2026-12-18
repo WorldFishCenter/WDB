@@ -6,6 +6,8 @@ T21."""
 
 from __future__ import annotations
 
+import logging
+
 from wdb_store import gate
 from wdb_store.models import Item, State
 from wdb_store.store import Store
@@ -17,12 +19,33 @@ from .passages import passages
 from .read import Unreadable, read
 from .things import things
 
+log = logging.getLogger(__name__)
+
+# A timeout, a conflict or a rate limit passes; the Anthropic SDK retries the same ones.
+PASSING = {408, 409, 429}
+GAVE_UP = ("WDB could not finish reading it after several tries. Try again later; if it fails "
+           "again, ask an admin.")
+
+
+def refused(e: Exception) -> str | None:
+    """The note for an error a retry cannot fix: WDB's AI service (Anthropic or Voyage) refused the
+    call with a 4xx. None for anything else, which may pass."""
+    status = getattr(e, "status_code", None)
+    if not isinstance(status, int) or not 400 <= status < 500 or status in PASSING:
+        return None
+    if status == 402 or "credit" in str(e).lower():
+        return "WDB's AI service refused: its credit has run out. Try again later."
+    if status in (401, 403):
+        return "WDB's AI service refused its key. Ask an admin to fix it, then try again."
+    return f"WDB's AI service refused to read it (error {status}). Ask an admin."
+
 
 def process(store: Store, files, item_id: str, describer: Describer, embedder: Embedder,
-            extractor: Describer, matcher: Describer) -> Item:
+            extractor: Describer, matcher: Describer, *, last: bool = False) -> Item:
     """Read, describe, passages, things and links; then the item is ready for its owner. A file
-    that cannot be read, described or extracted moves the item to ``failed`` with the reason; any
-    other error (a network failure, say) is raised so the queue retries."""
+    that cannot be read, described or extracted, or a call WDB's AI service refuses, moves the item
+    to ``failed`` with the reason. Any other error (a timeout, say) is raised so the queue retries,
+    unless this is the ``last`` try: then the item fails too, so it is never left being read."""
     try:
         read(store, files, item_id)
         describe(store, files, item_id, describer)
@@ -30,5 +53,11 @@ def process(store: Store, files, item_id: str, describer: Describer, embedder: E
         item = things(store, files, item_id, extractor, matcher, embedder)
     except (Unreadable, DescribeError, ExtractError) as e:
         return gate.apply(store, item_id, "fail", by=None, note=str(e))
+    except Exception as e:
+        note = refused(e) or (GAVE_UP if last else None)
+        if note is None:
+            raise
+        log.warning("Item %s failed: %r", item_id, e)
+        return gate.apply(store, item_id, "fail", by=None, note=note)
     # A rerun of an item that is already past processing changes nothing about its state.
     return gate.apply(store, item_id, "ready", by=None) if item.state is State.PROCESSING else item

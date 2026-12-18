@@ -78,7 +78,8 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     note = ana.get(f"/items/{r['item']['id']}").json()
     assert (note["item"]["state"], note["item"]["kind"]) == ("private", "note")
     assert {t["name"] for t in note["things"].values()} == {"Peskas", "Mozambique"}
-    assert note["can"] == {"edit": True, "share": True, "review": False, "consult": False}
+    assert note["can"] == {"edit": True, "share": True, "review": False, "retry": False,
+                           "consult": False}
 
     # Nobody else opens it, or finds it in their list; adding it again finds it.
     assert bea.get(f"/items/{note['item']['id']}").status_code == 404
@@ -133,7 +134,8 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     assert seen.status_code == 404  # the note itself is still ana's alone
     org = bea.get(f"/items/{idea_id}").json()
     assert org["item"]["title"] == "Counting fishers" and org["merges"] == []
-    assert org["can"] == {"edit": False, "share": False, "review": False, "consult": True}
+    assert org["can"] == {"edit": False, "share": False, "review": False, "retry": False,
+                          "consult": True}
     for t in ana.get(f"/items/{note['item']['id']}").json()["things"].values():
         assert "owners" not in t and "embedding" not in t
 
@@ -231,6 +233,60 @@ def test_with_a_queue_processing_waits_for_the_queue_and_only_the_queue_may_call
         assert ana.post(task, headers={"authorization": f"Bearer {token}"}).status_code == 401
     r = ana.post(task, headers={"authorization": "Bearer queue"})
     assert r.status_code == 200 and r.json() == {"state": "private"}
+
+
+def test_the_queues_last_attempt_fails_the_item_and_its_owner_tries_again(as_, setup, monkeypatch):
+    import anthropic
+    import httpx
+    from google.oauth2 import id_token
+
+    monkeypatch.setenv("WDB_TASKS_URL", "https://wdb-api.example")
+    monkeypatch.setenv("WDB_TASKS_SA", "wdb-api@p.iam.gserviceaccount.com")
+    monkeypatch.setattr(id_token, "verify_oauth2_token", lambda token, request, audience: {
+        "email": "wdb-api@p.iam.gserviceaccount.com", "email_verified": True})
+    queued = []
+    setup.queue = queued.append
+    ana, bea = as_("ana"), as_("bea")
+    item_id = ana.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]["id"]
+    task, describer = f"/tasks/process/{item_id}", setup.describer
+
+    def overloaded(model, content_hash, prompt):
+        response = httpx.Response(529, request=httpx.Request("POST", "https://api.anthropic.com"))
+        raise anthropic.InternalServerError("overloaded", response=response, body=None)
+
+    setup.describer = overloaded
+    for retries in ("0", "1"):  # an error that may pass answers 500: Cloud Tasks retries
+        with pytest.raises(anthropic.InternalServerError):
+            ana.post(task, headers={"authorization": "Bearer q", "X-CloudTasks-TaskRetryCount": retries})
+    r = ana.post(task, headers={"authorization": "Bearer q", "X-CloudTasks-TaskRetryCount": "2"})
+    assert r.status_code == 200 and r.json() == {"state": "failed"}
+
+    (row,) = ana.get("/items").json()
+    assert row["state"] == "failed" and row["can"]["retry"] and "Try again later" in row["history"][-1]["note"]
+    assert bea.post(f"/items/{item_id}/retry", json={}).status_code == 404
+    assert ana.post(f"/items/{item_id}/retry", json={}).json()["item"]["state"] == "processing"
+    assert queued == [item_id, item_id]
+    setup.describer = describer
+    r = ana.post(task, headers={"authorization": "Bearer q"})
+    assert r.json() == {"state": "private"}
+    assert ana.post(f"/items/{item_id}/retry", json={}).status_code == 409
+
+
+def test_an_admin_requeues_items_left_being_read(as_, setup, monkeypatch):
+    from wdb_store import gate
+
+    queued = []
+    setup.queue = queued.append
+    ana, admin = as_("ana"), as_("root", admin=True)
+    with monkeypatch.context() as m:
+        m.setattr(gate, "_now", lambda: "2026-12-18T08:00:00Z")
+        stuck = ana.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]["id"]
+    fresh = ana.post("/items", json={"kind": "idea", "text": IDEA}).json()["item"]["id"]
+    assert queued == [stuck, fresh]
+
+    assert ana.post("/requeue").status_code == 403
+    assert admin.post("/requeue").json() == {"requeued": [stuck]}
+    assert queued == [stuck, fresh, stuck]
 
 
 def test_undo_refuses_a_merge_logged_before_it_recorded_what_it_added(as_, setup):
