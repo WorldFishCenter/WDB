@@ -7,7 +7,7 @@ import { Header } from "@/components/Header";
 import { BrandMark } from "@/components/BrandMark";
 import { Icon } from "@/components/Icon";
 import { TypePicker } from "@/components/items/TypePicker";
-import { addFile, addItem, editItem, itemName, myItems, STATE_LABEL, when, type AddInput, type FileSteps, type Item, type ItemType, type Row } from "@/lib/items";
+import { addFile, addItem, editItem, itemName, myItems, sha256, STATE_LABEL, when, type AddInput, type FileSteps, type Item, type ItemType, type Row } from "@/lib/items";
 import { admit, FILE_TYPES, MAX_BATCH, parseLinks, readable, sendAll, summary, type Status } from "@/lib/batch";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
@@ -36,7 +36,6 @@ const STATUS_LABEL: Record<Status["state"], string> = {
   failed: "Not added",
 };
 const done = (e: Entry) => e.status.state === "added" || e.status.state === "duplicate";
-const fileKey = (f: File) => `${f.name}:${f.size}:${f.lastModified}`;
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** Add files and links (many at once), a note or an idea; private unless the person shares them. Their items below. */
@@ -87,12 +86,15 @@ export default function AddPage() {
   const update = (key: string, status: Status) =>
     setEntries((es) => es.map((e) => (e.key === key ? { ...e, status } : e)));
 
-  function pick(files: File[]) {
-    const r = admit(entries.map((e) => e.key), room, files, fileKey, (f) => readable(f.name));
+  // Keyed by content: two files with the same content, sent at once, would each pass the
+  // server's duplicate check before the other exists, and WDB would hold it twice.
+  async function pick(files: File[]) {
+    const hashed = await Promise.all(files.map(async (f) => ({ f, hash: await sha256(f) })));
+    const r = admit(entries.map((e) => e.key), room, hashed, (h) => h.hash, (h) => readable(h.f.name));
     setLeftOut(r.note);
-    setEntries((es) => [...es, ...r.add.map((f): Entry => {
+    setEntries((es) => [...es, ...r.add.map(({ f, hash }): Entry => {
       const steps: FileSteps = {}; // kept across retries
-      return { key: fileKey(f), name: f.name, send: (sh) => addFile(f, sh, steps), status: { state: "waiting" } };
+      return { key: hash, name: f.name, send: (sh) => addFile(f, sh, steps), status: { state: "waiting" } };
     })]);
   }
 
@@ -230,7 +232,10 @@ export default function AddPage() {
                           type="button"
                           className={s.textBtn}
                           aria-label={`Remove ${e.name}`}
-                          onClick={() => setEntries((es) => es.filter((o) => o.key !== e.key))}
+                          onClick={() => {
+                            setEntries((es) => es.filter((o) => o.key !== e.key));
+                            progress.current?.focus(); // the button goes with its row
+                          }}
                         >
                           Remove
                         </button>
