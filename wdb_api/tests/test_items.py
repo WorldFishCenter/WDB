@@ -1,13 +1,12 @@
 """Add and review over HTTP (T22): offline, on the in-memory store and Replay backends, signed in
 with real session tokens."""
 
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
 from wdb_api.app import create_app
-from wdb_api.items import Core
+from wdb_answer.fixtures import memory_backends
 from wdb_process.describe import ReplayDescriber
 from wdb_process.extract import ReplayExtractor
 from wdb_process.receive import Unreadable, content_hash, fetch, receive_link
@@ -41,29 +40,22 @@ EXTRACTIONS = {
 }
 
 
-class _SameVector:
-    model, dimensions = "same", 2
-
-    def __call__(self, texts, *, query):
-        return [[1.0, 0.0] for _ in texts]
-
-
 def _never_same(model, content_hash, prompt):
     return {"decisions": []}, "claude-match"
 
 
 @pytest.fixture
-def core():
+def setup():
     # Describe calls an idea a note: the writer's choice must win.
     described = {h: _desc() for h in EXTRACTIONS} | {content_hash(CSV): _desc("dataset", "catches")}
-    return Core(MemoryStore(), MemoryFiles(), ReplayDescriber(described), _SameVector(),
-                ReplayExtractor(EXTRACTIONS), _never_same)
+    return memory_backends((MemoryStore(), MemoryFiles()), describer=ReplayDescriber(described),
+                           extractor=ReplayExtractor(EXTRACTIONS), matcher=_never_same)
 
 
 @pytest.fixture
-def as_(core, auth):
+def as_(setup, auth):
     """``as_(user, admin=False)`` → a client signed in as that user."""
-    app = create_app(backends_factory=SimpleNamespace, core=core)
+    app = create_app(backends_factory=lambda: setup)
     clients = []
 
     def client(user, admin=False):
@@ -77,7 +69,7 @@ def as_(core, auth):
         c.__exit__(None, None, None)
 
 
-def test_add_review_and_approve_end_to_end(as_, core):
+def test_add_review_and_approve_end_to_end(as_, setup):
     ana, bea, admin = as_("ana"), as_("bea"), as_("root", admin=True)
 
     # Add: a note, private by default, processed at once; the writer's kind stands.
@@ -146,7 +138,7 @@ def test_add_review_and_approve_end_to_end(as_, core):
         assert "owners" not in t and "embedding" not in t
 
 
-def test_curated_links_are_added_edited_and_removed_by_who_may_edit_the_item(as_, core):
+def test_curated_links_are_added_edited_and_removed_by_who_may_edit_the_item(as_, setup):
     ana, bea, admin = as_("ana"), as_("bea"), as_("root", admin=True)
     note = ana.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]["id"]
     idea = bea.post("/items", json={"kind": "idea", "text": IDEA}).json()["item"]["id"]
@@ -194,7 +186,7 @@ def test_curated_links_are_added_edited_and_removed_by_who_may_edit_the_item(as_
     assert [lk["id"] for lk in bea.get(f"/items/{note}").json()["links"] if lk["basis"] == "curated"] == [added["id"]]
 
 
-def test_a_file_is_uploaded_by_the_browser_then_processed(as_, core):
+def test_a_file_is_uploaded_by_the_browser_then_processed(as_, setup):
     ana = as_("ana")
     body = {"kind": "file", "name": "catches.csv", "hash": content_hash(CSV), "size": len(CSV),
             "content_type": "text/csv", "origin": ORIGIN}
@@ -204,26 +196,40 @@ def test_a_file_is_uploaded_by_the_browser_then_processed(as_, core):
     assert r["new"] and r["item"]["state"] == "processing"
     assert as_("bea").post(f"/items/{item_id}/uploaded").status_code == 404
 
-    core.files.put(r["upload_url"], CSV)
+    setup.files.put(r["upload_url"], CSV)
     assert ana.post(f"/items/{item_id}/uploaded").status_code == 200
     page = ana.get(f"/items/{item_id}").json()
     assert (page["item"]["state"], page["item"]["kind"], page["item"]["title"]) == ("private", "dataset", "catches")
     assert ana.post(f"/items/{item_id}/uploaded").status_code == 409
 
 
-def test_undo_refuses_a_merge_logged_before_it_recorded_what_it_added(as_, core):
+def test_undo_refuses_a_merge_logged_before_it_recorded_what_it_added(as_, setup):
     ana, admin = as_("ana"), as_("root", admin=True)
     item_id = ana.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]["id"]
     thing = next(iter(ana.get(f"/items/{item_id}").json()["things"]))
     old = Merge(item=item_id, thing=thing, mention={"name": "x"}, method="code", rule_version=1, at="t")
-    core.store._insert("merges", [old.model_dump(mode="json", exclude={"aliases", "codes"})])
+    setup.store._insert("merges", [old.model_dump(mode="json", exclude={"aliases", "codes"})])
     r = admin.post(f"/merges/{old.id}/undo")
     assert r.status_code == 409 and "cannot be undone safely" in r.json()["detail"]
 
 
+def test_with_atlas_but_no_model_keys_items_fail_honestly_and_asking_is_off(auth, monkeypatch):
+    """One setup decides both: processing replays nothing recorded, answering says what it needs."""
+    store, files = MemoryStore(), MemoryFiles()
+    monkeypatch.setenv("WDB_MONGODB_URI", "mongodb://atlas")
+    for key in ("ANTHROPIC_API_KEY", "VOYAGE_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr("wdb_store.store.MongoStore", lambda uri: store)
+    monkeypatch.setattr("wdb_store.files.GcsFiles", lambda: files)
+    with TestClient(create_app(), headers=auth()) as c:
+        item = c.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]
+        assert c.get(f"/items/{item['id']}").json()["item"]["state"] == "failed"
+        assert c.post("/conversations", json={"message": "Anything?"}).status_code == 503
+
+
 def test_without_atlas_the_routes_say_so(auth, monkeypatch):
     monkeypatch.delenv("WDB_MONGODB_URI", raising=False)
-    with TestClient(create_app(backends_factory=SimpleNamespace), headers=auth()) as c:
+    with TestClient(create_app(), headers=auth()) as c:
         assert c.get("/items").status_code == 503
 
 
@@ -263,12 +269,12 @@ def test_a_linked_file_is_stored_as_the_items_original():
     assert (again.id, new) == (item.id, False)
 
 
-def test_a_datasets_grain_is_confirmed_or_edited_as_a_subject_never_a_shape(as_, core):
+def test_a_datasets_grain_is_confirmed_or_edited_as_a_subject_never_a_shape(as_, setup):
     ana, bea = as_("ana"), as_("bea")
     body = {"kind": "file", "name": "catches.csv", "hash": content_hash(CSV), "size": len(CSV),
             "content_type": "text/csv", "origin": ORIGIN}
     r = ana.post("/items", json=body).json()
-    core.files.put(r["upload_url"], CSV)
+    setup.files.put(r["upload_url"], CSV)
     data = r["item"]["id"]
     ana.post(f"/items/{data}/uploaded")
     note = ana.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]["id"]

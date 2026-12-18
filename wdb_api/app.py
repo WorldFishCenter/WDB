@@ -36,9 +36,9 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from cost_sim.rates import label as _model_label
-from cost_sim.tracker import CostLog, TrackingClient
+from cost_sim.tracker import CostLog
 from wdb_contract import from_wire, to_wire
-from wdb_answer import Backends, answer, live_backends
+from wdb_answer import Backends, answer
 from wdb_answer import consult
 from wdb_process.read import read_document
 from wdb_process.receive import Unreadable
@@ -46,7 +46,7 @@ from wdb_store import gate
 from wdb_store.models import Conversation, Turn
 
 from .auth import Caller, current_user
-from .items import Core, _core
+from .items import backends
 from .items import router as items_router
 
 
@@ -172,14 +172,10 @@ def _conversation(c: Conversation) -> dict:
     return c.model_dump(mode="json", by_alias=False, exclude={"owner"}) | {"turns": [_current(t) for t in c.turns]}
 
 
-def create_app(
-    backends_factory: Callable[[], Backends] | None = None,
-    *,
-    core: Core | None = None,
-) -> FastAPI:
+def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAPI:
     """Build the app. ``backends_factory`` is invoked **once** at startup (tests inject Replay
-    backends over an in-memory knowledge base). Without one, the live answering backends are built
-    on the first question, from the new core (Atlas, GCS) with a cost-tracking Claude client.
+    backends over an in-memory knowledge base). Without one, WDB's one setup is built on first use,
+    by an item or a question, from Atlas, GCS and the model APIs (``wdb_api.items.backends``).
     """
 
     @asynccontextmanager
@@ -197,7 +193,6 @@ def create_app(
         summary="HTTP bridge over WDB answering and items (local, not deployed)",
         lifespan=lifespan,
     )
-    app.state.core = core  # None: built from the environment on first use (wdb_api.items)
     app.include_router(items_router)
     signed = [Depends(current_user)]
 
@@ -211,17 +206,10 @@ def create_app(
         }
 
     def _backends(request: Request) -> Backends:
-        state = request.app.state
-        if state.backends is None:
-            if not _live_env():
-                raise HTTPException(503, "Answering needs Atlas and the model APIs: set WDB_MONGODB_URI, "
-                                         "ANTHROPIC_API_KEY and VOYAGE_API_KEY.")
-            import anthropic
-
-            real, c = anthropic.Anthropic(), _core(request)
-            state.backends = live_backends(c.store, c.files,
-                                           lambda slot: TrackingClient(real, state.cost_log, slot))
-        return state.backends
+        if request.app.state.backend_mode == "off":
+            raise HTTPException(503, "Answering needs Atlas and the model APIs: set WDB_MONGODB_URI, "
+                                     "ANTHROPIC_API_KEY and VOYAGE_API_KEY.")
+        return backends(request)
 
     def _log_cost(request: Request, since: float) -> None:
         """Each turn's model calls and cost, for the cost report; never its text (architecture §7.1)."""

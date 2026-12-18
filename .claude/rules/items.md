@@ -37,6 +37,8 @@ retired) matches no scope. Things name their readers in `owners`.
 
 `Store` has `MemoryStore` (unit tests) and `MongoStore` (Atlas; integration tests on Atlas Local);
 `Files` has `MemoryFiles` and `GcsFiles` (one object per item, never overwritten). Pass them in.
+They, the embedder and processing's describer, extractor and matcher sit in `wdb_answer.Backends`
+with answering's seams: WDB's one setup, built once (`wdb_api.items.backends`; tests inject theirs).
 
 ## Processing
 
