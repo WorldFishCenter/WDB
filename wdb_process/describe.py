@@ -14,7 +14,6 @@ import json
 import tempfile
 from pathlib import Path
 from typing import Protocol, get_args
-from urllib.parse import urlparse
 
 import duckdb
 
@@ -22,6 +21,7 @@ from wdb_store.models import Item, ItemType, kind_of
 from wdb_store.store import Store
 
 from .read import is_done, record, stamp
+from .receive import github_repo
 
 DEFAULT_MODEL = "claude-opus-5-5"
 # ponytail: a longer text is cut here (~100k tokens) and Claude is told so; describe from parts
@@ -47,7 +47,9 @@ summary); "idea" (a suggestion or question worth pursuing, not yet a proposal); 
 else).
 - title: the item's own title if it has one, else a short descriptive title.
 - summary: two to four sentences on what the item is about and what it contains: its subject, \
-places, species, period, findings. Say what it is about, not how the file is laid out.
+places, species, period, findings. Say what it is about, not how the file is laid out. For a code \
+repository: what it is for, who uses it, and what data goes in and comes out, not how its code \
+is built.
 - authors: the people or organisations the item names as its authors; empty if it names none.
 - date: when the item was written or published, as YYYY, YYYY-MM or YYYY-MM-DD; empty if it does \
 not say.
@@ -158,6 +160,7 @@ def build_prompt(files, item: Item) -> str:
     text = "\n\n".join(f"[{_location(b['location'])}]\n{b['text']}" if b["location"] else b["text"]
                        for b in blocks)
     what = (f"A file, name {item.file.rsplit('/', 1)[1]!r}" if item.file
+            else "A GitHub repository's description, README and docs" if github_repo(item.url or "")
             else "A web page" if item.url else "A text written in the app")
     if item.url:
         what += f", from {item.url}"
@@ -183,8 +186,7 @@ def item_type(item: Item, described: str | None) -> str | None:
         return item.type
     if item.text is not None and item.url is None and item.kind in ("note", "idea"):
         return item.kind
-    link = urlparse(item.url or "")
-    if link.hostname in ("github.com", "www.github.com") and len(link.path.strip("/").split("/")) == 2:
+    if github_repo(item.url or ""):
         return "code repository"
     return described or None
 
