@@ -4,8 +4,8 @@ A thin **FastAPI** service over answering ([`wdb_answer.answer`](../wdb_answer/_
 item endpoints. It sends the whole §6 answer ([`RouterAnswer`](../wdb_contract/contract.py)) in its
 wire form ([`wdb_contract.wire`](../wdb_contract/wire.py)) — **dropping nothing** the contract carries
 and **adding nothing of its own**. Every endpoint but
-`/health` needs a signed-in user's Clerk session token ([`auth.py`](auth.py)). Runs locally; deploy
-is T23.
+`/health` and the queue's call need a signed-in user's Clerk session token ([`auth.py`](auth.py)). Runs
+locally and on Cloud Run ([RUNNING.md → Deploy](../RUNNING.md#deploy)).
 
 ## Endpoints
 
@@ -44,8 +44,11 @@ you may not open are both 404); every state change is `wdb_store.gate.apply`.
 | `POST /items/{id}/links` · `PATCH /items/{id}/links/{link}` | who may edit the item | add or change a curated link: `subject`, `relation`, `object`, `note` (T24); the format-blind check applies |
 | `DELETE /items/{id}/links/{link}` | admin; who may edit the item, for a curated link | remove a link |
 | `POST /merges/{id}/undo` | admin | the mention becomes its own thing again |
+| `POST /tasks/process/{id}` | the queue only | process the item (below) |
 
-Processing runs after the response, in this process (Cloud Tasks at T23). It needs Atlas
+Processing goes on the Cloud Tasks queue when `WDB_TASKS_QUEUE` is set: the queue calls
+`POST /tasks/process/{id}` with a Google identity token for `WDB_TASKS_SA`, audience `WDB_TASKS_URL`
+(anything else is 401), and retries a failure. Without a queue it runs after the response, in this process. It needs Atlas
 (`WDB_MONGODB_URI`; else 503) and GCS credentials; it runs live models only when both
 `ANTHROPIC_API_KEY` and `VOYAGE_API_KEY` are set, else Replay with nothing recorded, so every new
 item fails with "No recorded description".

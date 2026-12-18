@@ -42,7 +42,7 @@ nears completion.
 | T18 | **Things and links:** extraction (eight categories, codes, quotes); the format-blind rule and its check; matching on arrival (code → candidates → Claude); merge log; links with basis, model, rule version, visibility | arch §5.5–6 | C | T16 | done | [#36](https://github.com/WorldFishCenter/WDB/pull/36) |
 | T19 | **Load today's knowledge base:** a one-time script runs the original files and overview notes through T16–T18; curated column meanings and context notes imported once as each item's starting description; all items `org`, owner as contributor (§9.3); report with the connection checks | arch §11–12 | A | T17, T18 | done | [#37](https://github.com/WorldFishCenter/WDB/pull/37) |
 | T20 | **Answering on the new store** (likely two PRs): router on `things` (Claude, multilingual); connections from links; passages with the Citations API and a quote check; numbers over Parquet; citations point to items; answers speak for the knowledge base. Merges only if the scorecard passes ([arch §11](architecture.md#11-quality-and-tests)) | arch §7 | B | T19 | done | [#41](https://github.com/WorldFishCenter/WDB/pull/41) |
-| T21 | **Remove the old system** in one PR ([arch §10](architecture.md#10-kept-and-removed)); rewrite CLAUDE.md, README, RUNNING, USER_GUIDE, `.claude/rules`; delete the five replaced design docs | arch §10 | A | T20 | in review | [#44](https://github.com/WorldFishCenter/WDB/pull/44) |
+| T21 | **Remove the old system** in one PR ([arch §10](architecture.md#10-kept-and-removed)); rewrite CLAUDE.md, README, RUNNING, USER_GUIDE, `.claude/rules`; delete the five replaced design docs | arch §10 | A | T20 | done | [#44](https://github.com/WorldFishCenter/WDB/pull/44) |
 | T22 | **Add and review in the web app:** Add (file, link, note, idea; private by default, "share with the organisation"); item page (summary, kind, links found, owner edits); admin queue (approve, return with a reason, remove links, undo a wrong merge from T18's merge log) | arch §5–6 | C | T18 | done | [#38](https://github.com/WorldFishCenter/WDB/pull/38) |
 | T23 | **Deploy:** API on Cloud Run (no local models) with the processing queue (Cloud Tasks); UI on Vercel; Atlas network access (Cloud NAT or an open list); secrets in Secret Manager | D8 | A | T21, T22 | todo | |
 | T24 | **Curated links** (owner, 2026-12-16): on the item page an owner or admin adds a link (thing —relation→ thing, with a note saying why), stored with basis `curated`, its author and date; answers show and cite it like the others, and Mode A treats it as stated. Brings back the deliberate cross-links the companion notes carried | arch §4.2, §6 | C | T22 | done | [#55](https://github.com/WorldFishCenter/WDB/pull/55) |
@@ -232,8 +232,8 @@ Before switching over, the new extraction must pass the D10 switch-over check.
 
 ### D8. Hosting — *Recommended*
 
-- API (FastAPI) and the build job on **Cloud Run** in the Peskas GCP project; secrets in Secret
-  Manager. Embeddings and reranking are API calls, so no models are loaded on the server;
+- API (FastAPI) and the build job on **Cloud Run** in GCP project `worldfish-ai-services`, next to
+  the `wdb-kb` bucket (T23; first planned for the Peskas project); secrets in Secret Manager. Embeddings and reranking are API calls, so no models are loaded on the server;
   processing is triggered through Cloud Tasks (§9.9).
 - UI (Next.js, upgraded 14 → 16) on **Vercel**, like the Peskas portals.
 - Claude through the **Anthropic API** (owner's answer).

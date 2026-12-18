@@ -22,6 +22,7 @@ dependencies = [
     "pyjwt[crypto]>=2.10",           # Clerk session tokens
     "pymongo>=4.15",                 # the store on Atlas
     "google-cloud-storage>=3.0",     # item files in GCS
+    "google-cloud-tasks>=2.19",      # the processing queue
 ]
 
 [project.optional-dependencies]

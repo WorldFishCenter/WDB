@@ -1,0 +1,13 @@
+# Never in the image or the build upload: the private knowledge base and secrets.
+knowledge_base/
+.env*
+!.env.example
+.git
+.venv/
+**/__pycache__/
+.pytest_cache/
+*.egg-info/
+read-ui/
+docs/
+.claude/
+.impeccable/

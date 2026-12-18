@@ -1,12 +1,13 @@
 """Add and review on the new core (architecture §5–6, roadmap T22): add a file, link, note or idea;
 an item's page; the admin queue. Every state change is a :func:`wdb_store.gate.apply`; who may open
-an item is :func:`wdb_store.scope.item_access`. Processing runs after the response, in the API's
-process, until the queue arrives (T23).
+an item is :func:`wdb_store.scope.item_access`. Processing goes on the Cloud Tasks queue, which calls
+``/tasks/process/{id}`` back; without a queue (locally, in tests) it runs after the response.
 """
 
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from dataclasses import asdict
 from typing import Annotated, Literal
 
@@ -22,7 +23,23 @@ from wdb_store import gate
 from wdb_store.gate import Caller
 from wdb_store.models import Item, Link, State, Thing
 
-from .auth import Caller as Who, Role, current_user
+from .auth import Caller as Who, Role, current_user, from_queue
+
+
+def cloud_tasks(queue: str, url: str, account: str) -> Callable[[str], None]:
+    """One Cloud Task per item: POST ``{url}/tasks/process/{id}`` with an identity token for
+    ``account``; Cloud Tasks retries what fails."""
+    from google.cloud import tasks_v2
+
+    client = tasks_v2.CloudTasksClient()
+
+    def enqueue(item_id: str) -> None:
+        client.create_task(parent=queue, task={
+            "http_request": {"http_method": tasks_v2.HttpMethod.POST,
+                             "url": f"{url}/tasks/process/{item_id}",
+                             "oidc_token": {"service_account_email": account, "audience": url}},
+            "dispatch_deadline": {"seconds": 900}})  # Cloud Run's request timeout
+    return enqueue
 
 
 def backends_from_env(cost_log) -> Backends | None:
@@ -42,15 +59,19 @@ def backends_from_env(cost_log) -> Backends | None:
         from cost_sim.tracker import TrackingClient
 
         real = anthropic.Anthropic()
-        return live_backends(store, files, lambda job: TrackingClient(real, cost_log, job))
-    from wdb_answer.claude import ReplayClaude
-    from wdb_process.describe import ReplayDescriber
-    from wdb_process.embed import ReplayEmbedder, ReplayReranker
-    from wdb_process.extract import ReplayExtractor
-    from wdb_process.things import ReplayMatcher
+        b = live_backends(store, files, lambda job: TrackingClient(real, cost_log, job))
+    else:
+        from wdb_answer.claude import ReplayClaude
+        from wdb_process.describe import ReplayDescriber
+        from wdb_process.embed import ReplayEmbedder, ReplayReranker
+        from wdb_process.extract import ReplayExtractor
+        from wdb_process.things import ReplayMatcher
 
-    return Backends(store, files, ReplayClaude(), ReplayEmbedder({}), ReplayReranker({}),
-                    ReplayDescriber({}), ReplayExtractor({}), ReplayMatcher({}))
+        b = Backends(store, files, ReplayClaude(), ReplayEmbedder({}), ReplayReranker({}),
+                     ReplayDescriber({}), ReplayExtractor({}), ReplayMatcher({}))
+    if queue := os.environ.get("WDB_TASKS_QUEUE"):
+        b.queue = cloud_tasks(queue, os.environ["WDB_TASKS_URL"], os.environ["WDB_TASKS_SA"])
+    return b
 
 
 def backends(request: Request) -> Backends:
@@ -95,9 +116,15 @@ def _open(b: Backends, by: Caller, item_id: str) -> Item:
     return found[0]
 
 
-def _process(b: Backends, item_id: str) -> None:
-    process(b.store, b.files, item_id, b.describer, b.embedder, b.extractor,
-            b.matcher)
+def _process(b: Backends, item_id: str) -> Item:
+    return process(b.store, b.files, item_id, b.describer, b.embedder, b.extractor, b.matcher)
+
+
+def _enqueue(b: Backends, item_id: str, tasks: BackgroundTasks) -> None:
+    if b.queue:
+        b.queue(item_id)
+    else:
+        tasks.add_task(_process, b, item_id)
 
 
 class AddBody(BaseModel):
@@ -139,7 +166,7 @@ def add(body: AddBody, b: BackendsDep, by: By, tasks: BackgroundTasks) -> dict:
     except (ValueError, Unreadable) as e:
         raise HTTPException(400, str(e)) from e
     if new:
-        tasks.add_task(_process, b, item.id)
+        _enqueue(b, item.id, tasks)
     return {"item": _item(item), "new": new, "upload_url": None}
 
 
@@ -149,8 +176,14 @@ def uploaded(item_id: str, b: BackendsDep, by: By, tasks: BackgroundTasks) -> di
     item = _open(b, by, item_id)
     if item.owner != by.user or item.state is not State.PROCESSING or not item.file:
         raise HTTPException(409, "Nothing is waiting for an upload here.")
-    tasks.add_task(_process, b, item.id)
+    _enqueue(b, item.id, tasks)
     return {"item": _item(item)}
+
+
+@router.post("/tasks/process/{item_id}", dependencies=[Depends(from_queue)])
+def process_task(item_id: str, b: BackendsDep) -> dict:
+    """The queue's call: process the item. An error answers 500, so Cloud Tasks retries."""
+    return {"state": _process(b, item_id).state}
 
 
 @router.get("/items")
