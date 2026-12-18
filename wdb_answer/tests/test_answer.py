@@ -1,5 +1,7 @@
 """Answering on the new store, offline: a small knowledge base in memory and recorded model answers."""
 
+import dataclasses
+
 import pytest
 
 from wdb_answer import answer
@@ -115,6 +117,23 @@ def test_numbers_cite_the_query_and_its_rows(kb):
     (claim,) = ans.claims
     assert claim.citations[0].result == [{"n": 2, "avg_catch_kg": 3.0}]
     assert claim.citations[0].item == DATA
+
+
+def test_numbers_aggregate_at_the_datasets_grain_and_say_it(kb):
+    store, _ = kb
+    store.update_item(DATA, {"grain": "one landing at a site"})
+    q = "Average catch per trip in Beira?"
+    sql = "SELECT COUNT(*) AS n, ROUND(AVG(catch_kg), 2) AS avg_catch_kg FROM t WHERE site = 'Beira'"
+    seen = {}
+
+    def writer(model, question, catalog, error):
+        seen["catalog"] = catalog
+        return plan(sql)
+
+    b = dataclasses.replace(backends(kb, routes={q: {"modes": ["C"], "entities": []}}), sql_writer=writer)
+    ans = answer(q, "ana", "org", b)
+    assert "One row is: one landing at a site" in seen["catalog"]
+    assert "One row of Mozambique catch is one landing at a site." in ans.claims[0].text
 
 
 @pytest.mark.parametrize("sql,code", [

@@ -53,6 +53,9 @@ class Item(_Record):
     url: str | None = None
     content_hash: str = ""
     table: list[dict] | None = None
+    # Datasets only: what one row records, as a domain subject ("one catch item of a trip", T25).
+    grain: str | None = None
+    grain_by: str = ""  # who confirmed or wrote it; "" while it is WDB's draft
     supersedes: str | None = None
     history: list[HistoryEntry] = []
     # How each processing step last ran: content hash, rule version, model, time (architecture §5).

@@ -29,6 +29,9 @@ export interface Item {
   file: string | null;
   text: string | null;
   url: string | null;
+  // A dataset's grain: what one row records; grain_by is who confirmed it ("" while WDB drafted it).
+  grain: string | null;
+  grain_by: string;
   history: HistoryEntry[];
 }
 
@@ -134,7 +137,7 @@ export async function addItem(input: AddInput): Promise<{ item: Item; new: boole
 export const myItems = () => call<Item[]>("/items");
 export const reviewQueue = () => call<Item[]>("/review");
 export const itemPage = (id: string) => call<ItemPage>(`/items/${id}`);
-export const editItem = (id: string, fields: Partial<Pick<Item, "title" | "summary" | "kind">>) =>
+export const editItem = (id: string, fields: Partial<Pick<Item, "title" | "summary" | "kind" | "grain">>) =>
   call<{ item: Item }>(`/items/${id}`, { method: "PATCH", body: fields });
 export const moveItem = (id: string, action: "share" | "approve" | "return", note?: string) =>
   call<{ item: Item }>(`/items/${id}/${action}`, { method: "POST", body: { note: note ?? null } });

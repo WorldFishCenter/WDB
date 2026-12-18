@@ -274,3 +274,22 @@ def test_the_live_extractor_asks_for_structured_output():
     assert LiveExtractor(client)("claude-opus-5-5", "sha256:x", "A note.")[0] == {"things": [], "relations": []}
     assert sent["system"] == SYSTEM
     assert sent["output_config"]["format"] == {"type": "json_schema", "schema": SCHEMA}
+
+
+def test_a_datasets_grain_names_a_subject_extraction_may_connect_on(store, files, add):
+    from wdb_process.extract import check, prompt
+    from wdb_process.read import read
+
+    item = read(store, files, add("ana", "catch.csv", b"trip_id,species,catch_kg\n1,Tuna,3.5\n").id)
+    store.update_item(item.id, {"grain": "one catch item of a fishing trip"})
+    source = prompt(files, store.get_item(item.id))
+    assert "One row is: one catch item of a fishing trip" in source
+
+    def topic(name, quote):
+        return {"category": "topic", "name": name, "aliases": [], "codes": [], "description": "",
+                "quote": quote}
+
+    things, _, dropped = check({"things": [topic("Fishing trip", "one catch item of a fishing trip"),
+                                           topic("Long-format catch table", "catch_kg")],
+                                "relations": []}, source)
+    assert [t["name"] for t in things] == ["Fishing trip"] and dropped["format_blind"] == 1

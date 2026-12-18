@@ -88,6 +88,7 @@ and the API streams it or signs a short-lived URL after checking.
 | `file` / `text` / `url` | The GCS path of the original, the text of a note or idea, or the source link. |
 | `content_hash` | Catches duplicates at upload; keys the processing cache. |
 | `table` | Datasets only: each column's type, meaning and value domain (what `_dict.md` holds today). |
+| `grain`, `grain_by` | Datasets only: what one row records, as a subject ("one catch item of a trip"), never a shape; who confirmed it, empty while it is the system's draft (T25). |
 | `supersedes` | The item this one replaces, if any. Answers prefer the newer one. |
 | `history` | Every state change: time, who, note. This is the audit log. |
 | `steps` | How each processing step last ran: content hash, rule version, model. A step whose record matches the current ones does not run again. |
@@ -152,11 +153,15 @@ safely.
    be one tidy table (else the item fails with what to fix), loaded with DuckDB, profiled (types,
    value domains — today's enricher code), saved as Parquet.
 3. **Describe.** One Claude call returns kind, title, summary, authors, date, language and, for a
-   table, what each column means. This replaces the companion notes and the curator agent.
+   table, what each column means and its grain: one line saying what one row records. A grain that
+   names a shape fails the format-blind check and is not kept; one a person confirmed or wrote is
+   kept when the item is described again. This replaces the companion notes and the curator agent.
 4. **Passages.** The text is cut into passages, each prefixed with the item's title and summary so
    it makes sense alone, then embedded.
 5. **Extract.** One Claude call returns the things the item is about (category, name, codes, a
-   short description, the supporting quote) and the relations it states between them. Only things
+   short description, the supporting quote) and the relations it states between them; a dataset's
+   grain line is in what it reads, so the subject of its rows can be a thing, and two datasets
+   whose rows are the same subject meet at it. Only things
    another item could also mention; a document's own outline stays in passage search. The
    format-blind rule is in the instructions and checked automatically afterwards.
 6. **Match.** Each thing found is matched against the things the item's owner may read: same
@@ -191,7 +196,8 @@ An item's `state`, moved only by `gate.apply()`:
 - Uploading is private by default; "share with the organisation" at upload goes straight on to
   `pending` once processed.
 - At approval the admin sees the summary and the links the system found, and can remove wrong
-  ones (owner decision §9.6).
+  ones (owner decision §9.6). Whoever may edit a dataset confirms or rewrites its grain; a grain
+  that names a shape is refused.
 - **Curated links** (T24). Whoever may edit an item (owner while private, pending or returned;
   admin while pending or in the organisation) adds, edits or removes a link thing —relation→ thing
   with a note saying why. It passes the format-blind check, is stamped and scoped like any link of
@@ -228,8 +234,10 @@ question → router → connections · passages · numbers → answer contract �
   Claude answers with the Citations API, and a mechanical check confirms every quoted span is in
   its passage. Refuses when the best passages fall below a floor calibrated on the scorecard, or
   when no passage is about the things the question names.
-- **Numbers (Mode C).** Picks the table and columns from the items' column meanings and value
-  domains, runs SQL with DuckDB over the Parquet copy, and cites the query and its result rows.
+- **Numbers (Mode C).** Picks the table and columns from the items' column meanings, value
+  domains and grain, runs SQL with DuckDB over the Parquet copy, and cites the query and its result
+  rows. It aggregates at the unit the question asks for, collapsing finer rows to it first, and the
+  claim says what one row of the dataset is.
   An empty or unresolvable query is a refusal, never a guessed number.
 - **Answer contract** (`wdb_contract`). Unchanged rules: every claim cites; a gap is stated, typed
   and never back-filled. One change: a citation points to an **item** (id, title, location) instead

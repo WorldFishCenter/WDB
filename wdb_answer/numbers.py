@@ -24,11 +24,11 @@ MAX_ROWS = 50
 
 SYSTEM = """You answer one quantitative question for WDB, WorldFish's knowledge base, by writing one DuckDB query over one of the datasets below, or by saying you cannot.
 
-GRAIN: Is one row the unit the question asks about? If a row is finer than that unit (one row per catch item, but the question is per trip), collapse to the unit first (GROUP BY its key in a subquery) and aggregate after; never average a trip-level column over catch rows. Read the column meanings to decide.
+GRAIN: A dataset's "One row is" line says what each row records. Is that the unit the question asks about? If a row is finer than that unit (each row a catch item, but the question is per trip), collapse to the unit first (GROUP BY its key in a subquery) and aggregate after; never average a trip-level column over catch rows. Without that line, read the column meanings to decide.
 DERIVED METRICS: If the asked metric is not a stored column (CPUE, say), never substitute a proxy column: compute it from its inputs and state the denominator and every assumption in assumptions.
 CHOOSING: Pick a dataset only when the question's subject (a place, species, gear, programme, period) is in that dataset's values or description. If several fit equally and nothing in the question decides, answer "ambiguous" with their titles. If no dataset holds what is asked, answer "cannot_answer". Never invent a dataset, column or value; filter on values exactly as the domain lists them.
 QUERY: one SELECT (WITH allowed) over the table t, which holds the chosen dataset. Return an aggregate or at most 50 grouped rows; include COUNT(*) AS n, the rows behind each value; name result columns in snake_case with their unit (avg_catch_kg); round with ROUND(x, 2).
-DESCRIPTION: one sentence saying what the result is, as what the dataset records.
+DESCRIPTION: one sentence saying what the result is, as what the dataset records, and the unit it is counted or averaged at (per trip, per catch item).
 """ + RULES
 
 SCHEMA = {
@@ -88,7 +88,9 @@ def catalog(datasets: list[Item]) -> str:
     meaning and value domain."""
     parts = ["# The datasets you may query"]
     for d in datasets:
-        parts += [f"\n## {d.title}  (id={d.id})", d.summary, "Columns:"]
+        parts += [f"\n## {d.title}  (id={d.id})", d.summary]
+        parts += [f"One row is: {d.grain}"] if d.grain else []
+        parts += ["Columns:"]
         parts += [f"- {c['name']} ({c['type']}): {c.get('meaning') or ''} | domain: "
                   f"{json.dumps(c['domain'], ensure_ascii=False)}" for c in d.table or []]
     return "\n".join(parts)
@@ -169,7 +171,8 @@ def answer(store: Store, files, user: str, scope: Scope, question: str, writer: 
         return refusal(question, "C", UnansweredCode.EMPTY_RESULT,
                        f"no rows in {item.title} match the question")
     assumptions = "".join(f" Assumption: {a}" for a in plan.get("assumptions", []))
-    claim = Claim(text=f"{plan['description']} {_rows_text(rows)}.{assumptions}",
+    grain = f" One row of {item.title} is {item.grain}." if item.grain else ""
+    claim = Claim(text=f"{plan['description']} {_rows_text(rows)}.{grain}{assumptions}",
                   citations=(CitationC(source_file=source_name(item), note="", sql=plan["sql"].strip(),
                                        result=rows, item=item.id, title=item.title),),
                   mode="C")
