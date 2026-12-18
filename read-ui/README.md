@@ -10,6 +10,10 @@ A local **Next.js + SCSS** app over the API ([`wdb_api`](../wdb_api)), behind Cl
   away. A draft (attached, dropped, pasted or an idea's **Consult about this**, `/?about=<id>`) gets
   replies whose cited sentences carry their sources in the margin and whose advice is set apart.
   `/?q=…` starts a conversation with that question. Every reference opens its item.
+- **Map (`/map`)** — the knowledge base a reader may see, from `GET /graph`: things coloured by
+  category in clusters (Louvain, `lib/mapData.ts`) drawn as named sheets, with clusters, bridges,
+  thin clusters and unlinked things in the panel, a thing's links, quotes and items, **Ask about
+  this** (`/?q=…`), and a list view of the same data.
 - **Add (`/add`), item pages (`/items/[id]`), Review (`/review`)** — adding, reading and reviewing
   items (below).
 

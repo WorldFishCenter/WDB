@@ -38,7 +38,7 @@ never filled in.
 | [`wdb_answer/`](wdb_answer) | answering: routing, connections (with the cite-check), passages, numbers |
 | [`wdb_contract/`](wdb_contract) | the answer shape every part shares |
 | [`wdb_api/`](wdb_api) | the FastAPI service the web app calls, with Clerk sign-in |
-| [`read-ui/`](read-ui) | the Next.js web app: Ask, Add, Review, item pages |
+| [`read-ui/`](read-ui) | the Next.js web app: Ask, Map, Add, Review, item pages |
 | [`scorecard/`](scorecard) | measures answering on reviewed reference questions |
 | [`cost_sim/`](cost_sim) | records each model call's tokens and cost |
 
