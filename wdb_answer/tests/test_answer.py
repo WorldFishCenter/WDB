@@ -90,6 +90,19 @@ def test_a_passage_answer_cites_the_item_and_keeps_its_lead_in(kb):
     assert (claim.citations[0].item, claim.citations[0].location) == (DOC, "page 2")
 
 
+def test_a_passage_answer_s_claims_are_whole_sentences_that_join_back_into_its_text(kb):
+    # The Citations API cuts a cited span off its sentence's full stop and the break after it; the
+    # claims keep both, so the reader shows one text, not a row per span with a lone ".".
+    q = "How does Peskas record catch?"
+    cite = [{"index": 0, "cited_text": QUOTE}]
+    written = [{"text": "## Peskas\n\nPeskas records catch", "citations": cite},
+               {"text": ".\n\n", "citations": []},
+               {"text": "It does so in Mozambique.", "citations": cite}]
+    ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["B"], "entities": []}}, written={q: written}))
+    assert [c.text for c in ans.claims] == ["## Peskas\n\nPeskas records catch.", "\n\nIt does so in Mozambique."]
+    assert "".join(c.text for c in ans.claims) == "".join(b["text"] for b in written)
+
+
 def test_a_quote_not_in_its_passage_is_dropped(kb):
     q = "How does Peskas record catch?"
     ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["B"], "entities": []}},

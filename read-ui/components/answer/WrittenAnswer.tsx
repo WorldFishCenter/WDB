@@ -4,7 +4,6 @@ import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState }
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Claim, CitationB } from "@/lib/contract";
-import { isCitationB } from "@/lib/contract";
 import {
   citedNumbers,
   cleanQuote,
@@ -13,26 +12,22 @@ import {
   marginEntries,
   parseCiteHref,
   stackNotes,
+  writtenAnswer,
 } from "@/lib/answerFormat";
 import { SourceLink } from "../SourceLink";
 import { useExploration } from "@/lib/exploration";
 import s from "./answer.module.scss";
 
 /**
- * The document-grounded answer (Mode B): the synthesised Markdown rendered as prose, its `[n]`
- * markers drawn as passage markers, and each passage's verbatim quote set in the margin beside
- * the line that first cites it (a later section's first citation gets a compact pointer back).
+ * The document-grounded answer (Mode B): its claims joined back into the one Markdown text they
+ * were written as, rendered as prose, its `[n]` markers drawn as passage markers, and each
+ * passage's verbatim quote set in the margin beside the line that first cites it (a later section's first citation gets a compact pointer back).
  * On narrow screens the margin folds away and a tapped marker opens its note inline instead.
  * Passages the text never cites still appear, after the prose.
  */
 export function WrittenAnswer({ claims, scope = "" }: { claims: Claim[]; scope?: string }) {
-  return (
-    <>
-      {claims.map((claim, i) => (
-        <OneAnswer key={i} claim={claim} scope={`${scope}b${i}`} />
-      ))}
-    </>
-  );
+  const { markdown, passages } = useMemo(() => writtenAnswer(claims), [claims]);
+  return <OneAnswer text={markdown} passages={passages} scope={`${scope}b`} />;
 }
 
 interface CiteState {
@@ -49,11 +44,10 @@ const CiteCtx = createContext<CiteState | null>(null);
 // Stable renderer types, so hovering a marker never remounts the prose or its notes.
 const MD_COMPONENTS: Components = { a: MarkdownLink };
 
-function OneAnswer({ claim, scope }: { claim: Claim; scope: string }) {
-  const passages = useMemo(() => claim.citations.filter(isCitationB), [claim]);
-  const markdown = useMemo(() => linkCitations(claim.text, passages.length), [claim.text, passages.length]);
+function OneAnswer({ text, passages, scope }: { text: string; passages: CitationB[]; scope: string }) {
+  const markdown = useMemo(() => linkCitations(text, passages.length), [text, passages.length]);
   const entries = useMemo(() => marginEntries(markdown), [markdown]);
-  const cited = useMemo(() => citedNumbers(claim.text, passages.length), [claim.text, passages.length]);
+  const cited = useMemo(() => citedNumbers(text, passages.length), [text, passages.length]);
   const uncited = passages.map((_, i) => i + 1).filter((n) => !cited.includes(n));
 
   const [active, setActive] = useState<number | null>(null);
