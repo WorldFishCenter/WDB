@@ -20,8 +20,8 @@ IDEA = "Peskas could also count fishers in Moçambique."
 CSV = b"site,catch_kg\nA,1\nB,2\n"
 
 
-def _desc(kind="note", title="t"):
-    return {"kind": kind, "title": title, "summary": "s", "authors": [], "date": "", "language": "en",
+def _desc(type_="note", title="t"):
+    return {"type": type_, "title": title, "summary": "s", "authors": [], "date": "", "language": "en",
             "columns": []}
 
 
@@ -319,23 +319,23 @@ def test_a_datasets_grain_is_confirmed_or_edited_as_a_subject_never_a_shape(as_,
     assert ana.get(f"/items/{data}").json()["item"]["grain_by"] == "Ana"
 
 
-def test_a_label_is_chosen_by_the_owner_and_changed_by_an_admin_at_review(as_, setup):
+def test_the_owner_changes_the_type_an_admin_at_review_and_the_kind_follows(as_, setup):
     ana, bea, admin = as_("ana"), as_("bea"), as_("root", admin=True)
     note = ana.post("/items", json={"kind": "note", "text": NOTE, "share": True}).json()["item"]["id"]
 
-    # The Add page's list and the review queue say who may change each item's label.
+    # The Add page's list and the review queue say who may change each item's type.
     (row,) = ana.get("/items").json()
-    assert row["id"] == note and row["can"]["edit"] and row["label_by"] == ""
+    assert (row["id"], row["type"], row["type_by"], row["can"]["edit"]) == (note, "note", "", True)
     assert admin.get("/review").json()[0]["can"]["edit"]
 
-    assert ana.patch(f"/items/{note}", json={"label": "memo"}).status_code == 422  # not on the list
-    assert bea.patch(f"/items/{note}", json={"label": "report"}).status_code == 404
-    item = ana.patch(f"/items/{note}", json={"label": "note"}).json()["item"]
-    assert (item["label"], item["label_by"]) == ("note", "Ana")
+    assert ana.patch(f"/items/{note}", json={"type": "paper"}).status_code == 422  # not on the list
+    assert bea.patch(f"/items/{note}", json={"type": "report"}).status_code == 404
+    item = ana.patch(f"/items/{note}", json={"type": "idea"}).json()["item"]
+    assert (item["type"], item["type_by"], item["kind"]) == ("idea", "Ana", "idea")
 
-    item = admin.patch(f"/items/{note}", json={"label": "report"}).json()["item"]
-    assert (item["label"], item["label_by"]) == ("report", "Root")
+    item = admin.patch(f"/items/{note}", json={"type": "report"}).json()["item"]
+    assert (item["type"], item["type_by"], item["kind"]) == ("report", "Root", "document")
     admin.post(f"/items/{note}/approve", json={})
-    assert ana.patch(f"/items/{note}", json={"label": "idea"}).status_code == 403
+    assert ana.patch(f"/items/{note}", json={"type": "idea"}).status_code == 403
     assert not ana.get("/items").json()[0]["can"]["edit"]
-    assert bea.get(f"/items/{note}").json()["item"]["label"] == "report"
+    assert bea.get(f"/items/{note}").json()["item"]["kind"] == "document"

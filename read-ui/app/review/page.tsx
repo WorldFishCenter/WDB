@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Header } from "@/components/Header";
-import { LabelPicker } from "@/components/items/LabelPicker";
-import { editItem, itemName, reviewQueue, when, type Label, type Row } from "@/lib/items";
+import { TypePicker } from "@/components/items/TypePicker";
+import { editItem, itemName, reviewQueue, when, type ItemType, type Row } from "@/lib/items";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
@@ -18,11 +18,11 @@ export default function ReviewPage() {
     reviewQueue().then(setItems, (e: Error) => setError(e.message));
   }, []);
 
-  async function relabel(id: string, label: Label) {
+  async function retype(id: string, type: ItemType) {
     setBusy(true);
     setError(null);
     try {
-      await editItem(id, { label });
+      await editItem(id, { type });
       setItems(await reviewQueue());
     } catch (e) {
       setError((e as Error).message);
@@ -54,7 +54,7 @@ export default function ReviewPage() {
                   <span className={x.grow}>
                     <Link href={`/items/${i.id}`}>{itemName(i)}</Link>
                   </span>
-                  <LabelPicker item={i} canEdit={i.can.edit} busy={busy} onSave={(l) => relabel(i.id, l)} />
+                  <TypePicker item={i} canEdit={i.can.edit} busy={busy} onSave={(t) => retype(i.id, t)} />
                   <span className={x.meta}>by {i.owner_name || i.owner}</span>
                   <span className={x.meta}>shared {when(i.history[i.history.length - 1].at)}</span>
                 </li>

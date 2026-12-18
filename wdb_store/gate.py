@@ -106,7 +106,7 @@ def apply(store: Store, item_id: str, action: str, *, by: Caller | None,
     return moved
 
 
-# Who may edit an item's description (title, summary, kind, label), and when. Not a move: the state stays.
+# Who may edit an item's description (title, summary, type), and when. Not a move: the state stays.
 EDITABLE = {"owner": frozenset({S.PRIVATE, S.PENDING, S.RETURNED}), "admin": frozenset({S.PENDING, S.ORG})}
 
 

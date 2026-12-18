@@ -82,8 +82,8 @@ and the API streams it or signs a short-lived URL after checking.
 
 | Field | Meaning |
 |---|---|
-| `kind` | `document`, `dataset`, `note` or `idea`. Set by the system, changeable by the owner. |
-| `label`, `label_by` | What the item is, one of `paper`, `report`, `proposal`, `presentation`, `protocol`, `dataset`, `software`, `note`, `idea`; who chose or confirmed it, empty while it is describe's suggestion (T29). Whoever may edit the item changes it. |
+| `type`, `type_by` | What the item is, as readers see it (T29): `scientific paper`, `report`, `proposal`, `presentation`, `protocol or manual`, `dataset`, `code repository`, `application or website`, `note`, `idea` or `other`; who chose it, empty while it is describe's. Whoever may edit the item changes it. |
+| `kind` | Internal, never shown: written from `type` (`kind_of`): `dataset`, `note` and `idea` are their own kind, anything else is `document`. Processing and answering go by it (a dataset feeds numbers, an idea is never evidence). |
 | `title`, `summary`, `authors`, `date`, `language` | Drafted by the system (§5), editable at review. |
 | `owner`, `state`, `visibility` | Who added it; where it is in its life (§6); `private`, `org`, or `hidden` while processing, failed or retired (set from the state by `gate.apply()`). |
 | `file` / `text` / `url` | The GCS path of the original, the text of a note or idea, or the source link. |
@@ -153,10 +153,12 @@ safely.
    describe reads this text, and extraction may give Claude the original PDF). Tables: checked to
    be one tidy table (else the item fails with what to fix), loaded with DuckDB, profiled (types,
    value domains — today's enricher code), saved as Parquet.
-3. **Describe.** One Claude call returns kind, label, title, summary, authors, date, language and, for a
+3. **Describe.** One Claude call returns type, title, summary, authors, date, language and, for a
    table, what each column means and its grain: one line saying what one row records. A grain that
    names a shape fails the format-blind check and is not kept; one a person confirmed or wrote is
-   kept when the item is described again, as is a label a person chose. This replaces the companion notes and the curator agent.
+   kept when the item is described again, as is a type a person chose. A note or idea written in
+   the app keeps the type its writer chose, and a link to a GitHub repository is a code repository;
+   describe sees the link, and the kind follows the type. This replaces the companion notes and the curator agent.
 4. **Passages.** The text is cut into passages, each prefixed with the item's title and summary so
    it makes sense alone, then embedded.
 5. **Extract.** One Claude call returns the things the item is about (category, name, codes, a

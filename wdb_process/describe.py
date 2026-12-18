@@ -1,4 +1,4 @@
-"""Step 3, describe (architecture §5): one Claude call returns the item's kind, label, title, summary,
+"""Step 3, describe (architecture §5): one Claude call returns the item's type, title, summary,
 authors, date, language and, for a table, what each column means and what one row records (its
 grain). Replaces the companion notes.
 
@@ -14,10 +14,11 @@ import json
 import tempfile
 from pathlib import Path
 from typing import Protocol, get_args
+from urllib.parse import urlparse
 
 import duckdb
 
-from wdb_store.models import Item, Label
+from wdb_store.models import Item, ItemType, kind_of
 from wdb_store.store import Store
 
 from .read import is_done, record, stamp
@@ -34,15 +35,15 @@ table, a note or an idea. Your description is what people see when they find the
 search uses to understand it.
 
 Return:
-- kind: "dataset" for a data table; "note" for a short piece someone wrote down (an observation, \
-minutes, a summary); "idea" for a proposal or suggestion; "document" for anything else (a report, \
-paper, manual, presentation).
-- label: what the item is, one of: "paper" (a research article, published or preprint); "report" \
-(a project, technical or donor report, or a brief); "proposal" (a funding or project proposal, a \
-concept note); "presentation" (slides or a poster); "protocol" (a method, procedure, guideline, \
-questionnaire or manual); "dataset" (a data table); "software" (code, a tool or an app, or its \
-documentation); "note" (a short piece someone wrote down: an observation, minutes, a summary); \
-"idea" (a suggestion or question worth pursuing, not yet a proposal).
+- type: what the item is, from its content and its link, one of: "scientific paper" (a research \
+article, published or preprint, or a thesis); "report" (a project, technical or donor report, or a \
+brief); "proposal" (a funding or project proposal, a concept note); "presentation" (slides or a \
+poster); "protocol or manual" (a method, procedure, guideline, questionnaire, manual or training \
+material); "dataset" (a data table, or a page that offers one); "code repository" (a software \
+repository, such as one on GitHub, or its README); "application or website" (an app, a dashboard, \
+a tool or a website); "note" (a short piece someone wrote down: an observation, minutes, a \
+summary); "idea" (a suggestion or question worth pursuing, not yet a proposal); "other" (anything \
+else).
 - title: the item's own title if it has one, else a short descriptive title.
 - summary: two to four sentences on what the item is about and what it contains: its subject, \
 places, species, period, findings. Say what it is about, not how the file is laid out.
@@ -61,11 +62,9 @@ Use only what the item shows. Leave a field empty rather than guess."""
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["kind", "label", "title", "summary", "authors", "date", "language", "columns",
-                 "grain"],
+    "required": ["type", "title", "summary", "authors", "date", "language", "columns", "grain"],
     "properties": {
-        "kind": {"type": "string", "enum": ["document", "dataset", "note", "idea"]},
-        "label": {"type": "string", "enum": list(get_args(Label))},
+        "type": {"type": "string", "enum": list(get_args(ItemType))},
         "title": {"type": "string"},
         "summary": {"type": "string"},
         "authors": {"type": "array", "items": {"type": "string"}},
@@ -157,7 +156,10 @@ def build_prompt(files, item: Item) -> str:
     blocks = json.loads(files.read(item.id, "text.json"))
     text = "\n\n".join(f"[{_location(b['location'])}]\n{b['text']}" if b["location"] else b["text"]
                        for b in blocks)
-    what = f"A file, name {item.file.rsplit('/', 1)[1]!r}" if item.file else "A text written in the app"
+    what = (f"A file, name {item.file.rsplit('/', 1)[1]!r}" if item.file
+            else "A web page" if item.url else "A text written in the app")
+    if item.url:
+        what += f", from {item.url}"
     if len(text) > MAX_CHARS:
         text = text[:MAX_CHARS]
         what += f" (its text is long: only the first {MAX_CHARS:,} characters follow)"
@@ -173,6 +175,19 @@ def grain_line(text: str | None) -> str | None:
     return text if text and not format_blind(text, relation=False) else None
 
 
+def item_type(item: Item, described: str | None) -> str | None:
+    """The item's type: a person's choice stays; a note or idea written in the app is what its writer
+    said; a link to a GitHub repository is a code repository; anything else is what describe said."""
+    if item.type_by:
+        return item.type
+    if item.text is not None and item.url is None and item.kind in ("note", "idea"):
+        return item.kind
+    link = urlparse(item.url or "")
+    if link.hostname in ("github.com", "www.github.com") and len(link.path.strip("/").split("/")) == 2:
+        return "code repository"
+    return described or None
+
+
 def describe(store: Store, files, item_id: str, describer: Describer) -> Item:
     """Describe an item once per content, rule version and model; needs the read step first."""
     item = store.get_item(item_id)
@@ -184,12 +199,10 @@ def describe(store: Store, files, item_id: str, describer: Describer) -> Item:
         raise RuntimeError(f"Item {item_id} has not been read under the current rule version.")
 
     result, served_by = describer(model, item.content_hash, build_prompt(files, item))
-    fields = {k: result[k] for k in ("kind", "title", "summary", "authors")}
-    if item.text is not None and item.kind:
-        fields["kind"] = item.kind  # a note or an idea, as its writer said
+    fields = {k: result[k] for k in ("title", "summary", "authors")}
+    if t := item_type(item, result.get("type")):
+        fields |= {"type": t, "kind": kind_of(t)}
     fields |= {"date": result["date"] or None, "language": result["language"] or None}
-    if not item.label_by:  # a person's label stays as they chose it
-        fields["label"] = result.get("label") or None
     if item.table is not None:
         meanings = {c["name"]: c["meaning"] for c in result["columns"]}
         fields["table"] = [{**c, "meaning": meanings.get(c["name"]) or None} for c in item.table]

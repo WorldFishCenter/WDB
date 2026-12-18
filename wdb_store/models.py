@@ -10,9 +10,16 @@ from pydantic import BaseModel, ConfigDict, Field
 
 Visibility = Literal["hidden", "private", "org"]
 Scope = Literal["org", "mine", "both"]
-# What an item is, in one word a person picks (T29): describe suggests it, a person confirms it.
-Label = Literal["paper", "report", "proposal", "presentation", "protocol", "dataset", "software",
-                "note", "idea"]
+Kind = Literal["document", "dataset", "note", "idea"]
+# What an item is, as readers see it (T29): describe picks it, a person may change it.
+ItemType = Literal["scientific paper", "report", "proposal", "presentation", "protocol or manual",
+                   "dataset", "code repository", "application or website", "note", "idea", "other"]
+
+
+def kind_of(item_type: str) -> Kind:
+    """The kind processing and answering go by (a dataset feeds numbers, an idea is never
+    evidence), from the type: dataset, note and idea are their own kind, anything else a document."""
+    return item_type if item_type in ("dataset", "note", "idea") else "document"
 
 
 class State(str, Enum):
@@ -45,7 +52,7 @@ class Item(_Record):
     state: State = State.PROCESSING
     visibility: Visibility = "hidden"
     share: bool = False  # the owner asked at upload to share with the organisation
-    kind: Literal["document", "dataset", "note", "idea"] | None = None
+    kind: Kind | None = None  # internal, written from ``type`` (``kind_of``)
     title: str = ""
     summary: str = ""
     authors: list[str] = []
@@ -59,8 +66,8 @@ class Item(_Record):
     # Datasets only: what one row records, as a domain subject ("one catch item of a trip", T25).
     grain: str | None = None
     grain_by: str = ""  # who confirmed or wrote it; "" while it is WDB's draft
-    label: Label | None = None
-    label_by: str = ""  # who confirmed or chose it; "" while it is describe's suggestion
+    type: ItemType | None = None
+    type_by: str = ""  # who chose it; "" while it is describe's
     supersedes: str | None = None
     history: list[HistoryEntry] = []
     # How each processing step last ran: content hash, rule version, model, time (architecture §5).

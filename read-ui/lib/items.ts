@@ -5,11 +5,12 @@
 
 export type ItemState = "processing" | "private" | "pending" | "returned" | "org" | "failed" | "retired";
 export type Kind = "document" | "dataset" | "note" | "idea";
-/** What an item is, in one word (T29); the order people see in the picker. */
-export const LABELS = [
-  "paper", "report", "proposal", "presentation", "protocol", "dataset", "software", "note", "idea",
+/** What an item is (T29), as `wdb_store.models.ItemType`; the order people see in the picker. */
+export const TYPES = [
+  "scientific paper", "report", "proposal", "presentation", "protocol or manual", "dataset",
+  "code repository", "application or website", "note", "idea", "other",
 ] as const;
-export type Label = (typeof LABELS)[number];
+export type ItemType = (typeof TYPES)[number];
 
 export interface HistoryEntry {
   state: ItemState;
@@ -26,7 +27,7 @@ export interface Item {
   state: ItemState;
   visibility: "hidden" | "private" | "org";
   share: boolean;
-  kind: Kind | null;
+  kind: Kind | null; // internal: follows the type
   title: string;
   summary: string;
   authors: string[];
@@ -37,9 +38,10 @@ export interface Item {
   // A dataset's grain: what one row records; grain_by is who confirmed it ("" while WDB drafted it).
   grain: string | null;
   grain_by: string;
-  // label_by is who chose or confirmed it ("" while it is WDB's suggestion).
-  label: Label | null;
-  label_by: string;
+  table: object[] | null; // a dataset's columns
+  // type_by is who chose it ("" while it is WDB's).
+  type: ItemType | null;
+  type_by: string;
   history: HistoryEntry[];
 }
 
@@ -156,7 +158,7 @@ export async function addItem(input: AddInput): Promise<{ item: Item; new: boole
 export const myItems = () => call<Row[]>("/items");
 export const reviewQueue = () => call<Row[]>("/review");
 export const itemPage = (id: string) => call<ItemPage>(`/items/${id}`);
-export const editItem = (id: string, fields: Partial<Pick<Item, "title" | "summary" | "kind" | "grain" | "label">>) =>
+export const editItem = (id: string, fields: Partial<Pick<Item, "title" | "summary" | "grain" | "type">>) =>
   call<{ item: Item }>(`/items/${id}`, { method: "PATCH", body: fields });
 export const moveItem = (id: string, action: "share" | "approve" | "return", note?: string) =>
   call<{ item: Item }>(`/items/${id}/${action}`, { method: "POST", body: { note: note ?? null } });

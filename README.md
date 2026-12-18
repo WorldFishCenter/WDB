@@ -16,7 +16,7 @@ never filled in.
 
 1. **Add** a file (PDF, Word, Markdown, or one table as `.csv`/`.xlsx`), a web link, a note or an
    idea at `/add`. It is private to you unless you share it with the organisation.
-2. **WDB reads it**: Claude describes it (kind, a label such as report or dataset, title, summary, and for a table what each column
+2. **WDB reads it**: Claude describes it (its type, such as report, dataset or code repository, title, summary, and for a table what each column
    means), cuts it into searchable passages, and extracts the **things** it is about (projects,
    places, species, datasets, people…) and the **links** it states between them, each with the
    quote that states it. A new thing is matched to one already known, so each real-world entity is
