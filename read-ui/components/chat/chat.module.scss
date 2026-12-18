@@ -86,7 +86,7 @@ $bar: 52px;
     inset: 60px 0 0;
     z-index: 94;
     background: rgba(29, 33, 37, 0.28);
-    transition: opacity 0.18s ease-out;
+    transition: opacity 0.18s var(--wf-ease-out);
 
     @starting-style {
       opacity: 0;
@@ -397,7 +397,7 @@ p.sideRow {
 
 // The heading was already there while waiting; only the answer below it is new.
 .fresh > :not(header) {
-  transition: opacity 0.2s ease-out;
+  transition: opacity 0.2s var(--wf-ease-out);
 
   @starting-style {
     opacity: 0;

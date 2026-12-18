@@ -511,7 +511,7 @@
       },
       {
         "name": "scrim-fade",
-        "value": "0.18s ease-out",
+        "value": "0.18s var(--wf-ease-out)",
         "purpose": "Overlay scrims fading in."
       },
       {
@@ -531,17 +531,17 @@
       },
       {
         "name": "disclosure-open",
-        "value": "block-size 0.2s var(--wf-ease-out)",
+        "value": "block-size and opacity 0.2s var(--wf-ease-out)",
         "purpose": "A reveal opening to its height where the browser can interpolate it; at once elsewhere."
       },
       {
         "name": "answer-arrival",
-        "value": "opacity 0.2s ease-out",
+        "value": "opacity 0.2s var(--wf-ease-out)",
         "purpose": "An answer taking the waiting entry's place; entries already there on opening do not fade."
       },
       {
         "name": "inline-note",
-        "value": "opacity 0.15s ease-out",
+        "value": "opacity 0.15s var(--wf-ease-out)",
         "purpose": "A margin note opening under its line on narrow screens."
       },
       {
