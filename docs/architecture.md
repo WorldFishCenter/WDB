@@ -148,7 +148,10 @@ Each step runs once per item and rule version, is cached by content hash, and ca
 safely.
 
 1. **Receive.** A file (uploaded to GCS), a link (fetched), or text written in the app (a note or
-   an idea). Same content hash as an existing item → the user is shown that item instead.
+   an idea). A link to a GitHub repository is read through GitHub's API for what the repository is
+   for (description, topics, website, README and small `docs/` Markdown files), never its code;
+   a private one needs `GITHUB_TOKEN` (T28). Same content hash as an existing item → the user is
+   shown that item instead.
 2. **Read.** Documents: text with page and section locations (a light parser: PyMuPDF, python-docx;
    describe reads this text, and extraction may give Claude the original PDF). Tables: checked to
    be one tidy table (else the item fails with what to fix), loaded with DuckDB, profiled (types,

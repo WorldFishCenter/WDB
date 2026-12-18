@@ -34,6 +34,9 @@ paper, report or book the item cites or is); dataset (a named data collection); 
 organism or group of organisms); topic (everything else: gear, nutrients, methods, policies…).
 - Do not list the item's own outline (its sections, chapters or figures): those are found by \
 searching its text.
+- A code repository is about the project it serves, the places it works in, the people and \
+organisations who use it and the datasets it reads or writes: list those, not its code (files, \
+functions, languages, libraries, services it runs on).
 - Name each thing by the one name it is known by: the proper name a project uses for itself \
 ("Peskas", not "the Peskas platform"), the full name of an organisation or place, the common \
 English name of a species. Other names the item uses go in aliases (other languages, \

@@ -51,7 +51,7 @@ On the **Add** page, add any of:
 | What | How |
 |---|---|
 | A file | Choose it or drop it: PDF, Word (`.docx`), Markdown, or **one table** (`.csv`, `.xlsx`) |
-| A web link | Paste the address of a public web page, or of a PDF, Word file or table on the web |
+| A web link | Paste the address of a public web page, or of a PDF, Word file or table on the web. For a GitHub repository (`github.com/owner/repo`) WDB reads what it is for: its description, README and short docs, never its code |
 | A note | Write it: what you know about something |
 | An idea | Write it: something to explore, a proposal, a question |
 

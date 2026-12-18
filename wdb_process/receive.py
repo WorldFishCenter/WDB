@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
+import json
+import os
 import re
 import socket
 import urllib.error
 import urllib.request
 from html.parser import HTMLParser
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 from uuid import uuid4
 
 from wdb_store import gate
@@ -20,7 +22,12 @@ from wdb_store.store import Store
 
 
 class Unreadable(Exception):
-    """The item cannot be read; the message is the reason its owner sees."""
+    """The item cannot be read; the message is the reason its owner sees, and ``status`` the HTTP
+    status a link answered with, if any."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 def content_hash(data: bytes) -> str:
@@ -85,18 +92,22 @@ class _CheckRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def _get(url: str) -> tuple[str, bytes]:
+def _get(url: str, headers: dict[str, str] | None = None) -> tuple[str, bytes]:
     """``(content type, body)``. ponytail: the host is checked when resolved, not pinned for the
     connection, so DNS rebinding can slip past; pin the address if links come from untrusted users."""
     _public(url)
     opener = urllib.request.build_opener(_CheckRedirects)
     req = urllib.request.Request(url, headers={"User-Agent": "WDB-link-fetcher"})
+    for k, v in (headers or {}).items():
+        # A credential is never carried across a redirect, which may lead to another host.
+        (req.add_unredirected_header if k == "Authorization" else req.add_header)(k, v)
     try:
         with opener.open(req, timeout=20) as resp:
             data = resp.read(MAX_LINK_BYTES + 1)
             ctype = resp.headers.get("Content-Type", "")
     except urllib.error.URLError as e:
-        raise Unreadable(f"WDB could not fetch that link: {getattr(e, 'reason', e)}.") from e
+        raise Unreadable(f"WDB could not fetch that link: {getattr(e, 'reason', e)}.",
+                         getattr(e, "code", None)) from e
     if len(data) > MAX_LINK_BYTES:
         raise Unreadable("That link serves more than 32 MB.")
     return ctype, data
@@ -128,8 +139,86 @@ class _Text(HTMLParser):
             self.parts.append(data)
 
 
+# ---- GitHub repositories ----
+
+GITHUB_API = "https://api.github.com"
+DOC_BYTES, DOC_FILES = 32_000, 10  # docs/ Markdown read with a repository: small files, a few
+
+
+def github_repo(url: str) -> tuple[str, str] | None:
+    """``(owner, repo)`` for a link to a GitHub repository's front page, else None."""
+    u = urlsplit(url)
+    parts = u.path.strip("/").split("/")
+    if u.hostname in ("github.com", "www.github.com") and len(parts) == 2 and all(parts):
+        return parts[0], parts[1].removesuffix(".git")
+    return None
+
+
+def _markdown_text(md: str) -> str:
+    """Markdown as it reads: without HTML comments, images (badges, logos) and HTML tags.
+    ponytail: a tag is anything like ``<word ...>``, so ``List<String>`` in prose loses ``<String>``."""
+    md = re.sub(r"<!--.*?-->", "", md, flags=re.S)
+    md = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", md)
+    md = re.sub(r"\[\s*\]\([^)]*\)", "", md)  # a link whose only content was an image
+    md = re.sub(r"</?[a-zA-Z][\w-]*(?:\s[^>]*)?/?>", "", md)  # not an autolink <https://…>
+    md = "\n".join(line.rstrip() for line in md.splitlines())
+    return re.sub(r"\n{3,}", "\n\n", md).strip()
+
+
+def _github(owner: str, repo: str, get) -> str:
+    """What a GitHub repository is for, through GitHub's API: its description, topics, website,
+    README and small docs/ Markdown files, never its code. ``GITHUB_TOKEN``, when set, reaches
+    private repositories."""
+    token = os.environ.get("GITHUB_TOKEN")
+
+    def api(path: str, raw: bool = False):
+        headers = {"Accept": "application/vnd.github.raw+json" if raw else "application/vnd.github+json",
+                   "X-GitHub-Api-Version": "2022-11-28"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        try:
+            _, data = get(f"{GITHUB_API}/repos/{owner}/{repo}{path}", headers)
+        except Unreadable as e:
+            if e.status in (403, 429):
+                raise Unreadable("GitHub refused WDB's request: its rate limit is used up, or the "
+                                 "token WDB uses has no access to this organisation. Try again in an "
+                                 "hour, or ask an admin.", e.status) from e
+            if e.status == 404 and path:
+                return None  # no README, no docs/
+            if e.status == 404:
+                raise Unreadable(f"GitHub shows no repository {owner}/{repo}: " + (
+                    "it does not exist, or the token WDB uses cannot see it." if token else
+                    "it does not exist, or it is private and WDB has no GitHub token to read it."),
+                    404) from e
+            raise
+        return data.decode("utf-8", errors="replace") if raw else json.loads(data)
+
+    meta = api("")
+    about = [meta["full_name"], meta.get("description") or ""]
+    if meta.get("topics"):
+        about.append("Topics: " + ", ".join(meta["topics"]))
+    if meta.get("homepage"):
+        about.append("Website: " + meta["homepage"])
+    parts = ["\n".join(a for a in about if a)]
+    if readme := api("/readme", raw=True):
+        parts.append(_markdown_text(readme))
+    docs = api("/contents/docs")
+    docs = sorted((f for f in docs if f["type"] == "file" and f["name"].lower().endswith(".md")
+                   and f["size"] <= DOC_BYTES), key=lambda f: f["name"])[:DOC_FILES] \
+        if isinstance(docs, list) else []
+    for f in docs:
+        if md := api(f"/contents/{quote(f['path'])}", raw=True):
+            parts.append(f"{f['path']}\n\n{_markdown_text(md)}")
+    if len(parts) == 1 and not meta.get("description"):
+        raise Unreadable(f"{owner}/{repo} has no description or README for WDB to read.")
+    return "\n\n".join(p for p in parts if p)
+
+
 def fetch(url: str, get=_get) -> dict:
-    """A link's content: ``{"name", "data"}`` for a file WDB reads, or ``{"text"}`` for a page."""
+    """A link's content: ``{"name", "data"}`` for a file WDB reads, or ``{"text"}`` for a page. A
+    GitHub repository is read through GitHub's API (:func:`_github`), not as a web page."""
+    if repo := github_repo(url):
+        return {"text": _github(*repo, get)}
     ctype, data = get(url)
     mime, _, params = ctype.partition(";")
     mime = mime.strip().lower()
