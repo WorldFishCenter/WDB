@@ -87,7 +87,7 @@ class ReplayEmbedder:
 
     def __init__(self, recorded: dict[str, list[float]], model: str = "replay") -> None:
         self.recorded, self.model = recorded, model
-        self.dimensions = len(next(iter(recorded.values())))
+        self.dimensions = len(next(iter(recorded.values()), []))  # nothing recorded: no dimensions
 
     def __call__(self, texts: list[str], *, query: bool) -> list[list[float]]:
         return [self.recorded[t] for t in texts]

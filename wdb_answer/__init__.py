@@ -27,20 +27,29 @@ REASONS = {"A": "connections", "B": "passages", "C": "numbers"}
 
 @dataclass
 class Backends:
-    """The store, the files and every model-backed step, built at the call site."""
+    """The store, the files and every model-backed step, built once at the call site: WDB's one
+    setup, for answering and for adding items."""
     store: Store
     files: Any
     claude: Claude    # every answering job's Claude call (wdb_answer.claude)
-    embedder: Any     # wdb_process.embed.Embedder
+    embedder: Any     # wdb_process.embed.Embedder: answering and processing share it
     reranker: Any     # wdb_process.embed.Reranker
+    # Processing an added item (wdb_process.process); answering never reads these.
+    describer: Any = None   # wdb_process.describe.Describer
+    extractor: Any = None   # the same Protocol (wdb_process.extract)
+    matcher: Any = None     # the same Protocol (wdb_process.things)
 
 
 def live_backends(store: Store, files, client_factory: Callable[[str], Any] | None = None) -> Backends:
-    """Claude for routing, the three modes and consulting (``client_factory(job)`` may wrap each
-    job's client, e.g. to track cost); Voyage for embedding and reranking."""
+    """Claude for answering (``client_factory(job)`` may wrap each job's client, e.g. to track cost)
+    and for processing; Voyage for embedding and reranking."""
+    from wdb_process.describe import LiveDescriber
     from wdb_process.embed import VoyageEmbedder, VoyageReranker
+    from wdb_process.extract import LiveExtractor
+    from wdb_process.things import LiveMatcher
 
-    return Backends(store, files, LiveClaude(store, client_factory), VoyageEmbedder(), VoyageReranker())
+    return Backends(store, files, LiveClaude(store, client_factory), VoyageEmbedder(), VoyageReranker(),
+                    LiveDescriber(), LiveExtractor(), LiveMatcher())
 
 
 def ideas(store: Store, user: str, scope: Scope) -> frozenset[str]:
