@@ -33,6 +33,13 @@ Files go to the `wdb-kb` bucket with Google application-default credentials
 ## Run it
 
 ```bash
+./run.sh
+```
+
+It installs the web app's packages when they changed, starts the API and the web app, and opens
+http://localhost:3000; Ctrl+C stops both. The same by hand:
+
+```bash
 uv run --env-file .env uvicorn wdb_api.app:app     # the API → :8000
 cd read-ui && npm run dev                          # the web app → http://localhost:3000
 ```
