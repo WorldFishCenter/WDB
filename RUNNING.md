@@ -126,6 +126,7 @@ Measures answering on the reference questions in `knowledge_base/.scorecard/ques
 uv run --env-file .env python -m scorecard                       # Claude replayed: no Anthropic cost
 uv run --env-file .env python -m scorecard --live --budget 15    # Claude routes, answers, judges
 uv run --env-file .env python -m scorecard --live --only A01,B02 # a few questions, for a cheap check
+uv run --env-file .env python -m scorecard --live --model passages=claude-sonnet-5-5  # try a model
 ```
 
 It prints one row per group (A connections, B passages, C numbers, X blended, R must refuse,
@@ -133,6 +134,7 @@ L non-English) and per expected mode: routing, expected outcome, must_include an
 graded by the judge ([`scorecard/judge.py`](scorecard/judge.py)), source recall, refusal precision
 and recall, the connections cite-check and exact numbers. Per-question results go to
 `knowledge_base/.scorecard/results/<date>.json` (`-replay` offline; a later run the same day writes
-`<date>-2.json`). A live run prints what it spent and stops early if the API rejects the account
+`<date>-2.json`). `--model job=model` (repeatable) tries a model for one answering job in that run only; the store's
+settings, and so the deployed app, keep theirs. A live run prints what it spent, per job, and stops early if the API rejects the account
 or, with `--budget`, once it has spent that much. Set `WDB_KB` when the knowledge base is not at
 `knowledge_base/` in this checkout.

@@ -27,10 +27,11 @@ def test_a_changed_model_setting_takes_effect_at_the_next_call():
     claude = LiveClaude(store, lambda job: jobs.append(job) or _client(sent))
     ask = dict(system="s", messages=[{"role": "user", "content": "q"}], schema={}, max_tokens=10)
     assert claude.json("connections", "q", **ask) == {"ok": True}
-    store.set_setting("models", {"connections": "claude-sonnet-5-5"})
+    store.set_setting("models", {"connections": "claude-opus-5-5"})
     claude.json("connections", "q", **ask)
-    assert [kw["model"] for kw in sent] == ["claude-opus-5-5", "claude-sonnet-5-5"]
-    assert jobs == ["connections", "connections"]  # the job names its cost line
+    claude.json("route", "q", **ask)
+    assert [kw["model"] for kw in sent] == ["claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5-5"]
+    assert jobs == ["connections", "connections", "route"]  # the job names its cost line
     assert "effort" not in sent[0]["output_config"]
 
 

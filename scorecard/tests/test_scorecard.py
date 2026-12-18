@@ -217,3 +217,20 @@ def test_a_second_run_the_same_day_keeps_the_first(tmp_path):
     assert main(["--questions", str(path)], backends=backends()) == 0
     names = sorted(p.name for p in (tmp_path / "results").iterdir())
     assert len(names) == 2 and names[0].endswith("-replay-2.json") and names[1].endswith("-replay.json")
+
+
+def test_a_tried_model_changes_this_run_only(tmp_path):
+    import json
+
+    from scorecard.__main__ import main
+
+    path = tmp_path / "questions.toml"
+    path.write_text(TOML)
+    b = backends()
+    b.store.set_setting("models", {"passages": "claude-opus-5-5"})
+    assert main(["--questions", str(path), "--model", "route=claude-haiku-5-5"], backends=b) == 0
+    models = json.loads(next((tmp_path / "results").iterdir()).read_text())["models"]
+    assert models["route"] == "claude-haiku-5-5" and models["passages"] == "claude-opus-5-5"
+    assert b.store.data["settings"]["models"]["value"] == {"passages": "claude-opus-5-5"}
+    with pytest.raises(SystemExit):
+        main(["--questions", str(path), "--model", "route=claude-haiku"], backends=backends())
