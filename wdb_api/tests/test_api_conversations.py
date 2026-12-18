@@ -146,10 +146,13 @@ def test_the_draft_never_reaches_the_knowledge_base_or_the_cost_log(c, kb):
 def test_a_failed_reply_says_so_without_the_text(make_client, kb, body):
     b = _backends(kb)
 
-    def broken(*args, **kw):
-        raise RuntimeError(f"model choked on {DOCUMENT}")
+    class Broken:
+        def json(self, *args, **kw):
+            raise RuntimeError(f"model choked on {DOCUMENT}")
 
-    b.composer = b.router = broken
+        cited = json
+
+    b.claude = Broken()
     r = make_client(b).post("/conversations", json=body)
     assert r.status_code == 500 and "secret" not in r.text and "traceback" not in r.text
     assert r.json() == {"error": "WDB could not reply this time. Try again."}

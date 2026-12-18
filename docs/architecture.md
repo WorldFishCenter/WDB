@@ -454,7 +454,8 @@ added meanwhile are processed under both versions. Old versions are deleted afte
   shape-based links.
 - **Tests stay offline by default.** Storage sits behind one interface with an in-memory version for
   unit tests; an integration suite runs against MongoDB Atlas Local in Docker, which supports
-  vector search. Model calls go through Replay backends.
+  vector search. Model calls go through Replay backends: in answering, one seam
+  (`wdb_answer.claude`) whose live adapter reads each job's model from the settings on every call.
 
 ---
 

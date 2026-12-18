@@ -121,32 +121,17 @@ def test_a_conversation_stays_with_its_owner_and_out_of_the_knowledge_base(kb):
     assert store.conversation("ana", c.id) is None
 
 
-def test_the_live_composer_sends_history_as_turns_and_evidence_last():
-    from types import SimpleNamespace as NS
-
-    from wdb_answer.consult import LiveComposer, LivePlanner
-
-    sent = []
-
-    class Client:
-        class messages:
-            @staticmethod
-            def create(**kw):
-                sent.append(kw)
-                cite = NS(type="search_result_location", search_result_index=0, cited_text="x")
-                return NS(stop_reason="end_turn", content=[
-                    NS(type="text", text='{"questions": ["q"]}' if "output_config" in kw and "format" in kw["output_config"]
-                       else "Cited.", citations=[cite])])
+def test_the_composer_reads_history_as_turns_and_evidence_last():
+    from wdb_answer.consult import compose_messages, plan_messages
 
     history = [{"message": "first", "reply": "an answer"}]
-    blocks = LiveComposer(Client)("m", "the doc", history, "now?", [{"title": "t", "text": "x"}])
-    assert blocks == [{"text": "Cited.", "citations": [{"index": 0, "cited_text": "x"}]}]
-    msgs = sent[-1]["messages"]
+    msgs = compose_messages("the doc", history, "now?", [{"title": "t", "text": "x"}])
     assert [m["role"] for m in msgs] == ["user", "assistant", "user"]
     assert msgs[0]["content"][0]["cache_control"] == {"type": "ephemeral"} and "the doc" in msgs[0]["content"][0]["text"]
     assert [c["type"] for c in msgs[-1]["content"]] == ["search_result", "text"]
     assert all(c["type"] == "text" for m in msgs[:-1] for c in (m["content"] if isinstance(m["content"], list) else []))
-    assert LivePlanner(Client)("m", "the doc", history, "now?") == ["q"]
+    (plan,) = plan_messages("the doc", history, "now?")
+    assert "the doc" in plan["content"][0]["text"] and "now?" in plan["content"][1]["text"]
 
 
 def test_only_paragraphs_marked_advice_are_advice():

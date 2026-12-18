@@ -5,16 +5,12 @@ import tempfile
 
 import duckdb
 
-from .reasoner import ReplayReasoner
 from wdb_store.files import MemoryFiles
 from wdb_store.models import Item, Link, Passage, State, Thing
 from wdb_store.store import MemoryStore, _doc
 
 from . import Backends
-from .consult import ReplayComposer, ReplayPlanner
-from .numbers import ReplaySqlWriter
-from .passages import ReplayWriter
-from .route import ReplayRouter
+from .claude import ReplayClaude
 
 TABLE = [{"name": "site", "type": "VARCHAR", "meaning": "landing site",
           "domain": {"kind": "categorical", "values": ["Beira", "Pemba"]}},
@@ -78,6 +74,7 @@ def memory_backends(kb, routes=None, reasoned=None, written=None, plans=None, sc
                     asks=None, replies=None) -> Backends:
     store, files = kb
     flat = Flat(score)
-    return Backends(store, files, ReplayRouter(routes or {}), ReplayReasoner(reasoned or {}),
-                    ReplayWriter(written or {}), ReplaySqlWriter(plans or {}), flat, flat.rerank,
-                    ReplayPlanner(asks or {}), ReplayComposer(replies or {}))
+    recorded = {"route": routes, "connections": reasoned, "passages": written, "numbers": plans,
+                      "consult_plan": {m: {"questions": q} for m, q in (asks or {}).items()},
+                      "consult_compose": replies}
+    return Backends(store, files, ReplayClaude({j: r for j, r in recorded.items() if r}), flat, flat.rerank)

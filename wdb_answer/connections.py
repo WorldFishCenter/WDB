@@ -10,14 +10,14 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from .citecheck import cite_check, triple
-from .reasoner import NoRecordedAnswer, Reasoner
+from .claude import Claude, NoRecording
+from .reasoner import RESPONSE_SCHEMA, SYSTEM_PROMPT, build_user_prompt
 from wdb_contract import Answer, CitationA, Claim, UnansweredCode, refusal
 from wdb_store.models import Item, Link, Scope, Thing
 from wdb_store.store import Store
 
 from .cite import RULES, label, source_name
 
-DEFAULT_MODEL = "claude-opus-5-5"
 MAX_EDGES = 150  # a subgraph the reasoner reads whole; stated links first when it is cut
 
 NOTE = """The links below were extracted from the items in the knowledge base; [INFERRED] links are concluded, not stated.
@@ -152,7 +152,7 @@ def _listing(question: str, g: Graph, links: list[Link], why: str) -> Answer:
 
 
 def answer(store: Store, user: str, scope: Scope, question: str, things: list[Thing],
-           reasoner: Reasoner, exclude: frozenset[str] = frozenset()) -> Answer:
+           claude: Claude, exclude: frozenset[str] = frozenset()) -> Answer:
     if not things:
         return refusal(question, "A", UnansweredCode.NO_ENTITY_MATCH,
                        "the question names nothing the knowledge base holds")
@@ -176,8 +176,10 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
     sid, shown, triples = view(g, anchors, links)
     edges = {key: _edge(key, ls, sid) for key, ls in triples.items()}
     try:
-        out = as_ids(reasoner.reason(serialize(question, g, anchors, sid, shown, triples)), shown, sid)
-    except NoRecordedAnswer:
+        prompt = build_user_prompt(serialize(question, g, anchors, sid, shown, triples))
+        out = as_ids(claude.json("connections", question, system=SYSTEM_PROMPT, schema=RESPONSE_SCHEMA,
+                                 messages=[{"role": "user", "content": prompt}], max_tokens=16000), shown, sid)
+    except NoRecording:
         return _listing(question, g, links, "reasoning unavailable offline")
     verdict = cite_check(list(edges.values()), False, out)
     if not verdict.honest:

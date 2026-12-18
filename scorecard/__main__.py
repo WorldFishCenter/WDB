@@ -34,22 +34,15 @@ def _account_error(e: Exception) -> bool:
 
 
 def _models(store) -> dict:
-    from wdb_answer import connections, numbers, passages
-    from wdb_answer.route import DEFAULT_MODEL as ROUTE_MODEL
+    from wdb_answer.claude import model
 
-    pinned = store.get_setting("models", {})
-    return {job: pinned.get(job, default) for job, default in [
-        ("route", ROUTE_MODEL), ("connections", connections.DEFAULT_MODEL),
-        ("passages", passages.DEFAULT_MODEL), ("numbers", numbers.DEFAULT_MODEL)]}
+    return {job: model(store, job) for job in ("route", "connections", "passages", "numbers")}
 
 
 def _store_backends(live: bool, client_factory=None):
     """The knowledge base on Atlas and GCS; Claude live, or replayed with nothing recorded."""
-    from wdb_answer.reasoner import ReplayReasoner
     from wdb_answer import Backends, live_backends
-    from wdb_answer.numbers import ReplaySqlWriter
-    from wdb_answer.passages import ReplayWriter
-    from wdb_answer.route import ReplayRouter
+    from wdb_answer.claude import ReplayClaude
     from wdb_process.embed import VoyageEmbedder, VoyageReranker
     from wdb_store.files import GcsFiles
     from wdb_store.store import MongoStore
@@ -57,8 +50,7 @@ def _store_backends(live: bool, client_factory=None):
     store, files = MongoStore(os.environ["WDB_MONGODB_URI"]), GcsFiles()
     if live:
         return live_backends(store, files, client_factory)
-    return Backends(store, files, ReplayRouter({}), ReplayReasoner({}), ReplayWriter({}),
-                    ReplaySqlWriter({}), VoyageEmbedder(), VoyageReranker())
+    return Backends(store, files, ReplayClaude(), VoyageEmbedder(), VoyageReranker())
 
 
 def main(argv: list[str] | None = None, backends=None) -> int:

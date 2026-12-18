@@ -1,7 +1,5 @@
 """Answering on the new store, offline: a small knowledge base in memory and recorded model answers."""
 
-import dataclasses
-
 import pytest
 
 from wdb_answer import answer
@@ -128,15 +126,10 @@ def test_numbers_aggregate_at_the_datasets_grain_and_say_it(kb):
     store.update_item(DATA, {"grain": "one landing at a site"})
     q = "Average catch per trip in Beira?"
     sql = "SELECT COUNT(*) AS n, ROUND(AVG(catch_kg), 2) AS avg_catch_kg FROM t WHERE site = 'Beira'"
-    seen = {}
-
-    def writer(model, question, catalog, error):
-        seen["catalog"] = catalog
-        return plan(sql)
-
-    b = dataclasses.replace(backends(kb, routes={q: {"modes": ["C"], "entities": []}}), sql_writer=writer)
+    b = backends(kb, routes={q: {"modes": ["C"], "entities": []}}, plans={q: plan(sql)})
     ans = answer(q, "ana", "org", b)
-    assert "One row is: one landing at a site" in seen["catalog"]
+    (sent,) = [s for job, _, s in b.claude.calls if job == "numbers"]
+    assert "One row is: one landing at a site" in sent["system"][0]["text"]  # the catalog the writer reads
     assert ans.claims[0].citations[0].grain == "one landing at a site"
     assert "grain  : one row is one landing at a site" in render(ans)  # what the scorecard's judge reads
 
@@ -234,15 +227,11 @@ def test_an_idea_is_never_evidence_when_asked(kb):
     store.add_links(IDEA, [Link(id="li", subject="peskas", relation="operates in", object="kenya",
                                 quote=IDEA_QUOTE, rule_version=1, basis="extracted", model="m")])
     q = "Where does Peskas operate, and how does it record catch?"
-    offered = []
-
-    def writer(model, question, docs):
-        offered.extend(docs)
-        return _written(QUOTE)
-
-    b = dataclasses.replace(backends(kb, routes={q: {"modes": ["A", "B"], "entities": [
-        entity("Peskas", category="project")]}}), writer=writer)
+    b = backends(kb, routes={q: {"modes": ["A", "B"], "entities": [entity("Peskas", category="project")]}},
+                 written={q: _written(QUOTE)})
     ans = answer(q, "ana", "both", b)
+    (sent,) = [s for job, _, s in b.claude.calls if job == "passages"]
+    offered = [r["content"][0] for r in sent["messages"][0]["content"] if r["type"] == "search_result"]
     assert {cl.mode for cl in ans.claims} == {"A", "B"}
     assert IDEA not in {c.item for cl in ans.claims for c in cl.citations}
     assert offered and all(IDEA_QUOTE not in d["text"] for d in offered)

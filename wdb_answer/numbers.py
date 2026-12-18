@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import tempfile
-from typing import Protocol
 
 import duckdb
 
@@ -17,9 +16,7 @@ from wdb_store.models import Item, Scope
 from wdb_store.store import Store
 
 from .cite import RULES, source_name
-from .route import norm
-
-DEFAULT_MODEL = "claude-opus-5-5"
+from .claude import Claude, NoRecording
 MAX_ROWS = 50
 
 SYSTEM = """You answer one quantitative question for WDB, WorldFish's knowledge base, by writing one DuckDB query over one of the datasets below, or by saying you cannot.
@@ -44,43 +41,6 @@ SCHEMA = {
         "candidates": {"type": "array", "items": {"type": "string"}},
     },
 }
-
-
-class SqlWriter(Protocol):
-    def __call__(self, model: str, question: str, catalog: str, error: str | None) -> dict:
-        """The plan as :data:`SCHEMA`; ``error`` is the last query's failure, to fix it once."""
-
-
-class LiveSqlWriter:
-    def __init__(self, client=None, effort: str = "medium") -> None:
-        if client is None:
-            import anthropic  # lazily, so the offline path needs no credentials
-
-            client = anthropic.Anthropic()
-        self.client, self.effort = client, effort
-
-    def __call__(self, model: str, question: str, catalog: str, error: str | None) -> dict:
-        ask = question if error is None else f"{question}\n\nYour last query failed: {error}\nFix it."
-        resp = self.client.messages.create(
-            model=model, max_tokens=16000,
-            system=[{"type": "text", "text": f"{SYSTEM}\n\n{catalog}", "cache_control": {"type": "ephemeral"}}],
-            messages=[{"role": "user", "content": ask}],
-            output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": SCHEMA}},
-        )
-        if resp.stop_reason in ("refusal", "max_tokens"):
-            raise RuntimeError(f"query writer stopped early ({resp.stop_reason})")
-        return json.loads(next(b.text for b in resp.content if b.type == "text"))
-
-
-class ReplaySqlWriter:
-    """Recorded plans keyed by question; an unrecorded question cannot be answered."""
-
-    def __init__(self, recorded: dict[str, dict]) -> None:
-        self.recorded = {norm(q): r for q, r in recorded.items()}
-
-    def __call__(self, model: str, question: str, catalog: str, error: str | None) -> dict:
-        return self.recorded.get(norm(question), {"outcome": "cannot_answer",
-                                                  "reason": "no recorded plan (offline replay)"})
 
 
 def catalog(datasets: list[Item]) -> str:
@@ -138,18 +98,23 @@ def _rows_text(rows: list[dict]) -> str:
     return "; ".join(", ".join(f"{k} = {v}" for k, v in r.items()) for r in rows)
 
 
-def answer(store: Store, files, user: str, scope: Scope, question: str, writer: SqlWriter,
+def answer(store: Store, files, user: str, scope: Scope, question: str, claude: Claude,
            exclude: frozenset[str] = frozenset()) -> Answer:
     datasets = [d for d in store.items(user, scope, kind="dataset") if d.table and d.id not in exclude]
     if not datasets:
         return refusal(question, "C", UnansweredCode.NO_TABLE_RESOLVED, "the knowledge base holds no dataset")
     by_id = {d.id: d for d in datasets}
-    model = store.get_setting("models", {}).get("numbers", DEFAULT_MODEL)
-    text = catalog(datasets)
+    # The catalog is cached with the instructions: the retry reads it at the cached rate.
+    system = [{"type": "text", "text": f"{SYSTEM}\n\n{catalog(datasets)}", "cache_control": {"type": "ephemeral"}}]
 
     error = None
     for _ in range(2):  # one retry, told why the first query failed
-        plan = writer(model, question, text, error)
+        ask = question if error is None else f"{question}\n\nYour last query failed: {error}\nFix it."
+        try:
+            plan = claude.json("numbers", question, system=system, messages=[{"role": "user", "content": ask}],
+                               schema=SCHEMA, max_tokens=16000, effort="medium")
+        except NoRecording:  # offline with nothing recorded
+            plan = {"outcome": "cannot_answer", "reason": "no recorded plan (offline replay)"}
         if plan["outcome"] == "ambiguous":
             return Answer(unanswered=[Unanswered(
                 part=question, mode="C", code=UnansweredCode.NEEDS_DISAMBIGUATION,

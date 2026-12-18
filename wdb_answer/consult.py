@@ -17,18 +17,17 @@ from __future__ import annotations
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
-from typing import Protocol
 
 from wdb_contract import Advice, CitationA, CitationB, Claim, Reply, RouterAnswer, from_wire
 from wdb_store.models import Conversation
 
 from . import Backends, answer
 from .cite import RULES
+from .claude import NoRecording
 from .idea import link_sections
 from .passages import _flat
-from .route import norm, route
+from .route import route
 
-DEFAULT_MODEL = "claude-opus-5-5"
 SCOPE = "both"
 MAX_ASKS = 3
 MAX_DOCUMENT = 200_000   # characters; above it the person is asked to trim the document
@@ -73,89 +72,27 @@ def _document(document: str) -> dict:
     return {"type": "text", "text": f"<document>\n{text}\n</document>", "cache_control": {"type": "ephemeral"}}
 
 
-class Planner(Protocol):
-    def __call__(self, model: str, document: str, history: list[dict], message: str) -> list[str]:
-        """``history`` [{message, reply}] → the questions to ask the knowledge base (maybe none)."""
+def plan_messages(document: str, history: list[dict], message: str) -> list[dict]:
+    """What the planner reads: the document, the conversation so far, the new message."""
+    text = f"<conversation>\n{_transcript(history)}\n</conversation>\n\n<message>\n{message}\n</message>"
+    return [{"role": "user", "content": [_document(document), {"type": "text", "text": text}]}]
 
 
-class LivePlanner:
-    def __init__(self, client=None, effort: str = "low") -> None:
-        if client is None:
-            import anthropic  # lazily, so the offline path needs no credentials
-
-            client = anthropic.Anthropic()
-        self.client, self.effort = client, effort
-
-    def __call__(self, model: str, document: str, history: list[dict], message: str) -> list[str]:
-        text = f"<conversation>\n{_transcript(history)}\n</conversation>\n\n<message>\n{message}\n</message>"
-        resp = self.client.messages.create(
-            model=model, max_tokens=4000, system=PLAN_SYSTEM,
-            messages=[{"role": "user", "content": [_document(document), {"type": "text", "text": text}]}],
-            output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": PLAN_SCHEMA}},
-        )
-        if resp.stop_reason in ("refusal", "max_tokens"):
-            raise RuntimeError(f"consult plan stopped early ({resp.stop_reason})")
-        return json.loads(next(b.text for b in resp.content if b.type == "text"))["questions"]
-
-
-class ReplayPlanner:
-    """Recorded questions keyed by message; an unrecorded message asks nothing."""
-
-    def __init__(self, recorded: dict[str, list[str]]) -> None:
-        self.recorded = {norm(m): q for m, q in recorded.items()}
-
-    def __call__(self, model: str, document: str, history: list[dict], message: str) -> list[str]:
-        return self.recorded.get(norm(message), [])
-
-
-class Composer(Protocol):
-    def __call__(self, model: str, document: str, history: list[dict], message: str,
-                 docs: list[dict]) -> list[dict]:
-        """``docs`` [{title, text}], one per claim → the reply's text blocks, as passages.Writer gives them:
-        [{"text", "citations": [{"index": doc index, "cited_text"}]}]."""
-
-
-class LiveComposer:
-    def __init__(self, client=None, effort: str = "medium") -> None:
-        if client is None:
-            import anthropic
-
-            client = anthropic.Anthropic()
-        self.client, self.effort = client, effort
-
-    def __call__(self, model: str, document: str, history: list[dict], message: str,
-                 docs: list[dict]) -> list[dict]:
-        results = [{"type": "search_result", "source": f"claim-{i}", "title": d["title"],
-                    "content": [{"type": "text", "text": d["text"]}], "citations": {"enabled": True}}
-                   for i, d in enumerate(docs)]
-        # Earlier turns as the conversation they were; only the last message holds search results.
-        messages: list[dict] = []
-        for h in history:
-            messages += [{"role": "user", "content": [{"type": "text", "text": h["message"]}]},
-                         {"role": "assistant", "content": h["reply"] or "(no reply)"}]
-        if not results:
-            message = f"(WDB asked the knowledge base and it returned nothing for this message.)\n\n{message}"
-        messages.append({"role": "user", "content": [*results, {"type": "text", "text": message}]})
-        messages[0]["content"].insert(0, _document(document))
-        resp = self.client.messages.create(model=model, max_tokens=16000, system=COMPOSE_SYSTEM,
-                                           messages=messages, output_config={"effort": self.effort})
-        if resp.stop_reason in ("refusal", "max_tokens"):
-            raise RuntimeError(f"consult reply stopped early ({resp.stop_reason})")
-        return [{"text": b.text,
-                 "citations": [{"index": c.search_result_index, "cited_text": c.cited_text}
-                               for c in (b.citations or []) if c.type == "search_result_location"]}
-                for b in resp.content if b.type == "text"]
-
-
-class ReplayComposer:
-    """Recorded replies keyed by message; an unrecorded message gets no reply, only its gaps."""
-
-    def __init__(self, recorded: dict[str, list[dict]]) -> None:
-        self.recorded = {norm(m): r for m, r in recorded.items()}
-
-    def __call__(self, model: str, document: str, history: list[dict], message: str,
-                 docs: list[dict]) -> list[dict]:
-        return self.recorded.get(norm(message), [])
+def compose_messages(document: str, history: list[dict], message: str, docs: list[dict]) -> list[dict]:
+    """``docs`` [{title, text}], one per claim, as search results in the last message only; earlier
+    turns as the conversation they were, after the document."""
+    results = [{"type": "search_result", "source": f"claim-{i}", "title": d["title"],
+                "content": [{"type": "text", "text": d["text"]}], "citations": {"enabled": True}}
+               for i, d in enumerate(docs)]
+    messages: list[dict] = []
+    for h in history:
+        messages += [{"role": "user", "content": [{"type": "text", "text": h["message"]}]},
+                     {"role": "assistant", "content": h["reply"] or "(no reply)"}]
+    if not results:
+        message = f"(WDB asked the knowledge base and it returned nothing for this message.)\n\n{message}"
+    messages.append({"role": "user", "content": [*results, {"type": "text", "text": message}]})
+    messages[0]["content"].insert(0, _document(document))
+    return messages
 
 
 # ---- the evidence: claims, each one search result ----
@@ -189,10 +126,13 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
          extra: list[RouterAnswer] = ()) -> Reply:
     """Reply to ``message`` in ``c``, from what ``user`` may read. ``extra``: answers already in hand
     (the opening's link sections), treated as asked."""
-    models = b.store.get_setting("models", {})
     history = [{"message": t.message, "reply": _reply_text(t.reply)} for t in c.turns]
     exclude = frozenset({c.item} if c.item else ())  # its own item; answer() leaves out every idea
-    questions = b.planner(models.get("consult_plan", DEFAULT_MODEL), c.document, history, message)
+    try:
+        questions = b.claude.json("consult_plan", message, system=PLAN_SYSTEM, schema=PLAN_SCHEMA, max_tokens=4000,
+                                  effort="low", messages=plan_messages(c.document, history, message))["questions"]
+    except NoRecording:  # offline with nothing recorded: it asks nothing
+        questions = []
     questions = [q for q in questions if q.strip()][:MAX_ASKS]
     # The questions are independent: asked side by side, a turn takes as long as its slowest one.
     with ThreadPoolExecutor(max_workers=MAX_ASKS) as pool:
@@ -201,7 +141,11 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
     earlier = [cl for t in c.turns for a in t.asked for cl in from_wire(a).claims]
     evidence = (earlier + [cl for a in asked for cl in a.claims])[-MAX_EVIDENCE:]
     docs = [{"title": _title(cl), "text": _support(cl)} for cl in evidence]
-    blocks = b.composer(models.get("consult_compose", DEFAULT_MODEL), c.document, history, message, docs)
+    try:
+        blocks = b.claude.cited("consult_compose", message, system=COMPOSE_SYSTEM, max_tokens=16000, effort="medium",
+                                messages=compose_messages(c.document, history, message, docs))
+    except NoRecording:  # offline with nothing recorded: no reply, only its gaps
+        blocks = []
 
     pieces = []
     for block in blocks:
@@ -282,7 +226,7 @@ def opening(c: Conversation, user: str, b: Backends, message: str = OPENING) -> 
     """The turn a document arrives with: what the knowledge base holds on it. The things it names are
     matched like a question's; T27's link sections are read from them; then a turn on the person's
     message, or :data:`OPENING` when they brought the document without one."""
-    routed = route(b.store, user, SCOPE, c.document, b.router, b.embedder, b.reranker)
+    routed = route(b.store, user, SCOPE, c.document, b.claude, b.embedder, b.reranker)
     return turn(c, message, user, b,
                 extra=link_sections(b.store, user, routed.things, routed.missing))
 
