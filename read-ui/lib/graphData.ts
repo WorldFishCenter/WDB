@@ -47,11 +47,9 @@ export function claimNodeIds(claim: Claim): string[] {
   if (claim.mode === "A") {
     const ids = new Set<string>();
     claim.citations.forEach((c) => {
-      const m = citationA(c).locator.match(/^(.*?)\s*--\s*.*?\s*-->\s*(.*)$/);
-      if (m) {
-        ids.add(m[1].trim());
-        ids.add(m[2].trim());
-      }
+      const a = citationA(c);
+      ids.add(a.subject);
+      ids.add(a.object);
     });
     return [...ids];
   }

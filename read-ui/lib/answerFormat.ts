@@ -1,14 +1,13 @@
 /**
- * Presentation helpers for the answer contract. They only re-shape text the API returned so it
- * reads well — split a computed claim into statement / assumptions / confidence, parse a graph
- * fact into subject–relation–object, link `[n]` markers to their passages — and never add, drop
- * or reword a claim. Each falls back to the raw text when the shape is not what it expects.
+ * Presentation helpers for the answer contract. They only re-shape what the API returned so it
+ * reads well — a graph fact as subject–relation–object, `[n]` markers linked to their passages —
+ * and never add, drop or reword a claim.
  */
 
 import type { Claim, Mode, RouterAnswer } from "./contract";
-import { isCitationA, isCitationB, isCitationC } from "./contract";
+import { isCitationA, isCitationB, isCitationC, statedLink } from "./contract";
 
-// ---- Mode A: "Subject —relation→ Object  [INFERRED — discount]" -----------------------------
+// ---- Mode A ----------------------------------------------------------------------------------
 
 export interface Fact {
   subject: string;
@@ -18,47 +17,19 @@ export interface Fact {
   parsed: boolean; // false → show `subject` as the raw claim text
 }
 
-const FACT_RE = /^(.+?)\s+—(\S+?)→\s+(.+?)(?:\s+\[INFERRED[^\]]*\])?\s*$/;
-
-export function parseFact(claim: Claim): Fact {
+/** A Mode-A claim as a fact row: the link it states, or its own words when it is a reasoned answer. */
+export function factOf(claim: Claim): Fact {
   const inferred = claim.citations.some((c) => isCitationA(c) && c.confidence === "INFERRED");
-  const m = claim.text.match(FACT_RE);
-  if (!m) return { subject: claim.text, relation: "", object: "", inferred, parsed: false };
-  return { subject: m[1].trim(), relation: humaniseRelation(m[2]), object: m[3].trim(), inferred, parsed: true };
+  const link = statedLink(claim);
+  if (!link) return { subject: claim.text, relation: "", object: "", inferred, parsed: false };
+  return { subject: link.subject, relation: humaniseRelation(link.relation), object: link.object, inferred, parsed: true };
 }
 
 export function humaniseRelation(relation: string): string {
   return relation.trim().replace(/_+/g, " ");
 }
 
-// ---- Mode C: "<statement>. Assumption(s): a; b. (confidence 0.90)" ---------------------------
-
-export interface ComputedText {
-  statement: string;
-  assumptions: string[];
-  confidence: string | null;
-}
-
-export function splitComputed(text: string): ComputedText {
-  let rest = text.trim();
-  let confidence: string | null = null;
-  const cm = rest.match(/\s*\(confidence\s+([\d.]+)\)\s*$/i);
-  if (cm && cm.index !== undefined) {
-    confidence = cm[1];
-    rest = rest.slice(0, cm.index).trim();
-  }
-  let assumptions: string[] = [];
-  const am = rest.match(/\s*Assumptions?(?:\(s\))?:\s*/i);
-  if (am && am.index !== undefined) {
-    assumptions = rest
-      .slice(am.index + am[0].length)
-      .split(/;\s+/)
-      .map((s) => s.trim().replace(/\.+$/, ""))
-      .filter(Boolean);
-    rest = rest.slice(0, am.index).trim();
-  }
-  return { statement: rest, assumptions, confidence };
-}
+// ---- Mode C ----------------------------------------------------------------------------------
 
 /** Split a sentence so its standalone numbers can be set in figures (31.88, 50422, 5) —
  *  digits glued to identifiers (gaul_1_name) stay text. */

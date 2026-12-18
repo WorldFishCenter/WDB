@@ -22,8 +22,7 @@ What lives here (architecture §7):
 * :class:`Answer` — one shape, with the per-mode payloads (``associations``, ``figures``) as
   declared fields rather than placeholder lists each mode carried for another mode's benefit.
 
-The wire stays additive: ``answered`` keeps its current meaning and ``unanswered`` still
-serializes as a list of rendered strings; ``verdict`` and ``unanswered_detail`` are new keys.
+The wire form (what the API sends and conversations keep) is :mod:`wdb_contract.wire`.
 """
 
 from __future__ import annotations
@@ -38,11 +37,13 @@ from enum import Enum
 
 @dataclass(frozen=True)
 class CitationA:
-    """Mode A: the graph edge that grounds the relationship (§6, A locator)."""
+    """Mode A: the graph edge that grounds the relationship (§6)."""
 
     source_file: str       # the original file name of the item that states the link
     note: str              # the link's supporting quote ("" if none)
-    locator: str           # the edge triple "src --relation--> tgt"
+    subject: str           # the edge triple, as the things' names
+    relation: str
+    object: str
     confidence: str        # EXTRACTED | INFERRED (§7: prefer EXTRACTED, flag INFERRED)
     item: str = ""         # the item that states it
     title: str = ""        # that item's title
@@ -71,6 +72,8 @@ class CitationC:
     result: list[dict]      # the result row(s)
     item: str = ""          # the dataset item queried
     title: str = ""         # that item's title
+    grain: str = ""         # what one row of the dataset records (T25)
+    assumptions: tuple[str, ...] = ()  # what the query assumed to answer the question
 
 
 Citation = CitationA | CitationB | CitationC

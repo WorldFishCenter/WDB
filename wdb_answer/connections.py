@@ -130,7 +130,7 @@ def serialize(question: str, g: Graph, anchors: list[str], sid, shown, triples) 
 def _citation(g: Graph, link: Link) -> CitationA:
     item = g.items[link.item]
     return CitationA(source_file=source_name(item), note=said(link),
-                     locator=f"{g.names[link.subject]} --{link.relation}--> {g.names[link.object]}",
+                     subject=g.names[link.subject], relation=link.relation, object=g.names[link.object],
                      confidence=_confidence(link), item=item.id, title=item.title)
 
 
@@ -144,8 +144,8 @@ def _association(g: Graph, link: Link) -> dict:
 
 
 def _listing(question: str, g: Graph, links: list[Link], why: str) -> Answer:
-    claims = [Claim(text=f"{g.names[lk.subject]} —{lk.relation}→ {g.names[lk.object]}"
-                         + ("  [INFERRED — discount]" if lk.basis == "inferred" else ""),
+    # The text is the link's names joined, so the UI shows it as the link (read-ui statedLink).
+    claims = [Claim(text=f"{g.names[lk.subject]} {lk.relation} {g.names[lk.object]}",
                     citations=(_citation(g, lk),), mode="A") for lk in links]
     return Answer(claims=claims, associations=[_association(g, lk) for lk in links],
                   path=f"reasoning→enumeration (downgraded: {why})")

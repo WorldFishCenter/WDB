@@ -6,7 +6,7 @@ import json
 
 from wdb_answer import answer
 from wdb_answer.fixtures import DATA, DOC, QUOTE, memory_backends, memory_kb
-from wdb_api.serialize import serialize_answer
+from wdb_contract import to_wire
 
 MOZ, BEIRA, NORWAY, PAIR = ("Que projetos operam em Moçambique?", "Average catch per trip in Beira?",
                             "What does Norway say about catch?", "How is Timor-Leste connected to Kenya?")
@@ -46,7 +46,7 @@ def ask(c, question, **kw):
 
 def test_a_first_question_gets_exactly_what_answer_gives(make_client):
     for q in (MOZ, BEIRA, NORWAY, PAIR):
-        wire = json.loads(json.dumps(serialize_answer(answer(q, "user_ana", "both", _backends()))))
+        wire = json.loads(json.dumps(to_wire(answer(q, "user_ana", "both", _backends()))))
         assert ask(_client(make_client), q) == wire
 
 

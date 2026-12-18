@@ -20,7 +20,7 @@ def citation_lines(mode: str, cit, *, indent: str = "      ", quote_len: int = 2
     if cit.item:
         out.append(f"{indent}item   : {cit.title} ({cit.item})")
     if mode == "A":
-        out.append(f"{indent}edge   : {cit.locator}  [{cit.confidence}]")
+        out.append(f"{indent}edge   : {cit.subject} --{cit.relation}--> {cit.object}  [{cit.confidence}]")
         if cit.note:
             out.append(f"{indent}at     : {cit.note}")
     elif mode == "B":
@@ -33,6 +33,9 @@ def citation_lines(mode: str, cit, *, indent: str = "      ", quote_len: int = 2
         out.append(f"{indent}note   : {cit.note}")
         out.append(f"{indent}sql    : " + cit.sql.replace("\n", f"\n{indent}         "))
         out.append(f"{indent}result : " + json.dumps(cit.result))
+        if cit.grain:
+            out.append(f"{indent}grain  : one row is {cit.grain}")
+        out.extend(f"{indent}assumed: {a}" for a in cit.assumptions)
     return out
 
 

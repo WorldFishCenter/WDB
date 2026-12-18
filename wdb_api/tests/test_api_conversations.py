@@ -7,7 +7,7 @@ import pytest
 
 from wdb_answer.consult import OPENING
 from wdb_answer.fixtures import DOC, QUOTE, memory_backends, memory_kb
-from wdb_store.models import Item, State
+from wdb_store.models import Item, State, Turn
 from wdb_store.store import _doc
 
 DOCUMENT = "A secret proposal: extend Peskas in Mozambique."
@@ -153,3 +153,15 @@ def test_a_failed_reply_says_so_without_the_text(make_client, kb, body):
     r = make_client(b).post("/conversations", json=body)
     assert r.status_code == 500 and "secret" not in r.text and "traceback" not in r.text
     assert r.json() == {"error": "WDB could not reply this time. Try again."}
+
+
+def test_a_turn_kept_in_the_old_wire_form_comes_back_in_todays(c, kb):
+    """Turns kept before citations carried their type are re-encoded when read (wdb_contract.wire)."""
+    conv = _start(c, message=ASK)
+    old = {"question": "q", "verdict": "GROUNDED", "routes": [], "unanswered_detail": [], "claims": [
+        {"mode": "A", "text": "WorldFish —runs→ Peskas", "citations": [
+            {"source_file": "p.pdf", "note": "", "locator": "WorldFish --runs--> Peskas", "confidence": "EXTRACTED"}]}]}
+    kb[0].add_turn("user_ana", conv["id"], Turn(message="before", asked=[old]))
+    cite = c.get(f"/conversations/{conv['id']}").json()["turns"][-1]["asked"][0]["claims"][0]["citations"][0]
+    assert (cite["type"], cite["subject"], cite["relation"], cite["object"]) == ("A", "WorldFish", "runs", "Peskas")
+    assert "locator" not in cite
