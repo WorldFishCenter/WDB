@@ -140,18 +140,10 @@
   flex: none;
 }
 
-.dot_ok {
-  background: var(--wf-success);
-}
-
 .dot_replay {
   background: var(--wf-inferred-line);
 }
 
 .dot_down {
   background: var(--wf-danger);
-}
-
-.dot_idle {
-  background: var(--wf-rule-strong);
 }

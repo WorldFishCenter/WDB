@@ -324,7 +324,7 @@ Ink on paper, with three quiet evidence hues that each mean one thing.
 
 **The Dashed Lead Rule.** Ochre and dashed means "not yet a stated fact", and carries exactly two meanings: on the Ask page, an inferred link (a lead, not a stated fact); on the write side, a gap the draft left that a person still has to fill. Either way it is drawn dashed (dashed underline, key line, tag border, field border, notice border, graph edge), and a solid line never carries it. An empty gap field shows its prompt in Faint Ink placeholder, not ochre, so an empty gap looks empty.
 
-**The Advice Voice Rule.** In a consultation reply, what the knowledge base holds is set in the serif reading voice with a numbered Reference Blue marker, its source in the margin; WDB's own advice is set inline in the sans working voice at 0.86em in Ink 3, with no colour, rule or marker. A key above the conversation names both in words, and each advice run carries a screen-reader label ("WDB's advice"). Ochre is never used for advice: advice is not a gap to fill.
+**The Advice Voice Rule.** In a consultation reply, what the knowledge base holds is set in the serif reading voice with a numbered Reference Blue marker, its source in the margin; WDB's own advice is set inline in the sans working voice at 0.86em in Ink 3, with no colour, rule or marker, and each run of it opens with a visible label, "WDB's advice:" in 600 Ink 2. No key explains the two voices: the label says it where it applies. Ochre is never used for advice: advice is not a gap to fill.
 
 ## Typography
 
@@ -370,7 +370,7 @@ The start page is a new conversation: it reuses the row grid with a 64px gutter:
 ### Conversation window (Ask)
 The window is the same centred 1440px frame (padding 0 32px; 0 20px on phones): a 264px side list, a 48px gap, then the thread. The side list is sticky under the top bar and scrolls on its own, with a right hairline: **New conversation** (secondary), the person's conversations grouped Today / Previous 7 days / Older under 12px/600 muted labels, each a one-line 13px row (a document mark when it holds a draft; the open one on Ground, Ink, 600; "Answering…" while a reply is on its way), and at the foot, over a hairline, the lock and "Only you can see your conversations, WDB's admins included."
 
-The thread opens with a sticky 52px bar under the top bar (the conversation's title 15px/650, "Started … · only you can see it" in caption, **Delete** right with an inline "Delete for good / Keep it"), then the sheet (680 / 48 / 300, max 1028px): a one-line key (the evidence squares with their words, "Not found", and a sample of each voice), the draft shelf when there is one, then the entries. The composer is docked under the reading column, sticky at the bottom, over a 24px fade into Paper.
+The thread opens with a sticky 52px bar under the top bar (the conversation's title 15px/650, "Started … · only you can see it" in caption, **Delete** right with an inline "Delete for good / Keep it"), then the sheet (680 / 48 / 300, max 1028px): the draft shelf when there is one, then the entries. There is no key above the entries (The Words in Place Rule). Each answer opens with one muted summary line in words ("Based on 5 quoted passages and 1 recorded link."), and its sections are headed by where they come from ("From the documents", "Computed from the data", "How it connects") without counts. Under the docked composer one 12px muted line says WDB answers only from the knowledge base and a draft is never added or cited; the side list's foot says conversations are private, not even WDB's admins see them. The composer is docked under the reading column, sticky at the bottom, over a 24px fade into Paper.
 
 Responsive behaviour:
 - **Below 1400px** the side list becomes a drawer from the left (min(320px, 88vw), Overlay shadow, ink scrim at 0.28), opened from **Conversations** in the thread bar and closed by Escape, the scrim or moving to a conversation; the sheet keeps its margin.
@@ -389,6 +389,8 @@ Responsive behaviour:
 
 ### Named Rules
 **The Shared Row Rule.** Anything that sits beside the reading column uses the sheet's row grid (680 / 48 / 300), never its own columns, so margin content aligns across the whole answer.
+
+**The Words in Place Rule.** Meaning is said in words where it appears, never decoded from a key: an answer's summary line names what it rests on, a section head names its source, advice carries its label, a missing part sits under "Not in the knowledge base". Evidence squares only accompany those words. The one place kinds of answer are explained is the start page's "What an answer contains", before anything is asked.
 
 **The Notebook Rule.** A conversation is a notebook of entries on one sheet, not a chat of bubbles. Each entry is headed by the person's own words in the serif (24px/650; a long message 18px/1.6 regular, folded to six lines past 600 characters) under a caption "You · time · brought <draft>", and WDB's answer or reply follows on the row grid with its sources in the margin. Entries are 64px apart over a hairline. No avatars, no tinted bubbles, no right-aligned messages; a message just sent opens at its heading, because answers are read from the top.
 
@@ -427,7 +429,7 @@ A 2px-padded Paper track with a Strong Hairline border (6px). Options are 13px/6
 - **Focus:** border turns Reference Blue and gains the 3px blue focus ring (0.15s).
 
 ### Navigation
-A sticky 60px Paper bar with a bottom hairline: wordmark left (graph glyph in Muted Ink, "WorldFish Digital Brain" 16px/650), then Ask / Contribute / Curate / Explore the graph as 13px/500 Muted Ink links whose hover draws a 2px Strong Hairline underline and whose active state is Ink, 600, with a 2px Ink underline (inset shadow, no layout shift). A status dot (Live green, Replay ochre, Down red) sits right. Phones keep a shorter nav label set.
+A sticky 60px Paper bar with a bottom hairline: wordmark left (graph glyph in Muted Ink, "WorldFish Digital Brain" 16px/650), then Ask / Contribute / Curate / Explore the graph as 13px/500 Muted Ink links whose hover draws a 2px Strong Hairline underline and whose active state is Ink, 600, with a 2px Ink underline (inset shadow, no layout shift). A status dot sits right only when the service is not working normally (Replay ochre "Recorded answers", Down red "Service offline"); a working service shows nothing. Phones keep a shorter nav label set.
 
 ### Composer
 A 10px-rounded Paper field with a 1px Control Edge border and the Soft shadow; focus turns the border Reference Blue and adds the focus ring. The message is set in the serif (17px docked, 19px over two lines on the start page) and grows to eight lines, then scrolls. Under it, **Attach a draft** (13px/600 Ink 3 with the paper-clip icon, Ground on hover) and **Send** (primary, right). Enter sends, Shift+Enter adds a line. Below the field one 12px muted line says who sees the conversation and that a draft is never added or cited. A draft waits above the message as a **draft chip**: Ground, 1px hairline, 6px; the document icon, its name (13px/600) and size or length (12px muted), a 28px remove button, and for a long paste the link "Put it in the message instead".
@@ -451,7 +453,7 @@ What could not be answered sits in an 8px Not-found Grey box with a Strong Hairl
 A read-only panel (up to 720px) sliding in from the right over an ink scrim (0.22s, same easing), Paper, Overlay shadow.
 
 ### Outline rail
-"In this answer" (section links with tabular counts), "How to read it" (the evidence key: each square with its words and a 12px muted description) and "Where WDB looked", each a 12px/600 muted title over 13px items; links get a Ground fill on hover.
+"In this answer" (section links with tabular counts) and "Where WDB looked", each a 12px/600 muted title over 13px items; links get a Ground fill on hover.
 
 ### Write side: buttons
 Same ink-and-paper pair as the Ask page, sized for working: 15px/600, 9px 16px, 6px corners, 1px border (0.15s).
@@ -508,6 +510,7 @@ At the head of the "Being published" column on Curate: a Paper panel (6px, 1px S
 ### Don't:
 - **Don't** bring back a dark theme, glowing accents or a dashboard of panels; the owner rejected the dark "AI brain" look.
 - **Don't** let colour alone carry an honesty signal (source type, inferred, not found).
+- **Don't** put a legend or key above answers that teaches colour or font codes; say the source in words where it appears (The Words in Place Rule).
 - **Don't** add uppercase eyebrows or kickers above headings; labels are sentence case.
 - **Don't** put shadows on blocks that sit on the page; shadows are for drawers, modals, dropdowns and the composer.
 - **Don't** set a person's message as a bubble or give the conversation avatars; each turn is an entry headed by their words (The Notebook Rule).

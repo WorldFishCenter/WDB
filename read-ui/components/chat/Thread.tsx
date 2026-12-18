@@ -152,7 +152,6 @@ export function Thread({ id }: { id: string | null }) {
       </div>
 
       <div className={c.sheet}>
-        <Key />
         {conv?.document && <DraftStrip conv={conv} />}
         {turns.map((t, i) => (
           <Entry key={i} ref={i === turns.length - 1 ? last : undefined} turn={t} scope={`t${i}`} first={i === 0} />
@@ -172,36 +171,6 @@ export function Thread({ id }: { id: string | null }) {
       <p className="wf-sr-only" role="status">
         {chat.announce}
       </p>
-    </div>
-  );
-}
-
-/** How to read the entries, in words: where a fact came from, the two voices, and what was not found. */
-function Key() {
-  return (
-    <div className={a.row}>
-      <ul className={`${a.main} ${c.key}`} aria-label="How to read the replies">
-        <li>
-          <span className={`${a.sq} ${a.sqDoc}`} aria-hidden />
-          From documents
-        </li>
-        <li>
-          <span className={`${a.sq} ${a.sqData}`} aria-hidden />
-          Computed from data
-        </li>
-        <li>
-          <span className={`${a.sq} ${a.sqGraph}`} aria-hidden />
-          Graph links
-        </li>
-        <li>
-          <span className={`${a.sq} ${a.sqMissing}`} aria-hidden />
-          Not found
-        </li>
-        <li className={c.voices}>
-          <span className={c.keyKb}>Serif text with a number</span> is from the knowledge base;{" "}
-          <span className={c.adviceSample}>grey text</span> is WDB’s advice
-        </li>
-      </ul>
     </div>
   );
 }

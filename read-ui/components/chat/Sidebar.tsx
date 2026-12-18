@@ -99,7 +99,7 @@ export function Sidebar() {
 
         <p className={c.sideFoot}>
           <Icon name="lock" size={14} />
-          Only you can see your conversations, WDB’s admins included.
+          Private: only you can see your conversations, not even WDB’s admins.
         </p>
       </nav>
     </>

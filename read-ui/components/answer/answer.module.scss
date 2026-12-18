@@ -83,11 +83,6 @@
   color: var(--wf-ink-muted);
 }
 
-.coverItem {
-  white-space: nowrap;
-  color: var(--wf-ink-2);
-}
-
 // The evidence key: a square in the evidence colour, always next to its words.
 .sq {
   display: inline-block;
@@ -134,6 +129,12 @@
   scroll-margin-top: 84px;
 }
 
+// The first part of an answer follows its summary line closely.
+.answerHead + .section,
+.answerHead + section + .section {
+  margin-top: var(--wf-space-7);
+}
+
 .sectionHead {
   display: flex;
   align-items: center;
@@ -149,12 +150,6 @@
   gap: var(--wf-space-2);
   font-size: var(--wf-text-h4);
   font-weight: 650;
-}
-
-.h2Count {
-  font-size: var(--wf-text-meta);
-  font-weight: 500;
-  color: var(--wf-ink-muted);
 }
 
 .headTools {
@@ -265,6 +260,7 @@
 
 // The passage marker in the prose.
 .cite {
+  position: relative;
   display: inline-block;
   min-width: 1.45em;
   margin: 0 1px 0 2px;
@@ -287,6 +283,13 @@
   &.citeActive {
     background: var(--wf-doc);
     color: var(--wf-on-accent);
+  }
+
+  // A 24px target (WCAG 2.2, 2.5.8) around a marker drawn smaller.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
   }
 }
 
@@ -762,6 +765,32 @@
   }
 }
 
+.reasoned + .reasoned,
+.reasoned + .factGroup {
+  margin-top: var(--wf-space-6);
+}
+
+// The notes a reasoned answer rests on, one per line in the margin.
+.sideTitle {
+  font-weight: 600;
+  color: var(--wf-ink-2);
+}
+
+.sideSources {
+  margin: 0 0 var(--wf-space-3);
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    margin-top: var(--wf-space-2);
+  }
+
+  a {
+    color: var(--wf-ink-2);
+    text-decoration-color: var(--wf-rule-strong);
+  }
+}
+
 .factGroup + .factGroup {
   margin-top: var(--wf-space-6);
 }
@@ -1051,26 +1080,6 @@
   padding-left: var(--wf-space-2);
   color: var(--wf-ink-muted);
   font-variant-numeric: tabular-nums;
-}
-
-.keyList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--wf-space-2);
-}
-
-.keyItem {
-  color: var(--wf-ink-2);
-  line-height: 1.4;
-}
-
-.keyDesc {
-  display: block;
-  padding-left: 15px;
-  color: var(--wf-ink-muted);
-  font-size: var(--wf-text-caption);
 }
 
 .searched {

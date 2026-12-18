@@ -11,7 +11,7 @@ import styles from "./intro.module.scss";
 const EXAMPLES: { question: string; kind: string }[] = [
   {
     question: "Which datasets feed Peskas, how does Peskas validate catch survey data, and what is the average total catch per trip in Kwale?",
-    kind: "Documents, data and graph links together",
+    kind: "Documents, data and recorded links together",
   },
   { question: "Average total catch per trip by county in Kenya?", kind: "A figure computed from a dataset" },
   { question: "What projects operate in Kenya?", kind: "Connections recorded in the knowledge graph" },
@@ -82,22 +82,25 @@ export function Intro({
             <div>
               <dt>
                 <span className={`${a.sq} ${a.sqGraph}`} aria-hidden />
-                Graph links
+                Recorded links
               </dt>
               <dd>How projects, datasets, places and people connect across initiatives.</dd>
             </div>
             <div>
               <dt>
                 <span className={`${a.sq} ${a.sqMissing}`} aria-hidden />
-                Not found
+                Not in the knowledge base
               </dt>
               <dd>Parts the knowledge base cannot answer are listed, never filled in.</dd>
             </div>
             <div>
-              <dt className={styles.adviceTerm}>WDB’s advice</dt>
+              <dt>
+                <span className={`${a.sq} ${styles.sqNone}`} aria-hidden />
+                WDB’s advice
+              </dt>
               <dd>
-                When you bring a draft, WDB may suggest what to build on. Its advice is set in grey, apart from what
-                the knowledge base holds.
+                When you bring a draft, WDB may suggest what to build on. Its advice is labelled, apart from what the
+                knowledge base holds.
               </dd>
             </div>
           </dl>

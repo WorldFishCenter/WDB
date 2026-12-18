@@ -166,10 +166,12 @@ export function citedNumbers(markdown: string, citationCount: number): number[] 
   return seen;
 }
 
-/** A verbatim passage, made readable: Markdown heading marks dropped, whitespace collapsed. */
+/** A verbatim passage, made readable: Markdown heading and emphasis marks dropped, whitespace
+ *  collapsed. */
 export function cleanQuote(quote: string): string {
   return quote
     .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*|__/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }

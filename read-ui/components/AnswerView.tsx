@@ -13,8 +13,8 @@ import s from "./answer/answer.module.scss";
 
 /**
  * One answer, set as an annotated paper: the question as title, a line saying what it was drawn
- * from, anything not found, then the computed figures, the written answer with its passages in
- * the margin, and the graph links. The outline rail sits to the left on wide screens.
+ * from, anything not in the knowledge base, then the computed figures, the written answer with
+ * its passages in the margin, and the recorded links. The outline rail sits to the left on wide screens.
  * `inThread`: an entry of a conversation, whose heading is the person's own words, so it has no
  * title and no rail; `scope` keeps its ids apart from the other entries'.
  */
@@ -36,7 +36,7 @@ function Paper({ answer, scope, inThread }: { answer: RouterAnswer; scope: strin
 
   const sheet = (
     <article className={inThread ? undefined : s.sheet}>
-      <header className={s.row}>
+      <header className={`${s.row} ${s.answerHead}`}>
         <div className={s.main}>
           {!inThread && <h1 className={s.title}>{answer.question}</h1>}
           {!refusal && <CoverageLine cov={cov} />}
@@ -50,13 +50,13 @@ function Paper({ answer, scope, inThread }: { answer: RouterAnswer; scope: strin
           {cov.missing > 0 && <NotFound answer={answer} scope={scope} />}
 
           {(c.length > 0 || answer.figures.length > 0) && (
-            <Section id={`${scope}computed`} sq={s.sqData} title="Computed from data" count={cov.computed}>
+            <Section id={`${scope}computed`} sq={s.sqData} title="Computed from the data">
               <ComputedSection claims={c} figures={answer.figures} />
             </Section>
           )}
 
           {b.length > 0 && (
-            <Section id={`${scope}written`} sq={s.sqDoc} title="Written answer" count={cov.passages} countLabel="passages">
+            <Section id={`${scope}written`} sq={s.sqDoc} title="From the documents">
               <WrittenAnswer claims={b} scope={scope} />
             </Section>
           )}
@@ -66,8 +66,6 @@ function Paper({ answer, scope, inThread }: { answer: RouterAnswer; scope: strin
               id={`${scope}connections`}
               sq={s.sqGraph}
               title="How it connects"
-              count={a.length}
-              countLabel="links"
               tools={
                 answer.associations.length > 0 && (
                   <div className={s.segmented} role="group" aria-label="Show connections as">
@@ -97,11 +95,13 @@ function Paper({ answer, scope, inThread }: { answer: RouterAnswer; scope: strin
         </>
       )}
 
-      <footer className={s.row}>
-        <p className={`${s.main} ${s.fine}`}>
-          Answered from what the knowledge base records, not from the wider world.
-        </p>
-      </footer>
+      {!inThread && (
+        <footer className={s.row}>
+          <p className={`${s.main} ${s.fine}`}>
+            Answered from what the knowledge base records, not from the wider world.
+          </p>
+        </footer>
+      )}
     </article>
   );
   if (inThread) return sheet;
@@ -120,16 +120,12 @@ function Section({
   id,
   sq,
   title,
-  count,
-  countLabel,
   tools,
   children,
 }: {
   id: string;
   sq: string;
   title: string;
-  count: number;
-  countLabel?: string;
   tools?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -140,11 +136,6 @@ function Section({
           <h2 id={`${id}-title`} className={s.h2}>
             <span className={`${s.sq} ${sq}`} aria-hidden />
             {title}
-            {countLabel && (
-              <span className={s.h2Count}>
-                {count.toLocaleString("en")} {countLabel}
-              </span>
-            )}
           </h2>
           {tools && <div className={s.headTools}>{tools}</div>}
         </div>

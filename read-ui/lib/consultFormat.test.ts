@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { copyText, numberCitations, paragraphs } from "./consultFormat";
+import { copyText, markerRuns, numberCitations, paragraphs } from "./consultFormat";
 import type { CitationA, CitationB, ReplyPart } from "./contract";
 
 const quote: CitationB = { type: "B", source_file: "peskas.pdf", note: "", location: "page 2", quote: "Peskas records catch.",
@@ -42,4 +42,11 @@ test("the copy carries every reference, numbered as shown", () => {
 
 test("a reply of advice only copies without references", () => {
   assert.equal(copyText([{ type: "advice", text: "Which project do you mean?" }]), "Which project do you mean?");
+});
+
+test("a run of three or more consecutive sources is one marker", () => {
+  assert.deepEqual(markerRuns([1]), [[1, 1]]);
+  assert.deepEqual(markerRuns([2, 1]), [[2, 2], [1, 1]]);
+  assert.deepEqual(markerRuns([3, 4]), [[3, 3], [4, 4]]);
+  assert.deepEqual(markerRuns([3, 4, 5, 6, 9, 1]), [[3, 6], [9, 9], [1, 1]]);
 });

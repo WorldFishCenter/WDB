@@ -51,6 +51,18 @@ export function paragraphs(parts: ReplyPart[], nums: number[][]): Segment[][] {
   return out.filter((para) => para.length > 0);
 }
 
+/** A claim's source numbers as markers: a run of three or more consecutive numbers is one range
+ *  ([3, 42] for 3 to 42), so a claim resting on many sources is not a wall of markers. */
+export function markerRuns(nums: number[]): [number, number][] {
+  const runs: [number, number][] = [];
+  for (const n of nums) {
+    const last = runs.at(-1);
+    if (last && n === last[1] + 1) last[1] = n;
+    else runs.push([n, n]);
+  }
+  return runs.flatMap(([a, b]) => (b - a >= 2 ? [[a, b] as [number, number]] : Array.from({ length: b - a + 1 }, (_, i) => [a + i, a + i] as [number, number])));
+}
+
 /** A citation in one line: its item and where in it. */
 export function refLine(c: Citation): string {
   const title = c.title || c.source_file;

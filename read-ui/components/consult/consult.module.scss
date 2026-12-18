@@ -1,9 +1,6 @@
 // A consultation reply (architecture §7.1), on the answer sheet's row grid (DESIGN.md, the Shared Row
 // Rule). The knowledge base speaks in the serif reading voice with numbered sources; WDB's own
-// advice is set in the sans working voice, muted, and the window's key says so in words.
-
-
-
+// advice is set in the sans working voice, muted, and each run of it opens with its name.
 
 .advice {
   font-family: var(--wf-font-sans);
@@ -11,7 +8,10 @@
   color: var(--wf-ink-3);
 }
 
-
+.adviceLabel {
+  font-weight: 600;
+  color: var(--wf-ink-2);
+}
 
 .refs {
   margin: 0;
@@ -23,13 +23,19 @@
 
   li {
     display: grid;
-    grid-template-columns: 1.6em 1fr;
+    grid-template-columns: 1.6em minmax(0, 1fr);
+    overflow-wrap: anywhere; // file names and links in a quote never spill out of the margin
     gap: var(--wf-space-2);
     padding: var(--wf-space-2) 0;
     border-top: 1px solid var(--wf-rule);
 
     &:target {
       background: var(--wf-doc-bg);
+    }
+
+    // Followed from its marker, a source shows its whole quote.
+    &:target .refQuote {
+      display: block;
     }
   }
 
@@ -45,13 +51,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+// Clamped as the Ask page's margin notes are, so one long quote never fills the margin.
 .refQuote {
-  display: block;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   font-family: var(--wf-font-serif);
   font-style: italic;
   color: var(--wf-ink-3);
 }
-
 
 .asked {
   margin: 0;

@@ -292,6 +292,7 @@ Elevation:
 Don't:
 - Don't bring back a dark theme, glowing accents or a dashboard of panels; the owner rejected the dark "AI brain" look.
 - Don't let colour alone carry an honesty signal (source type, inferred, not found).
+- Don't put a legend or key above answers that teaches colour or font codes; say the source in words where it appears (The Words in Place Rule).
 - Don't add uppercase eyebrows or kickers above headings; labels are sentence case.
 - Don't put shadows on blocks that sit on the page; shadows are for drawers, modals, dropdowns and the composer.
 - Don't set a person's message as a bubble or give the conversation avatars; each turn is an entry headed by their words (The Notebook Rule).
