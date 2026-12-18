@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Header } from "@/components/Header";
+import { BrandMark } from "@/components/BrandMark";
 import { Icon } from "@/components/Icon";
 import { TypePicker } from "@/components/items/TypePicker";
 import { addItem, editItem, itemName, myItems, STATE_LABEL, when, type AddInput, type ItemType, type Row } from "@/lib/items";
@@ -209,7 +210,10 @@ export default function AddPage() {
           {items === null ? (
             !listError && <p className={s.columnEmpty}>Loading…</p>
           ) : items.length === 0 ? (
-            <p className={s.columnEmpty}>Nothing yet. What you add appears here.</p>
+            <p className={s.columnEmpty}>
+              <BrandMark size={28} className={s.emptyMark} />
+              Nothing yet. What you add appears here.
+            </p>
           ) : (
             <ul className={`${x.rows} ${x.items}`}>
               {items.map((i) => (

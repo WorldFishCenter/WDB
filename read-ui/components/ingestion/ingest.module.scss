@@ -894,3 +894,10 @@ textarea.field {
 .confirm {
   margin-top: var(--wf-space-2);
 }
+
+// An empty list shows the mark, quiet, above its sentence.
+.emptyMark {
+  display: block;
+  margin-bottom: var(--wf-space-3);
+  color: var(--wf-rule-input);
+}

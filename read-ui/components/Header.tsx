@@ -4,6 +4,7 @@ import Link from "next/link";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { BrandMark } from "./BrandMark";
 import styles from "./header.module.scss";
 
 export interface Health {
@@ -44,7 +45,7 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
       <div className={styles.inner}>
         <Link href="/" className={styles.brand} aria-label="WorldFish Digital Brain, home">
           <span className={styles.brandMark} aria-hidden>
-            <BrandGlyph />
+            <BrandMark />
           </span>
           <span className={styles.brandText}>WorldFish Digital Brain</span>
           <span className={styles.brandShort} aria-hidden>
@@ -108,17 +109,5 @@ export function StatusDot({
       <span className={`${styles.dot} ${styles[`dot_${tone}`]}`} aria-hidden />
       <span className={styles.statusLabel}>{label}</span>
     </span>
-  );
-}
-
-/** Three linked nodes, the knowledge graph reduced to a mark. */
-function BrandGlyph() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden focusable="false">
-      <path d="M6.5 17 12 6.5 17.5 17Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-      <circle cx="12" cy="6.5" r="2.6" fill="var(--wf-doc)" />
-      <circle cx="6.5" cy="17" r="2.6" fill="var(--wf-data)" />
-      <circle cx="17.5" cy="17" r="2.6" fill="var(--wf-graph)" />
-    </svg>
   );
 }

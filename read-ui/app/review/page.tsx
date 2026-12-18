@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Header } from "@/components/Header";
+import { BrandMark } from "@/components/BrandMark";
 import { TypePicker } from "@/components/items/TypePicker";
 import { editItem, itemName, reviewQueue, when, type ItemType, type Row } from "@/lib/items";
 import s from "@/components/ingestion/ingest.module.scss";
@@ -46,7 +47,10 @@ export default function ReviewPage() {
           {items === null ? (
             !error && <p className={s.columnEmpty}>Loading…</p>
           ) : items.length === 0 ? (
-            <p className={s.columnEmpty}>Nothing to review. Items people share with the organisation appear here.</p>
+            <p className={s.columnEmpty}>
+              <BrandMark size={28} className={s.emptyMark} />
+              Nothing to review. Items people share with the organisation appear here.
+            </p>
           ) : (
             <ul className={`${x.rows} ${x.items}`}>
               {items.map((i) => (

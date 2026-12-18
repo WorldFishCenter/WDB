@@ -299,3 +299,29 @@ Don't:
 - Don't fill anything on the board with Ink except the "Your turn" pill.
 - Don't show contributors system words ("enricher", "template", "pinned model", "git"); write sentence-case plain words.
 Full: .impeccable/design-full.md (read a section when you need its detail)
+
+## Brand
+
+**The mark** is a document (a square) joined by one line to a dataset (a circle): a link between two
+different kinds of item, which is what WDB finds and stores. It is drawn, never typed, in one
+1.8-unit stroke on a 24-unit grid, in Ink on paper or Paper on ink. It takes no evidence colour,
+though its shapes echo two of them: the brand is not a fourth job for colour (The Three Jobs Rule).
+
+**The wordmark** is "WorldFish Digital Brain" in Public Sans 650, tracking -0.01em, set to the
+right of the mark with a gap of a third of the mark's height; "WDB" stands in on narrow screens.
+WorldFish's own logo is never redrawn or set beside it as part of the lockup.
+
+**Files** (in `brand/`; the wordmark is outlined, so they need no font):
+
+| File | Use |
+|---|---|
+| `wdb-logo.svg`, `wdb-logo-dark.svg`, `wdb-logo-mono.svg` | Mark and wordmark: on light, on dark, one-colour print |
+| `wdb-mark.svg`, `wdb-mark-dark.svg`, `wdb-mark-mono.svg` | The mark alone, same three |
+| `wdb-app-icon.svg`, `wdb-app-icon-512.png` | Ink tile with the mark at 70% and a heavier stroke, for app and service icons |
+
+The web app serves its own copies from `read-ui/app/` (`favicon.ico` 16/32/48, `icon.svg`,
+`apple-icon.png`, `opengraph-image.png`), and draws the mark inline with `BrandMark` so it takes the
+text colour: Ink in the top bar, Rule input (#aab2bb) above the sentence of an empty list.
+
+**Don't** put the mark in a coloured tile other than Ink, add a gradient, shadow or glow, stretch it,
+or use it as a bullet or decoration inside answers.
