@@ -68,6 +68,11 @@ answers treat it as stated. You can edit or remove it while you can edit the ite
 is in the organisation, an admin can. A connection is about what things are, never a file's shape
 or format.
 
+A dataset's page says **what one row records**, such as "one catch item of a trip". WDB drafts the
+line; **Confirm** it or **Edit** it while you can edit the item. Answers with numbers count at that
+unit and say it. Write a subject, never the table's shape: "one row per record" or "long format"
+is refused.
+
 ### Bring your own work
 
 In any conversation, bring your own text: a draft proposal, an idea, a paper. **Attach a draft**
@@ -100,7 +105,7 @@ can open another conversation meanwhile.
 ## Review (admins)
 
 The **Review** page lists items waiting to join the organisation, oldest first. On each, check the
-summary and the connections; remove any connection that is wrong, undo a wrong match (two different
+summary, the connections and, for a dataset, what one row records; remove any connection that is wrong, undo a wrong match (two different
 things taken for one), then **approve** it or **return** it with a reason the owner will see.
 
 ## Something wrong?

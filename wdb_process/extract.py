@@ -157,7 +157,8 @@ def _code(code: str) -> str | None:
 
 
 def prompt(files, item: Item) -> str:
-    return f"Title: {item.title}\nSummary: {item.summary}\n\n{build_prompt(files, item)}"
+    grain = f"\nOne row is: {item.grain}" if item.grain else ""
+    return f"Title: {item.title}\nSummary: {item.summary}{grain}\n\n{build_prompt(files, item)}"
 
 
 def check(found: dict, source: str) -> tuple[list[dict], list[dict], dict]:

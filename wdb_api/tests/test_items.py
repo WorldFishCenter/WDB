@@ -253,3 +253,23 @@ def test_a_linked_file_is_stored_as_the_items_original():
     assert new and item.url == "https://e.org/catches.csv" and files.read(item.id, "catches.csv") == CSV
     again, new = receive_link(store, files, "ana", "https://mirror.org/c.csv", get=lambda url: ("text/csv", CSV))
     assert (again.id, new) == (item.id, False)
+
+
+def test_a_datasets_grain_is_confirmed_or_edited_as_a_subject_never_a_shape(as_, core):
+    ana, bea = as_("ana"), as_("bea")
+    body = {"kind": "file", "name": "catches.csv", "hash": content_hash(CSV), "size": len(CSV),
+            "content_type": "text/csv", "origin": ORIGIN}
+    r = ana.post("/items", json=body).json()
+    core.files.put(r["upload_url"], CSV)
+    data = r["item"]["id"]
+    ana.post(f"/items/{data}/uploaded")
+    note = ana.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]["id"]
+
+    for shape in ("one row per record", "long format", "tidy table"):
+        assert ana.patch(f"/items/{data}", json={"grain": shape}).status_code == 400, shape
+    assert ana.patch(f"/items/{note}", json={"grain": "one note"}).status_code == 400
+    assert bea.patch(f"/items/{data}", json={"grain": "one catch"}).status_code == 404
+
+    item = ana.patch(f"/items/{data}", json={"grain": " one catch item of a trip "}).json()["item"]
+    assert (item["grain"], item["grain_by"]) == ("one catch item of a trip", "Ana")
+    assert ana.get(f"/items/{data}").json()["item"]["grain_by"] == "Ana"

@@ -20,6 +20,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [linkForm, setLinkForm] = useState<Link | "new" | null>(null);
+  const [grain, setGrain] = useState<string | null>(null); // the grain line being written
 
   const load = useCallback(() => itemPage(id).then(setPage, (e: Error) => setError(e.message)), [id]);
   useEffect(() => {
@@ -115,6 +116,53 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
         </div>
 
         {can.review && <Review busy={busy} act={act} id={id} />}
+
+        {item.kind === "dataset" && !processing && (item.grain || can.edit) && (
+          <section className={x.section} aria-labelledby="grain">
+            <h2 id="grain">What one row records</h2>
+            {grain !== null ? (
+              <div>
+                <label className={s.label} htmlFor="grain-line">
+                  One row is
+                  <span className={s.labelHint}>
+                    A real-world subject, such as “one catch item of a trip”. Never the table’s shape.
+                  </span>
+                </label>
+                <input id="grain-line" className={`${s.field} ${s.fieldSans}`} value={grain}
+                  onChange={(e) => setGrain(e.target.value)} />
+                <div className={x.actions}>
+                  <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy || !grain.trim()}
+                    onClick={() => act(async () => { await editItem(id, { grain }); setGrain(null); })}>
+                    Save
+                  </button>
+                  <button type="button" className={s.btn} onClick={() => setGrain(null)}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <ul className={x.rows}>
+                <li>
+                  <span className={x.grow}>
+                    {item.grain ? <>One row is <b>{item.grain}</b></> : "WDB has not said yet."}
+                  </span>
+                  {item.grain && (
+                    <span className={x.tag}>{item.grain_by ? `confirmed by ${item.grain_by}` : "drafted by WDB"}</span>
+                  )}
+                  {can.edit && item.grain && !item.grain_by && (
+                    <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
+                      onClick={() => act(() => editItem(id, { grain: item.grain }))}>
+                      Confirm
+                    </button>
+                  )}
+                  {can.edit && (
+                    <button type="button" className={`${s.btn} ${s.small}`} onClick={() => setGrain(item.grain ?? "")}>
+                      {item.grain ? "Edit" : "Write it"}
+                    </button>
+                  )}
+                </li>
+              </ul>
+            )}
+          </section>
+        )}
 
         {!processing && (
           <section className={x.section} aria-labelledby="about">

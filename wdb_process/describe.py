@@ -1,5 +1,6 @@
 """Step 3, describe (architecture §5): one Claude call returns the item's kind, title, summary,
-authors, date, language and, for a table, what each column means. Replaces the companion notes.
+authors, date, language and, for a table, what each column means and what one row records (its
+grain). Replaces the companion notes.
 
 The model id comes from the store's settings (``models`` → ``describe``). :class:`LiveDescriber`
 calls the API; :class:`ReplayDescriber` returns recorded answers keyed by content hash, for tests.
@@ -45,13 +46,16 @@ not say.
 - language: the ISO 639-1 code of the item's main language.
 - columns: for a table, every column with its meaning in one short sentence (units included where \
 the data shows them); empty for anything else.
+- grain: for a table, one line saying what one row records, as a real-world subject: "one catch \
+item of a trip", "one nutrient value for one ingredient". Never the table's shape ("one row per \
+record", "long format", "tidy"). Empty for anything else.
 
 Use only what the item shows. Leave a field empty rather than guess."""
 
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["kind", "title", "summary", "authors", "date", "language", "columns"],
+    "required": ["kind", "title", "summary", "authors", "date", "language", "columns", "grain"],
     "properties": {
         "kind": {"type": "string", "enum": ["document", "dataset", "note", "idea"]},
         "title": {"type": "string"},
@@ -65,6 +69,7 @@ SCHEMA = {
             "required": ["name", "meaning"],
             "properties": {"name": {"type": "string"}, "meaning": {"type": "string"}},
         }},
+        "grain": {"type": "string"},
     },
 }
 
@@ -151,6 +156,15 @@ def build_prompt(files, item: Item) -> str:
     return f"{what}.\n\n{text}"
 
 
+def grain_line(text: str | None) -> str | None:
+    """A grain line fit to keep: stripped, and None when empty or when it names a shape or format
+    (the format-blind rule: grain is a subject, not a shape)."""
+    from .extract import format_blind  # extract builds on this module
+
+    text = (text or "").strip()
+    return text if text and not format_blind(text, relation=False) else None
+
+
 def describe(store: Store, files, item_id: str, describer: Describer) -> Item:
     """Describe an item once per content, rule version and model; needs the read step first."""
     item = store.get_item(item_id)
@@ -169,4 +183,6 @@ def describe(store: Store, files, item_id: str, describer: Describer) -> Item:
     if item.table is not None:
         meanings = {c["name"]: c["meaning"] for c in result["columns"]}
         fields["table"] = [{**c, "meaning": meanings.get(c["name"]) or None} for c in item.table]
+        if not item.grain_by:  # a person's grain stays as they confirmed it
+            fields["grain"] = grain_line(result.get("grain"))
     return record(store, item, "describe", {**want, "served_by": served_by}, fields)

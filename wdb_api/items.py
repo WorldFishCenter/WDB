@@ -199,6 +199,7 @@ class EditBody(BaseModel):
     title: str | None = None
     summary: str | None = None
     kind: Literal["document", "dataset", "note", "idea"] | None = None
+    grain: str | None = None  # a dataset's grain, written or confirmed as it stands
 
 
 @router.patch("/items/{item_id}")
@@ -209,6 +210,12 @@ def edit(item_id: str, body: EditBody, core: CoreDep, by: By) -> dict:
     if not gate.can_edit(item, by):
         raise HTTPException(403, "You cannot edit this item now.")
     fields = body.model_dump(exclude_none=True)
+    if "grain" in fields:
+        if item.table is None:
+            raise HTTPException(400, "Only a dataset has a grain.")
+        if why := format_blind(fields["grain"], relation=False):
+            raise HTTPException(400, f"Say what one row records, not the table's shape: {why}.")
+        fields |= {"grain": fields["grain"].strip() or None, "grain_by": by.name or by.user}
     if fields:
         core.store.update_item(item.id, fields)
     return {"item": _item(item.model_copy(update=fields))}

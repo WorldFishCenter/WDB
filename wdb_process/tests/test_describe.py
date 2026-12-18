@@ -99,3 +99,45 @@ def test_a_table_with_time_zone_timestamps_can_be_described(store, files, add):
     table = read(store, files, add("ana", "trips.csv", b"landed_at,catch_kg\n2024-01-01T10:00:00Z,3.5\n").id)
     assert table.table[0]["type"] == "TIMESTAMP WITH TIME ZONE"
     assert "3.5" in build_prompt(files, table)
+
+
+@pytest.mark.parametrize("grain, kept", [
+    ("one catch item of a trip", "one catch item of a trip"),
+    ("  one nutrient value for one ingredient ", "one nutrient value for one ingredient"),
+    ("one row per record", None),   # a shape, not a subject: refused
+    ("long format, one site per row", None),
+    ("", None),
+])
+def test_a_tables_grain_is_drafted_as_a_subject_never_a_shape(store, files, add, embedder, nothing, grain, kept):
+    replay = ReplayDescriber({content_hash(CSV): TABLE | {"grain": grain}})
+    item = process(store, files, add("ana", "catch.csv", CSV).id, replay, embedder, nothing, nothing)
+    assert (item.grain, item.grain_by) == (kept, "")
+
+
+def test_a_document_has_no_grain_and_a_confirmed_grain_survives_a_new_description(store, files, add, embedder, nothing):
+    replay = ReplayDescriber({content_hash(MD): DOC | {"grain": "one survey"},
+                              content_hash(CSV): TABLE | {"grain": "one landing"}})
+    assert process(store, files, add("ana", "survey.md", MD).id, replay, embedder, nothing, nothing).grain is None
+
+    table = add("ana", "catch.csv", CSV)
+    process(store, files, table.id, replay, embedder, nothing, nothing)
+    store.update_item(table.id, {"grain": "one catch of one boat", "grain_by": "Ana"})
+    store.set_setting("rule_version", 2)
+    again = process(store, files, table.id, replay, embedder, nothing, nothing)
+    assert (again.grain, again.grain_by) == ("one catch of one boat", "Ana") and len(replay.calls) == 3
+
+
+def test_the_backfill_drafts_only_the_grain_of_datasets_without_one(store, files, add, embedder, nothing):
+    from wdb_process.backfill_grain import backfill
+
+    old = ReplayDescriber({content_hash(CSV): TABLE})  # described before grain existed
+    item = process(store, files, add("ana", "catch.csv", CSV).id, old, embedder, nothing, nothing)
+    store.update_item(item.id, {"summary": "Curated at T19."})
+    assert backfill(store, files, None)["datasets without a grain"] == 1  # a dry run changes nothing
+    assert store.get_item(item.id).grain is None
+
+    new = ReplayDescriber({content_hash(CSV): TABLE | {"summary": "Redrafted.", "grain": "one landing at a site"}})
+    counts = backfill(store, files, new)
+    after = store.get_item(item.id)
+    assert counts["drafted"] == 1 and (after.grain, after.summary) == ("one landing at a site", "Curated at T19.")
+    assert backfill(store, files, new)["datasets without a grain"] == 0
