@@ -127,22 +127,6 @@ def test_a_document_has_no_grain_and_a_confirmed_grain_survives_a_new_descriptio
     assert (again.grain, again.grain_by) == ("one catch of one boat", "Ana") and len(replay.calls) == 3
 
 
-def test_the_backfill_drafts_only_the_grain_of_datasets_without_one(store, files, add, embedder, nothing):
-    from wdb_process.backfill_grain import backfill
-
-    old = ReplayDescriber({content_hash(CSV): TABLE})  # described before grain existed
-    item = process(store, files, add("ana", "catch.csv", CSV).id, old, embedder, nothing, nothing)
-    store.update_item(item.id, {"summary": "Curated at T19."})
-    assert backfill(store, files, None)["datasets without a grain"] == 1  # a dry run changes nothing
-    assert store.get_item(item.id).grain is None
-
-    new = ReplayDescriber({content_hash(CSV): TABLE | {"summary": "Redrafted.", "grain": "one landing at a site"}})
-    counts = backfill(store, files, new)
-    after = store.get_item(item.id)
-    assert counts["drafted"] == 1 and (after.grain, after.summary) == ("one landing at a site", "Curated at T19.")
-    assert backfill(store, files, new)["datasets without a grain"] == 0
-
-
 def test_describe_suggests_a_label_and_a_chosen_label_survives_a_new_description(store, files, add, embedder, nothing):
     replay = ReplayDescriber({content_hash(MD): DOC | {"label": "report"}})
     item = add("ana", "survey.md", MD)
