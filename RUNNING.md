@@ -37,7 +37,7 @@ Files go to the `wdb-kb` bucket with Google application-default credentials
 ## Run it
 
 ```bash
-./run.sh
+npm run dev     # or ./run.sh, which it runs
 ```
 
 It installs the web app's packages when they changed, starts the API and the web app, and opens
@@ -93,7 +93,7 @@ Every push to `main` ships both. Vercel builds the web app. GitHub Actions
 ([ci.yaml](.github/workflows/ci.yaml)) runs the [tests](#tests), builds the API image, deploys
 `wdb-api` and runs [.github/smoke.sh](.github/smoke.sh): `/health` is ok, and every API path the
 web app calls answers 401 signed out, never 404. A pull request runs the same tests. The deploy
-job is skipped until the repository variable `GCP_WIF_PROVIDER` is set.
+job runs once the repository variable `GCP_WIF_PROVIDER` is set (it is, since 2026-12-18).
 
 One-time set-up, by an owner of the project:
 

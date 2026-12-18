@@ -29,6 +29,10 @@ never filled in.
    - **Passages** quoted from documents (Mode B);
    - **Numbers** computed from a dataset with one SQL query, shown with its rows (Mode C).
 
+   In the same conversation you can bring your own draft or idea and talk it through; it is never
+   cited or stored.
+5. **Map** shows how the knowledge you may see is structured: clusters, bridges, isolated things.
+
 ## The code
 
 | Package | What |

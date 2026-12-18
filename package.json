@@ -1,0 +1,8 @@
+{
+  "name": "wdb",
+  "private": true,
+  "description": "Shortcuts only: the web app's packages live in read-ui/.",
+  "scripts": {
+    "dev": "./run.sh"
+  }
+}

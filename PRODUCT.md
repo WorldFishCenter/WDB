@@ -55,15 +55,19 @@ truthfully make that claim.
   - Parts no mode could ground are returned as `unanswered` and must be shown.
   - A verdict distinguishes a grounded answer, a verified "no" (the graph was checked and records
     no connection), and an honest refusal (the knowledge base does not cover it).
-- **Contribute** (write side): a contributor adds a file and says which initiative it belongs to;
-  the system drafts the note that will sit beside it; the contributor fills the gaps the draft left,
-  corrects it, and sends it to the curators. The journey reads Added, Note checked, Curator
-  sign-off, Live.
-- **Curate**: a curator reads each note sent to them and signs it off (the note is written to the
-  knowledge-base folder and waits for the next graph build) or sends it back with a reason; only
-  the maintainer hands the signed-off queue to the pinned graph build that publishes it.
-- Runs locally for now (Next.js UI over a local FastAPI read API and ingestion service). The
-  backend may be in Live or Replay (recorded, offline) mode.
+- **Ask is one conversation window**: a question gets an answer as above; a person can also bring
+  their own draft, idea or paper and talk it through. WDB says what the knowledge base holds on it,
+  marks its own advice apart, and never cites or stores the draft. Conversations are private to
+  their owner.
+- **Map**: the things in the items a reader may see, grouped into clusters, with isolated things
+  and bridges between clusters; a List view shows the same.
+- **Add** (write side): a file, a link, a note or an idea, private unless shared. WDB reads it,
+  gives it a type (report, dataset, code repository…), a summary, the things it is about and the
+  links it states. No initiative needs choosing.
+- **Review**: an admin approves a shared item into the organisation or returns it with a reason,
+  and can remove a wrong link or undo a wrong match.
+- Live at wdb.worldfish.digital: the web app on Vercel, the API on Cloud Run, both deployed on every
+  merge to `main`. Locally, `npm run dev` starts both.
 
 ## Capabilities and Constraints
 
