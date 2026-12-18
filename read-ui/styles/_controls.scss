@@ -19,7 +19,7 @@
   color: var(--wf-ink-2);
   text-decoration: none; // the same when it is a link
   white-space: nowrap;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.16s var(--wf-ease-out);
 
   @if $primary {
     border-color: var(--wf-ink);
@@ -43,6 +43,10 @@
       background: var(--wf-ground);
       color: var(--wf-ink);
     }
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
   }
 
   &:disabled {

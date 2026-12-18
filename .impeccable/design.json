@@ -500,19 +500,24 @@
         "purpose": "Colour, border and background changes on links, buttons, markers and fields."
       },
       {
-        "name": "note-glide",
-        "value": "0.2s cubic-bezier(0.22, 1, 0.36, 1)",
-        "purpose": "Margin notes moving to their marker height; also the note highlight."
+        "name": "note-highlight",
+        "value": "0.2s ease",
+        "purpose": "A margin note's fill and rule when its marker is active; notes take their place without moving."
       },
       {
         "name": "drawer",
-        "value": "0.22s cubic-bezier(0.22, 1, 0.36, 1)",
+        "value": "0.22s var(--wf-ease-out) = cubic-bezier(0.22, 1, 0.36, 1)",
         "purpose": "The conversations side list sliding in as a drawer below 1400px."
       },
       {
         "name": "scrim-fade",
         "value": "0.18s ease-out",
         "purpose": "Overlay scrims fading in."
+      },
+      {
+        "name": "press",
+        "value": "scale(0.97), 0.16s var(--wf-ease-out)",
+        "purpose": "A button giving way under the pointer while pressed."
       },
       {
         "name": "progress-sweep",
@@ -526,7 +531,7 @@
       },
       {
         "name": "map-focus",
-        "value": "320ms ease-out-cubic",
+        "value": "250ms ease-out-cubic",
         "purpose": "The Map's camera easing to a chosen thing or cluster; instant under reduced motion."
       }
     ],
@@ -765,7 +770,7 @@
       "**Do** keep ochre and dashed for exactly two meanings: an inferred link on the Ask page, and a gap a person still has to fill on the write side.",
       "**Do** set write-side titles, the \"to do\" sentence and note prose and fields in the serif, and the board, cards, pills, buttons and tables in the sans.",
       "**Do** put the viewer's own column first in the page order, and let grid placement return each column to its stage slot on wider screens.",
-      "**Do** honour reduced motion; transitions are 0.15-0.22s and the note glide uses cubic-bezier(0.22, 1, 0.36, 1)."
+      "**Do** honour reduced motion; transitions are 0.15-0.22s and deliberate motion uses --wf-ease-out, cubic-bezier(0.22, 1, 0.36, 1)."
     ],
     "donts": [
       "**Don't** bring back a dark theme, glowing accents or a dashboard of panels; the owner rejected the dark \"AI brain\" look.",

@@ -116,6 +116,7 @@
   --wf-shadow-card: 0 4px 14px rgba(16, 24, 40, 0.08);
   --wf-shadow-3: 0 12px 40px rgba(16, 24, 40, 0.16);
   --wf-focus-ring: 0 0 0 3px rgba(43, 76, 140, 0.22);
+  --wf-ease-out: cubic-bezier(0.22, 1, 0.36, 1); // strong ease-out: drawers, the answer sweep, a press
 
   // ============================================================ ALIASES (older component names)
   --wf-bg: var(--wf-paper);
