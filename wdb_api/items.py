@@ -1,7 +1,8 @@
 """Add and review on the new core (architecture §5–6, roadmap T22): add a file, link, note or idea;
-an item's page; the admin queue. Every state change is a :func:`wdb_store.gate.apply`; who may open
-an item is :func:`wdb_store.scope.item_access`. Processing goes on the Cloud Tasks queue, which calls
-``/tasks/process/{id}`` back; without a queue (locally, in tests) it runs after the response.
+an item's page; the admin queue; and the map of what a reader may see (T40). Every state change is
+a :func:`wdb_store.gate.apply`; who may open an item is :func:`wdb_store.scope.item_access`.
+Processing goes on the Cloud Tasks queue, which calls ``/tasks/process/{id}`` back; without a queue
+(locally, in tests) it runs after the response.
 """
 
 from __future__ import annotations
@@ -223,6 +224,28 @@ def page(item_id: str, b: BackendsDep, by: By) -> dict:
                    for m in b.store.merges(item.id)] if mine else [],
         "can": asdict(gate.allowed(item, by)),
     }
+
+
+@router.get("/graph")
+def graph(b: BackendsDep, by: By) -> dict:
+    """The map (T40): every thing and link the caller may read, each thing with the items that
+    mention it (an item's "about" links, and the links it states between things), ideas included."""
+    things = {t.id: t for t in b.store.things(by.user, "both")}
+    items = {i.id: i for i in b.store.items(by.user, "both")}
+    mentions: dict[str, set[str]] = {t: set() for t in things}
+    links = []
+    for link in b.store.links(by.user, "both"):
+        ends = {link.object} if link.relation == "about" else {link.subject, link.object}
+        if link.item not in items or not ends <= things.keys():
+            continue
+        for end in ends:
+            mentions[end].add(link.item)
+        if link.relation != "about":
+            links.append(_link(link) | {"item": link.item})
+    cited = set().union(*mentions.values())
+    return {"things": [_thing(t) | {"items": sorted(mentions[t.id])} for t in things.values()],
+            "links": links,
+            "items": {i: {"title": items[i].title, "kind": items[i].kind} for i in sorted(cited)}}
 
 
 class EditBody(BaseModel):

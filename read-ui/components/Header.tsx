@@ -15,6 +15,7 @@ export interface Health {
 
 const NAV = [
   { href: "/", label: "Ask" },
+  { href: "/map", label: "Map" },
   { href: "/add", label: "Add" },
   { href: "/review", label: "Review", adminOnly: true },
 ];
