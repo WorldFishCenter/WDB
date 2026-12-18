@@ -114,24 +114,25 @@ components:
     textColor: "{colors.paper}"
     typography: "{typography.body}"
     rounded: "{rounded.md}"
-    padding: "11px 26px"
+    height: "38px"
+    padding: "0 16px"
   button-primary-hover:
     backgroundColor: "{colors.doc}"
     textColor: "{colors.paper}"
-  button-primary-compact:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
-    typography: "{typography.label}"
-    rounded: "{rounded.md}"
-    padding: "5px 14px"
   button-secondary:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink-2}"
-    typography: "{typography.label}"
+    typography: "{typography.body}"
     rounded: "{rounded.md}"
-    padding: "7px 14px"
+    height: "38px"
+    padding: "0 16px"
   button-secondary-hover:
     backgroundColor: "{colors.ground}"
+  button-small:
+    typography: "{typography.label}"
+    rounded: "{rounded.md}"
+    height: "30px"
+    padding: "0 12px"
   composer:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
@@ -162,7 +163,8 @@ components:
     textColor: "{colors.paper}"
     typography: "{typography.label}"
     rounded: "{rounded.sm}"
-    padding: "4px 12px"
+    height: "24px"
+    padding: "0 12px"
   not-found-box:
     backgroundColor: "{colors.missing-bg}"
     textColor: "{colors.ink}"
@@ -174,42 +176,37 @@ components:
     height: "60px"
   nav-link-active:
     textColor: "{colors.ink}"
-  button-write-primary:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
-    typography: "{typography.body}"
-    rounded: "{rounded.md}"
-    padding: "9px 16px"
-  button-write-primary-hover:
-    backgroundColor: "{colors.doc}"
-    textColor: "{colors.paper}"
-  button-write-secondary:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink-2}"
-    typography: "{typography.body}"
-    rounded: "{rounded.md}"
-    padding: "9px 16px"
-  button-write-secondary-hover:
-    backgroundColor: "{colors.ground}"
-  button-write-danger:
+  button-danger:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.danger}"
     typography: "{typography.body}"
     rounded: "{rounded.md}"
-    padding: "9px 16px"
-  button-write-danger-hover:
+    height: "38px"
+    padding: "0 16px"
+  button-danger-hover:
     backgroundColor: "{colors.danger-bg}"
     textColor: "{colors.danger}"
-  button-write-small:
-    typography: "{typography.label}"
-    rounded: "{rounded.md}"
-    padding: "6px 12px"
   button-text:
     textColor: "{colors.doc}"
     typography: "{typography.label}"
     padding: "0"
   button-text-hover:
     textColor: "{colors.accent-strong}"
+  pill:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink-2}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.pill}"
+    padding: "1px 8px"
+  select:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    height: "38px"
+  select-small:
+    typography: "{typography.label}"
+    height: "30px"
   board-column:
     backgroundColor: "{colors.ground}"
     rounded: "{rounded.lg}"

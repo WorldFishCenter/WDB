@@ -22,19 +22,26 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   const [busy, setBusy] = useState(false);
   const [linkForm, setLinkForm] = useState<Link | "new" | null>(null);
   const [grain, setGrain] = useState<string | null>(null); // the grain line being written
+  const [stale, setStale] = useState(false); // a look again failed while WDB reads it
+  const [announce, setAnnounce] = useState("");
 
   const load = useCallback(() => itemPage(id).then(setPage, (e: Error) => setError(e.message)), [id]);
   useEffect(() => {
     load();
   }, [load]);
 
-  // Processing runs after the item is added: look again until it is done.
+  // Processing runs after the item is added: look again until it is done, and say so when it is.
   const processing = page?.item.state === "processing";
   useEffect(() => {
     if (!processing) return;
-    const timer = setInterval(load, 3000);
+    const timer = setInterval(() => itemPage(id).then((p) => {
+      if (p.item.state !== "processing")
+        setAnnounce(p.item.state === "failed" ? "WDB could not read it." : `WDB has read it: ${STATE_LABEL[p.item.state].toLowerCase()}.`);
+      setPage(p);
+      setStale(false);
+    }, () => setStale(true)), 3000);
     return () => clearInterval(timer);
-  }, [processing, load]);
+  }, [processing, id]);
 
   async function act(run: () => Promise<unknown>) {
     setBusy(true);
@@ -76,17 +83,17 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
     <>
       <Header />
       <main className={`${s.page} ${x.narrow}`}>
-        <p className={x.meta}>
+        <div className={x.facts}>
           <TypePicker item={item} canEdit={can.edit} busy={busy}
             onSave={(type) => act(() => editItem(id, { type }))} />
-          {" "}· <span className={x.tag}>{STATE_LABEL[item.state]}</span> · added{" "}
-          {when(item.history[0].at)}
+          <span className={x.tag}>{STATE_LABEL[item.state]}</span>
+          <span>added {when(item.history[0].at)}</span>
           {item.url && (
-            <>
-              {" "}· from <a href={item.url}>{item.url}</a>
-            </>
+            <span className={x.from}>
+              from <a href={item.url}>{item.url}</a>
+            </span>
           )}
-        </p>
+        </div>
 
         {editing ? (
           <EditForm page={page} busy={busy} onCancel={() => setEditing(false)}
@@ -98,7 +105,8 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
           </>
         )}
 
-        <StateNotice state={item.state} note={last.note} />
+        <StateNotice state={item.state} note={last.note} summarised={!!item.summary} stale={stale} />
+        <p className="wf-sr-only" role="status">{announce}</p>
         {error && (
           <div className={`${s.notice} ${s.noticeDanger} ${s.noticeAfter}`} role="alert">
             <strong>That didn’t go through</strong>
@@ -275,7 +283,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
               <li key={i}>
                 <time dateTime={h.at}>{when(h.at)}</time>
                 <span>
-                  {STATE_LABEL[h.state]} · {h.name || h.actor}
+                  {STATE_LABEL[h.state]} · {h.name || (h.actor === "system" ? "WDB" : h.actor)}
                   {h.note && <span className={s.historyNote}>{h.note}</span>}
                 </span>
               </li>
@@ -287,9 +295,19 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   );
 }
 
-function StateNotice({ state, note }: { state: string; note: string | null }) {
+function StateNotice({ state, note, summarised, stale }: {
+  state: string;
+  note: string | null;
+  summarised: boolean;
+  stale: boolean;
+}) {
+  // The summary comes first; while WDB finds what the item is about, the page already shows it.
+  const reading = summarised
+    ? "The summary above is written. It now finds what the item is about."
+    : "It writes a summary, then finds what the item is about. This takes a minute or so.";
   const says: Record<string, [string, string] | undefined> = {
-    processing: ["WDB is reading it", "It writes a summary and finds what it is about. This takes a minute or two."],
+    processing: [summarised ? "WDB is finding what it is about" : "WDB is reading it",
+      `${reading} ${stale ? "The page could not refresh: reload it to see the latest." : "This page updates by itself."}`],
     private: ["Only you can see this", "Admins can too. Share it to offer it to the organisation."],
     pending: ["Waiting for an admin", "Once approved, everyone can find it and Ask can answer from it."],
     returned: ["An admin returned it", note ?? ""],
@@ -299,8 +317,11 @@ function StateNotice({ state, note }: { state: string; note: string | null }) {
   if (!said) return null;
   const tone = state === "failed" ? s.noticeDanger : state === "returned" ? s.noticeGap : "";
   return (
-    <div className={`${s.notice} ${s.noticeAfter} ${tone}`} role="status">
-      <strong>{said[0]}</strong>
+    <div className={`${s.notice} ${s.noticeAfter} ${tone}`}>
+      <strong className={state === "processing" ? s.noticeBusy : undefined}>
+        {state === "processing" && !stale && <span className={s.spinner} aria-hidden />}
+        {said[0]}
+      </strong>
       {said[1] && <p>{said[1]}</p>}
     </div>
   );

@@ -71,7 +71,7 @@ an answer's reference) to see all this. Its state is shown in words:
 
 | State | Means |
 |---|---|
-| Being read | WDB is reading it; this takes a minute or two |
+| Being read | WDB is reading it; this takes about a minute, and the page updates by itself |
 | Only you | ready, and private to you; you can share it from its page |
 | Waiting for review | you shared it; an admin will look at it |
 | Returned to you | an admin sent it back with a reason; fix it and share again |

@@ -1,0 +1,166 @@
+// One set of controls for every view (DESIGN.md, components). A module includes these mixins, so a
+// button, pill, select or segmented choice looks and sizes the same wherever it sits. Two sizes
+// only: regular for a form's actions, small for a row, a toolbar, a margin or the composer.
+
+@mixin btn($primary: false, $small: false) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wf-space-2);
+  min-height: var(--wf-control-h);
+  padding: 0 var(--wf-space-4);
+  border: 1px solid var(--wf-rule-input);
+  border-radius: var(--wf-radius-md);
+  background: var(--wf-paper);
+  font-family: var(--wf-font-sans);
+  font-size: var(--wf-text-body);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--wf-ink-2);
+  text-decoration: none; // the same when it is a link
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+
+  @if $primary {
+    border-color: var(--wf-ink);
+    background: var(--wf-ink);
+    color: var(--wf-paper);
+  }
+
+  @if $small {
+    min-height: var(--wf-control-h-sm);
+    padding: 0 var(--wf-space-3);
+    font-size: var(--wf-text-meta);
+  }
+
+  &:hover:not(:disabled) {
+    @if $primary {
+      border-color: var(--wf-doc);
+      background: var(--wf-doc);
+      color: var(--wf-paper);
+    } @else {
+      border-color: var(--wf-ink-3);
+      background: var(--wf-ground);
+      color: var(--wf-ink);
+    }
+  }
+
+  &:disabled {
+    opacity: 0.45;
+  }
+}
+
+// An action said in words, in running text or beside a heading.
+@mixin text-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--wf-font-sans);
+  font-size: var(--wf-text-meta);
+  font-weight: 600;
+  color: var(--wf-doc);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--wf-accent-strong);
+  }
+}
+
+// A state or a fact in a row: never a control.
+@mixin pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--wf-space-2);
+  border: 1px solid var(--wf-rule-strong);
+  border-radius: var(--wf-radius-pill);
+  font-family: var(--wf-font-sans);
+  font-size: var(--wf-text-caption);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--wf-ink-2);
+  white-space: nowrap;
+}
+
+// A select: the field's box with one chevron, the same in every browser. Small sits in a row of text.
+@mixin select($small: false) {
+  display: block;
+  width: 100%;
+  min-height: var(--wf-control-h);
+  padding: 0 34px 0 var(--wf-space-3);
+  border: 1px solid var(--wf-rule-input);
+  border-radius: var(--wf-radius-md);
+  background: var(--wf-paper)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%234a5158' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 12px center / 12px;
+  appearance: none;
+  font-family: var(--wf-font-sans);
+  font-size: var(--wf-text-body);
+  line-height: 1.4;
+  color: var(--wf-ink);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  @if $small {
+    display: inline-block;
+    width: auto;
+    min-height: var(--wf-control-h-sm);
+    padding: 0 28px 0 var(--wf-space-2);
+    background-position: right 9px center;
+    background-size: 10px;
+    font-size: var(--wf-text-meta);
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--wf-ink-3);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--wf-doc);
+    box-shadow: var(--wf-focus-ring);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+// One choice of a few, side by side; the chosen one in ink.
+@mixin segmented {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--wf-rule-strong);
+  border-radius: var(--wf-radius-md);
+  background: var(--wf-paper);
+}
+
+@mixin seg-btn {
+  min-height: calc(var(--wf-control-h-sm) - 6px);
+  padding: 0 var(--wf-space-3);
+  border: 0;
+  border-radius: var(--wf-radius-sm);
+  background: none;
+  font-family: var(--wf-font-sans);
+  font-size: var(--wf-text-meta);
+  font-weight: 600;
+  color: var(--wf-ink-muted);
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    color: var(--wf-ink);
+  }
+}
+
+@mixin seg-on {
+  background: var(--wf-ink);
+  color: var(--wf-paper);
+
+  &:hover {
+    color: var(--wf-paper);
+  }
+}

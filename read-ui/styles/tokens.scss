@@ -30,6 +30,7 @@
   --wf-read-size: 18px;
   --wf-read-leading: 1.65;
   --wf-read-title: 32px;
+  --wf-read-lead: 17px; //       a standfirst, a lead, a field one writes prose in
   --wf-read-measure: 680px;
 
   // legacy px rungs some views still reference
@@ -59,6 +60,10 @@
   --wf-space-9: 48px;
   --wf-space-10: 64px;
   --wf-space-11: 80px;
+
+  // ============================================================ CONTROLS (styles/_controls.scss)
+  --wf-control-h: 38px; //        buttons and selects in a form
+  --wf-control-h-sm: 30px; //     the same in a row, a toolbar, a margin or the composer
 
   // ============================================================ INK & PAPER
   --wf-paper: #ffffff;

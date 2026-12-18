@@ -3,8 +3,10 @@
 // works in Public Sans, the note reads in Source Serif 4; ochre and dashed marks only the gaps a
 // person still has to fill.
 
+@use "../../styles/controls" as ui;
+
 .page {
-  max-width: 1440px;
+  max-width: var(--page-max, 1440px);
   margin: 0 auto;
   padding: var(--wf-space-9) var(--wf-space-7) var(--wf-space-11);
 
@@ -38,7 +40,7 @@
   max-width: 72ch;
   text-wrap: pretty;
   font-family: var(--wf-font-serif);
-  font-size: 17px;
+  font-size: var(--wf-read-lead);
   line-height: 1.55;
   color: var(--wf-ink-2);
 }
@@ -54,40 +56,11 @@
 
 // ---------------------------------------------------------------- buttons
 .btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--wf-space-2);
-  padding: 9px 16px;
-  border: 1px solid var(--wf-rule-input);
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-paper);
-  font-size: var(--wf-text-body);
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--wf-ink-2);
-  white-space: nowrap;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-
-  &:hover:not(:disabled) {
-    border-color: var(--wf-ink-3);
-    background: var(--wf-ground);
-  }
-
-  &:disabled {
-    opacity: 0.45;
-  }
+  @include ui.btn;
 }
 
 .primary {
-  border-color: var(--wf-ink);
-  background: var(--wf-ink);
-  color: var(--wf-paper);
-
-  &:hover:not(:disabled) {
-    border-color: var(--wf-doc);
-    background: var(--wf-doc);
-  }
+  @include ui.btn($primary: true);
 }
 
 .danger {
@@ -100,23 +73,11 @@
 }
 
 .small {
-  padding: 6px 12px;
-  font-size: var(--wf-text-meta);
+  @include ui.btn($small: true);
 }
 
 .textBtn {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: var(--wf-text-meta);
-  font-weight: 600;
-  color: var(--wf-doc);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-
-  &:hover {
-    color: var(--wf-accent-strong);
-  }
+  @include ui.text-btn;
 }
 
 // ---------------------------------------------------------------- notices
@@ -512,7 +473,17 @@
   color: var(--wf-ink-3);
 }
 
+// A notice whose work is still going on: its title leads with the spinner.
+.notice strong.noticeBusy {
+  display: flex;
+  align-items: center;
+  gap: var(--wf-space-2);
+}
+
+// Still under reduced motion (globals.scss): a ring that no longer turns.
 .spinner {
+  display: inline-block;
+  flex: none;
   width: 16px;
   height: 16px;
   border: 2px solid var(--wf-rule-strong);
@@ -566,7 +537,7 @@
 .prose {
   margin: 0;
   font-family: var(--wf-font-serif);
-  font-size: 17px;
+  font-size: var(--wf-read-lead);
   line-height: 1.6;
   color: var(--wf-ink);
   white-space: pre-wrap;
@@ -586,7 +557,7 @@
   border-radius: var(--wf-radius-md);
   background: var(--wf-paper);
   font-family: var(--wf-font-serif);
-  font-size: 17px;
+  font-size: var(--wf-read-lead);
   line-height: 1.5;
   color: var(--wf-ink);
   resize: vertical;
@@ -880,8 +851,7 @@ textarea.field {
 }
 
 .select {
-  composes: field fieldSans;
-  appearance: auto;
+  @include ui.select;
 }
 
 .steps {
