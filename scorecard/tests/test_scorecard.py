@@ -166,7 +166,7 @@ def test_matches_reads_precision_commas_and_percent():
 
 
 def test_cite_check_reads_mode_a_path():
-    cit = CitationA(source_file="x.md", note="", locator="a --r--> b", confidence="EXTRACTED")
+    cit = CitationA(source_file="x.md", note="", subject="a", relation="r", object="b", confidence="EXTRACTED")
     claim = Claim(text="t", citations=(cit,), mode="A")
     assert _cite_check(Answer(claims=[claim], path="reasoning")) is True
     assert _cite_check(Answer(claims=[claim], path="reasoning→enumeration (downgraded: cite-check failed [C1])")) is False

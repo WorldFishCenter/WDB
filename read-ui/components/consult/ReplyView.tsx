@@ -106,7 +106,7 @@ export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scop
                       <span className={c.refQuote}>“{r.quote.trim()}”</span>
                     </>
                   ) : isCitationA(r) ? (
-                    <span className={c.refQuote}>{r.locator}</span>
+                    <span className={c.refQuote}>{`${r.subject} ${r.relation} ${r.object}`}</span>
                   ) : (
                     <span className={c.refQuote}>computed from the data</span>
                   )}

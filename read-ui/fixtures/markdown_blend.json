@@ -29,481 +29,681 @@
   "claims": [
     {
       "mode": "A",
-      "text": "Dataverse Project —references→ Peskas",
+      "text": "Dataverse Project references Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "data_harmonization/WIOMSA_harmonization_OCT2025.pdf",
           "note": "Slide: Data Export (PESKAS shares data via Dataverse)",
-          "locator": "data_harmonization_dataverse --references--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "data_harmonization_dataverse",
+          "relation": "references",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Beach Management Units (BMUs) —shares_data_with→ Peskas",
+      "text": "Beach Management Units (BMUs) shares_data_with Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "ssf_research/digital_feedback_fisher_behavior_kenya_2025.pdf",
           "note": "Methods 3.1 (legacy/historical fisheries catch data to Peskas; Peskas toolkit deployed across BMUs)",
-          "locator": "ssf_research_digital_feedback_kenya_bmu --shares_data_with--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "ssf_research_digital_feedback_kenya_bmu",
+          "relation": "shares_data_with",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ Timor-Leste",
+      "text": "Peskas references Timor-Leste",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_about.md",
           "note": "Scope: originated in Timor-Leste",
-          "locator": "peskas_hub --references--> shared_timor_leste",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "shared_timor_leste",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —produced_by→ Alexander Tilley",
+      "text": "Peskas produced_by Alexander Tilley",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_timeline_about.md",
           "note": "Overview: led by Alex Tilley",
-          "locator": "peskas_hub --produced_by--> peskas_alex_tilley",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "produced_by",
+          "object": "peskas_alex_tilley",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ Asia-Africa BlueTech Superhighway (AABS)",
+      "text": "Peskas references Asia-Africa BlueTech Superhighway (AABS)",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_timeline_about.md",
           "note": "2023-2024 AABS scaling",
-          "locator": "peskas_hub --references--> shared_aabs",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "shared_aabs",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas Automated Validation Engine —part_of→ Peskas",
+      "text": "Peskas Automated Validation Engine part_of Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_automated_analytics_softwarex_2025.pdf",
           "note": "Sec 2.2.3 module 3 Validation",
-          "locator": "peskas_validation_engine --part_of--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_validation_engine",
+          "relation": "part_of",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "How Much Is Too Much Information? Digital Feedback on Fisher Behavior (Kenya) —references→ Peskas",
+      "text": "How Much Is Too Much Information? Digital Feedback on Fisher Behavior (Kenya) references Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "ssf_research/digital_feedback_fisher_behavior_kenya_2025.pdf",
           "note": "Abstract; Methods (WorldFish Peskas digital monitoring system / open-source toolkit)",
-          "locator": "ssf_research_digital_feedback_fisher_behavior_kenya_2025_paper --references--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "ssf_research_digital_feedback_fisher_behavior_kenya_2025_paper",
+          "relation": "references",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Kenya Validated Trips dataset —produced_by→ Peskas",
+      "text": "Kenya Validated Trips dataset produced_by Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/kenya_validated_trips_dict.md",
           "note": "",
-          "locator": "peskas_kenya_validated_trips_kenya_validated_trips --produced_by--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_kenya_validated_trips_kenya_validated_trips",
+          "relation": "produced_by",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ Kenya",
+      "text": "Peskas references Kenya",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_about.md",
           "note": "Scope: scaled to Kenya",
-          "locator": "peskas_hub --references--> shared_kenya",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "shared_kenya",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ Fish & Aquatic-Food Nutrition",
+      "text": "Peskas references Fish & Aquatic-Food Nutrition",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_about.md",
           "note": "Nutrition-Sensitive Analytics",
-          "locator": "peskas_hub --references--> shared_fish_nutrition",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "shared_fish_nutrition",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —conceptually_related_to→ PeskAAS (Peskas Automated Analytics System)",
+      "text": "Peskas conceptually_related_to PeskAAS (Peskas Automated Analytics System)",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_timeline_about.md",
           "note": "2019/2021 PeskAAS->Peskas transition",
-          "locator": "peskas_hub --conceptually_related_to--> peskas_peskaas",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "conceptually_related_to",
+          "object": "peskas_peskaas",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Fishery Nutrient Profiles for Nutrition-Sensitive SSF Management in Timor-Leste (Nature Food 2026) —shares_data_with→ Peskas",
+      "text": "Fishery Nutrient Profiles for Nutrition-Sensitive SSF Management in Timor-Leste (Nature Food 2026) shares_data_with Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/fishery_nutrient_profiles_timor_leste_naturefood_2026.pdf",
           "note": "",
-          "locator": "peskas_fishery_nutrient_profiles_timor_leste_naturefood_2026 --shares_data_with--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_fishery_nutrient_profiles_timor_leste_naturefood_2026",
+          "relation": "shares_data_with",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ IUU Fishing Monitoring",
+      "text": "Peskas references IUU Fishing Monitoring",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_automated_analytics_softwarex_2025.pdf",
           "note": "Keywords: IUU fishing",
-          "locator": "peskas_hub --references--> peskas_iuu_fishing",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "peskas_iuu_fishing",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ Tanzania",
+      "text": "Peskas references Tanzania",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_timeline_about.md",
           "note": "2024 Kenya, Tanzania, Mozambique, Malawi",
-          "locator": "peskas_hub --references--> shared_tanzania",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "shared_tanzania",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Fishery Nutrient Profile (FNP) —part_of→ Peskas",
+      "text": "Fishery Nutrient Profile (FNP) part_of Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_about.md",
           "note": "Nutrition-Sensitive Analytics",
-          "locator": "shared_fishery_nutrient_profile --part_of--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "shared_fishery_nutrient_profile",
+          "relation": "part_of",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ Zanzibar",
+      "text": "Peskas references Zanzibar",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_about.md",
           "note": "Scope: scaled to Zanzibar",
-          "locator": "peskas_hub --references--> shared_zanzibar",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "shared_zanzibar",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "peskas.timor.portal (R package) —part_of→ Peskas",
+      "text": "peskas.timor.portal (R package) part_of Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_automated_analytics_softwarex_2025.pdf",
           "note": "Sec 2.1 two core R packages",
-          "locator": "peskas_timor_portal_pkg --part_of--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_timor_portal_pkg",
+          "relation": "part_of",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ Nairobi Convention",
+      "text": "Peskas references Nairobi Convention",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_timeline_about.md",
           "note": "2024 Nairobi Convention alignment",
-          "locator": "peskas_hub --references--> shared_nairobi_convention",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "shared_nairobi_convention",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "KoboToolbox —references→ Peskas",
+      "text": "KoboToolbox references Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "data_harmonization/WIOMSA_harmonization_OCT2025.pdf",
           "note": "Slide: Data Ingestion (PESKAS uses KoboToolbox for fishing trip info)",
-          "locator": "data_harmonization_kobotoolbox --references--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "data_harmonization_kobotoolbox",
+          "relation": "references",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ Malawi",
+      "text": "Peskas references Malawi",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_timeline_about.md",
           "note": "2025 Malawi inland fisheries instance",
-          "locator": "peskas_hub --references--> shared_malawi",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "shared_malawi",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ Small-Scale Fisheries (SSF)",
+      "text": "Peskas references Small-Scale Fisheries (SSF)",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_about.md",
           "note": "Aim",
-          "locator": "peskas_hub --references--> shared_small_scale_fisheries",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "shared_small_scale_fisheries",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas Web Dashboard (Shiny) —part_of→ Peskas",
+      "text": "Peskas Web Dashboard (Shiny) part_of Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_automated_analytics_softwarex_2025.pdf",
           "note": "Sec 2.2.6 Shiny dashboard",
-          "locator": "peskas_dashboard --part_of--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_dashboard",
+          "relation": "part_of",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "PESKAS — Digital Monitoring System for Small Scale Fisheries (slides) —part_of→ Peskas",
+      "text": "PESKAS — Digital Monitoring System for Small Scale Fisheries (slides) part_of Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_about.md",
           "note": "Related files",
-          "locator": "peskas_monitoring_system_slides --part_of--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_monitoring_system_slides",
+          "relation": "part_of",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "peskas.timor.pipeline (R package) —part_of→ Peskas",
+      "text": "peskas.timor.pipeline (R package) part_of Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_automated_analytics_softwarex_2025.pdf",
           "note": "Sec 2.1 two core R packages",
-          "locator": "peskas_timor_pipeline_pkg --part_of--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_timor_pipeline_pkg",
+          "relation": "part_of",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "FishBase —references→ Peskas",
+      "text": "FishBase references Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "data_harmonization/WIOMSA_harmonization_OCT2025.pdf",
           "note": "Slide: PESKAS approach - Data Mining (FishBase + fishR)",
-          "locator": "data_harmonization_fishbase --references--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "data_harmonization_fishbase",
+          "relation": "references",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas History & Global Scaling Timeline —part_of→ Peskas",
+      "text": "Peskas History & Global Scaling Timeline part_of Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_timeline_about.md",
           "note": "Related files",
-          "locator": "peskas_timeline --part_of--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_timeline",
+          "relation": "part_of",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Mozambique Validated Trips dataset —produced_by→ Peskas",
+      "text": "Mozambique Validated Trips dataset produced_by Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/mozambique_validated_trips_dict.md",
           "note": "",
-          "locator": "peskas_mozambique_validated_trips_mozambique_validated_trips --produced_by--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_mozambique_validated_trips_mozambique_validated_trips",
+          "relation": "produced_by",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ Harvard Dataverse",
+      "text": "Peskas references Harvard Dataverse",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_automated_analytics_softwarex_2025.pdf",
           "note": "Sec 2.2.5 open data export",
-          "locator": "peskas_hub --references--> peskas_harvard_dataverse",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "peskas_harvard_dataverse",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas: Automated Analytics for Small-Scale Data-Deficient Fisheries (SoftwareX 2025) —part_of→ Peskas",
+      "text": "Peskas: Automated Analytics for Small-Scale Data-Deficient Fisheries (SoftwareX 2025) part_of Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_about.md",
           "note": "Related files",
-          "locator": "peskas_automated_analytics_softwarex_2025 --part_of--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_automated_analytics_softwarex_2025",
+          "relation": "part_of",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas Tracks App —part_of→ Peskas",
+      "text": "Peskas Tracks App part_of Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_about.md",
           "note": "Dissemination Components",
-          "locator": "peskas_tracks_app --part_of--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_tracks_app",
+          "relation": "part_of",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "WIOMSA Data Harmonization Presentation (Oct 2025) —references→ Peskas",
+      "text": "WIOMSA Data Harmonization Presentation (Oct 2025) references Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "data_harmonization/WIOMSA_harmonization_OCT2025.pdf",
           "note": "Slide: PESKAS - A case study",
-          "locator": "data_harmonization_wiomsa_harmonization_oct2025_presentation --references--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "data_harmonization_wiomsa_harmonization_oct2025_presentation",
+          "relation": "references",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ ProFishBlue",
+      "text": "Peskas references ProFishBlue",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_timeline_about.md",
           "note": "2024-2025 ProFishBlue Malawi",
-          "locator": "peskas_hub --references--> shared_profishblue",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "shared_profishblue",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Zanzibar Validated Trips dataset —produced_by→ Peskas",
+      "text": "Zanzibar Validated Trips dataset produced_by Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/zanzibar_validated_trips_dict.md",
           "note": "",
-          "locator": "peskas_zanzibar_validated_trips_zanzibar_validated_trips --produced_by--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_zanzibar_validated_trips_zanzibar_validated_trips",
+          "relation": "produced_by",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ Fish Aggregating Devices (FADs)",
+      "text": "Peskas references Fish Aggregating Devices (FADs)",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_automated_analytics_softwarex_2025.pdf",
           "note": "Sec 3 Impact: FADs",
-          "locator": "peskas_hub --references--> peskas_fad",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "peskas_fad",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ Mozambique",
+      "text": "Peskas references Mozambique",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_about.md",
           "note": "Scope: scaled to Mozambique",
-          "locator": "peskas_hub --references--> shared_mozambique",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "shared_mozambique",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas Data Ingestion & Analytics Pipeline —part_of→ Peskas",
+      "text": "Peskas Data Ingestion & Analytics Pipeline part_of Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_automated_analytics_softwarex_2025.pdf",
           "note": "Sec 2.2 six modules",
-          "locator": "peskas_ingestion_pipeline --part_of--> peskas_hub",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_ingestion_pipeline",
+          "relation": "part_of",
+          "object": "peskas_hub",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —references→ WorldFish",
+      "text": "Peskas references WorldFish",
       "citations": [
         {
+          "type": "A",
           "source_file": "data_harmonization/WIOMSA_harmonization_OCT2025.pdf",
           "note": "Final architecture slide (WorldFish community/stakeholders feedback)",
-          "locator": "peskas_hub --references--> shared_worldfish",
-          "confidence": "EXTRACTED"
+          "subject": "peskas_hub",
+          "relation": "references",
+          "object": "shared_worldfish",
+          "confidence": "EXTRACTED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "COASTS (Small Scale Fisheries Analysis Platform) —conceptually_related_to→ Peskas  [INFERRED — discount]",
+      "text": "COASTS (Small Scale Fisheries Analysis Platform) conceptually_related_to Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "data_harmonization/WIOMSA_harmonization_OCT2025.pdf",
           "note": "Slide: Some examples (PESKAS Zanzibar alongside COASTS)",
-          "locator": "data_harmonization_coasts_platform --conceptually_related_to--> peskas_hub",
-          "confidence": "INFERRED"
+          "subject": "data_harmonization_coasts_platform",
+          "relation": "conceptually_related_to",
+          "object": "peskas_hub",
+          "confidence": "INFERRED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas —conceptually_related_to→ Functional Requirements for Electronic Data Collection Tools  [INFERRED — discount]",
+      "text": "Peskas conceptually_related_to Functional Requirements for Electronic Data Collection Tools",
       "citations": [
         {
+          "type": "A",
           "source_file": "data_harmonization/WIOMSA_harmonization_OCT2025.pdf",
           "note": "Slide: PESKAS case study presented as an exemplar digital SSF monitoring system",
-          "locator": "peskas_hub --conceptually_related_to--> data_harmonization_digital_data_collection_requirements",
-          "confidence": "INFERRED"
+          "subject": "peskas_hub",
+          "relation": "conceptually_related_to",
+          "object": "data_harmonization_digital_data_collection_requirements",
+          "confidence": "INFERRED",
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "A",
-      "text": "Peskas COASTS (regional analysis platform) —part_of→ Peskas  [INFERRED — discount]",
+      "text": "Peskas COASTS (regional analysis platform) part_of Peskas",
       "citations": [
         {
+          "type": "A",
           "source_file": "peskas/peskas_monitoring_system_slides.pdf",
           "note": "Some examples slide: COASTS regional platform",
-          "locator": "peskas_coasts_platform --part_of--> peskas_hub",
-          "confidence": "INFERRED"
+          "subject": "peskas_coasts_platform",
+          "relation": "part_of",
+          "object": "peskas_hub",
+          "confidence": "INFERRED",
+          "item": "",
+          "title": ""
         }
       ]
     },
@@ -512,6 +712,7 @@
       "text": "## Datasets Feeding Peskas\n\nPeskas integrates data from multiple sources:\n\n- **Digital catch surveys** collected from fishers as they return to shore, via platforms such as **KoBoToolbox** (using its API for automated retrieval) [3]\n- **Vessel tracker data** from **Pelagic Data Systems (PDS)**, providing high-resolution GPS and movement information [3]\n- **Static fishery data** such as the number of boats per municipality, obtained from government registries of fishing vessels [3]\n- **Airtable** serves as the metadata registry, holding static tables with vessel, catch, and regional information [5]\n- **FishBase** is queried via API during preprocessing to retrieve length-weight relationships and nutrient concentration data [5]\n\nAdditionally, for Kenya and Zanzibar deployments, validated trip records include per-catch detail (taxon, length, weight, price) coded with **FAO GAUL administrative layers** and scientific names, in line with WIO SSF data-harmonisation guidelines [4][6].\n\n---\n\n## How Peskas Validates Catch Survey Data\n\nPeskas applies a **rigorous, systematic validation process** to catch data [5]:\n\n- Data undergoes **examination for outliers and anomalous values**, which are excluded from further analysis when identified [5]\n- Each data entry is assigned a **specific alert code** reflecting its validation status. For example:\n  - Code **\"0\"** = \"no alerts\"\n  - Code **\"5\"** = \"Trip duration is too long\"\n  - Code **\"7\"** = \"Recorded length is too large for the catch type\" [5]\n- In total, **21 distinct alert flags** have been established, each addressing a specific dimension of data quality [5]\n- For the Timor-Leste system specifically, data are \"continuously processed and validated according to a defined workflow,\" and the full dataset of validated records (77,438 trips) was used with **standardised workflows for data cleaning and validation**, supported by transparent preprocessing scripts [1][2]\n\n---\n\n## Average Total Catch per Trip in Kwale\n\nThe provided document passages **do not contain any information** about average total catch per trip in Kwale specifically. While the Kenya validated trips dataset is referenced as covering the Kenya coast [4], no figures or statistics for Kwale are present in the passages provided. It is not possible to answer this part of the question from the available material.",
       "citations": [
         {
+          "type": "B",
           "source_file": "peskas/fishery_nutrient_profiles_timor_leste_naturefood_2026.pdf",
           "note": "peskas/fishery_nutrient_profiles_timor_leste_naturefood_2026_context.md",
           "location": "page 7 [part 2/4]",
@@ -535,9 +736,12 @@
             "shared_fao_global_food_composition_db",
             "shared_recommended_nutrient_intake",
             "shared_timor_nutrients_repo"
-          ]
+          ],
+          "item": "",
+          "title": ""
         },
         {
+          "type": "B",
           "source_file": "peskas/fishery_nutrient_profiles_timor_leste_naturefood_2026.pdf",
           "note": "peskas/fishery_nutrient_profiles_timor_leste_naturefood_2026_context.md",
           "location": "page 8 [part 2/4]",
@@ -561,9 +765,12 @@
             "shared_fao_global_food_composition_db",
             "shared_recommended_nutrient_intake",
             "shared_timor_nutrients_repo"
-          ]
+          ],
+          "item": "",
+          "title": ""
         },
         {
+          "type": "B",
           "source_file": "peskas/peskas_automated_analytics_softwarex_2025.pdf",
           "note": "peskas/peskas_automated_analytics_softwarex_2025_context.md",
           "location": "page 3 [part 1/2]",
@@ -584,9 +791,12 @@
             "peskas_r_language",
             "peskas_fad",
             "peskas_iuu_fishing"
-          ]
+          ],
+          "item": "",
+          "title": ""
         },
         {
+          "type": "B",
           "source_file": "peskas/kenya_validated_trips_dict.md",
           "note": "peskas/kenya_validated_trips_dict.md",
           "location": "Summary",
@@ -594,9 +804,12 @@
           "nodes": [
             "peskas_kenya_validated_trips_kenya_validated_trips",
             "peskas_validated_trips_catch_effort_record"
-          ]
+          ],
+          "item": "",
+          "title": ""
         },
         {
+          "type": "B",
           "source_file": "peskas/peskas_automated_analytics_softwarex_2025.pdf",
           "note": "peskas/peskas_automated_analytics_softwarex_2025_context.md",
           "location": "page 4 [part 1/4]",
@@ -617,24 +830,30 @@
             "peskas_r_language",
             "peskas_fad",
             "peskas_iuu_fishing"
-          ]
+          ],
+          "item": "",
+          "title": ""
         },
         {
+          "type": "B",
           "source_file": "peskas/zanzibar_validated_trips_dict.md",
           "note": "peskas/zanzibar_validated_trips_dict.md",
           "location": "Summary",
           "quote": "## Summary\nValidated small-scale fishery landing/trip records from Zanzibar (Unguja and Pemba islands,\nTanzania), produced by the Peskas monitoring system. Each row is a catch record linked to a\nfishing trip, with trip context (location, gear, vessel, effort) and per-catch detail (taxon,\nlength, weight, price). This is the Zanzibar sibling of `kenya_validated_trips.csv` and\n`mozambique_validated_trips.csv` and shares their exact schema: locations are coded with FAO\nGAUL administrative layers and catches with scientific names — the same variable conventions\npromoted by the WIO SSF data-harmonization guidelines — making this a third-country example of\nharmonized catch/effort data for the Western Indian Ocean region.",
           "nodes": [
             "peskas_zanzibar_validated_trips_zanzibar_validated_trips"
-          ]
+          ],
+          "item": "",
+          "title": ""
         }
       ]
     },
     {
       "mode": "C",
-      "text": "Average tot catch kg per trip for gaul_1_name=Kwale is 31.88 (computed over 50422 trips). Assumption(s): Collapse to distinct trip_id first since tot_catch_kg is trip-level and repeats across catch rows; Filter to Kwale county via gaul_1_name. (confidence 0.90)",
+      "text": "Average tot catch kg per trip for gaul_1_name=Kwale is 31.88 (computed over 50422 trips).",
       "citations": [
         {
+          "type": "C",
           "source_file": "peskas/kenya_validated_trips.csv",
           "note": "kenya_validated_trips_dict.md#Grain",
           "sql": "WITH grain AS (\n  SELECT trip_id AS trip_id, ANY_VALUE(gaul_1_name) AS gaul_1_name, ANY_VALUE(tot_catch_kg) AS tot_catch_kg\n  FROM read_csv_auto('peskas/kenya_validated_trips.csv')\n  GROUP BY trip_id\n)\nSELECT COUNT(*) AS n, ROUND(AVG(tot_catch_kg), 2) AS avg_tot_catch_kg_per_trip\nFROM grain\nWHERE gaul_1_name = ?",
@@ -643,6 +862,13 @@
               "n": 50422,
               "avg_tot_catch_kg_per_trip": 31.88
             }
+          ],
+          "item": "",
+          "title": "",
+          "grain": "",
+          "assumptions": [
+            "Collapse to distinct trip_id first since tot_catch_kg is trip-level and repeats across catch rows",
+            "Filter to Kwale county via gaul_1_name"
           ]
         }
       ]

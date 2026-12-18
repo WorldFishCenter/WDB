@@ -2,14 +2,14 @@
 
 import type { Claim, Figure, Row } from "@/lib/contract";
 import { isCitationC } from "@/lib/contract";
-import { fileName, groupDigits, headlineNumber, splitComputed, splitNumbers } from "@/lib/answerFormat";
+import { fileName, groupDigits, headlineNumber, splitNumbers } from "@/lib/answerFormat";
 import { SourceLink } from "../SourceLink";
 import { Icon } from "../Icon";
 import s from "./answer.module.scss";
 
 /**
  * Figures computed from data (Mode C): the statement as the API wrote it, its standalone numbers
- * set as figures, the assumptions and confidence it reported, and — on request — the exact query
+ * set as figures, what one row of the data records, the assumptions it made, and — on request — the exact query
  * and the rows it returned. The dataset behind it sits in the margin.
  */
 export function ComputedSection({ claims, figures }: { claims: Claim[]; figures: Figure[] }) {
@@ -30,9 +30,10 @@ export function ComputedSection({ claims, figures }: { claims: Claim[]; figures:
 }
 
 function ComputedClaim({ claim }: { claim: Claim }) {
-  const { statement, assumptions, confidence } = splitComputed(claim.text);
+  const statement = claim.text.trim();
   const headline = headlineNumber(statement);
   const cites = claim.citations.filter(isCitationC);
+  const assumptions = cites.flatMap((c) => c.assumptions);
 
   return (
     <div className={`${s.row} ${s.computed}`}>
@@ -43,6 +44,9 @@ function ComputedClaim({ claim }: { claim: Claim }) {
             <Statement text={statement} />
           </figcaption>
         </figure>
+        {cites.filter((c) => c.grain).map((c, i) => (
+          <p className={s.metaLine} key={i}>One row of {c.title || fileName(c.source_file)} is {c.grain}.</p>
+        ))}
 
         <details className={s.reveal}>
           <summary>How this was computed</summary>
@@ -57,7 +61,6 @@ function ComputedClaim({ claim }: { claim: Claim }) {
                 </ul>
               </div>
             )}
-            {confidence && <p className={s.metaLine}>Confidence reported for this query: {confidence}</p>}
             {cites.map((c, i) => (
               <div key={i} className={s.revealBody}>
                 <span className={s.smallHead}>The query</span>

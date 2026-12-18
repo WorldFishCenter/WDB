@@ -19,7 +19,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from typing import Protocol
 
-from wdb_contract import Advice, Citation, CitationA, CitationB, CitationC, Claim, Reply, RouterAnswer
+from wdb_contract import Advice, CitationA, CitationB, Claim, Reply, RouterAnswer, from_wire
 from wdb_store.models import Conversation
 
 from . import Backends, answer
@@ -160,29 +160,18 @@ class ReplayComposer:
 
 # ---- the evidence: claims, each one search result ----
 
-def citation_from(d: dict) -> Citation:
-    """A citation as ``wdb_api.serialize`` writes it (dataclasses.asdict), back as its type."""
-    if "locator" in d:
-        return CitationA(**d)
-    if "sql" in d:
-        return CitationC(**d)
-    return CitationB(**(d | {"nodes": tuple(d.get("nodes", ()))}))
-
-
-def claim_from(d: dict) -> Claim:
-    return Claim(text=d["text"], mode=d["mode"], citations=tuple(citation_from(c) for c in d["citations"]))
-
-
 def _support(claim: Claim) -> str:
     """The claim and what grounds it, as the composer reads it and as its quote check matches."""
     lines = [claim.text]
     for c in claim.citations:
         if isinstance(c, CitationA):
-            lines.append(c.locator + (f': "{c.note}"' if c.note else ""))
+            lines.append(f"{c.subject} --{c.relation}--> {c.object}"
+                         + ("  [INFERRED]" if c.confidence == "INFERRED" else "") + (f': "{c.note}"' if c.note else ""))
         elif isinstance(c, CitationB):
             lines.append(f'"{c.quote}" ({c.location})' if c.location else f'"{c.quote}"')
         else:
             lines.append(f"{c.sql}\n→ {json.dumps(c.result)}")
+            lines += ([f"One row of {c.title} is {c.grain}."] if c.grain else []) + [f"Assumption: {a}" for a in c.assumptions]
     return "\n".join(lines)
 
 
@@ -214,7 +203,7 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
     with ThreadPoolExecutor(max_workers=MAX_ASKS) as pool:
         asked = [*extra, *pool.map(lambda q: answer(q, user, SCOPE, b, exclude=exclude), questions)]
 
-    earlier = [claim_from(cl) for t in c.turns for a in t.asked for cl in a["claims"]]
+    earlier = [cl for t in c.turns for a in t.asked for cl in from_wire(a).claims]
     evidence = (earlier + [cl for a in asked for cl in a.claims])[-MAX_EVIDENCE:]
     docs = [{"title": _title(cl), "text": _support(cl)} for cl in evidence]
     blocks = b.composer(models.get("consult_compose", DEFAULT_MODEL), c.document, history, message, docs)

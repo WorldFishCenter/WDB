@@ -10,7 +10,7 @@ lets the five committed ``read-ui/fixtures/*.json`` keep working untouched.
 
 from wdb_contract import CitationA, Claim, Unanswered, UnansweredCode, Verdict
 from wdb_contract import Route, RouterAnswer
-from wdb_api.serialize import serialize_answer
+from wdb_contract import to_wire
 
 Q = "How does Peskas relate to the FASA feed database?"
 
@@ -27,7 +27,7 @@ def _verified_negative() -> RouterAnswer:
 
 
 def test_verified_negative_serializes_as_answered():
-    data = serialize_answer(_verified_negative())
+    data = to_wire(_verified_negative())
 
     assert data["verdict"] == Verdict.VERIFIED_NEGATIVE.value
     assert data["answered"] is True            # a verified "no" is a correct answer
@@ -41,13 +41,13 @@ def test_ungrounded_refusal_is_distinguishable_from_a_verified_negative():
         part=Q, mode="B", code=UnansweredCode.THIN_RETRIEVAL,
         detail="not available: retrieval too thin to answer",
     ))
-    data = serialize_answer(ra)
+    data = to_wire(ra)
 
     assert data["verdict"] == Verdict.UNGROUNDED.value
     assert data["answered"] is False
     # the two cases differ ONLY in `verdict` — the empty lists are identical, which is exactly
     # why the UI could not tell them apart before.
-    neg = serialize_answer(_verified_negative())
+    neg = to_wire(_verified_negative())
     assert (data["claims"], data["figures"]) == (neg["claims"], neg["figures"])
     assert data["verdict"] != neg["verdict"]
 
@@ -63,7 +63,7 @@ def test_disambiguation_candidates_reach_the_wire():
                     "peskas/zanzibar_validated_trips.csv",
                     "peskas/mozambique_validated_trips.csv"),
     ))
-    detail = serialize_answer(ra)["unanswered_detail"][0]
+    detail = to_wire(ra)["unanswered_detail"][0]
 
     assert detail["code"] == "NEEDS_DISAMBIGUATION"
     assert len(detail["candidates"]) == 3       # structured, not flattened into prose
@@ -75,10 +75,10 @@ def test_the_pre_existing_wire_shape_is_unchanged():
     ra.claims.append(Claim(
         text="Peskas —uses→ WIO standard",
         citations=(CitationA(source_file="peskas/peskas_about.md", note="",
-                             locator="peskas_hub --uses--> shared_wio", confidence="EXTRACTED"),),
+                             subject="peskas_hub", relation="uses", object="shared_wio", confidence="EXTRACTED"),),
         mode="A",
     ))
-    data = serialize_answer(ra)
+    data = to_wire(ra)
 
     for key in ("question", "answered", "modes_fired", "modes_grounded",
                 "routes", "claims", "associations", "figures", "unanswered"):
@@ -89,6 +89,6 @@ def test_the_pre_existing_wire_shape_is_unchanged():
 
 
 def test_unanswered_still_serializes_as_strings():
-    data = serialize_answer(_verified_negative())
+    data = to_wire(_verified_negative())
     assert all(isinstance(u, str) for u in data["unanswered"])
     assert data["unanswered"][0].startswith(Q)            # "{part} — {detail}", as before

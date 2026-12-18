@@ -1,6 +1,6 @@
 """Serialization round-trip: the JSON carries every field the ``RouterAnswer`` holds.
 
-Pins :func:`wdb_api.serialize.serialize_answer` against real answers from :func:`wdb_answer.answer`
+Pins :func:`wdb_contract.to_wire` against real answers from :func:`wdb_answer.answer`
 over the in-memory knowledge base: no field flattened, no association, citation or ``unanswered``
 lost, and the whole thing JSON-native (``json.dumps`` must not raise).
 """
@@ -11,7 +11,7 @@ import pytest
 
 from wdb_answer import answer
 from wdb_answer.fixtures import memory_backends, memory_kb
-from wdb_api.serialize import serialize_answer
+from wdb_contract import to_wire
 
 from .test_api_answer import BEIRA, MOZ, PLANS, ROUTES, WRITTEN
 
@@ -23,7 +23,7 @@ def ra(request):
 
 
 def test_serialization_is_json_native_and_loses_no_top_level_field(ra):
-    data = serialize_answer(ra)
+    data = to_wire(ra)
     json.dumps(data)
 
     assert data["question"] == ra.question
@@ -37,7 +37,7 @@ def test_serialization_is_json_native_and_loses_no_top_level_field(ra):
 
 
 def test_every_claim_and_citation_is_preserved(ra):
-    data = serialize_answer(ra)
+    data = to_wire(ra)
     assert data["claims"] and len(data["claims"]) == len(ra.claims)
     for sc, claim in zip(data["claims"], ra.claims):
         assert sc["mode"] == claim.mode
@@ -49,14 +49,14 @@ def test_each_modes_native_citation_fields_survive():
     b = memory_backends(memory_kb(), routes=ROUTES, written=WRITTEN, plans=PLANS)
     by_mode = {}
     for q in (MOZ, BEIRA):
-        for sc in serialize_answer(answer(q, "ana", "both", b))["claims"]:
+        for sc in to_wire(answer(q, "ana", "both", b))["claims"]:
             by_mode.setdefault(sc["mode"], sc)
-    assert {"source_file", "item", "locator", "confidence"} <= by_mode["A"]["citations"][0].keys()
+    assert {"type", "source_file", "item", "subject", "relation", "object", "confidence"} <= by_mode["A"]["citations"][0].keys()
     assert {"source_file", "item", "location", "quote"} <= by_mode["B"]["citations"][0].keys()
     assert {"source_file", "item", "sql", "result"} <= by_mode["C"]["citations"][0].keys()
 
 
 def test_associations_pass_through_as_link_dicts(ra):
-    data = serialize_answer(ra)
+    data = to_wire(ra)
     for se, e in zip(data["associations"], ra.associations):
         assert se == e

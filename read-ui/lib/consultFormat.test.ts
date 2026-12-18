@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { copyText, numberCitations, paragraphs } from "./consultFormat";
 import type { CitationA, CitationB, ReplyPart } from "./contract";
 
-const quote: CitationB = { source_file: "peskas.pdf", note: "", location: "page 2", quote: "Peskas records catch.",
+const quote: CitationB = { type: "B", source_file: "peskas.pdf", note: "", location: "page 2", quote: "Peskas records catch.",
   nodes: [], item: "d1", title: "Peskas overview" };
-const link: CitationA = { source_file: "peskas.pdf", note: "runs", locator: "WorldFish --runs--> Peskas",
+const link: CitationA = { type: "A", source_file: "peskas.pdf", note: "runs", subject: "WorldFish", relation: "runs", object: "Peskas",
   confidence: "EXTRACTED", item: "d1", title: "Peskas overview" };
 const parts: ReplyPart[] = [
   { type: "claim", mode: "B", text: "Peskas records catch at landing sites. ", citations: [quote] },
@@ -36,7 +36,7 @@ test("the copy carries every reference, numbered as shown", () => {
       "Next, WorldFish runs Peskas, which records catch. [2, 1]\n\n" +
       "References\n" +
       "[1] Peskas overview, page 2. “Peskas records catch.”\n" +
-      "[2] Peskas overview. Link: WorldFish --runs--> Peskas (“runs”)",
+      "[2] Peskas overview. Link: WorldFish runs Peskas (“runs”)",
   );
 });
 
