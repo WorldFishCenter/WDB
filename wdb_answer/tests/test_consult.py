@@ -178,3 +178,17 @@ def test_a_claim_keeps_its_whole_sentence_and_only_whole_uncited_sentences_are_a
         ["Also, WorldFish runs it.", c],
         ["", []]]
     assert "".join(t for t, _ in out) == "".join(t for t, _ in pieces)
+
+
+def test_every_answer_and_consultation_reads_the_owners_style():
+    from wdb_answer import connections, consult, numbers, passages
+    from wdb_answer.cite import HONESTY, STYLE
+
+    for system in (connections.NOTE, passages.SYSTEM, numbers.SYSTEM, consult.COMPOSE_SYSTEM):
+        assert HONESTY in system and STYLE in system
+
+
+def test_the_guidelines_file_is_read_without_its_notes():
+    from wdb_answer.cite import STYLE
+
+    assert STYLE.startswith("- Answer first") and "<!--" not in STYLE and "CLAUDE.md" not in STYLE
