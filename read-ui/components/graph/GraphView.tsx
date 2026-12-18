@@ -88,6 +88,8 @@ export function GraphView({ associations }: { associations: Association[] }) {
     cy.on("mouseout", "node", (evt) => evt.target.closedNeighborhood().removeClass("showlabel"));
 
     return () => {
+      // A mouseout can still fire while the graph goes; its handler would touch a destroyed graph.
+      cy.removeAllListeners();
       cy.destroy();
       cyRef.current = null;
     };

@@ -127,6 +127,8 @@ function Canvas({ model, data, focus, depth, hidden, onFocus }: {
     return () => {
       cancelAnimationFrame(frame);
       ro.disconnect();
+      // A mouseout can still fire while the graph goes; its handler would touch a destroyed graph.
+      cy.removeAllListeners();
       cy.destroy();
       cyRef.current = null;
     };
