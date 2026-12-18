@@ -20,10 +20,16 @@ const serif = Source_Serif_4({
   display: "swap",
 });
 
+const description =
+  "Ask WorldFish's shared knowledge base a question. Answers come only from WorldFish's own documents, datasets and knowledge graph, and every part shows its source.";
+
+// The icons and the link-preview image are the files beside this one (favicon.ico, icon.svg,
+// apple-icon.png, opengraph-image.png), drawn from the artwork in brand/ (DESIGN.md, Brand).
 export const metadata: Metadata = {
+  metadataBase: new URL("https://wdb.worldfish.digital"),
   title: "WorldFish Digital Brain",
-  description:
-    "Ask WorldFish's shared knowledge base a question. Answers come only from WorldFish's own documents, datasets and knowledge graph, and every part shows its source.",
+  description,
+  openGraph: { title: "WorldFish Digital Brain", description, siteName: "WorldFish Digital Brain" },
 };
 
 // Every page needs a signed-in user; signed-out visitors go to Clerk's hosted sign-in page.
