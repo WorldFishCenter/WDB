@@ -785,7 +785,7 @@
 
 .fact {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(40%);
   align-items: baseline;
   gap: var(--wf-space-4);
   padding: 9px 0;
@@ -817,8 +817,10 @@
 
 .factMeta {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: baseline;
-  gap: var(--wf-space-3);
+  gap: var(--wf-space-1) var(--wf-space-3);
   font-size: var(--wf-text-caption);
 }
 
