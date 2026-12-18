@@ -185,18 +185,13 @@ def _reply_text(reply: dict) -> str:
 
 # ---- a turn ----
 
-def _ideas(b: Backends, user: str, c: Conversation) -> frozenset[str]:
-    """Never evidence: every idea (architecture §7) and the item the conversation is about."""
-    return frozenset({i.id for i in b.store.items(user, SCOPE, kind="idea")} | ({c.item} if c.item else set()))
-
-
 def turn(c: Conversation, message: str, user: str, b: Backends, *,
          extra: list[RouterAnswer] = ()) -> Reply:
     """Reply to ``message`` in ``c``, from what ``user`` may read. ``extra``: answers already in hand
     (the opening's link sections), treated as asked."""
     models = b.store.get_setting("models", {})
     history = [{"message": t.message, "reply": _reply_text(t.reply)} for t in c.turns]
-    exclude = _ideas(b, user, c)
+    exclude = frozenset({c.item} if c.item else ())  # its own item; answer() leaves out every idea
     questions = b.planner(models.get("consult_plan", DEFAULT_MODEL), c.document, history, message)
     questions = [q for q in questions if q.strip()][:MAX_ASKS]
     # The questions are independent: asked side by side, a turn takes as long as its slowest one.
@@ -289,5 +284,5 @@ def opening(c: Conversation, user: str, b: Backends, message: str = OPENING) -> 
     message, or :data:`OPENING` when they brought the document without one."""
     routed = route(b.store, user, SCOPE, c.document, b.router, b.embedder, b.reranker)
     return turn(c, message, user, b,
-                extra=link_sections(b.store, user, routed.things, routed.missing, _ideas(b, user, c)))
+                extra=link_sections(b.store, user, routed.things, routed.missing))
 

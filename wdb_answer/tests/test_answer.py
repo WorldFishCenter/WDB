@@ -8,7 +8,8 @@ from wdb_answer import answer
 from wdb_answer.fixtures import DATA, DOC, QUOTE, memory_backends, memory_kb, parquet
 from wdb_answer.numbers import QueryError, run
 from wdb_contract import UnansweredCode, Verdict, render
-from wdb_store.models import Link
+from wdb_store.models import Item, Link, Passage, State
+from wdb_store.store import _doc
 
 
 @pytest.fixture
@@ -213,8 +214,36 @@ def test_a_curated_link_on_a_private_item_never_reaches_another_user(kb):
         assert "Both teams" not in str(cited) + str(ans.associations), scope
     assert all(lk.id != "c2" for scope in ("org", "mine", "both") for lk in store.links("ana", scope))
     peskas, kenya = store.things_by_ids(["peskas", "kenya"])
-    sections = link_sections(store, "ana", [peskas, kenya], [], frozenset())
+    sections = link_sections(store, "ana", [peskas, kenya], [])
     assert "Both teams" not in str(sections)
     # Bob, its owner, has it: listed offline as a stated link.
     ans = answer(q, "bob", "both", backends(kb, routes=route))
     assert any(c.note.startswith("Curated by") for cl in ans.claims for c in cl.citations)
+
+
+IDEA = "e" * 32
+IDEA_QUOTE = "Peskas could record catch in Kenya too."
+
+
+def test_an_idea_is_never_evidence_when_asked(kb):
+    """Ask leaves ideas out as consulting does (architecture §7). Mode C reads only datasets."""
+    store, _ = kb
+    store._insert("items", [_doc(Item(id=IDEA, owner="ana", state=State.ORG, visibility="org",
+                                      title="Peskas in Kenya?", kind="idea", text=IDEA_QUOTE))])
+    store.add_passages(IDEA, [Passage(id="pi", rule_version=1, text=IDEA_QUOTE, embedding=[1.0, 0.0])])
+    store.add_links(IDEA, [Link(id="li", subject="peskas", relation="operates in", object="kenya",
+                                quote=IDEA_QUOTE, rule_version=1, basis="extracted", model="m")])
+    q = "Where does Peskas operate, and how does it record catch?"
+    offered = []
+
+    def writer(model, question, docs):
+        offered.extend(docs)
+        return _written(QUOTE)
+
+    b = dataclasses.replace(backends(kb, routes={q: {"modes": ["A", "B"], "entities": [
+        entity("Peskas", category="project")]}}), writer=writer)
+    ans = answer(q, "ana", "both", b)
+    assert {cl.mode for cl in ans.claims} == {"A", "B"}
+    assert IDEA not in {c.item for cl in ans.claims for c in cl.citations}
+    assert offered and all(IDEA_QUOTE not in d["text"] for d in offered)
+    assert all("Kenya" not in (e["source"], e["target"]) for e in ans.associations)

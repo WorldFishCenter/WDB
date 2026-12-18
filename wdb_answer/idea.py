@@ -18,7 +18,7 @@ from collections import defaultdict
 from wdb_contract import Answer, Claim, Route, RouterAnswer, Unanswered, UnansweredCode, merge, refusal
 from wdb_store.models import Link, Thing
 
-from . import connections
+from . import connections, ideas
 from .cite import label
 
 SCOPE = "both"
@@ -120,12 +120,12 @@ def _gaps(links: list[Link], anchors: list[Thing], missing: list[dict]) -> Answe
         for e in missing])
 
 
-def link_sections(store, user: str, anchors: list[Thing], missing: list[dict],
-                  ideas: frozenset[str]) -> list[RouterAnswer]:
+def link_sections(store, user: str, anchors: list[Thing], missing: list[dict]) -> list[RouterAnswer]:
     """Datasets, people and gaps for what a text names, read from the links in the caller's scope
-    without a model; the items in ``ideas`` are never evidence."""
+    without a model; ideas are never evidence."""
     g = connections.load(store, user, SCOPE)
-    links = [lk for lk in g.links if lk.item not in ideas]
+    never = ideas(store, user, SCOPE)
+    links = [lk for lk in g.links if lk.item not in never]
     who = {t.id for t in store.things(user, SCOPE, category={"$in": ["person", "organisation"]})}
     return [
         _section("datasets", "A", "links to the places and species it names", _datasets(g, links, anchors)),
