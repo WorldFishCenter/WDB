@@ -44,6 +44,7 @@ def xlsx(select: str) -> bytes:
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "t.xlsx"
         con = duckdb.connect()
+        con.install_extension("excel")  # a fresh runner has none cached
         con.load_extension("excel")
         con.sql(f"COPY ({select}) TO '{path}' (FORMAT xlsx, HEADER true)")
         return path.read_bytes()
