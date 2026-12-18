@@ -40,6 +40,7 @@ you may not open are both 404); every state change is `wdb_store.gate.apply`.
 | `PATCH /items/{id}` | owner (private, pending, returned), admin (pending, org) | edit title, summary, kind |
 | `POST /items/{id}/share` · `approve` · `return` | owner · admin · admin (`note` required) | one gate move |
 | `GET /review` | admin | pending items, oldest first |
+| `GET /graph` | anyone | the map (T40): the things and links you may read (`scope_filter`, both scopes), each thing with the items that mention it, and those items' title and kind |
 | `GET /items/{id}/things?q=` | who may edit the item | things a curated link on it may join (every reader of the item may read them); no `q`: the item's own |
 | `POST /items/{id}/links` · `PATCH /items/{id}/links/{link}` | who may edit the item | add or change a curated link: `subject`, `relation`, `object`, `note` (T24); the format-blind check applies |
 | `DELETE /items/{id}/links/{link}` | admin; who may edit the item, for a curated link | remove a link |

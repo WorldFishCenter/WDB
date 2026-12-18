@@ -3,8 +3,9 @@
 ![Version](https://img.shields.io/badge/version-0.0.5-blue) · [CHANGELOG](CHANGELOG.md)
 
 The Digital Brain (WDB) is a web app. You sign in with your email (you need an invitation: ask an
-admin), then **ask** questions and talk through your own work in one conversation window, **add**
-what you know, and, if you are an admin, **review** what others share. Nothing needs installing.
+admin), then **ask** questions and talk through your own work in one conversation window, see the
+knowledge base on a **map**, **add** what you know, and, if you are an admin, **review** what others
+share. Nothing needs installing.
 
 ## Ask
 
@@ -26,6 +27,22 @@ Answers use only what you may see: the organisation's items and your own.
 
 Ask a follow-up in the same conversation ("and in Tanzania?", "who led it?"): WDB reads the earlier
 turns, so "it" and "that project" mean what you meant.
+
+## Map
+
+**Map** shows how the knowledge base is structured: every thing WDB found in the items you may see
+(people, organisations, places, projects, publications, datasets, species, topics) and the links
+between them. Each dot's colour is its category, named in the panel beside it; a bigger dot is
+mentioned in more items. Things linked more to each other than to the rest form a **cluster**, drawn
+as a white sheet named by its main topic; things with no link sit together under **Not linked to
+anything**.
+
+The panel lists the clusters, the **bridges** (things that link one cluster to another), the **thin
+clusters** (resting on two items or fewer) and the things not linked. Untick a category to hide it;
+type in **Find a thing** to go to one. Choose a thing, on the map or in a list, to light it and its
+links (**Two links out** reaches one step further) and to read its links with their quotes and the
+items that mention it; **Ask about this** starts a conversation about it. **List** shows the same
+things as tables, cluster by cluster, for reading or with a screen reader.
 
 ## Add
 
