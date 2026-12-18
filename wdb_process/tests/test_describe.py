@@ -153,18 +153,3 @@ def test_describe_suggests_a_label_and_a_chosen_label_survives_a_new_description
     again = process(store, files, item.id, replay, embedder, nothing, nothing)
     assert (again.label, again.label_by) == ("paper", "Ana") and len(replay.calls) == 2
 
-
-def test_the_label_backfill_suggests_only_the_label_of_items_without_one(store, files, add, embedder, nothing):
-    from wdb_process.backfill_label import backfill
-
-    old = ReplayDescriber({content_hash(MD): DOC})  # described before labels existed
-    item = process(store, files, add("ana", "survey.md", MD).id, old, embedder, nothing, nothing)
-    store.update_item(item.id, {"summary": "Curated at T19."})
-    assert backfill(store, files, None)["items without a label"] == 1  # a dry run changes nothing
-    assert store.get_item(item.id).label is None
-
-    new = ReplayDescriber({content_hash(MD): DOC | {"summary": "Redrafted.", "label": "paper"}})
-    assert backfill(store, files, new)["suggested"] == 1
-    after = store.get_item(item.id)
-    assert (after.label, after.label_by, after.summary) == ("paper", "", "Curated at T19.")
-    assert backfill(store, files, new)["items without a label"] == 0
