@@ -86,7 +86,7 @@ GCP project `worldfish-ai-services`, region `europe-west1` (with Atlas and the `
 | Atlas access | all egress leaves through Cloud NAT `wdb-nat` (router `wdb-router`) from the static IP `wdb-egress`, the only address on Atlas's access list for Cloud Run |
 | Sign-in | Clerk application `WDB`, production instance on `wdb.worldfish.digital` as a secondary application, since another app holds the root domain (Frontend API `clerk.wdb.worldfish.digital`; DNS: the five CNAMEs Clerk lists under Domains), set up like development (invitation-only, email code, the session-token claims above); the API's `CLERK_JWKS_URL` points at it and `CLERK_AUTHORIZED_PARTIES` is `https://wdb.worldfish.digital` |
 | Web app | Vercel project `wdb` (team `worldfish`, root `read-ui/`) at `https://wdb.worldfish.digital`; `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` (Clerk's production instance) and `WDB_API_URL` in its production environment settings; DNS: `wdb` CNAME to the value Vercel shows under Domains |
-| Deploy from GitHub | [ci.yaml](.github/workflows/ci.yaml) signs in to Google with Workload Identity Federation (pool `github`, provider `wdb`, only this repository's `main`) as service account `wdb-deploy`; no key is stored in GitHub |
+| Deploy from GitHub | [ci.yaml](.github/workflows/ci.yaml) signs in to Google with Workload Identity Federation (pool `github`, provider `wdb-github`, only this repository's `main`) as service account `wdb-deploy`; no key is stored in GitHub |
 
 Every push to `main` ships both. Vercel builds the web app. GitHub Actions
 ([ci.yaml](.github/workflows/ci.yaml)) runs the [tests](#tests), builds the API image, deploys
@@ -108,14 +108,14 @@ gcloud run services add-iam-policy-binding wdb-api --project $P --region $R \
 gcloud iam service-accounts add-iam-policy-binding wdb-api@$P.iam.gserviceaccount.com --project $P \
   --member serviceAccount:$D --role roles/iam.serviceAccountUser           # it runs as wdb-api
 gcloud iam workload-identity-pools create github --project $P --location global
-gcloud iam workload-identity-pools providers create-oidc wdb --project $P --location global \
+gcloud iam workload-identity-pools providers create-oidc wdb-github --project $P --location global \
   --workload-identity-pool github --issuer-uri https://token.actions.githubusercontent.com \
   --attribute-mapping google.subject=assertion.sub,attribute.repository_id=assertion.repository_id \
   --attribute-condition "assertion.repository_id=='$REPO' && assertion.ref=='refs/heads/main'"
 gcloud iam service-accounts add-iam-policy-binding $D --project $P --role roles/iam.workloadIdentityUser \
   --member principalSet://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/github/attribute.repository_id/$REPO
 gh variable set GCP_WIF_PROVIDER --repo WorldFishCenter/WDB \
-  --body projects/$N/locations/global/workloadIdentityPools/github/providers/wdb
+  --body projects/$N/locations/global/workloadIdentityPools/github/providers/wdb-github
 ```
 
 By hand, only while Actions cannot deploy, from a clean checkout of `main`:
