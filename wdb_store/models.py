@@ -13,7 +13,8 @@ Scope = Literal["org", "mine", "both"]
 Kind = Literal["document", "dataset", "note", "idea"]
 # What an item is, as readers see it (T29): describe picks it, a person may change it.
 ItemType = Literal["scientific paper", "report", "proposal", "presentation", "protocol or manual",
-                   "dataset", "code repository", "application or website", "note", "idea", "other"]
+                   "dataset", "code repository", "application or website", "project", "note", "idea",
+                   "other"]
 
 
 def kind_of(item_type: str) -> Kind:

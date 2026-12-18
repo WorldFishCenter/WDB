@@ -41,7 +41,8 @@ brief); "proposal" (a funding or project proposal, a concept note); "presentatio
 poster); "protocol or manual" (a method, procedure, guideline, questionnaire, manual or training \
 material); "dataset" (a data table, or a page that offers one); "code repository" (a software \
 repository, such as one on GitHub, or its README); "application or website" (an app, a dashboard, \
-a tool or a website); "note" (a short piece someone wrote down: an observation, minutes, a \
+a tool or a website); "project" (a page about a project, programme or initiative: its aims, \
+partners, places, history); "note" (a short piece someone wrote down: an observation, minutes, a \
 summary); "idea" (a suggestion or question worth pursuing, not yet a proposal); "other" (anything \
 else).
 - title: the item's own title if it has one, else a short descriptive title.
