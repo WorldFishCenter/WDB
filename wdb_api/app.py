@@ -145,6 +145,7 @@ def _live_env() -> bool:
 # ── App factory ───────────────────────────────────────────────────────────── #
 
 MAX_FILE = 20 * 1024 * 1024  # bytes of a file brought to a conversation
+MODE = {"connections": "A", "passages": "B", "numbers": "C"}  # the jobs that answer, by mode
 
 
 class MessageRequest(BaseModel):
@@ -231,7 +232,7 @@ def create_app(
         log.append({
             "idx": len(log) + 1,
             "question": "(a conversation turn)",
-            "modes": sorted({r.slot[-1].upper() for r in recs if r.slot.startswith("mode_")}),
+            "modes": sorted({MODE[r.slot] for r in recs if r.slot in MODE}),
             "cost_usd": sum(r.cost_usd for r in recs),
             "in_tok": sum(r.in_tok for r in recs),
             "out_tok": sum(r.out_tok for r in recs),

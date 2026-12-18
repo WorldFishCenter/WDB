@@ -4,15 +4,14 @@ and code, so a question in Portuguese or Swahili finds the same things. No initi
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
-from typing import Protocol
 
 from wdb_process.things import thing_text
 from wdb_store.models import Scope, Thing
 from wdb_store.store import Store
 
-DEFAULT_MODEL = "claude-opus-5-5"
+from .claude import Claude, NoRecording
+
 # The reranker's score a name with no exact match needs against its nearest thing. ponytail: an
 # uncalibrated midpoint; measure it on the router's names from a live scorecard run.
 MATCH_FLOOR = 0.5
@@ -48,44 +47,6 @@ SCHEMA = {
             }}},
     },
 }
-
-
-class Router(Protocol):
-    def __call__(self, model: str, question: str) -> dict:
-        """``{"modes": [...], "entities": [{as_written, english, code, category}]}``."""
-
-
-class LiveRouter:
-    def __init__(self, client=None, effort: str = "low") -> None:
-        if client is None:
-            import anthropic  # lazily, so the offline path needs no credentials
-
-            client = anthropic.Anthropic()
-        self.client, self.effort = client, effort
-
-    def __call__(self, model: str, question: str) -> dict:
-        resp = self.client.messages.create(
-            model=model, max_tokens=8000, system=SYSTEM,
-            messages=[{"role": "user", "content": question}],
-            output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": SCHEMA}},
-        )
-        if resp.stop_reason in ("refusal", "max_tokens"):
-            raise RuntimeError(f"router stopped early ({resp.stop_reason})")
-        return json.loads(next(b.text for b in resp.content if b.type == "text"))
-
-
-def norm(question: str) -> str:
-    return " ".join(question.lower().split())
-
-
-class ReplayRouter:
-    """Recorded routes keyed by question; an unrecorded question is asked of every mode, naming nothing."""
-
-    def __init__(self, recorded: dict[str, dict]) -> None:
-        self.recorded = {norm(q): r for q, r in recorded.items()}
-
-    def __call__(self, model: str, question: str) -> dict:
-        return self.recorded.get(norm(question), {"modes": ["A", "B", "C"], "entities": []})
 
 
 @dataclass
@@ -124,10 +85,13 @@ def match(store: Store, user: str, scope: Scope, entities: list[dict], embedder,
     return Routed(modes=[], things=list(found.values()), missing=missing)
 
 
-def route(store: Store, user: str, scope: Scope, question: str, router: Router, embedder,
+def route(store: Store, user: str, scope: Scope, question: str, claude: Claude, embedder,
           reranker) -> Routed:
-    model = store.get_setting("models", {}).get("route", DEFAULT_MODEL)
-    out = router(model, question)
+    try:
+        out = claude.json("route", question, system=SYSTEM, messages=[{"role": "user", "content": question}],
+                          schema=SCHEMA, max_tokens=8000, effort="low")
+    except NoRecording:  # offline with nothing recorded: every mode, naming nothing
+        out = {"modes": ["A", "B", "C"], "entities": []}
     routed = match(store, user, scope, out["entities"], embedder, reranker)
     routed.modes = [m for m in "ABC" if m in out["modes"]] or ["A", "B", "C"]
     return routed

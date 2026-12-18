@@ -1,0 +1,62 @@
+"""The Claude seam: the model is read per job on every call, an early stop is refused, citations come
+back as blocks, and with nothing recorded each mode takes its own offline path."""
+
+from types import SimpleNamespace as NS
+
+import pytest
+
+from wdb_answer import answer
+from wdb_answer.claude import LiveClaude
+from wdb_answer.fixtures import memory_backends, memory_kb
+from wdb_contract import UnansweredCode
+from wdb_store.store import MemoryStore
+
+
+def _client(sent, stop="end_turn", text='{"ok": true}', citations=()):
+    class Client:
+        class messages:
+            @staticmethod
+            def create(**kw):
+                sent.append(kw)
+                return NS(stop_reason=stop, content=[NS(type="text", text=text, citations=list(citations))])
+    return Client
+
+
+def test_a_changed_model_setting_takes_effect_at_the_next_call():
+    store, sent, jobs = MemoryStore(), [], []
+    claude = LiveClaude(store, lambda job: jobs.append(job) or _client(sent))
+    ask = dict(system="s", messages=[{"role": "user", "content": "q"}], schema={}, max_tokens=10)
+    assert claude.json("connections", "q", **ask) == {"ok": True}
+    store.set_setting("models", {"connections": "claude-sonnet-5-5"})
+    claude.json("connections", "q", **ask)
+    assert [kw["model"] for kw in sent] == ["claude-opus-5-5", "claude-sonnet-5-5"]
+    assert jobs == ["connections", "connections"]  # the job names its cost line
+    assert "effort" not in sent[0]["output_config"]
+
+
+@pytest.mark.parametrize("stop", ["refusal", "max_tokens"])
+def test_an_early_stop_is_an_error_never_a_partial_answer(stop):
+    claude = LiveClaude(MemoryStore(), lambda job: _client([], stop=stop))
+    with pytest.raises(RuntimeError, match="passages stopped early"):
+        claude.cited("passages", "q", system="s", messages=[], max_tokens=10)
+
+
+def test_cited_blocks_keep_only_search_result_citations():
+    cite = NS(type="search_result_location", search_result_index=2, cited_text="x")
+    other = NS(type="char_location", search_result_index=0, cited_text="y")
+    sent = []
+    claude = LiveClaude(MemoryStore(), lambda job: _client(sent, text="Cited.", citations=[cite, other]))
+    blocks = claude.cited("passages", "q", system="s", messages=[], max_tokens=10, effort="medium")
+    assert blocks == [{"text": "Cited.", "citations": [{"index": 2, "cited_text": "x"}]}]
+    assert sent[0]["output_config"] == {"effort": "medium"}
+
+
+def test_with_nothing_recorded_each_mode_takes_its_offline_path():
+    q = "How does Peskas record catch in Mozambique?"
+    b = memory_backends(memory_kb(), routes={q: {"modes": ["A", "B", "C"], "entities": [
+        {"as_written": "Peskas", "english": "Peskas", "code": "", "category": "project"}]}})
+    ans = answer(q, "ana", "org", b)
+    assert ans.path.startswith("reasoning→enumeration") and {c.mode for c in ans.claims} == {"A"}
+    assert {u.mode: u.code for u in ans.unanswered} == {"B": UnansweredCode.NO_CITABLE_PASSAGE,
+                                                       "C": UnansweredCode.NO_TABLE_RESOLVED}
+    assert [job for job, _, _ in b.claude.calls] == ["route", "connections", "passages", "numbers"]

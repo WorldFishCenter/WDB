@@ -19,6 +19,7 @@ from wdb_store.models import Scope
 from wdb_store.store import Store
 
 from . import connections, numbers, passages
+from .claude import Claude, LiveClaude
 from .route import route
 
 REASONS = {"A": "connections", "B": "passages", "C": "numbers"}
@@ -29,34 +30,17 @@ class Backends:
     """The store, the files and every model-backed step, built at the call site."""
     store: Store
     files: Any
-    router: Any       # route.Router
-    reasoner: Any     # reasoner.Reasoner
-    writer: Any       # passages.Writer
-    sql_writer: Any   # numbers.SqlWriter
+    claude: Claude    # every answering job's Claude call (wdb_answer.claude)
     embedder: Any     # wdb_process.embed.Embedder
     reranker: Any     # wdb_process.embed.Reranker
-    planner: Any = None   # consult.Planner (architecture §7.1)
-    composer: Any = None  # consult.Composer
 
 
 def live_backends(store: Store, files, client_factory: Callable[[str], Any] | None = None) -> Backends:
-    """Claude for routing and the three modes (``client_factory(slot)`` may wrap each client, e.g.
-    to track cost); Voyage for embedding and reranking."""
-    from .reasoner import LiveReasoner
+    """Claude for routing, the three modes and consulting (``client_factory(job)`` may wrap each
+    job's client, e.g. to track cost); Voyage for embedding and reranking."""
     from wdb_process.embed import VoyageEmbedder, VoyageReranker
 
-    from .consult import LiveComposer, LivePlanner
-    from .numbers import LiveSqlWriter
-    from .passages import LiveWriter
-    from .route import LiveRouter
-
-    client = client_factory or (lambda slot: None)
-    model = store.get_setting("models", {}).get("connections", connections.DEFAULT_MODEL)
-    return Backends(store, files, LiveRouter(client("route")),
-                    LiveReasoner(client("mode_a"), model=model, max_tokens=16000),
-                    LiveWriter(client("mode_b")), LiveSqlWriter(client("mode_c")),
-                    VoyageEmbedder(), VoyageReranker(),
-                    LivePlanner(client("consult_plan")), LiveComposer(client("consult_compose")))
+    return Backends(store, files, LiveClaude(store, client_factory), VoyageEmbedder(), VoyageReranker())
 
 
 def ideas(store: Store, user: str, scope: Scope) -> frozenset[str]:
@@ -69,15 +53,15 @@ def answer(question: str, user: str, scope: Scope, b: Backends,
     """``exclude``: other items that are never evidence for this answer (a consultation's own item).
     Ideas never are: every mode answers without them."""
     exclude = exclude | ideas(b.store, user, scope)
-    routed = route(b.store, user, scope, question, b.router, b.embedder, b.reranker)
+    routed = route(b.store, user, scope, question, b.claude, b.embedder, b.reranker)
     named = ", ".join(t.name for t in routed.things) or "nothing found"
     ra = RouterAnswer(question=question,
                       routes=[Route(mode=m, reason=f"{REASONS[m]}; names: {named}") for m in routed.modes])
     if "A" in routed.modes:
-        merge(ra, connections.answer(b.store, user, scope, question, routed.things, b.reasoner, exclude))
+        merge(ra, connections.answer(b.store, user, scope, question, routed.things, b.claude, exclude))
     if "B" in routed.modes:
         merge(ra, passages.answer(b.store, user, scope, question, routed.things, routed.missing,
-                                  b.embedder, b.reranker, b.writer, exclude=exclude))
+                                  b.embedder, b.reranker, b.claude, exclude=exclude))
     if "C" in routed.modes:
-        merge(ra, numbers.answer(b.store, b.files, user, scope, question, b.sql_writer, exclude))
+        merge(ra, numbers.answer(b.store, b.files, user, scope, question, b.claude, exclude))
     return ra

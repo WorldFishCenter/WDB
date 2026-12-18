@@ -20,7 +20,7 @@ from .rates import cost_usd
 
 @dataclass
 class CallRecord:
-    slot: str       # "mode_a" / "mode_b" / "mode_c"
+    slot: str       # the job: "route", "connections", "passages", "numbers", "consult_plan", …
     model: str      # exact model ID passed to messages.create()
     in_tok: int
     out_tok: int
