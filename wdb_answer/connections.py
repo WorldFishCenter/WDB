@@ -46,6 +46,18 @@ def load(store: Store, user: str, scope: Scope, exclude: frozenset[str] = frozen
     return Graph(links, names, items)
 
 
+def stated(link: Link) -> bool:
+    """A curated link is stated by the person who added it, as an extracted one is by its item."""
+    return link.basis != "inferred"
+
+
+def said(link: Link) -> str:
+    """What supports a link: its quote, or a curated link's note with who added it and when."""
+    if link.basis == "curated":
+        return f"Curated by {link.author_name or link.author}, {link.at[:10]}: {link.note}"
+    return link.quote
+
+
 def _other(link: Link, node: str) -> str:
     return link.object if link.subject == node else link.subject
 
@@ -67,7 +79,7 @@ def subgraph(g: Graph, anchors: list[str]) -> list[Link]:
                         if _other(lb, x) == b:
                             found += [la, lb]
     seen, out = set(), []
-    for link in sorted(found, key=lambda lk: lk.basis != "extracted"):
+    for link in sorted(found, key=lambda lk: not stated(lk)):
         if link.id not in seen:
             seen.add(link.id)
             out.append(link)
@@ -91,7 +103,7 @@ def view(g: Graph, anchors: list[str], links: list[Link]):
 def _edge(key: tuple, ls: list[Link], sid: dict[str, str]) -> dict:
     s, rel, o = key
     return {"source": sid[s], "relation": rel, "target": sid[o],
-            "confidence": "EXTRACTED" if any(lk.basis == "extracted" for lk in ls) else "INFERRED"}
+            "confidence": "EXTRACTED" if any(stated(lk) for lk in ls) else "INFERRED"}
 
 
 def as_ids(out: dict, shown: dict[str, str], sid: dict[str, str]) -> dict:
@@ -111,20 +123,24 @@ def serialize(question: str, g: Graph, anchors: list[str], sid, shown, triples) 
         e = _edge(key, ls, sid)
         lines.append(f"  - {e['source']} --{e['relation']}[{e['confidence']}]--> {e['target']}"
                      f"   | stated in: {'; '.join(dict.fromkeys(g.names[lk.item] for lk in ls))}"
-                     f" | quote: {ls[0].quote!r}")
+                     f" | quote: {said(ls[0])!r}")
     return "\n".join([*lines, "", NOTE])
 
 
 def _citation(g: Graph, link: Link) -> CitationA:
     item = g.items[link.item]
-    return CitationA(source_file=source_name(item), note=link.quote,
+    return CitationA(source_file=source_name(item), note=said(link),
                      locator=f"{g.names[link.subject]} --{link.relation}--> {g.names[link.object]}",
-                     confidence=link.basis.upper(), item=item.id, title=item.title)
+                     confidence=_confidence(link), item=item.id, title=item.title)
+
+
+def _confidence(link: Link) -> str:
+    return "EXTRACTED" if stated(link) else "INFERRED"
 
 
 def _association(g: Graph, link: Link) -> dict:
     return {"source": g.names[link.subject], "relation": link.relation, "target": g.names[link.object],
-            "confidence": link.basis.upper(), "source_file": source_name(g.items[link.item])}
+            "confidence": _confidence(link), "source_file": source_name(g.items[link.item])}
 
 
 def _listing(question: str, g: Graph, links: list[Link], why: str) -> Answer:

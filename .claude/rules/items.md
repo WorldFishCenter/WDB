@@ -40,5 +40,7 @@ retired) matches no scope. Things name their readers in `owners`.
 or `fail`; a failure states what to fix (an untidy table says how). Claude calls go through the
 `Describer` Protocol (describe, extract and match each have a Live and a Replay adapter), Voyage
 through `Embedder`. Every stored link keeps its quote, basis (`extracted`/`inferred`), model and
-rule version; the format-blind check (`extract.format_blind`) and matching on arrival (`things`)
+rule version; a curated link (T24, `Store.put_curated_link`) keeps its note, author and date instead,
+joins only things every reader of its item may read, and is never replaced by reprocessing or moved
+by an undone merge; the format-blind check (`extract.format_blind`) and matching on arrival (`things`)
 run before anything is stored.

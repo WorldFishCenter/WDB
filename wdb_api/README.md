@@ -39,7 +39,9 @@ you may not open are both 404); every state change is `wdb_store.gate.apply`.
 | `PATCH /items/{id}` | owner (private, pending, returned), admin (pending, org) | edit title, summary, kind |
 | `POST /items/{id}/share` · `approve` · `return` | owner · admin · admin (`note` required) | one gate move |
 | `GET /review` | admin | pending items, oldest first |
-| `DELETE /items/{id}/links/{link}` | admin | remove a wrong link |
+| `GET /items/{id}/things?q=` | who may edit the item | things a curated link on it may join (every reader of the item may read them); no `q`: the item's own |
+| `POST /items/{id}/links` · `PATCH /items/{id}/links/{link}` | who may edit the item | add or change a curated link: `subject`, `relation`, `object`, `note` (T24); the format-blind check applies |
+| `DELETE /items/{id}/links/{link}` | admin; who may edit the item, for a curated link | remove a link |
 | `POST /merges/{id}/undo` | admin | the mention becomes its own thing again |
 
 Processing runs after the response, in this process (Cloud Tasks at T23). It needs Atlas

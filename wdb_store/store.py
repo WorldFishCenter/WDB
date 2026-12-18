@@ -25,6 +25,7 @@ R = TypeVar("R", bound=_Record)
 RRF_K = 60  # reciprocal rank fusion's usual constant
 COLLECTIONS = ("items", "passages", "things", "links", "merges", "settings", "conversations")
 RULE_VERSION = 1  # until settings names another
+FOUND = {"basis": {"$in": ["extracted", "inferred"]}}  # links processing found, not curated ones
 
 
 def _doc(record: _Record) -> dict:
@@ -100,7 +101,19 @@ class Store:
         """An item's links under the current rule version, replacing any from an earlier run."""
         docs = self._stamped(item_id, links)
         with self._transaction() as s:
-            self._delete("links", {"item": item_id, "rule_version": self.rule_version()}, s)
+            self._delete("links", {"$and": [{"item": item_id}, {"rule_version": self.rule_version()},
+                                            FOUND]}, s)
+            self._insert_links(docs, s)
+
+    def put_curated_link(self, item_id: str, link: Link) -> None:
+        """Add a person's link to an item, or replace the curated link with its id (T24). It is
+        stamped and published like a link processing found."""
+        if link.basis != "curated":
+            raise ValueError("Only a curated link is put by hand.")
+        docs = self._stamped(item_id, [link])
+        with self._transaction() as s:
+            self._delete("links", {"$and": [{"_id": link.id}, {"item": item_id},
+                                            {"basis": "curated"}]}, s)
             self._insert_links(docs, s)
 
     def _insert_links(self, docs: list[dict], session: Any = None) -> None:
@@ -187,7 +200,8 @@ class Store:
         return Merge.model_validate(docs[0]) if docs else None
 
     def remove_link(self, item_id: str, link_id: str) -> bool:
-        """An admin removes a wrong link of an item at review (owner decision §9.6)."""
+        """An admin removes a wrong link of an item at review (owner decision §9.6), or whoever may
+        edit the item removes a curated one."""
         query = {"$and": [{"_id": link_id}, {"item": item_id}]}
         if not self._find("links", query):
             return False
@@ -203,7 +217,8 @@ class Store:
                     "aliases": {"$in": merge.aliases}, "codes": {"$in": merge.codes}}}, s)
             self._insert("things", [_doc(thing)], s)
             for end in ("subject", "object"):
-                self._update("links", {"$and": [{"item": merge.item}, {end: merge.thing}]},
+                # A curated link names the thing its author chose: it stays.
+                self._update("links", {"$and": [{"item": merge.item}, {end: merge.thing}, FOUND]},
                              {"$set": {end: thing.id}}, s)
             self._update("merges", {"_id": merge.id}, {"$set": {"undone": {"by": by, "at": at}}}, s)
 

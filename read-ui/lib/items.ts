@@ -48,7 +48,19 @@ export interface Link {
   relation: string;
   object: string;
   quote: string;
-  basis: "extracted" | "inferred";
+  basis: "extracted" | "inferred" | "curated";
+  // A curated link's why, who added it and when (empty for a link WDB found).
+  note: string;
+  author_name: string;
+  at: string;
+}
+
+/** A connection a person adds to an item: thing —relation→ thing, and why. */
+export interface CuratedInput {
+  subject: string;
+  relation: string;
+  object: string;
+  note: string;
 }
 
 export interface Merge {
@@ -128,6 +140,12 @@ export const moveItem = (id: string, action: "share" | "approve" | "return", not
   call<{ item: Item }>(`/items/${id}/${action}`, { method: "POST", body: { note: note ?? null } });
 export const removeLink = (id: string, linkId: string) =>
   call(`/items/${id}/links/${linkId}`, { method: "DELETE" });
+export const linkableThings = (id: string, q: string) =>
+  call<Thing[]>(`/items/${id}/things?q=${encodeURIComponent(q)}`);
+export const addLink = (id: string, link: CuratedInput) =>
+  call(`/items/${id}/links`, { method: "POST", body: link });
+export const editLink = (id: string, linkId: string, link: CuratedInput) =>
+  call(`/items/${id}/links/${linkId}`, { method: "PATCH", body: link });
 export const undoMerge = (mergeId: string) => call(`/merges/${mergeId}/undo`, { method: "POST" });
 
 /** What a person sees for each state, in plain words. */
