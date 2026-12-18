@@ -61,12 +61,14 @@ an answer's reference) to see all this. Its state is shown in words:
 | In the organisation | approved: everyone's answers can use it |
 | Could not be read | the item page says why; add a fixed copy |
 
-On your own item you can correct its title, summary and kind.
+On your own item you can correct its title and summary.
 
-Each item has a **label** saying what it is: paper, report, proposal, presentation, protocol,
-dataset, software, note or idea. WDB suggests one when it reads the item; **Confirm** it, or pick
-another, on the item's page or in **Your items** on the Add page, while you can edit the item. An
-admin can change it at review and after.
+Each item has a **type** saying what it is: scientific paper, report, proposal, presentation,
+protocol or manual, dataset, code repository, application or website, note, idea, or other. WDB
+picks it when it reads the item (a link to a GitHub repository is a code repository); nobody is
+asked when adding. If it is wrong, pick another in one click at the top of the item's page or in
+**Your items** on the Add page, while you can edit the item. An admin can change it at review and
+after.
 
 **Add a connection** the item does not state in words: pick two things WDB knows, say how they
 relate ("works in", "funds") and why. It is shown and cited with your name and the date, and

@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Header } from "@/components/Header";
 import { Icon } from "@/components/Icon";
-import { LabelPicker } from "@/components/items/LabelPicker";
-import { addItem, editItem, itemName, myItems, STATE_LABEL, when, type AddInput, type Label, type Row } from "@/lib/items";
+import { TypePicker } from "@/components/items/TypePicker";
+import { addItem, editItem, itemName, myItems, STATE_LABEL, when, type AddInput, type ItemType, type Row } from "@/lib/items";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
@@ -36,11 +36,11 @@ export default function AddPage() {
     myItems().then(setItems, (e: Error) => setError(e.message));
   }, []);
 
-  async function relabel(id: string, label: Label) {
+  async function retype(id: string, type: ItemType) {
     setBusy(true);
     setError(null);
     try {
-      await editItem(id, { label });
+      await editItem(id, { type });
       setItems(await myItems());
     } catch (e) {
       setError((e as Error).message);
@@ -196,7 +196,7 @@ export default function AddPage() {
                   <span className={x.grow}>
                     <Link href={`/items/${i.id}`}>{itemName(i)}</Link>
                   </span>
-                  <LabelPicker item={i} canEdit={i.can.edit} busy={busy} onSave={(l) => relabel(i.id, l)} />
+                  <TypePicker item={i} canEdit={i.can.edit} busy={busy} onSave={(t) => retype(i.id, t)} />
                   <span className={x.tag}>{STATE_LABEL[i.state]}</span>
                   <span className={x.meta}>{when(i.history[0].at)}</span>
                 </li>

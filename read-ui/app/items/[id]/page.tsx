@@ -4,15 +4,14 @@ import { use, useCallback, useEffect, useId, useState } from "react";
 import { Header } from "@/components/Header";
 import { cleanQuote } from "@/lib/answerFormat";
 import { ConsultAbout } from "@/components/consult/ConsultAbout";
-import { LabelPicker } from "@/components/items/LabelPicker";
+import { TypePicker } from "@/components/items/TypePicker";
 import {
   addLink, editItem, editLink, itemName, itemPage, linkableThings, moveItem, removeLink, STATE_LABEL,
-  undoMerge, when, type CuratedInput, type ItemPage, type Kind, type Link, type Thing,
+  undoMerge, when, type CuratedInput, type ItemPage, type Link, type Thing,
 } from "@/lib/items";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
-const KINDS: Kind[] = ["document", "dataset", "note", "idea"];
 
 /** One item: what WDB made of it, what it is about and connects, and what its owner or an admin can do. */
 export default function ItemPageView({ params }: { params: Promise<{ id: string }> }) {
@@ -78,7 +77,9 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
       <Header />
       <main className={`${s.page} ${x.narrow}`}>
         <p className={x.meta}>
-          {item.kind ?? "item"} · <span className={x.tag}>{STATE_LABEL[item.state]}</span> · added{" "}
+          <TypePicker item={item} canEdit={can.edit} busy={busy}
+            onSave={(type) => act(() => editItem(id, { type }))} />
+          {" "}· <span className={x.tag}>{STATE_LABEL[item.state]}</span> · added{" "}
           {when(item.history[0].at)}
           {item.url && (
             <>
@@ -95,16 +96,6 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
             <h1 className={s.title}>{itemName(item)}</h1>
             {item.summary && <p className={s.lead}>{item.summary}</p>}
           </>
-        )}
-
-        {(item.label || can.edit) && (
-          <p className={x.meta}>
-            <LabelPicker item={item} canEdit={can.edit} busy={busy}
-              onSave={(label) => act(() => editItem(id, { label }))} />
-            {item.label && (
-              <> · {item.label_by ? `label chosen by ${item.label_by}` : "label suggested by WDB"}</>
-            )}
-          </p>
         )}
 
         <StateNotice state={item.state} note={last.note} />
@@ -129,7 +120,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
 
         {can.review && <Review busy={busy} act={act} id={id} />}
 
-        {item.kind === "dataset" && !processing && (item.grain || can.edit) && (
+        {item.table && !processing && (item.grain || can.edit) && (
           <section className={x.section} aria-labelledby="grain">
             <h2 id="grain">What one row records</h2>
             {grain !== null ? (
@@ -318,12 +309,11 @@ function StateNotice({ state, note }: { state: string; note: string | null }) {
 function EditForm({ page, busy, onSave, onCancel }: {
   page: ItemPage;
   busy: boolean;
-  onSave: (fields: { title: string; summary: string; kind: Kind }) => void;
+  onSave: (fields: { title: string; summary: string }) => void;
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState(page.item.title);
   const [summary, setSummary] = useState(page.item.summary);
-  const [kind, setKind] = useState<Kind>(page.item.kind ?? "document");
   return (
     <div>
       <label className={s.label} htmlFor="edit-title">Title</label>
@@ -333,15 +323,9 @@ function EditForm({ page, busy, onSave, onCancel }: {
         <textarea id="edit-summary" className={s.field} rows={5} value={summary}
           onChange={(e) => setSummary(e.target.value)} />
       </div>
-      <div className={s.formGroup}>
-        <label className={s.label} htmlFor="edit-kind">Kind</label>
-        <select id="edit-kind" className={s.select} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
-          {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
-        </select>
-      </div>
       <div className={x.actions}>
         <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy}
-          onClick={() => onSave({ title, summary, kind })}>
+          onClick={() => onSave({ title, summary })}>
           Save
         </button>
         <button type="button" className={s.btn} onClick={onCancel}>Cancel</button>

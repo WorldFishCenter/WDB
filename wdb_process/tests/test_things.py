@@ -18,7 +18,7 @@ PT = b"# Pesca em Mocambique\n\nA pesca de tilapia-do-Nilo em Mocambique e no la
 
 
 def _desc(title):
-    return {"kind": "document", "title": title, "summary": "s", "authors": [], "date": "",
+    return {"type": "report", "title": title, "summary": "s", "authors": [], "date": "",
             "language": "en", "columns": []}
 
 

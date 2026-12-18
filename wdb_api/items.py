@@ -21,7 +21,7 @@ from wdb_process.receive import Unreadable, receive, receive_link
 from wdb_process.things import undo_merge
 from wdb_store import gate
 from wdb_store.gate import Caller
-from wdb_store.models import Item, Label, Link, State, Thing
+from wdb_store.models import Item, ItemType, Link, State, Thing, kind_of
 
 from .auth import Caller as Who, Role, current_user, from_queue
 
@@ -98,7 +98,7 @@ def _item(item: Item) -> dict:
 
 
 def _row(item: Item, by: Caller) -> dict:
-    """An item in a list, with what the reader may do with it (the label picker needs ``edit``)."""
+    """An item in a list, with what the reader may do with it (the type picker needs ``edit``)."""
     return _item(item) | {"can": asdict(gate.allowed(item, by))}
 
 
@@ -228,9 +228,8 @@ def page(item_id: str, b: BackendsDep, by: By) -> dict:
 class EditBody(BaseModel):
     title: str | None = None
     summary: str | None = None
-    kind: Literal["document", "dataset", "note", "idea"] | None = None
     grain: str | None = None  # a dataset's grain, written or confirmed as it stands
-    label: Label | None = None  # chosen or confirmed as it stands (T29)
+    type: ItemType | None = None  # its kind follows (T29)
 
 
 @router.patch("/items/{item_id}")
@@ -247,8 +246,8 @@ def edit(item_id: str, body: EditBody, b: BackendsDep, by: By) -> dict:
         if why := format_blind(fields["grain"], relation=False):
             raise HTTPException(400, f"Say what one row records, not the table's shape: {why}.")
         fields |= {"grain": fields["grain"].strip() or None, "grain_by": by.name or by.user}
-    if "label" in fields:
-        fields["label_by"] = by.name or by.user
+    if "type" in fields:
+        fields |= {"kind": kind_of(fields["type"]), "type_by": by.name or by.user}
     if fields:
         b.store.update_item(item.id, fields)
     return {"item": _item(item.model_copy(update=fields))}

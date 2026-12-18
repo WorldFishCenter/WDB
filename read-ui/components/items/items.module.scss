@@ -144,8 +144,8 @@
   }
 }
 
-// An item's label: a compact picker that sits in a row (the element raises it over the form's .select).
-select.labelSelect {
+// An item's type: a compact picker that sits in a row (the element raises it over the form's .select).
+select.typeSelect {
   width: auto;
   padding: 4px 8px;
   font-size: var(--wf-text-meta);

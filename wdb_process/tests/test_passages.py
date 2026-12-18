@@ -10,9 +10,9 @@ from wdb_process.receive import content_hash
 
 MD = b"# Mangrove survey\n\nCover fell 4% a year.\n\n## Methods\n\nPlots were walked monthly."
 CSV = b"site,catch_kg\nBeira,3.5\nPemba,1.0\n"
-DOC = {"kind": "document", "title": "Mangrove survey", "summary": "Mangrove cover in Inhambane.",
+DOC = {"type": "report", "title": "Mangrove survey", "summary": "Mangrove cover in Inhambane.",
        "authors": [], "date": "", "language": "en", "columns": []}
-TABLE = {"kind": "dataset", "title": "Catch by site", "summary": "Catch weight at two sites.",
+TABLE = {"type": "dataset", "title": "Catch by site", "summary": "Catch weight at two sites.",
          "authors": [], "date": "", "language": "en",
          "columns": [{"name": "site", "meaning": "Landing site."},
                      {"name": "catch_kg", "meaning": "Catch weight in kg."}]}
