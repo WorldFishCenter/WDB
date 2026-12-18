@@ -177,7 +177,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
                       <b>{name(l.object)}</b> <span className={x.meta}>{things[l.object]?.category}</span>
                       {l.quote && <q className={x.quote}>{l.quote}</q>}
                     </span>
-                    {can.review && <RemoveLink busy={busy} onRemove={() => act(() => removeLink(id, l.id))} />}
+                    {l.can_remove && <RemoveLink busy={busy} onRemove={() => act(() => removeLink(id, l.id))} />}
                   </li>
                 ))}
               </ul>
@@ -209,7 +209,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
                             Edit
                           </button>
                         )}
-                        {(can.review || (l.basis === "curated" && can.edit)) && (
+                        {l.can_remove && (
                           <RemoveLink busy={busy} onRemove={() => act(() => removeLink(id, l.id))} />
                         )}
                       </li>
@@ -235,7 +235,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
           </section>
         )}
 
-        {item.kind === "idea" && ["private", "pending", "returned", "org"].includes(item.state) && (
+        {can.consult && (
           <ConsultAbout id={id} />
         )}
 

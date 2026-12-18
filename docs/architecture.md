@@ -196,14 +196,20 @@ An item's `state`, moved only by `gate.apply()`:
 - Uploading is private by default; "share with the organisation" at upload goes straight on to
   `pending` once processed.
 - At approval the admin sees the summary and the links the system found, and can remove wrong
-  ones (owner decision §9.6). Whoever may edit a dataset confirms or rewrites its grain; a grain
+  ones (owner decision §9.6), then or at any later time. Whoever may edit a dataset confirms or rewrites its grain; a grain
   that names a shape is refused.
 - **Curated links** (T24). Whoever may edit an item (owner while private, pending or returned;
   admin while pending or in the organisation) adds, edits or removes a link thing —relation→ thing
   with a note saying why. It passes the format-blind check, is stamped and scoped like any link of
   the item, and may join only things every reader of the item may read (organisation things on an
-  organisation item), so it never shows one reader another's private thing. Reprocessing and an
-  undone merge leave it as its author made it.
+  organisation item), so it never shows one reader another's private thing; the store refuses any
+  other (`Store.put_curated_link`), whoever calls it. Reprocessing and an undone merge leave it as
+  its author made it.
+- **Permissions** (`gate.allowed`). What a reader may do with an item now (edit, share, review,
+  consult about it) and whether they may remove a link (`gate.can_remove_link`) are worked out by
+  the gate from its own tables, the same ones `gate.apply()` checks. The API sends them with the
+  item and the web app only shows them. Only its owner consults about an idea that is not yet the
+  organisation's; anyone does once it is.
 - `gate.apply()` sets the item's visibility from its state (`hidden` for processing, failed and
   retired; `private` for private, pending and returned; `org` for org), copies it onto its
   passages and links in the same transaction, and makes a thing `org` once an organisation item
