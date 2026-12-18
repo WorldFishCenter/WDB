@@ -3,7 +3,8 @@
 The read UI forwards the signed-in user's Clerk session token as ``Authorization: Bearer``.
 It is checked against Clerk's public keys (``CLERK_JWKS_URL``); the role comes from the
 ``metadata`` session claim (the user's public metadata), the display name from the ``name``
-claim. Swap the provider here and nowhere else.
+claim. Swap the provider here and nowhere else. The processing queue calls with a Google identity
+token instead (:func:`from_queue`).
 """
 
 from __future__ import annotations
@@ -54,3 +55,21 @@ def current_user(authorization: Annotated[str | None, Header()] = None) -> Calle
     # Only "admin" may curate; "member" or a missing role contributes.
     role = Role.CURATOR if (claims.get("metadata") or {}).get("role") == "admin" else Role.CONTRIBUTOR
     return Caller(claims["sub"], role, claims.get("name") or claims["sub"])
+
+
+def from_queue(authorization: Annotated[str | None, Header()] = None) -> None:
+    """Let through only Cloud Tasks: a Google identity token minted for this service
+    (``WDB_TASKS_URL``) as its service account (``WDB_TASKS_SA``); 401 otherwise."""
+    from google.auth.transport.requests import Request
+    from google.oauth2 import id_token
+
+    url, account = os.environ.get("WDB_TASKS_URL"), os.environ.get("WDB_TASKS_SA")
+    scheme, _, token = (authorization or "").partition(" ")
+    if not (url and account) or scheme.lower() != "bearer" or not token:
+        raise HTTPException(401, "Only the processing queue may call this.")
+    try:
+        claims = id_token.verify_oauth2_token(token, Request(), audience=url)
+    except ValueError as exc:
+        raise HTTPException(401, f"Invalid queue token: {exc}") from exc
+    if claims.get("email") != account or not claims.get("email_verified"):
+        raise HTTPException(401, "Only the processing queue may call this.")

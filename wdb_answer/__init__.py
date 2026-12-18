@@ -38,6 +38,7 @@ class Backends:
     describer: Any = None   # wdb_process.describe.Describer
     extractor: Any = None   # the same Protocol (wdb_process.extract)
     matcher: Any = None     # the same Protocol (wdb_process.things)
+    queue: Callable[[str], None] | None = None  # deployed: puts an added item on Cloud Tasks (wdb_api.items)
 
 
 def live_backends(store: Store, files, client_factory: Callable[[str], Any] | None = None) -> Backends:

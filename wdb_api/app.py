@@ -1,11 +1,11 @@
 """FastAPI app for the WDB API — a thin HTTP bridge over :func:`wdb_answer.answer` and the
 item endpoints (:mod:`wdb_api.items`).
 
-Runs **locally** (``uv run uvicorn wdb_api.app:app --port 8000``).
+Runs locally (``uv run uvicorn wdb_api.app:app --port 8000``) and on Cloud Run (RUNNING.md → Deploy).
 
 Endpoints:
 
-Every endpoint but ``/health`` needs a signed-in user's Clerk session token (:mod:`wdb_api.auth`).
+Every endpoint but ``/health`` and the queue's needs a signed-in user's Clerk session token (:mod:`wdb_api.auth`).
 
 * ``GET  /health``        — liveness + answering backend (``live`` / ``replay`` / ``off``).
 * ``GET  /cost``          — JSON cost summary for the running session (live mode).
@@ -18,6 +18,7 @@ Every endpoint but ``/health`` needs a signed-in user's Clerk session token (:mo
   the caller's; ``GET``/``DELETE /conversations/{id}``. Only the owner reaches a conversation,
   admins included; its text never enters the cost log, a log line or an error's body.
 * Adding and reviewing: ``/items``, ``/review``, ``/merges`` (:mod:`wdb_api.items`).
+* ``POST /tasks/process/{id}`` — the processing queue's call (a Google identity token, not Clerk).
 """
 
 from __future__ import annotations
@@ -190,7 +191,7 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
 
     app = FastAPI(
         title="WDB read API",
-        summary="HTTP bridge over WDB answering and items (local, not deployed)",
+        summary="HTTP bridge over WDB answering and items",
         lifespan=lifespan,
     )
     app.include_router(items_router)

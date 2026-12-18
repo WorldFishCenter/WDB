@@ -203,6 +203,36 @@ def test_a_file_is_uploaded_by_the_browser_then_processed(as_, setup):
     assert ana.post(f"/items/{item_id}/uploaded").status_code == 409
 
 
+def test_with_a_queue_processing_waits_for_the_queue_and_only_the_queue_may_call(as_, setup, monkeypatch):
+    from google.oauth2 import id_token
+
+    url, account = "https://wdb-api.example", "wdb-api@p.iam.gserviceaccount.com"
+    monkeypatch.setenv("WDB_TASKS_URL", url)
+    monkeypatch.setenv("WDB_TASKS_SA", account)
+    tokens = {"queue": {"email": account, "email_verified": True},
+              "other": {"email": "someone@example.com", "email_verified": True}}
+
+    def verify(token, request, audience):
+        if audience != url or token not in tokens:
+            raise ValueError("bad token")
+        return tokens[token]
+
+    monkeypatch.setattr(id_token, "verify_oauth2_token", verify)
+    queued = []
+    setup.queue = queued.append
+    ana = as_("ana")
+    item_id = ana.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]["id"]
+    assert queued == [item_id]
+    assert ana.get(f"/items/{item_id}").json()["item"]["state"] == "processing"
+
+    task = f"/tasks/process/{item_id}"
+    assert ana.post(task).status_code == 401  # a Clerk session is not the queue
+    for token in ("other", "forged"):
+        assert ana.post(task, headers={"authorization": f"Bearer {token}"}).status_code == 401
+    r = ana.post(task, headers={"authorization": "Bearer queue"})
+    assert r.status_code == 200 and r.json() == {"state": "private"}
+
+
 def test_undo_refuses_a_merge_logged_before_it_recorded_what_it_added(as_, setup):
     ana, admin = as_("ana"), as_("root", admin=True)
     item_id = ana.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]["id"]

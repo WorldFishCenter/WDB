@@ -9,7 +9,8 @@ const API_URL = process.env.WDB_API_URL || "http://127.0.0.1:8000";
 
 export async function GET() {
   try {
-    const res = await fetch(`${API_URL}/health`, { signal: AbortSignal.timeout(5_000) });
+    // 15 s: deployed, the API scales to zero and its cold start takes about 5 s.
+    const res = await fetch(`${API_URL}/health`, { signal: AbortSignal.timeout(15_000) });
     if (!res.ok) {
       return NextResponse.json({ ok: false, target: API_URL }, { status: 200 });
     }
