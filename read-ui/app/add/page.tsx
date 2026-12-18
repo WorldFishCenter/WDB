@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Header } from "@/components/Header";
 import { Icon } from "@/components/Icon";
-import { addItem, itemName, myItems, STATE_LABEL, when, type AddInput, type Item } from "@/lib/items";
+import { LabelPicker } from "@/components/items/LabelPicker";
+import { addItem, editItem, itemName, myItems, STATE_LABEL, when, type AddInput, type Label, type Row } from "@/lib/items";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
@@ -29,11 +30,23 @@ export default function AddPage() {
   const [share, setShare] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [items, setItems] = useState<Item[] | null>(null);
+  const [items, setItems] = useState<Row[] | null>(null);
 
   useEffect(() => {
     myItems().then(setItems, (e: Error) => setError(e.message));
   }, []);
+
+  async function relabel(id: string, label: Label) {
+    setBusy(true);
+    setError(null);
+    try {
+      await editItem(id, { label });
+      setItems(await myItems());
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  }
 
   const ready = kind === "file" ? !!file : kind === "link" ? url.trim() !== "" : text.trim() !== "";
 
@@ -183,7 +196,7 @@ export default function AddPage() {
                   <span className={x.grow}>
                     <Link href={`/items/${i.id}`}>{itemName(i)}</Link>
                   </span>
-                  {i.kind && <span className={x.meta}>{i.kind}</span>}
+                  <LabelPicker item={i} canEdit={i.can.edit} busy={busy} onSave={(l) => relabel(i.id, l)} />
                   <span className={x.tag}>{STATE_LABEL[i.state]}</span>
                   <span className={x.meta}>{when(i.history[0].at)}</span>
                 </li>

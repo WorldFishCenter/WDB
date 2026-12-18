@@ -21,7 +21,7 @@ from wdb_process.receive import Unreadable, receive, receive_link
 from wdb_process.things import undo_merge
 from wdb_store import gate
 from wdb_store.gate import Caller
-from wdb_store.models import Item, Link, State, Thing
+from wdb_store.models import Item, Label, Link, State, Thing
 
 from .auth import Caller as Who, Role, current_user, from_queue
 
@@ -95,6 +95,11 @@ router = APIRouter()
 
 def _item(item: Item) -> dict:
     return item.model_dump(mode="json", by_alias=False, exclude={"steps", "content_hash"})
+
+
+def _row(item: Item, by: Caller) -> dict:
+    """An item in a list, with what the reader may do with it (the label picker needs ``edit``)."""
+    return _item(item) | {"can": asdict(gate.allowed(item, by))}
 
 
 def _thing(t: Thing) -> dict:
@@ -190,7 +195,7 @@ def process_task(item_id: str, b: BackendsDep) -> dict:
 def mine(b: BackendsDep, by: By) -> list[dict]:
     """The caller's own items, newest first."""
     items = b.store.open_items(by.user, False, owner=by.user)
-    return [_item(i) for i in sorted(items, key=lambda i: i.history[0].at, reverse=True)]
+    return [_row(i, by) for i in sorted(items, key=lambda i: i.history[0].at, reverse=True)]
 
 
 @router.get("/review")
@@ -199,7 +204,7 @@ def review(b: BackendsDep, by: By) -> list[dict]:
     if not by.admin:
         raise HTTPException(403, "Only an admin reviews.")
     items = b.store.open_items(by.user, True, state=State.PENDING.value)
-    return [_item(i) for i in sorted(items, key=lambda i: i.history[-1].at)]
+    return [_row(i, by) for i in sorted(items, key=lambda i: i.history[-1].at)]
 
 
 @router.get("/items/{item_id}")
@@ -225,6 +230,7 @@ class EditBody(BaseModel):
     summary: str | None = None
     kind: Literal["document", "dataset", "note", "idea"] | None = None
     grain: str | None = None  # a dataset's grain, written or confirmed as it stands
+    label: Label | None = None  # chosen or confirmed as it stands (T29)
 
 
 @router.patch("/items/{item_id}")
@@ -241,6 +247,8 @@ def edit(item_id: str, body: EditBody, b: BackendsDep, by: By) -> dict:
         if why := format_blind(fields["grain"], relation=False):
             raise HTTPException(400, f"Say what one row records, not the table's shape: {why}.")
         fields |= {"grain": fields["grain"].strip() or None, "grain_by": by.name or by.user}
+    if "label" in fields:
+        fields["label_by"] = by.name or by.user
     if fields:
         b.store.update_item(item.id, fields)
     return {"item": _item(item.model_copy(update=fields))}

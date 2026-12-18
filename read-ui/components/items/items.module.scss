@@ -143,3 +143,10 @@
     opacity: 0.45;
   }
 }
+
+// An item's label: a compact picker that sits in a row (the element raises it over the form's .select).
+select.labelSelect {
+  width: auto;
+  padding: 4px 8px;
+  font-size: var(--wf-text-meta);
+}
