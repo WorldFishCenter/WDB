@@ -126,33 +126,48 @@ export async function call<T>(path: string, init?: { method: string; body?: unkn
   return body as T;
 }
 
-async function sha256(file: File): Promise<string> {
+export async function sha256(file: File): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
   return "sha256:" + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Add something; returns the item to open (an existing one when the user already has this content). */
 export async function addItem(input: AddInput): Promise<{ item: Item; new: boolean }> {
-  if (input.kind !== "file") {
-    const { kind, share } = input;
-    const body = kind === "link" ? { kind, share, url: input.url } : { kind, share, text: input.text };
-    return call("/items", { method: "POST", body });
-  }
-  const { file, share } = input;
-  const added = await call<{ item: Item; new: boolean; upload_url: string | null }>("/items", {
+  if (input.kind === "file") return addFile(input.file, input.share);
+  const { kind, share } = input;
+  const body = kind === "link" ? { kind, share, url: input.url } : { kind, share, text: input.text };
+  return call("/items", { method: "POST", body });
+}
+
+/**
+ * The steps of adding a file that went through. A retry passes them back and resumes after them:
+ * adding the same file again would return the item already made, with no upload URL, and it would
+ * wait for its file forever.
+ */
+export interface FileSteps {
+  added?: { item: Item; new: boolean; upload_url: string | null };
+  uploaded?: boolean;
+}
+
+export async function addFile(file: File, share: boolean, steps: FileSteps = {}): Promise<{ item: Item; new: boolean }> {
+  steps.added ??= await call<NonNullable<FileSteps["added"]>>("/items", {
     method: "POST",
     body: {
       kind: "file", share, name: file.name, hash: await sha256(file), size: file.size,
       content_type: file.type, origin: window.location.origin,
     },
   });
-  if (added.upload_url) {
-    // Straight to storage, through the upload session the API opened for this one file.
-    const put = await fetch(added.upload_url, { method: "PUT", body: file });
-    if (!put.ok) throw new Error(`The upload failed (${put.status}). Try again.`);
-    await call(`/items/${added.item.id}/uploaded`, { method: "POST" });
+  const { item, upload_url } = steps.added;
+  if (upload_url) {
+    if (!steps.uploaded) {
+      // Straight to storage, through the upload session the API opened for this one file.
+      const put = await fetch(upload_url, { method: "PUT", body: file });
+      if (!put.ok) throw new Error(`The upload failed (${put.status}). Try again.`);
+      steps.uploaded = true;
+    }
+    await call(`/items/${item.id}/uploaded`, { method: "POST" });
   }
-  return added;
+  return { item, new: steps.added.new };
 }
 
 export const myItems = () => call<Row[]>("/items");

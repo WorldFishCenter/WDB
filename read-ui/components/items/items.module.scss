@@ -187,3 +187,12 @@
   font-size: var(--wf-text-meta);
   color: var(--wf-ink-2);
 }
+
+// The files and links being added on the Add page: a long address wraps rather than widening the page.
+.batch {
+  margin-top: var(--wf-space-4);
+
+  .grow {
+    overflow-wrap: anywhere;
+  }
+}
