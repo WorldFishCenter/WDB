@@ -174,7 +174,7 @@ function Canvas({ model, data, focus, depth, hidden, onFocus }: {
     // The sheets come into the frame with their things, so their names are never cut off.
     const fit = { eles: on.length === 1 ? on : on.union(on.parents()), padding: on.length === 1 ? 160 : 40 };
     if (reduced()) cy.fit(fit.eles, fit.padding);
-    else cy.animate({ fit }, { duration: 320, easing: "ease-out-cubic" });
+    else cy.animate({ fit }, { duration: 250, easing: "ease-out-cubic" });
   }, [focus, depth, model]);
 
   const zoom = (f: number) => {
@@ -189,7 +189,7 @@ function Canvas({ model, data, focus, depth, hidden, onFocus }: {
       <div className={m.controls}>
         <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom in" title="Zoom in"><Icon name="plus" size={16} /></button>
         <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom out" title="Zoom out"><Icon name="minus" size={16} /></button>
-        <button type="button" onClick={() => cyRef.current?.animate({ fit: { eles: cyRef.current.elements(), padding: 32 } }, { duration: reduced() ? 0 : 320 })}
+        <button type="button" onClick={() => cyRef.current?.animate({ fit: { eles: cyRef.current.elements(), padding: 32 } }, { duration: reduced() ? 0 : 250 })}
                 aria-label="Show the whole map" title="Show the whole map"><Icon name="fit" size={16} /></button>
       </div>
       <p className={m.hint} aria-hidden>
