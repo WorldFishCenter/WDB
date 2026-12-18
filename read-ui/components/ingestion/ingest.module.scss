@@ -798,28 +798,6 @@ textarea.field {
   color: var(--wf-ink-muted);
 }
 
-.chosen {
-  display: flex;
-  align-items: center;
-  gap: var(--wf-space-3);
-  padding: var(--wf-space-4);
-  border: 1px solid var(--wf-ink);
-  border-radius: var(--wf-radius-lg);
-
-  b {
-    font-weight: 600;
-  }
-
-  span {
-    color: var(--wf-ink-muted);
-    font-size: var(--wf-text-meta);
-  }
-
-  button {
-    margin-left: auto;
-  }
-}
-
 .samples {
   margin: var(--wf-space-3) 0 0;
   font-size: var(--wf-text-meta);

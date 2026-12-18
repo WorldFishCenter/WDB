@@ -486,7 +486,7 @@ A `details` block opened on a Hairline: its 15px/650 Ink 2 summary is led by a 6
 A block of 15px Ink 2 text, 16px 20px, 8px corners, with an Ink bold first line. Default: Ground on a Strong Hairline. Danger: danger-bg on an Error Rule border with an Error Red head (also the offline notice and Ask-side errors). Gap: inferred-bg on a dashed inferred-line border, for "the draft left gaps".
 
 ### Add-file drop zone
-A centred Ground well (8px, 32px 20px) with a 1.5px dashed Control Edge border, a muted upload icon, a 16px/600 Ink title and a 13px muted hint; hover or drag-over turns the border Ink 3 and the fill Paper. A chosen file replaces it with an Ink-bordered 8px row (name 600, muted size, remove at the end). Above the form, "What happens next" is four 13px steps on 2px top rules, the first in Ink (two columns on phones).
+A centred Ground well (8px, 32px 20px) with a 1.5px dashed Control Edge border, a muted upload icon, a 16px/600 Ink title and a 13px muted hint; hover or drag-over turns the border Ink 3 and the fill Paper. It stays in place; the files chosen (and the links sent) list below it on hairline rows: name 600, its status in words at the end (muted while waiting, a spinner while adding, Success green once added or already in WDB, Error Red when not added, with the server's reason under the name and Retry and Remove). Above the form, "What happens next" is four 13px steps on 2px top rules, the first in Ink (two columns on phones).
 
 ### Maintainer's handoff panel
 At the head of the "Being published" column on Curate: a Paper panel (6px, 1px Strong Hairline, 12px 16px) of 13px Ink 3 text, the command in a 12px mono Ground block (4px), and one small button.

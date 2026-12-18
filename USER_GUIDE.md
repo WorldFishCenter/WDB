@@ -50,13 +50,19 @@ On the **Add** page, add any of:
 
 | What | How |
 |---|---|
-| A file | Choose it or drop it: PDF, Word (`.docx`), Markdown, or **one table** (`.csv`, `.xlsx`) |
-| A web link | Paste the address of a public web page, or of a PDF, Word file or table on the web. For a GitHub repository (`github.com/owner/repo`) WDB reads what it is for: its description, README and short docs, never its code |
+| Files | Choose them or drop them: PDF, Word (`.docx`), Markdown, or **one table** (`.csv`, `.xlsx`) each |
+| Web links | Paste them, one per line: the address of a public web page, or of a PDF, Word file or table on the web. For a GitHub repository (`github.com/owner/repo`) WDB reads what it is for: its description, README and short docs, never its code |
 | A note | Write it: what you know about something |
 | An idea | Write it: something to explore, a proposal, a question |
 
 What you add is **private to you** unless you tick **Share with the organisation**. Either way you
 can ask questions about it straight away, once it has been read.
+
+**Up to 20 files or links at a time.** Each is added on its own, so one that fails never holds up
+the rest. The list under them says how each went: **Added**, **Already in WDB** (you, or the
+organisation, already have the same content: it opens that item), or **Not added** with the reason
+and a **Retry**. **Share with the organisation** counts for everything added in one go. Links over
+the limit stay in the box for next time.
 
 **A table must be one clean table:** one row of column headings at the very top, then only data
 rows; no merged cells, no title rows above the headings, no second table further down. Either one
