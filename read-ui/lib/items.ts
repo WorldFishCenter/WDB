@@ -8,7 +8,7 @@ export type Kind = "document" | "dataset" | "note" | "idea";
 /** What an item is (T29), as `wdb_store.models.ItemType`; the order people see in the picker. */
 export const TYPES = [
   "scientific paper", "report", "proposal", "presentation", "protocol or manual", "dataset",
-  "code repository", "application or website", "note", "idea", "other",
+  "code repository", "application or website", "project", "note", "idea", "other",
 ] as const;
 export type ItemType = (typeof TYPES)[number];
 

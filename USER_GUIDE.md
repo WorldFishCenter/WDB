@@ -81,7 +81,8 @@ an answer's reference) to see all this. Its state is shown in words:
 On your own item you can correct its title and summary.
 
 Each item has a **type** saying what it is: scientific paper, report, proposal, presentation,
-protocol or manual, dataset, code repository, application or website, note, idea, or other. WDB
+protocol or manual, dataset, code repository, application or website, project, note, idea, or
+other. WDB
 picks it when it reads the item (a link to a GitHub repository is a code repository); nobody is
 asked when adding. If it is wrong, pick another in one click at the top of the item's page or in
 **Your items** on the Add page, while you can edit the item. An admin can change it at review and

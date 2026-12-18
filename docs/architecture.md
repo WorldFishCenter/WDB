@@ -82,7 +82,7 @@ and the API streams it or signs a short-lived URL after checking.
 
 | Field | Meaning |
 |---|---|
-| `type`, `type_by` | What the item is, as readers see it (T29): `scientific paper`, `report`, `proposal`, `presentation`, `protocol or manual`, `dataset`, `code repository`, `application or website`, `note`, `idea` or `other`; who chose it, empty while it is describe's. Whoever may edit the item changes it. |
+| `type`, `type_by` | What the item is, as readers see it (T29): `scientific paper`, `report`, `proposal`, `presentation`, `protocol or manual`, `dataset`, `code repository`, `application or website`, `project`, `note`, `idea` or `other`; who chose it, empty while it is describe's. Whoever may edit the item changes it. |
 | `kind` | Internal, never shown: written from `type` (`kind_of`): `dataset`, `note` and `idea` are their own kind, anything else is `document`. Processing and answering go by it (a dataset feeds numbers, an idea is never evidence). |
 | `title`, `summary`, `authors`, `date`, `language` | Drafted by the system (§5), editable at review. |
 | `owner`, `state`, `visibility` | Who added it; where it is in its life (§6); `private`, `org`, or `hidden` while processing, failed or retired (set from the state by `gate.apply()`). |

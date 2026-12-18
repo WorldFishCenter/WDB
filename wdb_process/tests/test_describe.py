@@ -138,6 +138,12 @@ def test_describe_picks_the_type_kind_follows_it_and_a_chosen_type_survives(stor
     assert (again.type, again.type_by, again.kind) == ("idea", "Ana", "idea") and len(replay.calls) == 2
 
 
+def test_a_page_about_a_project_is_a_project_and_reads_as_a_document(store, files, add, embedder, nothing):
+    replay = ReplayDescriber({content_hash(MD): DOC | {"type": "project"}})
+    item = process(store, files, add("ana", "survey.md", MD).id, replay, embedder, nothing, nothing)
+    assert (item.type, item.kind) == ("project", "document")
+
+
 def test_a_note_is_what_its_writer_said_and_a_github_repository_is_a_code_repository(store, files, embedder, nothing):
     from wdb_process.receive import receive
 
