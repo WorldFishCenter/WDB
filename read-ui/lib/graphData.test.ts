@@ -20,9 +20,12 @@ test("claimNodeIds extracts endpoints for Mode A and joined nodes for Mode B", (
     mode: "A",
     citations: [
       {
+        type: "A",
         source_file: "peskas/peskas_about.md",
         note: "Scope",
-        locator: "peskas_hub --operates_in--> shared_kenya",
+        subject: "peskas_hub",
+        relation: "operates_in",
+        object: "shared_kenya",
         confidence: "EXTRACTED",
       },
     ],
@@ -34,6 +37,7 @@ test("claimNodeIds extracts endpoints for Mode A and joined nodes for Mode B", (
     mode: "B",
     citations: [
       {
+        type: "B",
         source_file: "peskas/doc.pdf",
         note: "peskas/doc_context.md",
         location: "page 1",

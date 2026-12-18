@@ -242,12 +242,17 @@ question → router → connections · passages · numbers → answer contract �
   when no passage is about the things the question names.
 - **Numbers (Mode C).** Picks the table and columns from the items' column meanings, value
   domains and grain, runs SQL with DuckDB over the Parquet copy, and cites the query and its result
-  rows. It aggregates at the unit the question asks for, collapsing finer rows to it first, and the
-  claim says what one row of the dataset is.
+  rows. It aggregates at the unit the question asks for, collapsing finer rows to it first, and its
+  citation says what one row of the dataset is (`grain`) and what the query assumed (`assumptions`).
   An empty or unresolvable query is a refusal, never a guessed number.
 - **Answer contract** (`wdb_contract`). Unchanged rules: every claim cites; a gap is stated, typed
   and never back-filled. One change: a citation points to an **item** (id, title, location) instead
   of a path in the knowledge-base folder.
+- **The wire form** (`wdb_contract.wire`). An answer or a reply as the API sends it and a
+  conversation keeps it: `to_wire` writes it and `from_wire` reads it back, here and nowhere else.
+  Each citation names its `type` (A, B or C) and carries what it states as fields (a link's
+  subject, relation and object; a query's grain and assumptions), so nothing is written into a
+  claim's text to be parsed back. A turn kept in an older form is re-encoded when it is read.
 - **Speaking for the knowledge base.** Lists, counts and "which/all/only" answers say they are what
   the knowledge base records, and the UI says it under every answer.
 - **How answers read** (T31c). The owner's guidelines are a plain file,

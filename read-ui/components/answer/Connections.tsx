@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Association, Claim } from "@/lib/contract";
 import { isCitationA } from "@/lib/contract";
-import { fileName, parseFact, type Fact } from "@/lib/answerFormat";
+import { factOf, fileName, type Fact } from "@/lib/answerFormat";
 import { claimNodeIds } from "@/lib/graphData";
 import { useExploration } from "@/lib/exploration";
 import { SourceLink } from "../SourceLink";
@@ -34,7 +34,7 @@ export function Connections({
   const groups = useMemo(() => {
     const map = new Map<string, { claim: Claim; fact: Fact }[]>();
     for (const claim of claims) {
-      const fact = parseFact(claim);
+      const fact = factOf(claim);
       const key = fact.relation || "other";
       (map.get(key) ?? map.set(key, []).get(key)!).push({ claim, fact });
     }

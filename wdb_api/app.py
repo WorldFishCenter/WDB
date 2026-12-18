@@ -37,6 +37,7 @@ from pydantic import BaseModel, Field
 
 from cost_sim.rates import label as _model_label
 from cost_sim.tracker import CostLog, TrackingClient
+from wdb_contract import from_wire, to_wire
 from wdb_answer import Backends, answer, live_backends
 from wdb_answer import consult
 from wdb_process.read import read_document
@@ -47,7 +48,6 @@ from wdb_store.models import Conversation, Turn
 from .auth import Caller, current_user
 from .items import Core, _core
 from .items import router as items_router
-from .serialize import serialize_answer, serialize_reply
 
 
 def _fmt_usd(v: float) -> str:
@@ -157,12 +157,18 @@ class MessageRequest(BaseModel):
 
 
 def _turn(message: str, reply, brought: str | None = None) -> Turn:
-    return Turn(message=message, asked=[serialize_answer(a) for a in reply.asked],
-                reply=serialize_reply(reply), brought=brought)
+    return Turn(message=message, asked=[to_wire(a) for a in reply.asked],
+                reply=to_wire(reply), brought=brought)
+
+
+def _current(t: Turn) -> dict:
+    """A kept turn in today's wire form, however long ago it was kept."""
+    return t.model_dump(mode="json") | {"asked": [to_wire(from_wire(a)) for a in t.asked],
+                                        "reply": to_wire(from_wire(t.reply)) if t.reply else {}}
 
 
 def _conversation(c: Conversation) -> dict:
-    return c.model_dump(mode="json", by_alias=False, exclude={"owner"})
+    return c.model_dump(mode="json", by_alias=False, exclude={"owner"}) | {"turns": [_current(t) for t in c.turns]}
 
 
 def create_app(
@@ -281,7 +287,7 @@ def create_app(
             message = message or consult.OPENING
             return _turn(message, consult.opening(c, who.id, b, message), brought=c.document_name)
         if not c.document and not c.turns:  # a question on its own: answered exactly as Ask answers it
-            return Turn(message=message, asked=[serialize_answer(answer(message, who.id, "both", b))])
+            return Turn(message=message, asked=[to_wire(answer(message, who.id, "both", b))])
         return _turn(message, consult.turn(c, message, who.id, b))
 
     def _failed(exc: Exception) -> JSONResponse:
@@ -346,7 +352,7 @@ def create_app(
         _log_cost(request, ts)
         fields = {"document": c.document, "document_name": c.document_name, "item": c.item} if draft else {}
         b.store.add_turn(who.id, c.id, t, **fields)
-        return b.store.conversation(who.id, c.id).turns[-1].model_dump(mode="json")
+        return _current(b.store.conversation(who.id, c.id).turns[-1])
 
     @app.delete("/conversations/{conversation_id}", status_code=204)
     def delete_conversation(conversation_id: str, request: Request, who: Caller = Depends(current_user)) -> None:

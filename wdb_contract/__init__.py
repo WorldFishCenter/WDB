@@ -31,6 +31,7 @@ from .render import (
     render,
     unanswered_lines,
 )
+from .wire import from_wire, to_wire
 
 __all__ = [
     "Advice",
@@ -57,4 +58,6 @@ __all__ = [
     "figure_lines",
     "render",
     "unanswered_lines",
+    "from_wire",
+    "to_wire",
 ]

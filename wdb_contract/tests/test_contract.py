@@ -19,7 +19,7 @@ from wdb_contract import (
     merge,
 )
 
-EDGE = CitationA(source_file="peskas/peskas_about.md", note="", locator="a --uses--> b",
+EDGE = CitationA(source_file="peskas/peskas_about.md", note="", subject="a", relation="uses", object="b",
                  confidence="EXTRACTED")
 
 

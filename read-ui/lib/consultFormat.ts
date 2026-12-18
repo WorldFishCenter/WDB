@@ -8,7 +8,7 @@ import { isCitationA, isCitationB, type Citation, type ReplyPart } from "./contr
 
 /** What makes two citations the same source: the item and the exact place, link or query in it. */
 export function citeKey(c: Citation): string {
-  const where = isCitationA(c) ? c.locator : isCitationB(c) ? `${c.location}|${c.quote}` : c.sql;
+  const where = isCitationA(c) ? `${c.subject}|${c.relation}|${c.object}` : isCitationB(c) ? `${c.location}|${c.quote}` : c.sql;
   return `${c.item ?? c.source_file}|${where}`;
 }
 
@@ -54,7 +54,7 @@ export function paragraphs(parts: ReplyPart[], nums: number[][]): Segment[][] {
 /** A citation in one line: its item and where in it. */
 export function refLine(c: Citation): string {
   const title = c.title || c.source_file;
-  if (isCitationA(c)) return `${title}. Link: ${c.locator}${c.note ? ` (“${c.note}”)` : ""}`;
+  if (isCitationA(c)) return `${title}. Link: ${c.subject} ${c.relation} ${c.object}${c.note ? ` (“${c.note}”)` : ""}`;
   if (isCitationB(c)) return `${title}${c.location ? `, ${c.location}` : ""}. “${c.quote.trim()}”`;
   return `${title}. Computed: ${c.sql.replace(/\s+/g, " ").trim()}`;
 }

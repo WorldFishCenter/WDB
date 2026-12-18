@@ -1,12 +1,10 @@
 /**
- * The WDB read-API answer contract — TypeScript types of the ACTUAL JSON captured from
- * `POST /answer` in STEP 0 (see read-ui/fixtures/*.json). The UI renders THESE shapes, not an
- * assumed schema. Mirrors wdb_api/serialize.py: a faithful pass-through of wdb_contract's §6
- * RouterAnswer — every claim with its mode tag and native, mode-specific citation, the merged
- * associations, Mode-C figures, and the `unanswered` list.
+ * The WDB answer contract as the API sends it: a hand mirror of the wire form that
+ * `wdb_contract/wire.py` writes. read-ui/fixtures/*.json are that form exactly (a pytest checks
+ * them), so the UI's tests run on what the API sends.
  *
  * The honesty surface lives in the citation union: a claim's citation IS a *different artifact*
- * per mode (keyed by `claim.mode`):
+ * per mode, named by its `type`:
  *   A — a graph edge triple + EXTRACTED/INFERRED confidence
  *   B — a verbatim passage quote + its span
  *   C — the SQL + the result rows it computed
@@ -56,9 +54,12 @@ export interface UnansweredDetail {
 
 /** Mode A citation — the graph edge that grounds the relationship. */
 export interface CitationA {
+  type: "A";
   source_file: string; // the original file name of the item that states the link
   note: string; // the link's supporting quote ("" if none)
-  locator: string; // the edge triple "src --relation--> tgt"
+  subject: string; // the edge triple, as the things' names
+  relation: string;
+  object: string;
   confidence: Confidence; // EXTRACTED (stated) | INFERRED (flagged, not hard fact)
   item?: string; // the item that states it
   title?: string; // that item's title
@@ -66,6 +67,7 @@ export interface CitationA {
 
 /** Mode B citation — the passage span + verbatim quote. */
 export interface CitationB {
+  type: "B";
   source_file: string; // the original file name of the item
   note: string; // unused ("")
   location: string; // where in the item, e.g. "page 2"
@@ -77,12 +79,15 @@ export interface CitationB {
 
 /** Mode C citation — the exact query and the rows it returned (the computation IS the citation). */
 export interface CitationC {
+  type: "C";
   source_file: string; // the dataset's original file name
   note: string; // unused ("")
   sql: string; // the exact query
   result: Row[]; // the result row(s)
   item?: string; // the item queried
   title?: string; // that item's title
+  grain: string; // what one row of the dataset records ("" if unknown)
+  assumptions: string[]; // what the query assumed to answer the question
 }
 
 export type Row = Record<string, string | number | boolean | null>;
@@ -118,7 +123,7 @@ export interface Route {
   reason: string; // the signal that selected the mode (transparency)
 }
 
-/** The whole `POST /answer` response. */
+/** One whole answer, as a conversation turn carries it in `asked`. */
 export interface RouterAnswer {
   question: string;
   answered: boolean; // false = full refusal (no claim, no figure)
@@ -133,35 +138,37 @@ export interface RouterAnswer {
   unanswered_detail: UnansweredDetail[]; // the same parts, with a code to branch on
 }
 
-// ---- narrowing (citation shape is keyed off the owning claim's mode) ----
-//
-// These were three unchecked `as` casts behind a comment that said "narrowing". They are real
-// type guards now: each checks the field that actually distinguishes its shape, so a server
-// whose citation shape has drifted is caught at the point of use instead of throwing a
-// TypeError deep inside a render.
+// ---- narrowing: each citation names its type ----
 
 export function isCitationA(c: Citation): c is CitationA {
-  return typeof (c as CitationA).locator === "string";
+  return c.type === "A";
 }
 export function isCitationB(c: Citation): c is CitationB {
-  return Array.isArray((c as CitationB).nodes) && typeof (c as CitationB).quote === "string";
+  return c.type === "B";
 }
 export function isCitationC(c: Citation): c is CitationC {
-  return typeof (c as CitationC).sql === "string";
+  return c.type === "C";
 }
 
 /** Narrow or throw — use where the owning claim's mode already promises the shape. */
 export function citationA(c: Citation): CitationA {
-  if (!isCitationA(c)) throw new TypeError("Mode-A citation is missing `locator`");
+  if (!isCitationA(c)) throw new TypeError(`Expected a Mode-A citation, got ${c.type}`);
   return c;
 }
 export function citationB(c: Citation): CitationB {
-  if (!isCitationB(c)) throw new TypeError("Mode-B citation is missing `nodes`/`quote`");
+  if (!isCitationB(c)) throw new TypeError(`Expected a Mode-B citation, got ${c.type}`);
   return c;
 }
 export function citationC(c: Citation): CitationC {
-  if (!isCitationC(c)) throw new TypeError("Mode-C citation is missing `sql`");
+  if (!isCitationC(c)) throw new TypeError(`Expected a Mode-C citation, got ${c.type}`);
   return c;
+}
+
+/** The link a Mode-A claim states, when the claim is that link and nothing more (a listed
+ *  connection, not a reasoned answer that cites it): its text is the link's names joined. */
+export function statedLink(claim: Claim): CitationA | null {
+  const [c, ...rest] = claim.citations;
+  return c && !rest.length && isCitationA(c) && claim.text === `${c.subject} ${c.relation} ${c.object}` ? c : null;
 }
 
 export const MODE_LABEL: Record<Mode, string> = {

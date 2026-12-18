@@ -66,7 +66,7 @@ def test_a_covered_idea_gets_every_section_each_citing_its_items(kb):
     # One stated link outranks being named alongside more of the idea's things in more items.
     people = [c.text for c in s["people"].claims]
     assert people == ["WorldFish runs Peskas", "Joana is named in 2 items about Mozambique, Peskas"]
-    assert [c.locator for c in s["people"].claims[0].citations] == ["WorldFish --runs--> Peskas"]
+    assert [(c.subject, c.relation, c.object) for c in s["people"].claims[0].citations] == [("WorldFish", "runs", "Peskas")]
     assert [(u.part, u.code) for u in s["gaps"].unanswered] == [("Seaweed", UnansweredCode.NO_COVERAGE)]
 
 

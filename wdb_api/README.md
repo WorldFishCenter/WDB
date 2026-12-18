@@ -1,8 +1,9 @@
 # `wdb_api` — the web app's HTTP backend
 
 A thin **FastAPI** service over answering ([`wdb_answer.answer`](../wdb_answer/__init__.py)) and the
-item endpoints. It serializes the whole §6 answer ([`RouterAnswer`](../wdb_contract/contract.py)) to
-JSON — **dropping nothing** the contract carries and **adding nothing of its own**. Every endpoint but
+item endpoints. It sends the whole §6 answer ([`RouterAnswer`](../wdb_contract/contract.py)) in its
+wire form ([`wdb_contract.wire`](../wdb_contract/wire.py)) — **dropping nothing** the contract carries
+and **adding nothing of its own**. Every endpoint but
 `/health` needs a signed-in user's Clerk session token ([`auth.py`](auth.py)). Runs locally; deploy
 is T23.
 
@@ -20,7 +21,7 @@ is T23.
 
 **WDB picks the tools for each message** (architecture §7.1). A draft brought with it gets what the
 knowledge base holds on the draft, then a consultation turn on the message (the opening question when
-there is none): `asked` are the serialized `RouterAnswer`s, `reply` `{parts: [claim \| {type:
+there is none): `asked` are the `RouterAnswer`s in wire form, `reply` `{parts: [claim \| {type:
 "advice", text}], unanswered, unanswered_detail}`, `brought` the draft's name. A conversation's first
 message with no draft is answered exactly as `wdb_answer.answer` answers it: `asked` holds that one
 `RouterAnswer` and `reply` is `{}`. Any later message is a consultation turn.
@@ -67,11 +68,11 @@ item fails with "No recorded description".
 }
 ```
 
-A claim's `citations` keep each mode's **native artifact** (keyed by `claim.mode`):
+A claim's `citations` keep each mode's **native artifact**, named by its `type`:
 
-- **A** — `{source_file, item, title, note, locator, confidence}` — the link triple; `note` is its quote.
-- **B** — `{source_file, item, title, location, quote}` — where in the item, and the verbatim quote.
-- **C** — `{source_file, item, title, sql, result[]}` — the query and its result rows.
+- **A** — `{type, source_file, item, title, note, subject, relation, object, confidence}` — the link; `note` is its quote.
+- **B** — `{type, source_file, item, title, location, quote}` — where in the item, and the verbatim quote.
+- **C** — `{type, source_file, item, title, sql, result[], grain, assumptions[]}` — the query, its rows, what one row is and what it assumed.
 
 Honesty survives serialization: an `unanswered` entry stays in `unanswered`; a refusal returns
 `claims: []` with `answered: false`; no claim ever lacks a citation.

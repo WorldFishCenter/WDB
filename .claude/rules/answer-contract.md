@@ -2,7 +2,6 @@
 paths:
   - "wdb_contract/**"
   - "wdb_answer/**"
-  - "wdb_api/serialize.py"
   - "scorecard/**"
   - "read-ui/lib/contract.ts"
   - "read-ui/components/AnswerView.tsx"
@@ -38,10 +37,12 @@ Add the field in `wdb_contract`, then extend `merge()` if fragments combine it. 
 inherits from `Answer`, so it needs no change — that inheritance is what stops a field being dropped
 by omission.
 
-Keep the wire **additive**: `answered` and `unanswered` (a list of rendered strings) keep their
-meaning for `read-ui`; new information goes in new keys, as `verdict` and `unanswered_detail` did.
-`read-ui/lib/contract.ts` is a hand-maintained mirror — update it in the same change, and add a
-fixture under `read-ui/fixtures/` for any state it does not yet cover.
+The wire form is `wdb_contract.wire` (`to_wire` / `from_wire`), the only encoder and decoder. Put
+what a claim states in fields, never in its text for the UI to parse. Conversations keep turns in
+the wire form, so a change to it is read back by `from_wire` from the older form (the API
+re-encodes kept turns when it sends them). `read-ui/lib/contract.ts` is a hand-maintained mirror:
+update it in the same change. `read-ui/fixtures/*.json` must be the current wire form
+(`test_wire.py` checks it) and the UI's tests read them; add one for any state they do not cover.
 
 ## Refusals
 

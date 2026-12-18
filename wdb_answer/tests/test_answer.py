@@ -7,7 +7,7 @@ import pytest
 from wdb_answer import answer
 from wdb_answer.fixtures import DATA, DOC, QUOTE, memory_backends, memory_kb, parquet
 from wdb_answer.numbers import QueryError, run
-from wdb_contract import UnansweredCode, Verdict
+from wdb_contract import UnansweredCode, Verdict, render
 from wdb_store.models import Link
 
 
@@ -32,6 +32,8 @@ def test_a_portuguese_name_finds_its_thing_and_only_the_routed_modes_run(kb):
     assert ans.verdict is Verdict.GROUNDED
     assert {c.item for cl in ans.claims for c in cl.citations} == {DOC}
     assert {c.source_file for cl in ans.claims for c in cl.citations} == {"peskas.pdf"}
+    # a listed link's text is its names joined: read-ui's statedLink shows it as the link
+    assert all(cl.text == f"{c.subject} {c.relation} {c.object}" for cl in ans.claims for c in cl.citations)
 
 
 def test_a_cited_link_passes_the_cite_check(kb):
@@ -43,7 +45,8 @@ def test_a_cited_link_passes_the_cite_check(kb):
         entity("Peskas", category="project")]}}, reasoned=reasoned))
     assert ans.path == "reasoning"
     (claim,) = ans.claims
-    assert claim.citations[0].locator == "Peskas --operates in--> Mozambique"
+    c = claim.citations[0]
+    assert (c.subject, c.relation, c.object) == ("Peskas", "operates in", "Mozambique")
 
 
 def test_a_fabricated_link_is_never_surfaced(kb):
@@ -133,7 +136,8 @@ def test_numbers_aggregate_at_the_datasets_grain_and_say_it(kb):
     b = dataclasses.replace(backends(kb, routes={q: {"modes": ["C"], "entities": []}}), sql_writer=writer)
     ans = answer(q, "ana", "org", b)
     assert "One row is: one landing at a site" in seen["catalog"]
-    assert "One row of Mozambique catch is one landing at a site." in ans.claims[0].text
+    assert ans.claims[0].citations[0].grain == "one landing at a site"
+    assert "grain  : one row is one landing at a site" in render(ans)  # what the scorecard's judge reads
 
 
 @pytest.mark.parametrize("sql,code", [
@@ -191,7 +195,7 @@ def test_a_curated_link_is_cited_as_stated_with_who_added_it(kb):
         entity("Timor-Leste"), entity("Kenya")]}}, reasoned=reasoned))
     assert ans.path == "reasoning" and ans.verdict is Verdict.GROUNDED and not ans.negative
     (c,) = ans.claims[0].citations
-    assert (c.item, c.confidence, c.locator) == (DOC, "EXTRACTED", "Timor-Leste --works with--> Kenya")
+    assert (c.item, c.confidence, c.subject, c.relation, c.object) == (DOC, "EXTRACTED", "Timor-Leste", "works with", "Kenya")
     assert c.note == "Curated by Ana, 2026-12-18: Both teams told me so."
 
 

@@ -170,10 +170,9 @@ def answer(store: Store, files, user: str, scope: Scope, question: str, writer: 
     if not rows or all(r.get("n") == 0 for r in rows):
         return refusal(question, "C", UnansweredCode.EMPTY_RESULT,
                        f"no rows in {item.title} match the question")
-    assumptions = "".join(f" Assumption: {a}" for a in plan.get("assumptions", []))
-    grain = f" One row of {item.title} is {item.grain}." if item.grain else ""
-    claim = Claim(text=f"{plan['description']} {_rows_text(rows)}.{grain}{assumptions}",
+    claim = Claim(text=f"{plan['description']} {_rows_text(rows)}.",
                   citations=(CitationC(source_file=source_name(item), note="", sql=plan["sql"].strip(),
-                                       result=rows, item=item.id, title=item.title),),
+                                       result=rows, item=item.id, title=item.title, grain=item.grain or "",
+                                       assumptions=tuple(plan.get("assumptions", []))),),
                   mode="C")
     return Answer(claims=[claim])

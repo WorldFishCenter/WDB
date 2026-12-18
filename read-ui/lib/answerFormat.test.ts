@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 
 import {
   citedNumbers,
@@ -10,53 +11,56 @@ import {
   stackNotes,
   linkCitations,
   parseCiteHref,
-  parseFact,
-  splitComputed,
+  factOf,
   splitNumbers,
 } from "./answerFormat";
-import type { Claim } from "./contract";
+import { isCitationA, isCitationB, isCitationC, type Claim, type RouterAnswer } from "./contract";
 
 const factClaim = (text: string, confidence: "EXTRACTED" | "INFERRED"): Claim => ({
   mode: "A",
   text,
-  citations: [{ source_file: "peskas/peskas_about.md", note: "", locator: "a --part_of--> b", confidence }],
+  citations: [{ type: "A", source_file: "peskas/peskas_about.md", note: "",
+    subject: "Beach Management Units (BMUs)", relation: "shares_data_with", object: "Peskas", confidence }],
 });
 
-test("parseFact splits a stated graph fact and humanises the relation", () => {
-  const f = parseFact(factClaim("Beach Management Units (BMUs) —shares_data_with→ Peskas", "EXTRACTED"));
+test("factOf shows a listed link from its citation and humanises the relation", () => {
+  const f = factOf(factClaim("Beach Management Units (BMUs) shares_data_with Peskas", "INFERRED"));
   assert.deepEqual(f, {
     subject: "Beach Management Units (BMUs)",
     relation: "shares data with",
     object: "Peskas",
-    inferred: false,
+    inferred: true,
     parsed: true,
   });
 });
 
-test("parseFact drops the INFERRED suffix and flags it from the citation", () => {
-  const f = parseFact(factClaim("COASTS (regional) —part_of→ Peskas  [INFERRED — discount]", "INFERRED"));
-  assert.equal(f.object, "Peskas");
-  assert.equal(f.inferred, true);
-});
-
-test("parseFact falls back to the raw text when the shape is unknown", () => {
-  const f = parseFact(factClaim("Peskas operates in Kenya", "EXTRACTED"));
+test("factOf keeps a reasoned answer's own words", () => {
+  const f = factOf(factClaim("Yes: the BMUs share their data with Peskas.", "EXTRACTED"));
   assert.equal(f.parsed, false);
-  assert.equal(f.subject, "Peskas operates in Kenya");
+  assert.equal(f.subject, "Yes: the BMUs share their data with Peskas.");
 });
 
-test("splitComputed separates statement, assumptions and confidence", () => {
-  const c = splitComputed(
-    "Average tot catch kg per trip for gaul_1_name=Kwale is 31.88 (computed over 50422 trips). Assumption(s): Collapse to distinct trip_id first; Filter to Kwale county via gaul_1_name. (confidence 0.90)",
-  );
-  assert.equal(c.statement, "Average tot catch kg per trip for gaul_1_name=Kwale is 31.88 (computed over 50422 trips).");
-  assert.deepEqual(c.assumptions, ["Collapse to distinct trip_id first", "Filter to Kwale county via gaul_1_name"]);
-  assert.equal(c.confidence, "0.90");
+// The fixtures are the API's wire form exactly (wdb_contract/tests/test_wire.py checks them).
+const fixtures: [string, RouterAnswer][] = readdirSync("fixtures").map((f) => [
+  f,
+  JSON.parse(readFileSync(`fixtures/${f}`, "utf8")) as RouterAnswer,
+]);
+
+test("every fixture citation is one of the three types", () => {
+  for (const [f, a] of fixtures)
+    for (const c of a.claims.flatMap((cl) => cl.citations))
+      assert.equal([isCitationA(c), isCitationB(c), isCitationC(c)].filter(Boolean).length, 1, f);
 });
 
-test("splitComputed leaves a plain statement untouched", () => {
-  const text = "Average total catch kg per trip by gaul_1_name (top: Lamu = 71.98; 5 groups).";
-  assert.deepEqual(splitComputed(text), { statement: text, assumptions: [], confidence: null });
+test("a fixture's listed connection reads as a link, and two assumptions stay two", () => {
+  const items = fixtures.find(([f]) => f === "items_blend.json")![1];
+  assert.deepEqual(factOf(items.claims.find((c) => c.mode === "A")!), {
+    subject: "Peskas", relation: "operates in", object: "Mozambique", inferred: false, parsed: true,
+  });
+  const computed = fixtures.find(([f]) => f === "markdown_blend.json")![1].claims.find((c) => c.mode === "C")!;
+  const cite = computed.citations.find(isCitationC)!;
+  assert.equal(cite.assumptions.length, 2);
+  assert.ok(!computed.text.includes("Assumption"));
 });
 
 test("splitNumbers marks standalone numbers but not digits inside identifiers", () => {

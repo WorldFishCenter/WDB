@@ -5,7 +5,7 @@ import pytest
 from wdb_answer import answer
 from wdb_answer.consult import OPENING, opening, turn
 from wdb_answer.fixtures import BOBS, DOC, QUOTE, memory_backends, memory_kb
-from wdb_api.serialize import serialize_answer, serialize_reply
+from wdb_contract import to_wire
 from wdb_contract import Advice, CitationA, CitationB, Claim, RouterAnswer, UnansweredCode
 from wdb_contract.render import claim_lines
 from wdb_store.models import Conversation, Turn
@@ -83,8 +83,8 @@ def test_the_item_consulted_about_is_not_its_own_evidence(kb):
 def test_a_later_turn_cites_an_earlier_turns_evidence_without_asking_again(kb):
     b = _b(kb, {OPENING: [CITED], "Shorter, please.": [CITED]})
     first = opening(_conv(), "ana", b)
-    c = _conv(turns=[Turn(message=OPENING, asked=[serialize_answer(a) for a in first.asked],
-                          reply=serialize_reply(first))])
+    c = _conv(turns=[Turn(message=OPENING, asked=[to_wire(a) for a in first.asked],
+                          reply=to_wire(first))])
     reply = turn(c, "Shorter, please.", "ana", b)
     assert reply.asked == [] and reply.unanswered == []
     (claim,) = reply.claims
@@ -92,7 +92,7 @@ def test_a_later_turn_cites_an_earlier_turns_evidence_without_asking_again(kb):
 
 
 def test_a_sentence_citing_two_modes_keeps_both_citations(kb):
-    link = CitationA(source_file="peskas.pdf", note="runs", locator="WorldFish --runs--> Peskas",
+    link = CitationA(source_file="peskas.pdf", note="runs", subject="WorldFish", relation="runs", object="Peskas",
                      confidence="EXTRACTED", item=DOC, title="Peskas overview")
     extra = RouterAnswer(question="who", claims=[Claim(text="WorldFish runs Peskas", citations=(link,), mode="A")])
     both = {"text": "WorldFish runs Peskas, which records catch.",
