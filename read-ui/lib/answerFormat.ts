@@ -4,8 +4,9 @@
  * and never add, drop or reword a claim.
  */
 
-import type { Claim, Mode, RouterAnswer } from "./contract";
+import type { CitationB, Claim, Mode, RouterAnswer } from "./contract";
 import { isCitationA, isCitationB, isCitationC, statedLink } from "./contract";
+import { citeKey } from "./consultFormat";
 
 // ---- Mode A ----------------------------------------------------------------------------------
 
@@ -115,6 +116,38 @@ export function linkCitations(markdown: string, citationCount: number): string {
     .join("\n");
 }
 
+/** Mode B's claims as the one text they were written as: each is a stretch of the answer, so its
+ *  passages are numbered once across the answer and its markers set where it ends. A stretch kept
+ *  trimmed (its line break lost before a list item or heading), or opening with the full stop that
+ *  closes the one before, still reads as one text.
+ *  Markers a stretch already carries (answers written with [n] in the text) number its own passages. */
+export function writtenAnswer(claims: Claim[]): { markdown: string; passages: CitationB[] } {
+  const passages: CitationB[] = [];
+  const index = new Map<string, number>();
+  let markdown = "";
+  for (const claim of claims) {
+    const nums = claim.citations.filter(isCitationB).map((c) => {
+      const k = citeKey(c);
+      if (!index.has(k)) index.set(k, passages.push(c));
+      return index.get(k)!;
+    });
+    let text = claim.text;
+    const closing = markdown ? (text.match(/^[.,;:!?)\]”’]+(?!\()/)?.[0] ?? "") : "";
+    if (closing) {
+      markdown = markdown.replace(/((?:\[\d+\])*)(\s*)$/, (_, marks: string, ws: string) => closing + marks + ws);
+      text = text.slice(closing.length);
+    }
+    const own = /\[\d+\](?!\()/.test(text);
+    text = own
+      ? text.replace(/\[(\d+)\](?!\()/g, (w, k: string) => (nums[Number(k) - 1] ? `[${nums[Number(k) - 1]}]` : w))
+      : text.replace(/\s*$/, (ws) => [...new Set(nums)].map((n) => `[${n}]`).join("") + ws);
+    if (markdown && !/\s$/.test(markdown) && !/^\s/.test(text))
+      markdown += /^#{1,6}\s/.test(text) ? "\n\n" : /^([-*+]|\d+[.)])\s/.test(text) ? "\n" : " ";
+    markdown += text;
+  }
+  return { markdown, passages };
+}
+
 /** Read a marker href back: `#cite-3-2-s` → passage 3, its third marker, first in its section. */
 export function parseCiteHref(
   href: string | undefined,
@@ -144,23 +177,22 @@ export function cleanQuote(quote: string): string {
 // ---- Whole-answer summary --------------------------------------------------------------------
 
 export interface Coverage {
-  passages: number; // Mode B citations
+  passages: number; // Mode B's distinct passages
   computed: number; // Mode C claims + figures
   links: number; // Mode A claims
   missing: number; // unanswered parts
 }
 
 export function coverage(answer: RouterAnswer): Coverage {
-  let passages = 0;
   let computed = 0;
   let links = 0;
   for (const c of answer.claims) {
-    if (c.mode === "B") passages += c.citations.filter(isCitationB).length;
-    else if (c.mode === "C") computed += c.citations.some(isCitationC) ? 1 : 0;
-    else links += 1;
+    if (c.mode === "C") computed += c.citations.some(isCitationC) ? 1 : 0;
+    else if (c.mode !== "B") links += 1;
   }
   // A chart illustrates its computed claim; count it only when it arrives on its own.
   computed = Math.max(computed, answer.figures.length);
+  const passages = writtenAnswer(answer.claims.filter((c) => c.mode === "B")).passages.length;
   return { passages, computed, links, missing: answer.unanswered.length };
 }
 

@@ -13,8 +13,9 @@ import {
   parseCiteHref,
   factOf,
   splitNumbers,
+  writtenAnswer,
 } from "./answerFormat";
-import { isCitationA, isCitationB, isCitationC, type Claim, type RouterAnswer } from "./contract";
+import { isCitationA, isCitationB, isCitationC, type CitationB, type Claim, type RouterAnswer } from "./contract";
 
 const factClaim = (text: string, confidence: "EXTRACTED" | "INFERRED"): Claim => ({
   mode: "A",
@@ -121,4 +122,37 @@ test("marginEntries lists first markers and section-first repeats only", () => {
 
 test("cleanQuote drops heading marks and collapses whitespace", () => {
   assert.equal(cleanQuote("## Summary\nValidated   trip\nrecords"), "Summary Validated trip records");
+});
+
+const passage = (quote: string): CitationB => ({ type: "B", source_file: "peskas.pdf", note: "", location: "page 2", quote,
+  nodes: [], item: "d1", title: "Peskas overview" });
+const stretch = (text: string, ...quotes: string[]): Claim => ({ mode: "B", text, citations: quotes.map(passage) });
+
+test("Mode B's claims are one text, its passages numbered once, markers where each claim ends", () => {
+  const { markdown, passages } = writtenAnswer([
+    stretch("## Peskas\n\nPeskas records catch at landing sites. ", "records catch"),
+    stretch("It validates each survey.\n\n", "validates", "records catch"),
+    stretch("Kenya uses it too.", "Kenya"),
+  ]);
+  assert.equal(markdown,
+    "## Peskas\n\nPeskas records catch at landing sites.[1] It validates each survey.[2][1]\n\nKenya uses it too.[3]");
+  assert.deepEqual(passages.map((p) => p.quote), ["records catch", "validates", "Kenya"]);
+});
+
+test("an answer kept with trimmed stretches reads as one text, and a stretch's leading full stop closes the one before", () => {
+  const { markdown } = writtenAnswer([
+    stretch("Peskas records catch", "records catch"),
+    stretch(". It validates each survey", "validates"),
+    stretch("[1] Kenya uses it [2].", "uses", "Kenya"),
+  ]);
+  assert.equal(markdown, "Peskas records catch.[1] It validates each survey[2] [3] Kenya uses it [4].");
+});
+
+test("a trimmed stretch that opens a list item or a heading starts its own line", () => {
+  const { markdown } = writtenAnswer([
+    stretch("Peskas records catch.", "a"),
+    stretch("- It validates surveys.", "b"),
+    stretch("## Kenya\n\nKenya uses it.", "c"),
+  ]);
+  assert.equal(markdown, "Peskas records catch.[1]\n- It validates surveys.[2]\n\n## Kenya\n\nKenya uses it.[3]");
 });

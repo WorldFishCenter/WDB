@@ -25,7 +25,7 @@ from wdb_store.models import Conversation
 from . import Backends, answer
 from .cite import RULES
 from .idea import link_sections
-from .passages import _flat
+from .passages import _flat, sentences
 from .route import norm, route
 
 DEFAULT_MODEL = "claude-opus-5-5"
@@ -227,10 +227,6 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
     return Reply(parts=parts, unanswered=gaps, asked=asked)
 
 
-_ENDED = re.compile(r"(?:[.!?][\"'”’)\]]*|\n)\s*$")       # text that ends its sentence
-_END = re.compile(r"[.!?][\"'”’)\]]*(?=\s|$)|\n")         # the end of a sentence
-
-
 _BREAK = re.compile(r"(\n[ \t]*\n\s*)")
 _MARK = re.compile(r"^\s*(?:WDB['’]s\s+)?advice:\s*", re.I)
 
@@ -252,29 +248,6 @@ def paragraphs(pieces: list[list]) -> list[tuple[str, list, bool]]:
                 advice, start = bool(m), False
                 seg = seg[m.end():] if m and not cited else seg
             out.append((seg, cited, advice))
-    return out
-
-
-def sentences(pieces: list[list]) -> list[list]:
-    """``[[text, cited]]`` with each claim widened to whole sentences: the Citations API starts a
-    cited block where its span starts, so the words leading into it, and the rest of a sentence it
-    leaves open, come as uncited blocks. They join the claim (as Mode B's lead-in does); only whole
-    uncited sentences stay advice."""
-    out = [list(p) for p in pieces]
-    for i, piece in enumerate(out):
-        text, cited = piece
-        if cited:
-            continue
-        prev = out[i - 1] if i and out[i - 1][1] else None
-        if prev is not None and not _ENDED.search(prev[0]):
-            m = _END.search(text)
-            cut = m.end() if m else len(text)
-            prev[0], text = prev[0] + text[:cut], text[cut:]
-        nxt = out[i + 1] if i + 1 < len(out) and out[i + 1][1] else None
-        if nxt is not None and text and not _ENDED.search(text):
-            cut = max((m.end() for m in _END.finditer(text)), default=0)
-            text, nxt[0] = text[:cut], text[cut:] + nxt[0]
-        piece[0] = text
     return out
 
 

@@ -58,10 +58,7 @@ export default function AddPage() {
       <Header />
       <main className={`${s.page} ${x.narrow}`}>
         <h1 className={s.title}>Add to the brain</h1>
-        <p className={s.lead}>
-          A report, a dataset, a link, a note or an idea. WDB reads it, writes a summary and connects it
-          to what it already knows. It stays yours unless you share it.
-        </p>
+        <p className={s.lead}>A report, a dataset, a link, a note or an idea. WDB summarises and connects it.</p>
 
         <div className={s.formGroup}>
           <div className={x.choice} role="group" aria-label="What are you adding?">
