@@ -62,6 +62,12 @@ an answer's reference) to see all this. Its state is shown in words:
 
 On your own item you can correct its title, summary and kind.
 
+**Add a connection** the item does not state in words: pick two things WDB knows, say how they
+relate ("works in", "funds") and why. It is shown and cited with your name and the date, and
+answers treat it as stated. You can edit or remove it while you can edit the item; once the item
+is in the organisation, an admin can. A connection is about what things are, never a file's shape
+or format.
+
 ### Bring your own work
 
 In any conversation, bring your own text: a draft proposal, an idea, a paper. **Attach a draft**

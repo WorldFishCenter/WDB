@@ -92,8 +92,14 @@ class Link(_Record):
     object: str
     quote: str = ""
     passage: str | None = None
-    basis: Literal["extracted", "inferred"]
+    # extracted (stated in the item), inferred (concluded from it), curated (a person added it, T24).
+    basis: Literal["extracted", "inferred", "curated"]
     model: str
+    # A curated link's why, who added it and when; empty for a link processing found.
+    note: str = ""
+    author: str = ""
+    author_name: str = ""
+    at: str = ""
 
 
 class Merge(_Record):

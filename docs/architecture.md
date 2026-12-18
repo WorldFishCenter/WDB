@@ -113,7 +113,8 @@ same query.
 | `item` | The item that states it. Removing the item removes its links. |
 | `subject`, `relation`, `object` | `item —about→ thing`, or `thing —relation→ thing` (e.g. Peskas —operates in→ Mozambique). |
 | `quote`, `passage` | The words in the item that support it. |
-| `basis` | `extracted` (stated) or `inferred` (concluded). |
+| `basis` | `extracted` (stated), `inferred` (concluded), or `curated` (added by a person on the item page, T24). |
+| `note`, `author`, `author_name`, `at` | A curated link's why, who added it and when. |
 | `model`, `rule_version`, `visibility` | How it was made; who may see it (copied from its item). |
 
 **`conversations`** — a person's conversations (§7.1): owner, title, the draft's text and name if
@@ -191,6 +192,12 @@ An item's `state`, moved only by `gate.apply()`:
   `pending` once processed.
 - At approval the admin sees the summary and the links the system found, and can remove wrong
   ones (owner decision §9.6).
+- **Curated links** (T24). Whoever may edit an item (owner while private, pending or returned;
+  admin while pending or in the organisation) adds, edits or removes a link thing —relation→ thing
+  with a note saying why. It passes the format-blind check, is stamped and scoped like any link of
+  the item, and may join only things every reader of the item may read (organisation things on an
+  organisation item), so it never shows one reader another's private thing. Reprocessing and an
+  undone merge leave it as its author made it.
 - `gate.apply()` sets the item's visibility from its state (`hidden` for processing, failed and
   retired; `private` for private, pending and returned; `org` for org), copies it onto its
   passages and links in the same transaction, and makes a thing `org` once an organisation item
@@ -215,7 +222,8 @@ question → router → connections · passages · numbers → answer contract �
   the same things. No initiative lists anywhere.
 - **Connections (Mode A).** Reads the links in scope into a small in-memory graph (a few thousand
   links need no graph database) and reasons over it. Its cite-check verifies every cited link
-  exists, and now each link carries a quote.
+  exists, and now each link carries a quote. A curated link counts as stated (`EXTRACTED`), and
+  its citation reads "Curated by <name>, <date>: <note>", so a reader sees a person stated it.
 - **Passages (Mode B).** Keyword and meaning search in Atlas, filtered by scope, then reranked.
   Claude answers with the Citations API, and a mechanical check confirms every quoted span is in
   its passage. Refuses when the best passages fall below a floor calibrated on the scorecard, or
@@ -363,7 +371,10 @@ Only for a new category, a new model, or a changed extraction rule. A Cloud Run 
 every item under a new `rule_version` (Batch API, half price), writing next to the current data.
 Automatic checks block it if any fails: no reader sees two things with one standard code, no shape-based links,
 counts within a threshold, scorecard not worse. An admin reads the report (added, removed, merged)
-and publishes, which switches `settings` to the new version; rollback switches it back. Items
+and publishes, which switches `settings` to the new version; rollback switches it back.
+Curated links (§6) are written under the version they were made in, between that version's
+things: the reprocess must carry them over by matching their ends to the new things, or they drop
+out of answers when the version switches (not built yet). Items
 added meanwhile are processed under both versions. Old versions are deleted after a month.
 
 ---

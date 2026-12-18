@@ -2,7 +2,7 @@ import pytest
 
 from wdb_store import gate
 from wdb_store.files import MemoryFiles, object_path
-from wdb_store.models import Passage, Thing
+from wdb_store.models import Link, Merge, Passage, Thing
 from wdb_store.scope import scope_filter
 from wdb_store.store import MongoStore
 
@@ -90,3 +90,39 @@ def test_the_search_index_definitions_are_accepted(store):
     names = {i["name"] for c in ("passages", "things")
              for i in store.collections[c].list_search_indexes()}
     assert names == {"passages_vector", "passages_text", "things_vector"}
+
+
+def _curated(subject, object, **kw):
+    return Link(rule_version=1, subject=subject, relation="works with", object=object, note="why",
+                basis="curated", model="", **kw)
+
+
+def test_reprocessing_and_undoing_a_merge_keep_curated_links(store):
+    item = gate.receive("u")
+    store.add_item(item)
+    a, b = (Thing(rule_version=1, category="place", name=n, owners=["u"]) for n in "ab")
+    store.add_things([a, b])
+    curated = _curated(a.id, b.id)
+    store.put_curated_link(item.id, curated)
+    store.replace_links(item.id, [Link(rule_version=1, subject=item.id, relation="about", object=a.id,
+                                       basis="extracted", model="m")])
+    assert {lk.basis for lk in store.item_links(item.id)} == {"curated", "extracted"}
+
+    merge = Merge(item=item.id, thing=a.id, mention={}, method="model", rule_version=1, at="t",
+                  aliases=[], codes=[])
+    store._insert("merges", [merge.model_dump(mode="json")])
+    new = Thing(rule_version=1, category="place", name="a'", owners=["u"])
+    store.undo_merge(merge, new, "admin", "t")
+    by_basis = {lk.basis: lk for lk in store.item_links(item.id)}
+    assert by_basis["extracted"].object == new.id and by_basis["curated"].subject == a.id
+
+
+def test_putting_a_curated_link_again_replaces_it_and_only_curated_links_are_put(store):
+    item = gate.receive("u")
+    store.add_item(item)
+    curated = _curated("a", "b")
+    store.put_curated_link(item.id, curated)
+    store.put_curated_link(item.id, curated.model_copy(update={"relation": "funds"}))
+    assert [lk.relation for lk in store.item_links(item.id)] == ["funds"]
+    with pytest.raises(ValueError):
+        store.put_curated_link(item.id, curated.model_copy(update={"basis": "extracted"}))

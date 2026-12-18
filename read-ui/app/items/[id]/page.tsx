@@ -1,11 +1,11 @@
 "use client";
 
-import { use, useCallback, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useId, useState } from "react";
 import { Header } from "@/components/Header";
 import { ConsultAbout } from "@/components/consult/ConsultAbout";
 import {
-  editItem, itemName, itemPage, moveItem, removeLink, STATE_LABEL, undoMerge, when,
-  type ItemPage, type Kind,
+  addLink, editItem, editLink, itemName, itemPage, linkableThings, moveItem, removeLink, STATE_LABEL,
+  undoMerge, when, type CuratedInput, type ItemPage, type Kind, type Link, type Thing,
 } from "@/lib/items";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
@@ -19,6 +19,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [linkForm, setLinkForm] = useState<Link | "new" | null>(null);
 
   const load = useCallback(() => itemPage(id).then(setPage, (e: Error) => setError(e.message)), [id]);
   useEffect(() => {
@@ -66,8 +67,8 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   const { item, links, things, merges, can } = page;
   const last = item.history[item.history.length - 1];
   const name = (thingId: string) => things[thingId]?.name ?? "something no longer there";
-  const about = links.filter((l) => l.relation === "about");
-  const relations = links.filter((l) => l.relation !== "about");
+  const about = links.filter((l) => l.subject === item.id);
+  const relations = links.filter((l) => l.subject !== item.id);
 
   return (
     <>
@@ -134,23 +135,53 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
               </ul>
             )}
 
-            {relations.length > 0 && (
+            {(relations.length > 0 || can.edit) && (
               <div className={x.section}>
-                <h2>Connections it states</h2>
-                <ul className={x.rows}>
-                  {relations.map((l) => (
-                    <li key={l.id}>
-                      <span className={x.grow}>
-                        <b>{name(l.subject)}</b> {l.relation} <b>{name(l.object)}</b>
-                        {l.quote && <q className={x.quote}>{l.quote}</q>}
-                      </span>
-                      <span className={`${x.tag} ${l.basis === "inferred" ? x.inferred : ""}`}>
-                        {l.basis === "inferred" ? "concluded" : "stated"}
-                      </span>
-                      {can.review && <RemoveLink busy={busy} onRemove={() => act(() => removeLink(id, l.id))} />}
-                    </li>
-                  ))}
-                </ul>
+                <h2>Connections</h2>
+                {relations.length > 0 && (
+                  <ul className={x.rows}>
+                    {relations.map((l) => (
+                      <li key={l.id}>
+                        <span className={x.grow}>
+                          <b>{name(l.subject)}</b> {l.relation} <b>{name(l.object)}</b>
+                          {l.basis === "curated" ? (
+                            <span className={x.quote}>{l.note}</span>
+                          ) : (
+                            l.quote && <q className={x.quote}>{l.quote}</q>
+                          )}
+                        </span>
+                        <span className={`${x.tag} ${l.basis === "inferred" ? x.inferred : ""}`}>
+                          {l.basis === "curated"
+                            ? `added by ${l.author_name} · ${when(l.at)}`
+                            : l.basis === "inferred" ? "concluded" : "stated"}
+                        </span>
+                        {l.basis === "curated" && can.edit && (
+                          <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
+                            onClick={() => setLinkForm(l)}>
+                            Edit
+                          </button>
+                        )}
+                        {(can.review || (l.basis === "curated" && can.edit)) && (
+                          <RemoveLink busy={busy} onRemove={() => act(() => removeLink(id, l.id))} />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {can.edit && (linkForm ? (
+                  <LinkForm key={linkForm === "new" ? "new" : linkForm.id} itemId={id} things={things}
+                    link={linkForm === "new" ? null : linkForm} busy={busy} onCancel={() => setLinkForm(null)}
+                    onSave={(v) => act(async () => {
+                      await (linkForm === "new" ? addLink(id, v) : editLink(id, linkForm.id, v));
+                      setLinkForm(null);
+                    })} />
+                ) : (
+                  <div className={x.actions}>
+                    <button type="button" className={s.btn} onClick={() => setLinkForm("new")}>
+                      Add a connection
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
           </section>
@@ -290,5 +321,89 @@ function RemoveLink({ busy, onRemove }: { busy: boolean; onRemove: () => void })
     <button type="button" className={`${s.btn} ${s.small} ${s.danger}`} disabled={busy} onClick={onRemove}>
       Remove
     </button>
+  );
+}
+
+/** A connection a person adds or edits: two things WDB knows, how they relate, and why. */
+function LinkForm({ itemId, things, link, busy, onSave, onCancel }: {
+  itemId: string;
+  things: Record<string, Thing>;
+  link: Link | null;
+  busy: boolean;
+  onSave: (link: CuratedInput) => void;
+  onCancel: () => void;
+}) {
+  const [subject, setSubject] = useState<Thing | null>(link ? things[link.subject] ?? null : null);
+  const [object, setObject] = useState<Thing | null>(link ? things[link.object] ?? null : null);
+  const [relation, setRelation] = useState(link?.relation ?? "");
+  const [note, setNote] = useState(link?.note ?? "");
+  const ready = subject && object && subject.id !== object.id && relation.trim() && note.trim();
+  return (
+    <section className={`${s.notice} ${s.noticeAfter}`} aria-labelledby="link-form">
+      <strong id="link-form">{link ? "Edit this connection" : "Add a connection"}</strong>
+      <p>Say how two things relate when this item does not say it in words. Answers cite it with your name.</p>
+      <ThingPicker itemId={itemId} label="From" value={subject} onChange={setSubject} />
+      <div className={s.formGroup}>
+        <label className={s.label} htmlFor="link-relation">
+          Relation
+          <span className={s.labelHint}>In plain words, such as “works in” or “funds”. Never a file’s shape or format.</span>
+        </label>
+        <input id="link-relation" className={`${s.field} ${s.fieldSans}`} value={relation}
+          onChange={(e) => setRelation(e.target.value)} />
+      </div>
+      <ThingPicker itemId={itemId} label="To" value={object} onChange={setObject} />
+      <div className={s.formGroup}>
+        <label className={s.label} htmlFor="link-note">
+          Why
+          <span className={s.labelHint}>What you know that makes this true. Readers see it with the link.</span>
+        </label>
+        <textarea id="link-note" className={`${s.field} ${s.fieldSans}`} rows={3} value={note}
+          onChange={(e) => setNote(e.target.value)} />
+      </div>
+      <div className={x.actions}>
+        <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy || !ready}
+          onClick={() => ready && onSave({ subject: subject.id, relation, object: object.id, note })}>
+          Save
+        </button>
+        <button type="button" className={s.btn} onClick={onCancel}>Cancel</button>
+      </div>
+    </section>
+  );
+}
+
+/** Pick a thing every reader of the item may read: the item's own, or any found by name. */
+function ThingPicker({ itemId, label, value, onChange }: {
+  itemId: string;
+  label: string;
+  value: Thing | null;
+  onChange: (t: Thing | null) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<Thing[]>([]);
+  const field = useId();
+  useEffect(() => {
+    let live = true;
+    linkableThings(itemId, q).then((r) => live && setFound(r), () => live && setFound([]));
+    return () => {
+      live = false;
+    };
+  }, [itemId, q]);
+  const options = value && !found.some((t) => t.id === value.id) ? [value, ...found] : found;
+  return (
+    <div className={s.formGroup}>
+      <label className={s.label} htmlFor={field}>
+        {label}
+        <span className={s.labelHint}>Type to search what WDB knows; empty shows this item’s things.</span>
+      </label>
+      <input id={field} className={`${s.field} ${s.fieldSans}`} value={q} placeholder="Search by name"
+        onChange={(e) => setQ(e.target.value)} />
+      <select aria-label={`${label}: choose a thing`} className={s.select} value={value?.id ?? ""}
+        onChange={(e) => onChange(options.find((t) => t.id === e.target.value) ?? null)}>
+        <option value="">{options.length ? "Choose…" : "Nothing found"}</option>
+        {options.map((t) => (
+          <option key={t.id} value={t.id}>{t.name} · {t.category}</option>
+        ))}
+      </select>
+    </div>
   );
 }

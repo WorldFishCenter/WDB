@@ -127,7 +127,7 @@ def test_add_review_and_approve_end_to_end(as_, core):
 
     # Removing a wrong link, then approving.
     (link,) = page["links"]
-    assert bea.delete(f"/items/{idea_id}/links/{link['id']}").status_code == 403
+    assert bea.delete(f"/items/{idea_id}/links/{link['id']}").status_code == 404  # she cannot open it
     assert admin.delete(f"/items/{idea_id}/links/{link['id']}").json() == {"removed": link["id"]}
     assert admin.get(f"/items/{idea_id}").json()["links"] == []
     assert admin.post(f"/items/{idea_id}/approve", json={}).json()["item"]["state"] == "org"
@@ -140,6 +140,50 @@ def test_add_review_and_approve_end_to_end(as_, core):
     assert org["can"] == {"edit": False, "share": False, "review": False}
     for t in ana.get(f"/items/{note['item']['id']}").json()["things"].values():
         assert "owners" not in t and "embedding" not in t
+
+
+def test_curated_links_are_added_edited_and_removed_by_who_may_edit_the_item(as_, core):
+    ana, bea, admin = as_("ana"), as_("bea"), as_("root", admin=True)
+    note = ana.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]["id"]
+    idea = bea.post("/items", json={"kind": "idea", "text": IDEA}).json()["item"]["id"]
+    beas = next(iter(bea.get(f"/items/{idea}").json()["things"]))  # Bea's private Moçambique
+
+    # The picker: the item's own things, or a search over what every reader of the item may read.
+    things = {t["name"]: t["id"] for t in ana.get(f"/items/{note}/things").json()}
+    assert set(things) == {"Peskas", "Mozambique"}
+    assert [t["name"] for t in ana.get(f"/items/{note}/things", params={"q": "mo"}).json()] == ["Mozambique"]
+    assert bea.get(f"/items/{note}/things").status_code == 404
+
+    body = {"subject": things["Peskas"], "relation": "works in", "object": things["Mozambique"],
+            "note": "I ran its Pemba survey."}
+    for bad in ({"relation": "same format as"}, {"relation": "similar to"}, {"note": " "},
+                {"object": things["Peskas"]}, {"object": beas}, {"object": "no such thing"}):
+        assert ana.post(f"/items/{note}/links", json=body | bad).status_code == 400, bad
+    assert bea.post(f"/items/{note}/links", json=body).status_code == 404
+    assert admin.post(f"/items/{note}/links", json=body).status_code == 403  # private: the owner's alone
+
+    link = ana.post(f"/items/{note}/links", json=body).json()["link"]
+    assert (link["basis"], link["author_name"], link["note"]) == ("curated", "Ana", "I ran its Pemba survey.")
+    assert "author" not in link
+    edited = ana.patch(f"/items/{note}/links/{link['id']}", json=body | {"relation": "monitors catch in"})
+    assert edited.json()["link"]["relation"] == "monitors catch in"
+    links = ana.get(f"/items/{note}").json()["links"]
+    curated = [lk for lk in links if lk["basis"] == "curated"]
+    assert [lk["relation"] for lk in curated] == ["monitors catch in"]
+    found = next(lk for lk in links if lk["basis"] == "extracted")
+    assert ana.patch(f"/items/{note}/links/{found['id']}", json=body).status_code == 404
+    assert ana.delete(f"/items/{note}/links/{found['id']}").status_code == 403
+
+    # In the organisation the owner no longer changes it; an admin does, between organisation things.
+    ana.post(f"/items/{note}/share", json={})
+    admin.post(f"/items/{note}/approve", json={})
+    assert ana.post(f"/items/{note}/links", json=body).status_code == 403
+    assert ana.delete(f"/items/{note}/links/{link['id']}").status_code == 403
+    assert admin.post(f"/items/{note}/links", json=body | {"object": beas}).status_code == 400
+    assert admin.delete(f"/items/{note}/links/{link['id']}").json() == {"removed": link["id"]}
+    added = admin.post(f"/items/{note}/links", json=body).json()["link"]
+    assert added["author_name"] == "Root"
+    assert [lk["id"] for lk in bea.get(f"/items/{note}").json()["links"] if lk["basis"] == "curated"] == [added["id"]]
 
 
 def test_a_file_is_uploaded_by_the_browser_then_processed(as_, core):

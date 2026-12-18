@@ -142,3 +142,26 @@ def test_approving_folds_a_private_thing_into_the_organisation_thing_with_its_co
     assert {l.object for l in store.links(B, "org", item=a_item.id)} == {theirs.id}
     folded = store.merges(a_item.id)
     assert [(m.thing, m.method, m.mention["name"]) for m in folded] == [(theirs.id, "code", "Moçambique")]
+
+
+def test_a_curated_link_on_a_private_item_reaches_no_one_else_until_approved(store):
+    item, thing = _seed(store, A)
+    gate.apply(store, item.id, "ready", by=None)
+    other = Thing(rule_version=1, category="place", name="also only A's", owners=[A])
+    store.add_things([other])
+    curated = Link(rule_version=1, subject=thing.id, relation="works in", object=other.id,
+                   note="I was there", basis="curated", model="", author=ADMIN.user)
+    store.put_curated_link(item.id, curated)
+
+    for action, by in [(None, None), ("share", Caller(A)), ("return", ADMIN), ("share", Caller(A))]:
+        if action:
+            gate.apply(store, item.id, action, by=by, note="why")
+        for user in OTHERS:
+            for scope in SCOPES:
+                assert curated.id not in {lk.id for lk in store.links(user, scope)}, (action, user, scope)
+                assert other.id not in {t.id for t in store.things(user, scope)}, (action, user, scope)
+        assert curated.id in {lk.id for lk in store.links(A, "mine")}
+
+    gate.apply(store, item.id, "approve", by=ADMIN)
+    assert curated.id in {lk.id for lk in store.links(B, "org")}
+    assert other.id in {t.id for t in store.things(B, "org")}

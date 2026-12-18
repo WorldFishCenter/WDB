@@ -153,3 +153,45 @@ def test_a_passage_naming_the_thing_covers_it_without_a_link(kb):
     ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["B"], "entities": [
         entity("Peskas", category="project")]}}, written={q: _written(QUOTE)}))
     assert ans.verdict is Verdict.GROUNDED
+
+
+def _curated(id, subject, object, relation="works with"):
+    return Link(id=id, subject=subject, relation=relation, object=object, note="Both teams told me so.",
+                basis="curated", model="", author="ana", author_name="Ana", at="2026-12-18T10:00:00Z",
+                rule_version=1)
+
+
+def test_a_curated_link_is_cited_as_stated_with_who_added_it(kb):
+    store, _ = kb
+    store.put_curated_link(DOC, _curated("c1", "timor", "kenya"))
+    q = "How is Timor-Leste connected to Kenya?"
+    reasoned = {q: {"answer": "Timor-Leste works with Kenya.", "connected": True, "inferred_flags": [],
+                    "cited_edges": [{"source": "n1", "relation": "works with", "target": "n2",
+                                     "confidence": "EXTRACTED"}]}}
+    ans = answer(q, "ana", "org", backends(kb, routes={q: {"modes": ["A"], "entities": [
+        entity("Timor-Leste"), entity("Kenya")]}}, reasoned=reasoned))
+    assert ans.path == "reasoning" and ans.verdict is Verdict.GROUNDED and not ans.negative
+    (c,) = ans.claims[0].citations
+    assert (c.item, c.confidence, c.locator) == (DOC, "EXTRACTED", "Timor-Leste --works with--> Kenya")
+    assert c.note == "Curated by Ana, 2026-12-18: Both teams told me so."
+
+
+def test_a_curated_link_on_a_private_item_never_reaches_another_user(kb):
+    from wdb_answer.fixtures import BOBS
+    from wdb_answer.idea import link_sections
+    store, _ = kb
+    store.put_curated_link(BOBS, _curated("c2", "peskas", "kenya"))
+    q = "How is Peskas connected to Kenya?"
+    route = {q: {"modes": ["A"], "entities": [entity("Peskas", category="project"), entity("Kenya")]}}
+    for scope in ("org", "mine", "both"):
+        ans = answer(q, "ana", scope, backends(kb, routes=route))
+        cited = [c for cl in ans.claims for c in cl.citations]
+        assert all(c.item != BOBS for c in cited), scope
+        assert "Both teams" not in str(cited) + str(ans.associations), scope
+    assert all(lk.id != "c2" for scope in ("org", "mine", "both") for lk in store.links("ana", scope))
+    peskas, kenya = store.things_by_ids(["peskas", "kenya"])
+    sections = link_sections(store, "ana", [peskas, kenya], [], frozenset())
+    assert "Both teams" not in str(sections)
+    # Bob, its owner, has it: listed offline as a stated link.
+    ans = answer(q, "bob", "both", backends(kb, routes=route))
+    assert any(c.note.startswith("Curated by") for cl in ans.claims for c in cl.citations)
