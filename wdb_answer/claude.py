@@ -16,6 +16,8 @@ from typing import Any, Protocol
 from wdb_store.store import Store
 
 DEFAULT_MODEL = "claude-opus-5-5"
+# A cheaper model only where the scorecard showed no loss (T39).
+DEFAULTS = {"connections": "claude-sonnet-5-5"}
 
 
 def norm(key: str) -> str:
@@ -23,7 +25,7 @@ def norm(key: str) -> str:
 
 
 def model(store: Store, job: str) -> str:
-    return store.get_setting("models", {}).get(job, DEFAULT_MODEL)
+    return store.get_setting("models", {}).get(job, DEFAULTS.get(job, DEFAULT_MODEL))
 
 
 class NoRecording(KeyError):

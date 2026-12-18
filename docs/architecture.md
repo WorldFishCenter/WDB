@@ -478,5 +478,6 @@ Tasks, order and status: [platform-roadmap.md § Status](platform-roadmap.md#sta
   ([bake-off](platform-roadmap.md#passage-search-bake-off--2026-12-16-t17)).
 - Document parser (T16): a light text parser (PyMuPDF, python-docx) is in; a layout parser
   (Docling) only if table-heavy PDFs score badly.
-- Answering models (T20): `claude-opus-5-5` by default; `claude-sonnet-5-5` for passages if the
-  scorecard shows no loss.
+- ~~Answering models (T20)~~ — settled: `claude-opus-5-5`, except connections on
+  `claude-sonnet-5-5`; Sonnet for passages and Haiku for routing lost on the scorecard
+  ([T39](platform-roadmap.md#cheaper-answering-models--2026-12-18-t39)).

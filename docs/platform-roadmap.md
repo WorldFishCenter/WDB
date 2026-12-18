@@ -62,6 +62,7 @@ nears completion.
 | T35 | **Permissions from the gate** (architecture review, 2026-12-18): what a reader may do with an item (edit, share, review, consult) and whether they may remove a link are worked out by the gate from its own tables; the API sends them and the item page only shows them. Fixes the two drifts the copies had: an admin can remove a wrong link WDB found after approval (the page offered it only while pending), and an admin is no longer offered Consult about another person's private idea. The store itself refuses a curated link to a thing not every reader of the item may read | arch §6 | C | T24 | in review |[#60](https://github.com/WorldFishCenter/WDB/pull/60) |
 | T36 | **An idea is never evidence** (architecture review, 2026-12-18): a plain question now leaves every idea out of its evidence, as a consultation already did; before, only a line in the prompt kept an idea from being cited. Answering does it once for every mode, and the opening of a consultation uses the same rule. Gated like any answering change: the scorecard not worse. Scorecard 59/72 against 58/72 (T34): no question worse, one better; refusal recall 15/15, traps 0/38, no errors ($3.95, in two runs: the first stopped when the API credit ran out) | arch §7 | B | T32 | in review |[#61](https://github.com/WorldFishCenter/WDB/pull/61) |
 | T37 | **One Claude call in answering** (architecture review, 2026-12-18): every answering job (route, connections, passages, numbers, consult_plan, consult_compose) calls Claude through one seam, `wdb_answer.claude`, which reads the job's model from the settings on every call; the connections model was read once at startup, so changing it needed a restart. Six model interfaces and twelve live and replay classes become one interface with two adapters; a job's name is its settings key, its cost line and its replay recordings. Prompts are unchanged. Scorecard 59/72 as T36: the full run gave 57/72, and its two questions below T36 (one passages, one numbers question that had passed in 2 of 7 earlier runs) pass on their reruns; refusal recall 15/15, traps 0/38, no errors ($4.07) | arch §7, §11 | B | T36 | in review |[#63](https://github.com/WorldFishCenter/WDB/pull/63) |
+| T39 | **Cheaper answering models** (owner, 2026-12-18): each answering job tried on `claude-sonnet-5-5` or `claude-haiku-5-5`, the scorecard as the gate, judge on `claude-opus-5-5`. Connections moves to Sonnet by default: 59/72, refusal recall 15/15, traps 0/38, no errors, no question worse; answering costs about $0.033 a question against $0.039 on Opus. Routing on Haiku (refusal recall 13/15) and passages on Sonnet (53/72) lost and stay on Opus; numbers (a tenth of the cost) and consulting (not on the scorecard) were not tried. The scorecard can now try a model for one run (`--model`) without changing the store's settings, and prints cost per job ([results](#cheaper-answering-models--2026-12-18-t39); trials $9.95) | arch §7, §11 | B | T37 | in review | |
 | T38 | **One setup** (architecture review, 2026-12-18): adding items and answering share one setup (`wdb_answer.Backends`), built once on first use: one store, one set of files, one Voyage embedder. With Atlas but no model keys, an added item now fails honestly as documented (it crashed before) and asking says what it needs. Wiring only: no answer changes, no scorecard | arch §5, §11 | C | T37 | in review |[#65](https://github.com/WorldFishCenter/WDB/pull/65) |
 
 ---
@@ -435,6 +436,26 @@ in the other columns).
 | R must refuse | 15 | 0 | 4/15 | 7/15 | 5/15 | 1/3 | 1/17 | 0.67 | 5/5 | 5/14 | — | — |
 | L non-English | 5 | 0 | 3/5 | 0/5 | 5/5 | 2/5 | 0/2 | 0.25 | 1/1 | 1/1 | — | 0/2 |
 | **All** | 72 | 2 | **34/70** | 32/70 | 53/70 | 92/146 | 2/37 | 0.65 | 6/13 | 6/15 | 7/9 | 6/21 |
+
+### Cheaper answering models — 2026-12-18 (T39)
+
+`uv run --env-file .env python -m scorecard --live --model <job>=<model>` over the 72 questions, one
+job changed at a time and the winners kept; judge `claude-opus-5-5`. The baseline is T37's full
+run on `claude-opus-5-5` (59/72 after its reruns). Cost per question is answering only (the judge
+is the scorecard's own cost). The connections run was made in two parts (the API credit ran out
+after 8 questions) and merged.
+
+| Job | Model tried | Correct | Refusal recall | Traps | Errors | Answering cost per question | Kept |
+|---|---|---|---|---|---|---|---|
+| — | all `claude-opus-5-5` (T37) | 57/72 (59 after reruns) | 15/15 | 0/38 | 0 | ~$0.039 | — |
+| route | `claude-haiku-5-5` | 56/72 | 13/15 | 0/38 | 0 | — | no: two must-refuse questions answered |
+| connections | `claude-sonnet-5-5` | 59/72 | 15/15 | 0/38 | 0 | ~$0.033 | **yes** |
+| passages (+ connections) | `claude-sonnet-5-5` | 53/72 | 15/15 | 0/38 | 0 | — | no: five passages questions worse |
+
+Share of answering cost on Opus: connections ~40%, passages ~35%, route ~13%, numbers ~12%.
+Connections on Sonnet costs ~45% less than on Opus (it thinks more at its default effort). Passages
+asks for `medium` effort, which Sonnet calibrates lower than Opus; Sonnet at `high` is untried.
+Still open: connections on Haiku (~$0.025 a question if it held).
 
 ### Scorecard on the new store — 2026-12-16 (T20)
 

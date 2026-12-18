@@ -15,6 +15,8 @@ RATES: dict[str, tuple[float, float]] = {
     # ── Anthropic, billed direct ─────────────────────────────────────────── #
     "claude-opus-5-5":             (4.00,  20.00),
     "claude-opus-4-8":             (5.00,  25.00),
+    "claude-sonnet-5-5":           (2.00,  10.00),
+    "claude-haiku-5-5":            (0.10,   0.50),  # prompts over 100K tokens: LONG_PROMPT
     "claude-sonnet-4-6":           (3.00,  15.00),
     "claude-haiku-4-5":            (1.00,   5.00),
     "claude-haiku-4-5-20251001":   (1.00,   5.00),  # dated alias same tier
@@ -26,10 +28,15 @@ RATES: dict[str, tuple[float, float]] = {
     "deepseek/deepseek-v4-flash":  (0.09 * OPENROUTER_FEE, 0.18 * OPENROUTER_FEE),
 }
 
+# Models priced higher once a prompt passes 100K input tokens: the rates above that.
+LONG_PROMPT: dict[str, tuple[float, float]] = {"claude-haiku-5-5": (0.50, 2.50)}
+
 # Human-readable short labels for the report table.
 LABELS: dict[str, str] = {
     "claude-opus-5-5":            "Opus 5.5",
     "claude-opus-4-8":            "Opus 4.8",
+    "claude-sonnet-5-5":          "Sonnet 5.5",
+    "claude-haiku-5-5":           "Haiku 5.5",
     "claude-sonnet-4-6":          "Sonnet 4.6",
     "claude-haiku-4-5":           "Haiku 4.5",
     "claude-haiku-4-5-20251001":  "Haiku 4.5",
@@ -42,6 +49,8 @@ LABELS: dict[str, str] = {
 PROVIDER: dict[str, str] = {
     "claude-opus-5-5":            "anthropic",
     "claude-opus-4-8":            "anthropic",
+    "claude-sonnet-5-5":          "anthropic",
+    "claude-haiku-5-5":           "anthropic",
     "claude-sonnet-4-6":          "anthropic",
     "claude-haiku-4-5":           "anthropic",
     "claude-haiku-4-5-20251001":  "anthropic",
@@ -57,7 +66,7 @@ def cost_usd(model_id: str, in_tok: int, out_tok: int) -> float:
         raise KeyError(
             f"Unknown model ID {model_id!r}. Known: {sorted(RATES)}"
         )
-    cin, cout = RATES[model_id]
+    cin, cout = LONG_PROMPT[model_id] if in_tok > 100_000 and model_id in LONG_PROMPT else RATES[model_id]
     return in_tok / 1e6 * cin + out_tok / 1e6 * cout
 
 
