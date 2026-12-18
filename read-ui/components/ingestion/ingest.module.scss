@@ -35,7 +35,8 @@
 
 .lead {
   margin: var(--wf-space-2) 0 0;
-  max-width: 64ch;
+  max-width: 72ch;
+  text-wrap: pretty;
   font-family: var(--wf-font-serif);
   font-size: 17px;
   line-height: 1.55;
