@@ -63,6 +63,11 @@ an answer's reference) to see all this. Its state is shown in words:
 
 On your own item you can correct its title, summary and kind.
 
+Each item has a **label** saying what it is: paper, report, proposal, presentation, protocol,
+dataset, software, note or idea. WDB suggests one when it reads the item; **Confirm** it, or pick
+another, on the item's page or in **Your items** on the Add page, while you can edit the item. An
+admin can change it at review and after.
+
 **Add a connection** the item does not state in words: pick two things WDB knows, say how they
 relate ("works in", "funds") and why. It is shown and cited with your name and the date, and
 answers treat it as stated. You can edit or remove it while you can edit the item; once the item

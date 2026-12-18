@@ -317,3 +317,25 @@ def test_a_datasets_grain_is_confirmed_or_edited_as_a_subject_never_a_shape(as_,
     item = ana.patch(f"/items/{data}", json={"grain": " one catch item of a trip "}).json()["item"]
     assert (item["grain"], item["grain_by"]) == ("one catch item of a trip", "Ana")
     assert ana.get(f"/items/{data}").json()["item"]["grain_by"] == "Ana"
+
+
+def test_a_label_is_chosen_by_the_owner_and_changed_by_an_admin_at_review(as_, setup):
+    ana, bea, admin = as_("ana"), as_("bea"), as_("root", admin=True)
+    note = ana.post("/items", json={"kind": "note", "text": NOTE, "share": True}).json()["item"]["id"]
+
+    # The Add page's list and the review queue say who may change each item's label.
+    (row,) = ana.get("/items").json()
+    assert row["id"] == note and row["can"]["edit"] and row["label_by"] == ""
+    assert admin.get("/review").json()[0]["can"]["edit"]
+
+    assert ana.patch(f"/items/{note}", json={"label": "memo"}).status_code == 422  # not on the list
+    assert bea.patch(f"/items/{note}", json={"label": "report"}).status_code == 404
+    item = ana.patch(f"/items/{note}", json={"label": "note"}).json()["item"]
+    assert (item["label"], item["label_by"]) == ("note", "Ana")
+
+    item = admin.patch(f"/items/{note}", json={"label": "report"}).json()["item"]
+    assert (item["label"], item["label_by"]) == ("report", "Root")
+    admin.post(f"/items/{note}/approve", json={})
+    assert ana.patch(f"/items/{note}", json={"label": "idea"}).status_code == 403
+    assert not ana.get("/items").json()[0]["can"]["edit"]
+    assert bea.get(f"/items/{note}").json()["item"]["label"] == "report"

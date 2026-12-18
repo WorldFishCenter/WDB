@@ -1,4 +1,4 @@
-"""Step 3, describe (architecture §5): one Claude call returns the item's kind, title, summary,
+"""Step 3, describe (architecture §5): one Claude call returns the item's kind, label, title, summary,
 authors, date, language and, for a table, what each column means and what one row records (its
 grain). Replaces the companion notes.
 
@@ -13,11 +13,11 @@ import io
 import json
 import tempfile
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, get_args
 
 import duckdb
 
-from wdb_store.models import Item
+from wdb_store.models import Item, Label
 from wdb_store.store import Store
 
 from .read import is_done, record, stamp
@@ -37,6 +37,12 @@ Return:
 - kind: "dataset" for a data table; "note" for a short piece someone wrote down (an observation, \
 minutes, a summary); "idea" for a proposal or suggestion; "document" for anything else (a report, \
 paper, manual, presentation).
+- label: what the item is, one of: "paper" (a research article, published or preprint); "report" \
+(a project, technical or donor report, or a brief); "proposal" (a funding or project proposal, a \
+concept note); "presentation" (slides or a poster); "protocol" (a method, procedure, guideline, \
+questionnaire or manual); "dataset" (a data table); "software" (code, a tool or an app, or its \
+documentation); "note" (a short piece someone wrote down: an observation, minutes, a summary); \
+"idea" (a suggestion or question worth pursuing, not yet a proposal).
 - title: the item's own title if it has one, else a short descriptive title.
 - summary: two to four sentences on what the item is about and what it contains: its subject, \
 places, species, period, findings. Say what it is about, not how the file is laid out.
@@ -55,9 +61,11 @@ Use only what the item shows. Leave a field empty rather than guess."""
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["kind", "title", "summary", "authors", "date", "language", "columns", "grain"],
+    "required": ["kind", "label", "title", "summary", "authors", "date", "language", "columns",
+                 "grain"],
     "properties": {
         "kind": {"type": "string", "enum": ["document", "dataset", "note", "idea"]},
+        "label": {"type": "string", "enum": list(get_args(Label))},
         "title": {"type": "string"},
         "summary": {"type": "string"},
         "authors": {"type": "array", "items": {"type": "string"}},
@@ -180,6 +188,8 @@ def describe(store: Store, files, item_id: str, describer: Describer) -> Item:
     if item.text is not None and item.kind:
         fields["kind"] = item.kind  # a note or an idea, as its writer said
     fields |= {"date": result["date"] or None, "language": result["language"] or None}
+    if not item.label_by:  # a person's label stays as they chose it
+        fields["label"] = result.get("label") or None
     if item.table is not None:
         meanings = {c["name"]: c["meaning"] for c in result["columns"]}
         fields["table"] = [{**c, "meaning": meanings.get(c["name"]) or None} for c in item.table]

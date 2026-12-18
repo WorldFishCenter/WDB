@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useId, useState } from "react";
 import { Header } from "@/components/Header";
 import { cleanQuote } from "@/lib/answerFormat";
 import { ConsultAbout } from "@/components/consult/ConsultAbout";
+import { LabelPicker } from "@/components/items/LabelPicker";
 import {
   addLink, editItem, editLink, itemName, itemPage, linkableThings, moveItem, removeLink, STATE_LABEL,
   undoMerge, when, type CuratedInput, type ItemPage, type Kind, type Link, type Thing,
@@ -94,6 +95,16 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
             <h1 className={s.title}>{itemName(item)}</h1>
             {item.summary && <p className={s.lead}>{item.summary}</p>}
           </>
+        )}
+
+        {(item.label || can.edit) && (
+          <p className={x.meta}>
+            <LabelPicker item={item} canEdit={can.edit} busy={busy}
+              onSave={(label) => act(() => editItem(id, { label }))} />
+            {item.label && (
+              <> · {item.label_by ? `label chosen by ${item.label_by}` : "label suggested by WDB"}</>
+            )}
+          </p>
         )}
 
         <StateNotice state={item.state} note={last.note} />

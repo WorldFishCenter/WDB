@@ -5,6 +5,11 @@
 
 export type ItemState = "processing" | "private" | "pending" | "returned" | "org" | "failed" | "retired";
 export type Kind = "document" | "dataset" | "note" | "idea";
+/** What an item is, in one word (T29); the order people see in the picker. */
+export const LABELS = [
+  "paper", "report", "proposal", "presentation", "protocol", "dataset", "software", "note", "idea",
+] as const;
+export type Label = (typeof LABELS)[number];
 
 export interface HistoryEntry {
   state: ItemState;
@@ -32,8 +37,22 @@ export interface Item {
   // A dataset's grain: what one row records; grain_by is who confirmed it ("" while WDB drafted it).
   grain: string | null;
   grain_by: string;
+  // label_by is who chose or confirmed it ("" while it is WDB's suggestion).
+  label: Label | null;
+  label_by: string;
   history: HistoryEntry[];
 }
+
+/** What the reader may do with the item now, as the gate decides it (`wdb_store.gate.allowed`). */
+export interface Can {
+  edit: boolean;
+  share: boolean;
+  review: boolean;
+  consult: boolean;
+}
+
+/** An item in a list (yours, the review queue), with what the reader may do with it. */
+export type Row = Item & { can: Can };
 
 export interface Thing {
   id: string;
@@ -75,13 +94,12 @@ export interface Merge {
   applied: boolean;
 }
 
-/** What the reader may do with the item now, as the gate decides it (`wdb_store.gate.allowed`). */
 export interface ItemPage {
   item: Item;
   links: (Link & { can_remove: boolean })[];
   things: Record<string, Thing>;
   merges: Merge[];
-  can: { edit: boolean; share: boolean; review: boolean; consult: boolean };
+  can: Can;
 }
 
 export type AddInput =
@@ -135,10 +153,10 @@ export async function addItem(input: AddInput): Promise<{ item: Item; new: boole
   return added;
 }
 
-export const myItems = () => call<Item[]>("/items");
-export const reviewQueue = () => call<Item[]>("/review");
+export const myItems = () => call<Row[]>("/items");
+export const reviewQueue = () => call<Row[]>("/review");
 export const itemPage = (id: string) => call<ItemPage>(`/items/${id}`);
-export const editItem = (id: string, fields: Partial<Pick<Item, "title" | "summary" | "kind" | "grain">>) =>
+export const editItem = (id: string, fields: Partial<Pick<Item, "title" | "summary" | "kind" | "grain" | "label">>) =>
   call<{ item: Item }>(`/items/${id}`, { method: "PATCH", body: fields });
 export const moveItem = (id: string, action: "share" | "approve" | "return", note?: string) =>
   call<{ item: Item }>(`/items/${id}/${action}`, { method: "POST", body: { note: note ?? null } });
