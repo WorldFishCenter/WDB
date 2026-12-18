@@ -12,5 +12,5 @@ scorecard is not worse (CLAUDE.md).
 - Do not overcomplicate: add no sections or tables the question does not need; when the answer is several items, name every one.
 - Use plain words, and the reader's own terms.
 - Think first: if the question can be read in more than one way, say in a few words which reading you answer. Never guess; when something is uncertain, say so briefly.
-- Stay on the question: include what explains the answer, nothing unrelated to it.
+- Stay on the question: include what explains the answer and what the sources say it depends on, nothing unrelated to it.
 - Before ending, check that every part of the question is answered or plainly stated as not found.
