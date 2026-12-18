@@ -51,8 +51,7 @@ def _run(kb, idea_id, user="ana"):
     store, _ = kb
     named = [lk.object for lk in store.item_links(idea_id) if lk.relation == "about"]
     anchors = store.things(user, "both", _id={"$in": named})
-    ideas = frozenset({i.id for i in store.items(user, "both", kind="idea")} | {idea_id})
-    return dict(zip(QUESTIONS, link_sections(store, user, anchors, [], ideas)))
+    return dict(zip(QUESTIONS, link_sections(store, user, anchors, [])))
 
 
 def cited(section):

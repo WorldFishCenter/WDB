@@ -265,8 +265,10 @@ question → router → connections · passages · numbers → answer contract �
   reading either. Consulting adds reuse first, at most one question back, and, when drafting,
   changing only what was asked (§7.1). Like any change to answering, an edit merges when the
   scorecard is not worse.
-- **Notes and ideas** are cited with kind, author and date. An idea is never evidence for a factual
-  claim.
+- **Evidence.** What an answer may cite: the items in the reader's scope except ideas and, in a
+  consultation, the item it is about. `wdb_answer.answer()` leaves every idea out of all three
+  modes, so an idea is never cited, whether asked or consulted; people find ideas on their pages
+  and in their lists. Notes are cited with kind, author and date.
 - **What the knowledge base holds around a text** (T27, `wdb_answer/idea.py`). From the things a
   text names: datasets about its places and species, and people and organisations linked to what
   it names, read from the links without a model; and what the knowledge base lacks, the things no

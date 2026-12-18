@@ -59,9 +59,16 @@ def live_backends(store: Store, files, client_factory: Callable[[str], Any] | No
                     LivePlanner(client("consult_plan")), LiveComposer(client("consult_compose")))
 
 
+def ideas(store: Store, user: str, scope: Scope) -> frozenset[str]:
+    """The ideas ``user`` may read in ``scope``: never evidence for a factual claim (architecture §7)."""
+    return frozenset(i.id for i in store.items(user, scope, kind="idea"))
+
+
 def answer(question: str, user: str, scope: Scope, b: Backends,
            exclude: frozenset[str] = frozenset()) -> RouterAnswer:
-    """``exclude``: items that are never evidence for this answer (a consultation's own item)."""
+    """``exclude``: other items that are never evidence for this answer (a consultation's own item).
+    Ideas never are: every mode answers without them."""
+    exclude = exclude | ideas(b.store, user, scope)
     routed = route(b.store, user, scope, question, b.router, b.embedder, b.reranker)
     named = ", ".join(t.name for t in routed.things) or "nothing found"
     ra = RouterAnswer(question=question,
