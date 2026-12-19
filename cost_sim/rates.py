@@ -31,6 +31,11 @@ RATES: dict[str, tuple[float, float]] = {
 # Models priced higher once a prompt passes 100K input tokens: the rates above that.
 LONG_PROMPT: dict[str, tuple[float, float]] = {"claude-haiku-5-5": (0.50, 2.50)}
 
+# A cache read costs this share of the input rate (0.1 on other models); a 5-minute cache write 1.25x.
+CACHE_READ: dict[str, float] = {"claude-opus-5-5": 0.05, "claude-sonnet-5-5": 0.05}
+CACHE_WRITE = 1.25
+BATCH = 0.5  # Message Batches: half price on every token
+
 # Human-readable short labels for the report table.
 LABELS: dict[str, str] = {
     "claude-opus-5-5":            "Opus 5.5",
@@ -60,14 +65,19 @@ PROVIDER: dict[str, str] = {
 }
 
 
-def cost_usd(model_id: str, in_tok: int, out_tok: int) -> float:
-    """Compute cost in USD for one call. Raises KeyError for unrecognised model IDs."""
+def cost_usd(model_id: str, in_tok: int, out_tok: int, cache_write: int = 0, cache_read: int = 0,
+             batch: bool = False) -> float:
+    """Cost in USD for one call; ``in_tok`` is the input read neither from nor into the cache.
+    Raises KeyError for unrecognised model IDs."""
     if model_id not in RATES:
         raise KeyError(
             f"Unknown model ID {model_id!r}. Known: {sorted(RATES)}"
         )
-    cin, cout = LONG_PROMPT[model_id] if in_tok > 100_000 and model_id in LONG_PROMPT else RATES[model_id]
-    return in_tok / 1e6 * cin + out_tok / 1e6 * cout
+    prompt = in_tok + cache_write + cache_read
+    cin, cout = LONG_PROMPT[model_id] if prompt > 100_000 and model_id in LONG_PROMPT else RATES[model_id]
+    usd = (in_tok + cache_write * CACHE_WRITE + cache_read * CACHE_READ.get(model_id, 0.1)) / 1e6 * cin \
+        + out_tok / 1e6 * cout
+    return usd * BATCH if batch else usd
 
 
 def label(model_id: str) -> str:

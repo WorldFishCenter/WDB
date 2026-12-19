@@ -42,15 +42,16 @@ class Backends:
 
 
 def live_backends(store: Store, files, client_factory: Callable[[str], Any] | None = None) -> Backends:
-    """Claude for answering (``client_factory(job)`` may wrap each job's client, e.g. to track cost)
-    and for processing; Voyage for embedding and reranking."""
+    """Claude for answering and processing (``client_factory(job)`` may wrap each job's client, e.g.
+    to track cost); Voyage for embedding and reranking."""
     from wdb_process.describe import LiveDescriber
     from wdb_process.embed import VoyageEmbedder, VoyageReranker
     from wdb_process.extract import LiveExtractor
     from wdb_process.things import LiveMatcher
 
+    client = client_factory or (lambda job: None)
     return Backends(store, files, LiveClaude(store, client_factory), VoyageEmbedder(), VoyageReranker(),
-                    LiveDescriber(), LiveExtractor(), LiveMatcher())
+                    LiveDescriber(client("describe")), LiveExtractor(client("extract")), LiveMatcher(client("match")))
 
 
 def ideas(store: Store, user: str, scope: Scope) -> frozenset[str]:

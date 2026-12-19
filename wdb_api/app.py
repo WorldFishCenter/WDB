@@ -106,7 +106,7 @@ def _render_report(state) -> str:
     lines.append("  " + "-" * (w - 2))
     total = log.total_usd()
     n_q = len(req_log) or 1
-    avg_q = total / n_q
+    avg_q = sum(r.cost_usd for r in log.records if r.slot not in PROCESSING) / n_q
     lines.append(f"  {'TOTAL':<10} {'':<14} {len(log.records):>5} {'':>8} {'':>8} {'':>10} {_fmt_usd(total):>10}")
     lines.append(f"  Average per question ({len(req_log)} questions): {_fmt_usd(avg_q)}")
     lines.append("")
@@ -147,6 +147,7 @@ def _live_env() -> bool:
 
 MAX_FILE = 20 * 1024 * 1024  # bytes of a file brought to a conversation
 MODE = {"connections": "A", "passages": "B", "numbers": "C"}  # the jobs that answer, by mode
+PROCESSING = {"describe", "extract", "match"}  # reading an added item: never a question's cost
 
 
 class MessageRequest(BaseModel):
@@ -214,7 +215,7 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
 
     def _log_cost(request: Request, since: float) -> None:
         """Each turn's model calls and cost, for the cost report; never its text (architecture §7.1)."""
-        recs = request.app.state.cost_log.since(since)
+        recs = [r for r in request.app.state.cost_log.since(since) if r.slot not in PROCESSING]
         if not recs:
             return
         log = request.app.state.request_log
@@ -358,7 +359,7 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
         by_slot = log.by_slot()
         total = log.total_usd()
         n = len(req_log)
-        avg = total / n if n else 0.0
+        avg = sum(r.cost_usd for r in log.records if r.slot not in PROCESSING) / n if n else 0.0
         return {
             "tracking": request.app.state.backend_mode == "live",
             "session_started": request.app.state.session_started.isoformat(),
