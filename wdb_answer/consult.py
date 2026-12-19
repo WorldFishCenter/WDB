@@ -243,16 +243,18 @@ def paragraphs(pieces: list[list]) -> list[tuple[str, list, bool]]:
     return out
 
 
-def opening(c: Conversation, user: str, b: Backends, message: str = OPENING) -> Reply:
+def opening(c: Conversation, user: str, b: Backends, message: str = OPENING, routed=None) -> Reply:
     """The turn a document arrives with: what the knowledge base holds on it. The things it names are
     matched like a question's, and the things it is about by meaning are found beside them; T27's link
     sections are read from both; then a turn on the person's message, or :data:`OPENING` when they
     brought the document without one, whose plan says what the document is. Colleagues' ideas about
-    the same things are listed with the reply, never as evidence."""
+    the same things are listed with the reply, never as evidence. ``routed``: the document already
+    routed (a message the router read as a draft)."""
     with ThreadPoolExecutor(max_workers=1) as pool:  # the two searches are independent: side by side
-        routing = pool.submit(route, b.store, user, SCOPE, c.document, b.claude, b.embedder, b.reranker)
+        routing = routed or pool.submit(route, b.store, user, SCOPE, c.document, b.claude, b.embedder,
+                                        b.reranker)
         near = by_meaning(b.store, user, c.document, b.embedder, b.reranker)
-        routed = routing.result()
+        routed = routed or routing.result()
     reply = turn(c, message, user, b, first=True,
                  extra=link_sections(b.store, user, routed.things, routed.missing, near))
     exclude = frozenset({c.item} if c.item else ())

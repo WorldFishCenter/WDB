@@ -44,7 +44,7 @@ from pydantic import BaseModel, Field
 from cost_sim.rates import label as _model_label
 from cost_sim.tracker import CostLog
 from wdb_contract import from_wire, to_wire
-from wdb_answer import Backends, answer
+from wdb_answer import Backends, answer, route
 from wdb_answer import consult
 from wdb_process.read import read_document
 from wdb_process.receive import Unreadable
@@ -152,9 +152,6 @@ def _live_env() -> bool:
 # ── App factory ───────────────────────────────────────────────────────────── #
 
 MAX_FILE = 20 * 1024 * 1024  # bytes of a file brought to a conversation
-# ponytail: a message this long is a draft written into the box, not a question; a length, not a
-# reading of it. The reply's notice says what WDB took it for.
-DRAFT_LENGTH = 600
 MODE = {"connections": "A", "passages": "B", "numbers": "C"}  # the jobs that answer, by mode
 PROCESSING = {"describe", "extract", "match"}  # reading an added item: never a question's cost
 
@@ -310,16 +307,21 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
         return first if len(first) <= 60 else first[:60].rsplit(" ", 1)[0] + "…"
 
     def _reply(c: Conversation, message: str, draft, who: Caller, b: Backends) -> Turn:
-        """WDB picks the tools; the person never chooses between asking and consulting. A long message
-        in a conversation with no draft is one: an idea written into the box, read as a brought draft."""
-        if not draft and not c.document and DRAFT_LENGTH <= len(message) <= consult.MAX_DOCUMENT:
-            draft = (message, _named(message), None)
+        """WDB picks the tools; the person never chooses between asking and consulting. In a
+        conversation with no draft, the router reads each message: the person's own work written
+        into the box (an idea, a proposal) becomes the draft, however long it is."""
+        routed = None
+        if not draft and not c.document:
+            routed = route(b.store, who.id, "both", message, b.claude, b.embedder, b.reranker)
+            if routed.kind == "draft" and len(message) <= consult.MAX_DOCUMENT:
+                draft = (message, _named(message), None)
         if draft:  # a draft arrives: what the knowledge base holds on it, then the message
             c.document, c.document_name, c.item = draft
             message = message or consult.OPENING
-            return _turn(message, consult.opening(c, who.id, b, message), brought=c.document_name)
+            return _turn(message, consult.opening(c, who.id, b, message, routed=routed),
+                         brought=c.document_name)
         if not c.document and not c.turns:  # a question on its own: answered exactly as Ask answers it
-            return Turn(message=message, asked=[to_wire(answer(message, who.id, "both", b))])
+            return Turn(message=message, asked=[to_wire(answer(message, who.id, "both", b, routed=routed))])
         return _turn(message, consult.turn(c, message, who.id, b))
 
     def _failed(exc: Exception) -> JSONResponse:

@@ -282,7 +282,9 @@ question → router → connections · passages · numbers → answer contract �
 
 - **Router.** Claude reads the question and returns which modes to ask, and the things it names,
   matched against `things` by name, alias and code — so a question in Portuguese or Swahili finds
-  the same things. No initiative lists anywhere.
+  the same things. No initiative lists anywhere. In the same call it says whether the text is a
+  question or the person's own work (`kind`: question or draft), which only the conversation
+  window reads (§7.1); `answer()` ignores it.
 - **Connections (Mode A).** Reads the links in scope into a small in-memory graph (a few thousand
   links need no graph database) and reasons over it. Its cite-check verifies every cited link
   exists, and now each link carries a quote. A curated link counts as stated (`EXTRACTED`), and
@@ -342,12 +344,14 @@ picks the tools for each message (`wdb_api.app`):
 - a draft arrives with it (attached, dropped, pasted, or an idea's **Consult about this**): the
   draft becomes the conversation's context and the reply is the opening below, on the person's
   message, or on the opening question when they wrote none. A conversation holds one draft;
-- a message of 600 characters or more in a conversation with no draft (T53): it is taken as the
-  draft, an idea or proposal written into the box rather than brought, and the reply is the opening
-  below on that message. The reply's notice says what WDB took it for. Before, such a message was
-  answered as a question, and an idea typed in never got the opening;
-- the conversation's first message, shorter and with no draft: `answer()`, exactly as a question was answered
-  before T32, shown as an answer (the scorecard measures the same call);
+- a message in a conversation with no draft that the router reads as the person's own work (T53):
+  an idea, plan, proposal or paper written into the box rather than brought, whatever its length
+  and even when it ends by asking what the knowledge base holds. It becomes the draft, and the
+  reply is the opening below on that message, reusing that routing; the notice says what WDB took
+  it for. Before, the window decided by how text arrived (a file, a paste over 2,000 characters),
+  so an idea typed in was answered as a question;
+- the conversation's first message, read as a question, with no draft: `answer()`, exactly as a
+  question was answered before T32, shown as an answer (the scorecard measures the same call);
 - any later message: a consultation turn, so "it" and "that project" resolve from the earlier turns.
   Without a draft the document slot says there is none; the prompts are the same.
 
