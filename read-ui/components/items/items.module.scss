@@ -318,7 +318,11 @@
 
 .filterSelect {
   @include ui.select($small: true);
-  width: 100%;
+
+  // After the mixin's nested rules, so it overrides the small select's width: auto.
+  & {
+    width: 100%;
+  }
 }
 
 // A list's search box: the widest field of its filter row, as tall as a select beside it.
