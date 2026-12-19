@@ -152,6 +152,9 @@ def _live_env() -> bool:
 # ── App factory ───────────────────────────────────────────────────────────── #
 
 MAX_FILE = 20 * 1024 * 1024  # bytes of a file brought to a conversation
+# ponytail: a message this long is a draft written into the box, not a question; a length, not a
+# reading of it. The reply's notice says what WDB took it for.
+DRAFT_LENGTH = 600
 MODE = {"connections": "A", "passages": "B", "numbers": "C"}  # the jobs that answer, by mode
 PROCESSING = {"describe", "extract", "match"}  # reading an added item: never a question's cost
 
@@ -300,11 +303,17 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
         if len(text) > consult.MAX_DOCUMENT:
             raise HTTPException(413, f"The draft is longer than {consult.MAX_DOCUMENT:,} characters: "
                                      "bring the part you want to talk about.")
+        return text, name or _named(text), item_id
+
+    def _named(text: str) -> str:
         first = text.splitlines()[0]
-        return text, name or (first if len(first) <= 60 else first[:60].rsplit(" ", 1)[0] + "…"), item_id
+        return first if len(first) <= 60 else first[:60].rsplit(" ", 1)[0] + "…"
 
     def _reply(c: Conversation, message: str, draft, who: Caller, b: Backends) -> Turn:
-        """WDB picks the tools; the person never chooses between asking and consulting."""
+        """WDB picks the tools; the person never chooses between asking and consulting. A long message
+        in a conversation with no draft is one: an idea written into the box, read as a brought draft."""
+        if not draft and not c.document and DRAFT_LENGTH <= len(message) <= consult.MAX_DOCUMENT:
+            draft = (message, _named(message), None)
         if draft:  # a draft arrives: what the knowledge base holds on it, then the message
             c.document, c.document_name, c.item = draft
             message = message or consult.OPENING
@@ -371,13 +380,13 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
         if draft and c.document:
             raise HTTPException(409, "This conversation already has a draft: start a new one for another.")
         message = _message(req, draft)
-        ts = time.time()
+        ts, had = time.time(), c.document
         try:
             t = _reply(c, message, draft, who, b)
         except Exception as exc:
             return _failed(exc)
         _log_cost(request, ts)
-        fields = {"document": c.document, "document_name": c.document_name, "item": c.item} if draft else {}
+        fields = {"document": c.document, "document_name": c.document_name, "item": c.item} if c.document != had else {}
         b.store.add_turn(who.id, c.id, t, **fields)
         return _current(b.store.conversation(who.id, c.id).turns[-1])
 

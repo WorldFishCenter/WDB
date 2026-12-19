@@ -99,7 +99,13 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         if (id && !m.draft) {
           // The new turn is all that changed: added to what is shown, with no second read of the conversation.
           const turn = await addTurn(id, m);
-          setCache((all) => (all[id] ? { ...all, [id]: { ...all[id], turns: [...all[id].turns, turn] } } : all));
+          if (turn.brought) {
+            // WDB read a long message as the conversation's draft: read it again to show the draft.
+            const c = await getConversation(id);
+            setCache((all) => ({ ...all, [id]: c }));
+          } else {
+            setCache((all) => (all[id] ? { ...all, [id]: { ...all[id], turns: [...all[id].turns, turn] } } : all));
+          }
         } else {
           const c = id ? (await addTurn(id, m), await getConversation(id)) : await startConversation(m);
           setCache((all) => ({ ...all, [c.id]: c }));

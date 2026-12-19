@@ -193,7 +193,9 @@ is refused.
 
 In any conversation, bring your own text: a draft proposal, an idea, a paper. **Attach a draft**
 (PDF, Word, Markdown or text), drop the file on the conversation, or paste it: a long paste becomes
-the draft, with **Put it in the message instead** if you meant it as a message. On an idea's page,
+the draft, with **Put it in the message instead** if you meant it as a message. You can also just
+write your idea in the box: a message of a few paragraphs (600 characters or more) in a conversation
+without a draft is read as your draft. On an idea's page,
 **Consult about this** opens a new conversation with the idea brought in. Add a message, or just
 press **Send**: WDB first reads what kind of draft it is and says so in a line above its reply,
 such as "Read as a proposal: 6 sections checked". It looks for what the draft is about, by meaning

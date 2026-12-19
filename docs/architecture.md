@@ -342,7 +342,11 @@ picks the tools for each message (`wdb_api.app`):
 - a draft arrives with it (attached, dropped, pasted, or an idea's **Consult about this**): the
   draft becomes the conversation's context and the reply is the opening below, on the person's
   message, or on the opening question when they wrote none. A conversation holds one draft;
-- the conversation's first message, with no draft: `answer()`, exactly as a question was answered
+- a message of 600 characters or more in a conversation with no draft (T53): it is taken as the
+  draft, an idea or proposal written into the box rather than brought, and the reply is the opening
+  below on that message. The reply's notice says what WDB took it for. Before, such a message was
+  answered as a question, and an idea typed in never got the opening;
+- the conversation's first message, shorter and with no draft: `answer()`, exactly as a question was answered
   before T32, shown as an answer (the scorecard measures the same call);
 - any later message: a consultation turn, so "it" and "that project" resolve from the earlier turns.
   Without a draft the document slot says there is none; the prompts are the same.
