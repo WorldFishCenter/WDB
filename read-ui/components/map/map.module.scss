@@ -6,7 +6,7 @@
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
-  height: calc(100dvh - 60px); // under the sticky top bar
+  height: calc(100dvh - var(--wf-header-h)); // under the sticky top bar
 }
 
 .stage {
@@ -89,7 +89,7 @@
 .keyLine {
   display: inline-block;
   width: 20px;
-  border-top: 2px solid #c3c9d0; // the canvas's edge grey (cyConfig CY_COLORS.edge)
+  border-top: 2px solid var(--wf-rule-input); // the canvas's edge grey (cyConfig, edge)
 
   & + & {
     margin-left: var(--wf-space-2);
@@ -122,11 +122,11 @@
 
 .title {
   margin: 0;
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: var(--wf-page-title); // the same title as every page
   font-weight: 650;
   line-height: 1.2;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.021em;
   color: var(--wf-ink);
   text-wrap: balance;
 }
@@ -393,7 +393,7 @@
 
 .thingName {
   margin: 0;
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: 24px;
   font-weight: 650;
   line-height: var(--wf-leading-tight);
@@ -497,7 +497,8 @@
   margin: var(--wf-space-2) 0 var(--wf-space-1);
   padding-left: var(--wf-space-3);
   border-left: 1px solid var(--wf-graph-rule);
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
+  font-style: italic;
   font-size: 14px;
   line-height: 1.55;
   color: var(--wf-ink-3);
@@ -534,7 +535,7 @@
 
 .groupName {
   margin: 0;
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: var(--wf-text-h3);
   font-weight: 650;
   color: var(--wf-ink);

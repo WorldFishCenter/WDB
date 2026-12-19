@@ -1,12 +1,14 @@
 "use client";
 
 /**
- * Cytoscape + fcose registration, palette tokens, style and layout for the answer's graph
+ * Cytoscape + fcose registration, the theme's colours, style and layout for the answer's graph
  * (`GraphView`).
  */
 
 import cytoscape from "cytoscape";
 import fcose from "cytoscape-fcose";
+import { useSyncExternalStore } from "react";
+import type { Theme } from "@/lib/theme";
 
 let fcoseRegistered = false;
 export function ensureFcose(): void {
@@ -19,24 +21,51 @@ export function ensureFcose(): void {
   }
 }
 
-// Cytoscape paints to canvas and can't read CSS variables — mirror the design tokens here.
-export const CY_COLORS = {
-  bgNode: "#ffffff",
-  bgNodeSeed: "#f1eff8", //    graph-bg
-  borderNode: "#aab2bb", //    rule-input
-  borderSeed: "#5a4e8c", //    graph violet
-  accent: "#5a4e8c",
-  accentStrong: "#3f3570",
-  textNode: "#343a40", //      ink-2
-  textSeed: "#1d2125", //      ink
-  outline: "#f6f7f8", //       ground, so labels stay legible over lines
-  edge: "#c3c9d0",
-  edgeArrow: "#8f98a2",
-  inferred: "#81631a",
-  inferredLine: "#b8963e", //  --wf-inferred-line
-} as const;
+// Cytoscape paints to canvas and can't read CSS variables: read the design tokens' current values,
+// so the canvas follows the theme on screen. Call when building a style, and again when it changes.
+export function cyColors() {
+  return {
+    bgNode: token("paper"),
+    bgNodeSeed: token("graph-bg"),
+    borderNode: token("rule-input"),
+    borderSeed: token("graph"),
+    accent: token("graph"),
+    accentStrong: token("graph-strong"),
+    textNode: token("ink-2"),
+    textSeed: token("ink"),
+    textRegion: token("ink-3"),
+    outline: token("ground"), //  so labels stay legible over lines
+    ground: token("ground"),
+    regionBorder: token("rule-strong"),
+    edge: token("rule-input"),
+    edgeArrow: token("ink-faint"),
+    inferred: token("inferred"),
+    inferredLine: token("inferred-line"),
+  };
+}
 
-export const SUBGRAPH_CY_STYLE = ([
+function token(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(`--wf-${name}`).trim();
+}
+
+function subscribe(onChange: () => void): () => void {
+  const watch = new MutationObserver(onChange);
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => watch.disconnect();
+}
+
+/** The theme on screen (lib/theme.ts sets it); a canvas restyles when it changes. */
+export function useTheme(): Theme {
+  return useSyncExternalStore(
+    subscribe,
+    () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light"),
+    () => "light",
+  );
+}
+
+export function subgraphStyle(): cytoscape.StylesheetJson {
+  const CY_COLORS = cyColors();
+  return ([
   {
     selector: "node",
     style: {
@@ -136,6 +165,7 @@ export const SUBGRAPH_CY_STYLE = ([
   },
   { selector: "edge.faded", style: { opacity: 0.07 } },
 ] as unknown) as cytoscape.StylesheetJson;
+}
 
 export function fcoseOptions(animate: boolean): cytoscape.LayoutOptions {
   const reduce =

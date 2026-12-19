@@ -1,4 +1,4 @@
-// The annotated paper: an outline rail, a serif reading column, and a margin that holds each
+// The annotated paper: an outline rail, a reading column, and a margin that holds each
 // passage's quote beside the line that cites it. Every row of the sheet shares one grid so the
 // margin lines up from section to section.
 
@@ -65,11 +65,11 @@
 
 // ---------------------------------------------------------------- title & coverage
 .title {
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: var(--wf-read-title);
   line-height: 1.25;
   font-weight: 650;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.021em;
   color: var(--wf-ink);
   text-wrap: balance;
 
@@ -161,7 +161,7 @@
 // ---------------------------------------------------------------- the written answer
 .prose {
   display: flow-root;
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: var(--wf-read-size);
   line-height: var(--wf-read-leading);
   color: var(--wf-ink);
@@ -397,7 +397,7 @@
   -webkit-line-clamp: 3;
   overflow: hidden;
   margin-top: var(--wf-space-2);
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-style: italic;
   font-size: 14px;
   line-height: 1.55;
@@ -439,7 +439,7 @@
 // ---------------------------------------------------------------- computed figures
 .statement {
   margin: 0;
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: 22px;
   line-height: 1.45;
   color: var(--wf-ink);
@@ -458,7 +458,7 @@
 
 .headline {
   margin: 0 0 var(--wf-space-2);
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: 48px;
   line-height: 1;
   font-weight: 650;
@@ -1056,7 +1056,7 @@
 }
 
 .missingPart {
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: 16px;
   line-height: 1.45;
   color: var(--wf-ink);
@@ -1094,7 +1094,7 @@
 }
 
 .refusalTitle {
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: 24px;
   line-height: 1.3;
   font-weight: 650;
@@ -1102,7 +1102,7 @@
 
 .refusalLead {
   margin: var(--wf-space-3) 0 var(--wf-space-6);
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: var(--wf-read-size);
   line-height: var(--wf-read-leading);
   color: var(--wf-ink-2);

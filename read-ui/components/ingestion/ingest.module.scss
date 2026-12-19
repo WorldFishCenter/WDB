@@ -1,6 +1,6 @@
 // The write side (Contribute, Curate): a board of contributions by stage, and a drawer that opens
 // one contribution's note to check. Same tokens and voices as the Ask page (DESIGN.md): the board
-// works in Public Sans, the note reads in Source Serif 4; ochre and dashed marks only the gaps a
+// and the note are both set in Inter, the note larger; ochre and dashed marks only the gaps a
 // person still has to fill.
 
 @use "../../styles/controls" as ui;
@@ -266,7 +266,7 @@
   position: fixed;
   inset: 0;
   z-index: 1200;
-  background: rgba(29, 33, 37, 0.28);
+  background: var(--wf-scrim);
   animation: fade 0.18s ease-out;
 }
 
@@ -311,7 +311,7 @@
 .drawerTitle {
   flex: 1;
   min-width: 0;
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: 26px;
   line-height: 1.25;
   font-weight: 650;
@@ -403,7 +403,7 @@
 
 .todo {
   margin: 0 0 var(--wf-space-7);
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: 18px;
   line-height: 1.55;
   color: var(--wf-ink-2);
@@ -480,7 +480,7 @@
 
 .prose {
   margin: 0;
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: var(--wf-read-lead);
   line-height: 1.6;
   color: var(--wf-ink);
@@ -496,16 +496,21 @@
 .field {
   display: block;
   width: 100%;
-  padding: 9px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--wf-rule-input);
   border-radius: var(--wf-radius-md);
   background: var(--wf-paper);
-  font-family: var(--wf-font-serif);
+  box-shadow: var(--wf-shadow-xs);
+  font-family: var(--wf-font-sans);
   font-size: var(--wf-read-lead);
   line-height: 1.5;
   color: var(--wf-ink);
   resize: vertical;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover:not(:focus) {
+    border-color: var(--wf-ink-faint);
+  }
 
   &:focus {
     outline: none;
@@ -588,7 +593,7 @@ textarea.field {
 .list {
   margin: 0;
   padding-left: 1.2em;
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: 16px;
   line-height: 1.55;
 

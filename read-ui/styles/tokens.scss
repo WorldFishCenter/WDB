@@ -1,15 +1,18 @@
-// WDB design tokens — "The Annotated Paper": a white page, near-black ink, hairline rules, a serif
-// reading voice (Source Serif 4) over a sans working voice (Public Sans). Colour does three jobs
-// only, always paired with words: reference blue for document passages, table green for computed
-// data, slate violet for graph links. Inferred links are ochre and dashed; not-found is a grey
-// ellipsis. Font vars --font-serif / --font-sans are injected on <html> by next/font
-// (app/layout.tsx). The semantic names below are what components use; older names are kept as
+// WDB design tokens: a white page, near-black ink, hairline rules and one typeface, Inter, for
+// reading and working alike (reading text is larger and looser). Colour does three jobs only,
+// always paired with words: reference blue for document passages, table green for computed data,
+// slate violet for graph links. Inferred links are ochre and dashed; not-found is a grey ellipsis.
+// The font var --font-sans is injected on <html> by next/font (app/layout.tsx).
+//
+// Two themes, one world: [data-theme="dark"] on <html> (set before first paint, lib/theme.ts)
+// swaps only the colour values below; every component reads the same names in both. The semantic names below are what components use; older names are kept as
 // aliases so the ingestion views inherit the same world.
 
 :root {
+  color-scheme: light; // native controls, scrollbars and Clerk's menus follow the theme
+
   // ============================================================ TYPE — families
-  --wf-font-sans: var(--font-sans), "Public Sans", ui-sans-serif, system-ui, sans-serif;
-  --wf-font-serif: var(--font-serif), "Source Serif 4", Georgia, serif;
+  --wf-font-sans: var(--font-sans), "Inter", ui-sans-serif, system-ui, sans-serif;
   --wf-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --wf-font-heading: var(--wf-font-sans);
   --wf-font-body: var(--wf-font-sans);
@@ -18,19 +21,19 @@
   --wf-text-micro: 11px;
   --wf-text-caption: 12px;
   --wf-text-meta: 13px;
-  --wf-text-body: 15px;
-  --wf-text-body-lg: 16px;
-  --wf-text-h4: 17px;
-  --wf-text-h3: 19px;
-  --wf-text-h2: 22px;
-  --wf-text-h1: 28px;
-  --wf-text-display: 40px;
+  --wf-text-body: 14px;
+  --wf-text-body-lg: 15px;
+  --wf-text-h4: 16px;
+  --wf-text-h3: 18px;
+  --wf-text-h2: 21px;
+  --wf-text-h1: 26px;
+  --wf-text-display: 36px;
 
-  // ---- Reading (serif) voice ------------------------------------------------
-  --wf-read-size: 18px;
-  --wf-read-leading: 1.65;
-  --wf-read-title: 32px;
-  --wf-read-lead: 17px; //       a standfirst, a lead, a field one writes prose in
+  // ---- Reading voice: answers, questions, quotes ----------------------------
+  --wf-read-size: 16px;
+  --wf-read-leading: 1.7;
+  --wf-read-title: 28px;
+  --wf-read-lead: 15px; //       a standfirst, a lead, a field one writes prose in
   --wf-read-measure: 680px;
 
   // legacy px rungs some views still reference
@@ -63,30 +66,37 @@
 
   // ============================================================ PAGE (components/page/Page.tsx)
   // Every page's head and width, so Ask, Map, Add, Review and item pages read as one app.
-  --wf-page-title: 28px; //       serif 650, the one page title size
-  --wf-page-lead: 17px; //        serif, the sentence under it
+  --wf-page-title: 26px; //       650, the one page title size
+  --wf-page-lead: 15px; //        the sentence under it
   --wf-page-narrow: 820px; //     forms, lists, one item
   --wf-page-wide: 1200px; //      tables and overviews
   --wf-page-pad: var(--wf-space-9) var(--wf-space-7) var(--wf-space-11);
   --wf-page-pad-phone: var(--wf-space-7) var(--wf-space-4) var(--wf-space-10);
   --wf-section-gap: var(--wf-space-9); // between a page's sections
-  --wf-header-h: 60px; //         the sticky top bar (Header)
+  --wf-header-h: 56px; //         the sticky top bar (Header)
 
   // ============================================================ CONTROLS (styles/_controls.scss)
-  --wf-control-h: 38px; //        buttons and selects in a form
-  --wf-control-h-sm: 30px; //     the same in a row, a toolbar, a margin or the composer
+  --wf-control-h: 36px; //        buttons and selects in a form
+  --wf-control-h-sm: 32px; //     the same in a row, a toolbar, a margin or the composer
 
   // ============================================================ INK & PAPER
   --wf-paper: #ffffff;
-  --wf-ground: #f6f7f8; //        shelves: outline rail, code, quiet panels
-  --wf-ink: #1d2125;
-  --wf-ink-2: #343a40;
-  --wf-ink-3: #4a5158;
-  --wf-ink-muted: #5b636b; //     6.2:1 on paper
-  --wf-ink-faint: #6b737b; //     4.8:1 on paper
-  --wf-rule: #e4e6e8; //          hairlines
-  --wf-rule-strong: #cdd2d7;
-  --wf-rule-input: #aab2bb; //    control borders (3:1 against paper)
+  --wf-ground: #f7f7f8; //        shelves: outline rail, code, quiet panels, a row pointed at
+  --wf-ink: #18191b;
+  --wf-ink-2: #34363a;
+  --wf-ink-3: #4b4e54;
+  --wf-ink-muted: #5e6168; //     6.2:1 on paper
+  --wf-ink-faint: #6f727a; //     4.8:1 on paper
+  --wf-rule: #ececee; //          hairlines
+  --wf-rule-strong: #dcdde1;
+  --wf-rule-input: #cfd1d6; //    control borders, lifted by --wf-shadow-xs
+  --wf-track: #efeff1; //         a segmented choice's track, the current nav tab
+  --wf-raised: #ffffff; //        the chosen segment, lifted off its track
+  --wf-row-hover: #fafafb; //     a list row pointed at
+  --wf-header-bg: rgba(255, 255, 255, 0.86); // the frosted top bar
+  --wf-scrim: rgba(29, 33, 37, 0.28); // behind a drawer or a dialog
+  --wf-selection: #d6e0f2;
+  --wf-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235e6168' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
   // ============================================================ THE THREE EVIDENCE COLOURS
   --wf-doc: #2b4c8c; //           document passages — reference blue
@@ -98,6 +108,7 @@
   --wf-graph: #5a4e8c; //         graph links — slate violet
   --wf-graph-bg: #f1eff8;
   --wf-graph-rule: #d3cde8;
+  --wf-graph-strong: #3f3570; //  a selected node's ring on the graph canvas
 
   --wf-inferred: #81631a; //      a lead, not a stated fact — ochre, always dashed
   --wf-inferred-bg: #fbf6e9;
@@ -118,11 +129,13 @@
   --wf-warning: var(--wf-inferred);
 
   // ============================================================ SHAPE & DEPTH
-  --wf-radius-sm: 4px;
-  --wf-radius-md: 6px;
-  --wf-radius-lg: 8px;
-  --wf-radius-xl: 10px;
+  --wf-radius-sm: 5px;
+  --wf-radius-md: 8px;
+  --wf-radius-lg: 10px;
+  --wf-radius-xl: 14px;
   --wf-radius-pill: 999px;
+  --wf-shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.06); // a control's lift off the page
+  --wf-shadow-seg: 0 1px 2px rgba(16, 24, 40, 0.08), 0 0 0 1px rgba(16, 24, 40, 0.04);
   --wf-shadow-soft: 0 1px 2px rgba(16, 24, 40, 0.05), 0 2px 6px rgba(16, 24, 40, 0.05);
   --wf-shadow-card: 0 4px 14px rgba(16, 24, 40, 0.08);
   --wf-shadow-3: 0 12px 40px rgba(16, 24, 40, 0.16);
@@ -150,15 +163,15 @@
   --wf-surface-panel: var(--wf-paper);
   --wf-surface-1: var(--wf-ground);
   --wf-surface-2: var(--wf-paper);
-  --wf-surface-3: #eef0f2;
+  --wf-surface-3: #efeff1;
   --wf-surface-inset: var(--wf-ground);
-  --wf-surface-inset-strong: #eceef1;
+  --wf-surface-inset-strong: #ececef;
   --wf-surface-header: var(--wf-paper);
   --wf-surface-header-blur: none;
 
   --wf-border: var(--wf-rule);
   --wf-border-card: var(--wf-rule);
-  --wf-border-subtle: #eef0f2;
+  --wf-border-subtle: #f0f0f2;
   --wf-border-header: var(--wf-rule);
   --wf-border-medium: var(--wf-rule-strong);
   --wf-border-strong: var(--wf-rule-strong);
@@ -186,4 +199,68 @@
   --wf-unanswered: var(--wf-missing);
   --wf-unanswered-bg: var(--wf-missing-bg);
   --wf-unanswered-line: var(--wf-missing-line);
+}
+
+// ============================================================ DARK
+// The same world at night: near-black paper, soft white ink, hairlines that stay hairlines. The
+// evidence colours are lightened to keep their meaning and 4.5:1 on paper; nothing glows.
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --wf-paper: #161719;
+  --wf-ground: #1d1e21;
+  --wf-ink: #ededef;
+  --wf-ink-2: #d0d1d5;
+  --wf-ink-3: #b4b6bc;
+  --wf-ink-muted: #9c9ea5; //     7:1 on paper
+  --wf-ink-faint: #878a91; //     5.1:1 on paper
+  --wf-rule: #26272b;
+  --wf-rule-strong: #313338;
+  --wf-rule-input: #3d3f45;
+  --wf-track: #232428;
+  --wf-raised: #34363b;
+  --wf-row-hover: #1b1c1f;
+  --wf-header-bg: rgba(22, 23, 25, 0.82);
+  --wf-scrim: rgba(0, 0, 0, 0.55);
+  --wf-selection: #2d3d5c;
+  --wf-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%239c9ea5' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  --wf-doc: #8eb0ef;
+  --wf-doc-bg: #1a2232;
+  --wf-doc-rule: #2d3d5c;
+  --wf-data: #6fc79e;
+  --wf-data-bg: #15241d;
+  --wf-data-rule: #264536;
+  --wf-graph: #b0a4ee;
+  --wf-graph-bg: #211e31;
+  --wf-graph-rule: #3b3560;
+  --wf-graph-strong: #d2cbf7;
+
+  --wf-inferred: #dcb45c;
+  --wf-inferred-bg: #262014;
+  --wf-inferred-line: #a8873c;
+  --wf-missing: #b4b6bc;
+  --wf-missing-bg: #1d1e21;
+  --wf-missing-line: #3d3f45;
+
+  --wf-accent-strong: #b5ccf5;
+  --wf-accent-deep: #b5ccf5;
+  --wf-on-accent: #10131a; //      text on the light accent
+  --wf-success: #5fc98d;
+  --wf-danger: #f38b7f;
+  --wf-danger-bg: #2c1816;
+  --wf-danger-rule: #5b2a25;
+
+  --wf-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --wf-shadow-seg: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --wf-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --wf-shadow-card: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --wf-shadow-3: 0 12px 40px rgba(0, 0, 0, 0.6);
+  --wf-focus-ring: 0 0 0 3px rgba(142, 176, 239, 0.35);
+
+  --wf-surface-3: #222327;
+  --wf-surface-inset-strong: #232428;
+  --wf-border-subtle: #212226;
+  --wf-border-accent-medium: rgba(142, 176, 239, 0.45);
+  --wf-glow-accent: rgba(142, 176, 239, 0.16);
 }

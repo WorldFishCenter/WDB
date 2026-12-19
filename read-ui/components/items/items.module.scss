@@ -216,7 +216,7 @@
 .quote {
   display: block;
   margin-top: 2px;
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-style: italic;
   color: var(--wf-ink-3);
 }
@@ -266,6 +266,18 @@
   color: var(--wf-ink-2);
 }
 
+// A row that only opens its item: the whole row is the link's target.
+.linkRow .queueName::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+// In a list row, the type sits top right as a quiet badge.
+.queue .typeText {
+  @include ui.pill;
+}
+
 // The files and links being added on the Add page: a long address wraps rather than widening the page.
 .batch {
   margin-top: var(--wf-space-4);
@@ -293,10 +305,10 @@
   label {
     display: grid;
     flex: 0 1 12rem;
-    gap: 4px;
-    font-size: var(--wf-text-meta);
-    font-weight: 600;
-    color: var(--wf-ink-3);
+    gap: 6px;
+    font-size: var(--wf-text-caption);
+    font-weight: 500;
+    color: var(--wf-ink-muted);
 
     @media (max-width: 640px) {
       flex: 1 1 9rem; // two to a line, the third across
@@ -355,9 +367,10 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--wf-space-4);
+  margin-bottom: var(--wf-space-3);
   padding: var(--wf-space-2) 0;
   background: var(--wf-paper);
-  border-bottom: 1px solid var(--wf-rule-strong);
+  border-bottom: 1px solid var(--wf-rule);
 }
 
 // A checkbox with room to hit it: the whole cell is the target.
@@ -385,15 +398,27 @@
   padding: 0;
   list-style: none;
 
+  // One framed list: rows split by hairlines, the row pointed at tinted.
+  border: 1px solid var(--wf-rule);
+  border-radius: var(--wf-radius-lg);
+  overflow: hidden;
+
   > li {
+    position: relative;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 0 var(--wf-space-4);
     align-items: start;
-    // Reaches a little past the text, so a selected row's tint frames it.
-    margin: 0 calc(-1 * var(--wf-space-2));
-    padding: var(--wf-space-4) var(--wf-space-2);
-    border-bottom: 1px solid var(--wf-rule);
+    padding: var(--wf-space-4) var(--wf-space-5);
+    transition: background 0.12s ease;
+
+    & + li {
+      border-top: 1px solid var(--wf-rule);
+    }
+
+    &:hover {
+      background: var(--wf-row-hover);
+    }
 
     // Without a checkbox (the deleted list) the text starts the row.
     &:not(:has(> .pick)) {
@@ -411,6 +436,7 @@
   @media (max-width: 640px) {
     > li {
       grid-template-columns: auto minmax(0, 1fr);
+      padding: var(--wf-space-4);
 
       > :last-child:not(.queueBody) {
         grid-column: 2;
@@ -425,8 +451,9 @@
   }
 }
 
-.picked {
-  background: var(--wf-ground);
+.picked,
+.picked:hover {
+  background: var(--wf-doc-bg);
 }
 
 .queueBody {
@@ -437,36 +464,38 @@
   font-size: var(--wf-text-body-lg);
   font-weight: 600;
   line-height: 1.35;
+  letter-spacing: -0.006em;
   color: var(--wf-ink);
   text-decoration: none;
   overflow-wrap: anywhere;
 
   &:hover {
-    text-decoration: underline;
+    color: var(--wf-doc);
   }
 }
 
-// What WDB made of it, in the reading voice; two lines, enough to recognise it.
+// What WDB made of it; two lines, enough to recognise it.
 .preview {
   display: -webkit-box;
   margin: var(--wf-space-1) 0 0;
-  max-width: 68ch;
+  max-width: 76ch;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-size: var(--wf-text-body);
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--wf-ink-3);
 }
 
 .queueMeta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--wf-space-4);
-  margin: var(--wf-space-2) 0 0;
-  font-size: var(--wf-text-meta);
+  align-items: center;
+  gap: var(--wf-space-1) var(--wf-space-4);
+  margin: var(--wf-space-3) 0 0;
+  font-size: var(--wf-text-caption);
   color: var(--wf-ink-muted);
 }
 

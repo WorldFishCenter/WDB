@@ -6,7 +6,7 @@ import type { Association } from "@/lib/contract";
 import { subgraphFromAssociations } from "@/lib/graphData";
 import { useExploration, type GraphBridge } from "@/lib/exploration";
 import { Icon } from "../Icon";
-import { ensureFcose, fcoseOptions, SUBGRAPH_CY_STYLE } from "./cyConfig";
+import { ensureFcose, fcoseOptions, subgraphStyle, useTheme } from "./cyConfig";
 import styles from "./graph.module.scss";
 
 ensureFcose();
@@ -66,12 +66,18 @@ export function GraphView({ associations }: { associations: Association[] }) {
     setSelected(null);
   }
 
+  // ---- repaint in the theme on screen ----------------------------------------
+  const theme = useTheme();
+  useEffect(() => {
+    cyRef.current?.style(subgraphStyle());
+  }, [theme]);
+
   // ---- init Cytoscape once -------------------------------------------------
   useEffect(() => {
     if (!containerRef.current || cyRef.current) return;
     const cy = cytoscape({
       container: containerRef.current,
-      style: SUBGRAPH_CY_STYLE,
+      style: subgraphStyle(),
       minZoom: 0.2,
       maxZoom: 2.5,
     });
