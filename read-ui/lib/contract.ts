@@ -206,9 +206,21 @@ export interface Advice {
 
 export type ReplyPart = ReplyClaim | Advice;
 
-/** One consultation turn's reply: its parts in order (their texts joined are the reply) and its gaps. */
+/** A colleague's idea about the same things as the draft: shown as an idea, never evidence. */
+export interface RelatedIdea {
+  item: string;
+  title: string;
+  by: string;
+  shares: string[];
+}
+
+/** One consultation turn's reply: its parts in order (their texts joined are the reply) and its gaps.
+ * An opening also says what WDB did with the draft (`notice`) and lists colleagues' related ideas;
+ * both are absent from replies kept before them. */
 export interface Reply {
   parts: ReplyPart[];
   unanswered: string[];
   unanswered_detail: UnansweredDetail[];
+  notice?: string;
+  ideas?: RelatedIdea[];
 }

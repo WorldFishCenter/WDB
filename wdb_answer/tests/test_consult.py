@@ -4,11 +4,11 @@ import pytest
 
 from wdb_answer import answer
 from wdb_answer.consult import OPENING, opening, turn
-from wdb_answer.fixtures import BOBS, DOC, QUOTE, memory_backends, memory_kb
+from wdb_answer.fixtures import BOBS, DATA, DOC, QUOTE, memory_backends, memory_kb
 from wdb_contract import to_wire
 from wdb_contract import Advice, CitationA, CitationB, Claim, RouterAnswer, UnansweredCode
 from wdb_contract.render import claim_lines
-from wdb_store.models import Conversation, Turn
+from wdb_store.models import Conversation, Link, Thing, Turn
 
 DOCUMENT = "We propose to extend Peskas in Mozambique and Atlantis with seaweed farmers."
 ASK = "What work has Peskas done in Mozambique, and what happened?"
@@ -49,7 +49,7 @@ def test_the_opening_cites_the_knowledge_base_marks_advice_and_states_gaps(kb):
     gaps = {(u.part, u.code) for u in reply.unanswered}
     assert ("Atlantis", UnansweredCode.NO_COVERAGE) in gaps
     # The link sections and the question it asked are all shown as asked.
-    assert [a.question for a in reply.asked][-1] == ASK and len(reply.asked) == 4
+    assert [a.question for a in reply.asked][-1] == ASK and len(reply.asked) == 5
 
 
 def test_an_uncited_fact_is_never_shown_and_marked_advice_is(kb):
@@ -177,3 +177,103 @@ def test_the_guidelines_file_is_read_without_its_notes():
     from wdb_answer.cite import STYLE
 
     assert STYLE.startswith("- Answer first") and "<!--" not in STYLE and "CLAUDE.md" not in STYLE
+
+
+# ---- developing the draft (T52): what it is, what it is about by meaning, colleagues' ideas ----
+
+LINK = dict(rule_version=1, basis="extracted", model="m")
+PROPOSAL = {"kind": "proposal", "sections": ["Background", "Methods", "Budget"],
+            "questions": [{"section": "Background", "question": ASK},
+                          {"section": "Methods", "question": "How does Peskas record catch?"}]}
+
+
+def _compose_text(b):
+    (sent,) = [s for job, _, s in b.claude.calls if job == "consult_compose"]
+    return sent["messages"][-1]["content"][-1]["text"]
+
+
+def test_the_opening_reads_a_proposal_section_by_section_and_says_so(kb):
+    b = _b(kb, {OPENING: [CITED]}, asks={OPENING: PROPOSAL})
+    reply = opening(_conv(), "ana", b)
+    assert reply.notice == "Read as a proposal: 2 of 3 sections checked"
+    (plan,) = [s for job, _, s in b.claude.calls if job == "consult_plan"]
+    assert plan["schema"]["required"] == ["kind", "sections", "questions"] and "at most 8" in plan["system"]
+    assert "Background; Methods; Budget" in _compose_text(b)
+    assert [a.question for a in reply.asked][-2:] == [ASK, "How does Peskas record catch?"]
+    # A later turn plans as before: no reading, no notice, at most three questions.
+    later = turn(_conv(), "Shorter, please.", "ana", _b(kb, {}))
+    assert later.notice == "" and later.ideas == []
+
+
+def test_an_idea_opening_is_told_what_to_cover_and_the_cap_holds(kb):
+    many = {"kind": "idea", "sections": [], "questions": [{"section": "", "question": f"q{i}"} for i in range(12)]}
+    b = _b(kb, {OPENING: [CITED]}, asks={OPENING: many})
+    reply = opening(_conv(), "ana", b)
+    assert reply.notice == "Read as an idea: checked what to build on, data, partners and gaps"
+    assert len(reply.asked) == 4 + 8   # the link sections, then the opening's eight asks
+    assert "build on" in _compose_text(b) and "<reading>" in _compose_text(b)
+
+
+def test_things_found_by_meaning_reach_initiatives_two_links_away_but_not_through_a_hub(kb):
+    from wdb_answer.idea import QUESTIONS, by_meaning, link_sections
+
+    store, _ = kb
+    store.add_things([Thing(id="fn", rule_version=1, category="project", name="Fish nutrition", visibility="org"),
+                      Thing(id="sw", rule_version=1, category="species", name="Seaweed", visibility="org",
+                            embedding=[1.0, 0.0])]
+                     + [Thing(id=f"h{i}", rule_version=1, category="project", name=f"Hub {i}", visibility="org")
+                        for i in range(6)])
+    # The catch dataset names Mozambique and Fish nutrition; an overview names seaweed and six projects.
+    store.add_links(DATA, [Link(id="m1", subject=DATA, relation="about", object="mz", quote="Mozambique", **LINK),
+                           Link(id="m2", subject=DATA, relation="about", object="fn", quote="nutrition", **LINK)])
+    store.add_links(DOC, [Link(id=f"o{i}", subject=DOC, relation="about", object=o, quote=o, **LINK)
+                          for i, o in enumerate(["sw", *(f"h{i}" for i in range(6))])])
+    # A shared standard joins Mozambique to an API: a shape, not a meaning, so never a path.
+    store.add_things([Thing(id="std", rule_version=1, category="organisation", name="GAUL", visibility="org"),
+                      Thing(id="api", rule_version=1, category="project", name="Data API", visibility="org")])
+    store.add_links(DOC, [Link(id="s1", subject="mz", relation="coded with", object="std", quote="GAUL", **LINK),
+                          Link(id="s2", subject="api", relation="uses", object="std", quote="GAUL", **LINK)])
+    b = _b(kb, {})
+    near = by_meaning(store, "ana", "Farming red algae along the coast " * 50, b.embedder, b.reranker)
+    assert [t.id for t in near] == ["sw"]   # the only thing with a vector; the flat reranker scores 0.9
+    mz = store.things("ana", "both", _id="mz")
+    s = dict(zip(QUESTIONS, link_sections(store, "ana", mz, [], near)))
+    texts = [c.text for c in s["initiatives"].claims]
+    assert "Peskas operates in Mozambique" in texts
+    assert "Mozambique catch is about Mozambique; Mozambique catch is about Fish nutrition" in texts
+    assert not any("Hub" in t or "Data API" in t for t in texts)   # a hub item, a shared thing: left out
+    assert {c.item for cl in s["initiatives"].claims for c in cl.citations} <= {DOC, DATA}
+    assert s["gaps"].unanswered == []   # a thing found by meaning is never a gap: the draft did not name it
+
+
+def test_colleagues_ideas_are_listed_as_ideas_and_never_cited(kb):
+    from wdb_contract import from_wire
+    from wdb_store.models import Item, State
+    from wdb_store.store import _doc
+
+    store, _ = kb
+    for id, owner, title, org in [("c" * 32, "bob", "Seaweed with Peskas", True), ("e" * 32, "ana", "My own idea", True),
+                                  ("f" * 32, "bob", "The idea consulted about", True),
+                                  ("g" * 32, "bob", "Bob's private idea", False)]:
+        store._insert("items", [_doc(Item(id=id, owner=owner, owner_name=owner.title(),
+                                          state=State.ORG if org else State.PRIVATE,
+                                          visibility="org" if org else "private", kind="idea", title=title,
+                                          summary=title))])
+        store.add_links(id, [Link(id=f"{id[0]}1", subject=id, relation="about", object="peskas", quote="Peskas", **LINK)])
+    reply = opening(_conv(item="f" * 32), "ana", _b(kb, {OPENING: [CITED]}))
+    assert [(i.title, i.by, i.shares) for i in reply.ideas] == [("Seaweed with Peskas", "Bob", ("Peskas",))]
+    every = [c.item for a in reply.asked for cl in a.claims for c in cl.citations] + \
+            [c.item for cl in reply.claims for c in cl.citations]
+    assert every and not set(every) & {"c" * 32, "e" * 32, "f" * 32, "g" * 32}
+    back = from_wire(to_wire(reply))
+    assert back.ideas == reply.ideas and back.notice == reply.notice
+
+
+def test_drafting_a_section_keeps_the_colleagues_plans_as_advice_beside_cited_facts(kb):
+    draft = "Draft the Methods section."
+    own = {"text": "Advice: In Methods, we will survey seaweed farmers in Beira. ", "citations": []}
+    b = _b(kb, {draft: [own, CITED]}, asks={draft: [ASK]})
+    reply = turn(_conv(), draft, "ana", b)
+    advice, claim = reply.parts
+    assert isinstance(advice, Advice) and advice.text.startswith("In Methods, we will survey")
+    assert isinstance(claim, Claim) and {c.item for c in claim.citations} == {DOC}

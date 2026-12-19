@@ -195,11 +195,21 @@ In any conversation, bring your own text: a draft proposal, an idea, a paper. **
 (PDF, Word, Markdown or text), drop the file on the conversation, or paste it: a long paste becomes
 the draft, with **Put it in the message instead** if you meant it as a message. On an idea's page,
 **Consult about this** opens a new conversation with the idea brought in. Add a message, or just
-press **Send**: WDB first tells you what the knowledge base already holds on it: work done before
-and what happened, datasets about its places and species, people and partners linked to what it
-names, and what the knowledge base does not have. Then talk it through: ask questions, ask for
-advice, or ask it to draft text such as a "previous work" paragraph. A conversation holds one draft;
-start a new one for another.
+press **Send**: WDB first reads what kind of draft it is and says so in a line above its reply,
+such as "Read as a proposal: 6 sections checked". It looks for what the draft is about, by meaning
+as well as by the names it uses, and works it as that kind of draft:
+
+- **An idea:** what you could build on (work done before and what happened), the data that exists,
+  the people and partners who worked on it, other initiatives it connects to, what the knowledge
+  base does not have, and what WDB suggests adding.
+- **A proposal:** section by section, what the knowledge base adds to each one, then what WDB
+  suggests for it, and which sections it has nothing for.
+- **A paper:** the earlier work it should cite or compare with, and the data behind it.
+
+Then talk it through: ask questions, ask for advice, or ask it to draft text such as a "previous
+work" paragraph or a whole section ("draft the Methods section"). In a drafted section, what comes
+from your own draft is marked as WDB's advice; only what comes from the knowledge base carries a
+source. A conversation holds one draft; start a new one for another.
 
 Read a reply like this:
 
@@ -208,6 +218,8 @@ Read a reply like this:
   resting on many sources carries one range, such as 3–42.
 - **WDB's advice:** opens WDB's own advice, set smaller and in grey. It is not from the knowledge base, and WDB never puts a fact
   about WorldFish's work there.
+- **Colleagues' ideas on the same things** lists ideas other people have shared about what your
+  draft is about, with who had them. They are ideas, not sources: nothing in the reply rests on them.
 - **Not in the knowledge base** lists what it could not find, rather than making it up.
 - **What WDB asked the knowledge base** shows the questions it asked for this reply.
 

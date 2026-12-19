@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo } from "react";
 import { isCitationA, isCitationB, type Reply } from "@/lib/contract";
 import type { Turn } from "@/lib/conversations";
@@ -12,18 +13,20 @@ import a from "../answer/answer.module.scss";
 import c from "./consult.module.scss";
 
 /**
- * One consultation reply (architecture §7.1): what the knowledge base holds, in the reading voice
- * with a numbered source beside it; WDB's own advice in the muted working voice; what the knowledge
- * base does not hold, stated; and the questions WDB asked it, for anyone who wants to check.
+ * One consultation reply (architecture §7.1): what WDB did with the draft, said once above an
+ * opening; what the knowledge base holds, in the reading voice with a numbered source beside it;
+ * WDB's own advice in the muted working voice; colleagues' related ideas, as ideas and never as
+ * sources; what the knowledge base does not hold, stated; and the questions WDB asked it.
  */
 export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scope: string }) {
-  const { parts, unanswered_detail: gaps } = turn.reply;
+  const { parts, unanswered_detail: gaps, notice, ideas = [] } = turn.reply;
   const { refs, nums } = useMemo(() => numberCitations(parts), [parts]);
   const paras = useMemo(() => paragraphs(parts, nums), [parts, nums]);
   const figures = turn.asked.flatMap((q) => q.figures);
   return (
     <div className={a.row}>
       <div className={a.main}>
+        {notice && <p className={c.notice}>{notice}</p>}
         {paras.length > 0 ? (
           <div className={a.prose}>
             {paras.map((para, i) => (
@@ -60,6 +63,23 @@ export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scop
         {figures.map((f, i) => (
           <Chart key={i} figure={f} index={i + 1} />
         ))}
+
+        {ideas.length > 0 && (
+          <section className={c.ideas} aria-labelledby={`${scope}-ideas`}>
+            <h3 id={`${scope}-ideas`} className={c.ideasTitle}>Colleagues’ ideas on the same things</h3>
+            <p className={c.ideasNote}>Ideas, not sources: nothing above rests on them.</p>
+            <ul>
+              {ideas.map((idea) => (
+                <li key={idea.item}>
+                  <Link href={`/items/${idea.item}`}>{idea.title}</Link>
+                  <span>
+                    {idea.by}, also about {idea.shares.join(", ")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {gaps.length > 0 && (
           <div className={a.missing}>

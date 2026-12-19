@@ -321,10 +321,11 @@ question → router → connections · passages · numbers → answer contract �
   modes, so an idea is never cited, whether asked or consulted; people find ideas on their pages
   and in their lists. Notes are cited with kind, author and date.
 - **What the knowledge base holds around a text** (T27, `wdb_answer/idea.py`). From the things a
-  text names: datasets about its places and species, and people and organisations linked to what
-  it names, read from the links without a model; and what the knowledge base lacks, the things no
-  other item mentions and the names it holds no thing for. Each section is a `RouterAnswer`; every
-  idea is left out of the evidence. T27 showed them as "Check this idea"; they are now the opening
+  text names, and those it is about by meaning (T52): datasets about its places and species, people
+  and organisations linked to what it names, and other initiatives (things of category project) one
+  link away, or two through one item about both, read from the links without a model; and what the
+  knowledge base lacks, the things it names that no other item mentions and the names it holds no
+  thing for. Each section is a `RouterAnswer`; every idea is left out of the evidence. T27 showed them as "Check this idea"; they are now the opening
   of a consultation (§7.1).
 
 ### 7.1 Consulting (T31) in one conversation window (T32)
@@ -353,7 +354,7 @@ sources in the margin (DESIGN.md).
 ```
 document + earlier turns + message
         │
-   plan (Claude) ─────────────► up to 3 questions to the knowledge base, or none
+   plan (Claude) ─────────────► up to 3 questions to the knowledge base (8 in the opening), or none
         │
    answer() for each ─────────► router → connections · passages · numbers, scope "both",
         │                        each mode with its own refusal gate
@@ -367,15 +368,34 @@ document + earlier turns + message
   embedded, linked or searched. To put it in the knowledge base, the person adds it as an item on
   purpose. Its length is capped; above the cap the person is asked to trim it.
 - **Opening.** The turn a document arrives with starts with what the knowledge base already holds
-  on it. The things it names are matched like a question's (the router above). T27's sections
-  are then read from the links without a model: datasets about its places and species, people and
-  partners linked to what it names, and what it names that the knowledge base lacks. Then a turn on
-  the person's message, or, without one, on what work was done before on it, and what happened. This replaces "Check this idea": the
+  on it. The things it names are matched like a question's (the router above), and the things it
+  is about by meaning are found beside them (T52): the document cut into eight pieces, one
+  embedding call, each piece's nearest things kept when the reranker scores them above the
+  router's floor. T27's sections are then read from the links without a model: datasets about its
+  places and species, people and partners linked to what it names, other initiatives one or two
+  links away (two only through one item about both: a shared standard or country is a shape, not
+  a meaning; an item about more than five projects is a hub, left out), and what it names that the
+  knowledge base lacks (named things only). Then a turn on the person's message, or, without one,
+  on what work was done before on it, and what happened. The opening's plan also says what the
+  document is, in the same call: an idea, a proposal (with its sections as the document titles
+  them), a paper or other; it may write up to eight questions, one per proposal section the
+  knowledge base could add to, and names each question's section. The composer is told the kind in
+  the last message (the system prompt stays one, cached) and works the document that way: an idea
+  through what to build on, data, partners and other initiatives, gaps and suggested additions; a
+  proposal section by section, each cited sentence naming its section, then advice for it; a paper
+  through the earlier work to cite and the data behind it. A line above the reply says what WDB
+  did (`Reply.notice`, written in code from the plan: "Read as a proposal: 5 of 6 sections checked",
+  a section counting as checked when a question was asked for it); it is a statement, not a
+  control. **Colleagues' ideas** (`Reply.ideas`): other people's ideas in the reader's scope about
+  the same things, read from the links, are listed with the reply as ideas, with who had them,
+  never as search results, so the composer never reads or cites them (§7: an idea is never
+  evidence). This replaces "Check this idea": the
   idea page's button is **Consult about this**, which opens the window with the idea brought as
   the draft; `POST /ideas/{id}/check` is gone.
 - **A turn.**
   1. *Plan.* One Claude call reads the document, the earlier turns and the message, and writes up
-     to three questions to the knowledge base. It writes none when the turn needs nothing new, such
+     to three questions to the knowledge base (eight in the opening), each with the section of the
+     document it serves. It writes none when the turn needs nothing new, such
      as rephrasing a draft. Each question stands alone: "it" and "that project" are replaced by the
      names they refer to, taken from the document and the earlier turns, because the router reads
      one question with no history. When a reference stays ambiguous, it asks nothing and the reply
@@ -403,14 +423,16 @@ document + earlier turns + message
   document is never cited.
 - **Gaps are stated.** Every refusal from the asks (a typed `Unanswered`) is shown under the
   reply. The composer cannot fill one: uncited text outside advice is never shown.
-- **Drafting on request.** "Write a previous-work paragraph" gives a reply whose cited sentences
-  are claims. **Copy** gives the text with numbered sources (item title, location, quote) that a
+- **Drafting on request.** "Write a previous-work paragraph" or "draft the Methods section" gives
+  a reply whose cited sentences are claims; the sentences that carry the person's own plans from
+  their document sit in advice paragraphs beside them, so they are shown, marked, and never cited. **Copy** gives the text with numbered sources (item title, location, quote) that a
   reader can check; **Markdown** and **Word** download the same (T47). One module writes all three
   from the kept turn (`wdb_api.export`): sources numbered once in reading order and listed at the
   end, advice labelled, and no draft among them, since a draft is never cited.
 - **Contract.** `wdb_contract` gains `Advice` (text only) and `Reply`, which holds the ordered
   parts (`Claim | Advice`), the `unanswered` from the asks, and the asks themselves, each a
-  `RouterAnswer`, shown as "what WDB asked the knowledge base". `Claim` keeps rule 1: no claim
+  `RouterAnswer`, shown as "what WDB asked the knowledge base"; an opening's reply also carries its
+  `notice` and its colleagues' `ideas` (`Idea`: item, title, who, the shared things; no citation). `Claim` keeps rule 1: no claim
   exists without a citation. A reply's claim that cites claims of several modes lists them in its
   `mode` ("BC"); each citation keeps its own shape, and rendering follows the citation's type.
 - **Private to its owner, admins included.** Conversations live in their own collection, and the
