@@ -16,12 +16,12 @@ colors:
   doc: "#2b4c8c"
   doc-bg: "#eef2f9"
   doc-rule: "#c5d1e8"
-  data: "#2e6b4f"
+  data: "#1e7d4e"
   data-bg: "#edf5f0"
   data-rule: "#bfd8ca"
-  graph: "#5a4e8c"
-  graph-bg: "#f1eff8"
-  graph-rule: "#d3cde8"
+  graph: "#7f2a5e"
+  graph-bg: "#f7eef3"
+  graph-rule: "#e3c6d6"
   inferred: "#81631a"
   inferred-bg: "#fbf6e9"
   inferred-line: "#b8963e"
@@ -293,13 +293,13 @@ components:
 
 <!-- impeccable:design-map -->
 Name: WorldFish Digital Brain
-Colors: primary: doc #2b4c8c; secondary: data #2e6b4f; tertiary: inferred #81631a; neutral: paper #ffffff; state: success #2e7d4f; primary: doc-bg #eef2f9; primary: doc-rule #c5d1e8 (+22 more in the sidecar)
+Colors: primary: doc #2b4c8c; secondary: data #1e7d4e; tertiary: inferred #81631a; neutral: paper #ffffff; state: success #2e7d4f; primary: doc-bg #eef2f9; primary: doc-rule #c5d1e8 (+22 more in the sidecar)
 Fonts: Inter, normal and italic, cv11 + ss01 (display, headline, figure, statement, reading, title, body, label, caption, marker); ui-monospace (mono)
 Spacing: 1 4px, 2 8px, 3 12px, 4 16px, 5 20px, 6 24px, 7 32px, 8 40px, 9 48px, 10 64px, 11 80px
 Radius: sm 5px, md 8px, lg 10px, xl 14px, pill 999px
 North Star: "The Annotated Paper"
 Rules:
-- The Three Jobs Rule. Colour does three jobs only (document blue, data green, graph violet), and never alone: every evidence colour sits next to the words that name it.
+- The Three Jobs Rule. Colour does three jobs only (document blue, data green, graph plum), and never alone: every evidence colour sits next to the words that name it.
 - The Dashed Lead Rule. Ochre and dashed means "not yet a stated fact", and carries exactly two meanings: on the Ask page, an inferred link (a lead, not a stated fact); on the write side, a gap the draft left that a person still has to fill.
 - (+9 more)
 Elevation:

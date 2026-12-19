@@ -1,7 +1,7 @@
 // WDB design tokens: a white page, near-black ink, hairline rules and one typeface, Inter, for
 // reading and working alike (reading text is larger and looser). Colour does three jobs only,
 // always paired with words: reference blue for document passages, table green for computed data,
-// slate violet for graph links. Inferred links are ochre and dashed; not-found is a grey ellipsis.
+// plum for graph links. Inferred links are ochre and dashed; not-found is a grey ellipsis.
 // The font var --font-sans is injected on <html> by next/font (app/layout.tsx).
 //
 // Two themes, one world: [data-theme="dark"] on <html> (set before first paint, lib/theme.ts)
@@ -102,13 +102,13 @@
   --wf-doc: #2b4c8c; //           document passages — reference blue
   --wf-doc-bg: #eef2f9;
   --wf-doc-rule: #c5d1e8;
-  --wf-data: #2e6b4f; //          computed from data — table green
+  --wf-data: #1e7d4e; //          computed from data — table green
   --wf-data-bg: #edf5f0;
   --wf-data-rule: #bfd8ca;
-  --wf-graph: #5a4e8c; //         graph links — slate violet
-  --wf-graph-bg: #f1eff8;
-  --wf-graph-rule: #d3cde8;
-  --wf-graph-strong: #3f3570; //  a selected node's ring on the graph canvas
+  --wf-graph: #7f2a5e; //         graph links — plum, far from the blue for every colour vision
+  --wf-graph-bg: #f7eef3;
+  --wf-graph-rule: #e3c6d6;
+  --wf-graph-strong: #5c1d43; //  a selected node's ring on the graph canvas
 
   --wf-inferred: #81631a; //      a lead, not a stated fact — ochre, always dashed
   --wf-inferred-bg: #fbf6e9;
@@ -228,13 +228,13 @@
   --wf-doc: #8eb0ef;
   --wf-doc-bg: #1a2232;
   --wf-doc-rule: #2d3d5c;
-  --wf-data: #6fc79e;
+  --wf-data: #7fd08a;
   --wf-data-bg: #15241d;
   --wf-data-rule: #264536;
-  --wf-graph: #b0a4ee;
-  --wf-graph-bg: #211e31;
-  --wf-graph-rule: #3b3560;
-  --wf-graph-strong: #d2cbf7;
+  --wf-graph: #f08cbc;
+  --wf-graph-bg: #2a1a23;
+  --wf-graph-rule: #4f2e41;
+  --wf-graph-strong: #f8c8de;
 
   --wf-inferred: #dcb45c;
   --wf-inferred-bg: #262014;
