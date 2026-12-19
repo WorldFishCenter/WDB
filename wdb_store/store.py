@@ -18,7 +18,7 @@ from pymongo import ASCENDING, MongoClient
 from pymongo.operations import IndexModel, SearchIndexModel
 from pymongo.server_api import ServerApi
 
-from .models import Conversation, Item, Link, Merge, Passage, Scope, State, Thing, Turn, _Record
+from .models import Conversation, Feedback, Item, Link, Merge, Passage, Rated, Scope, State, Thing, Turn, _Record
 from .scope import item_access, scope_filter
 
 R = TypeVar("R", bound=_Record)
@@ -330,7 +330,8 @@ class Store:
         return [Thing.model_validate(d | {"embedding": None})
                 for d in self._vector_search("things", vector, query, k)]
 
-    # ---- conversations: every read and write names the owner; no scope, no admin (architecture §7.1) ----
+    # ---- conversations: every read and write names the owner; no scope, no admin (architecture §7.1),
+    # but for the turns an owner rated (:meth:`rated`) ----
     def add_conversation(self, c: Conversation) -> None:
         now = _now()
         turns = [t.model_copy(update={"at": t.at or now}) for t in c.turns]
@@ -356,6 +357,43 @@ class Store:
 
     def delete_conversation(self, owner: str, conversation_id: str) -> None:
         self._delete("conversations", {"_id": conversation_id, "owner": owner})
+
+    def edit_conversation(self, owner: str, conversation_id: str, fields: dict) -> None:
+        """Rename or pin (T47)."""
+        if fields.keys() - {"title", "pinned"}:
+            raise ValueError("Only a conversation's title and pin are edited.")
+        self._update("conversations", {"_id": conversation_id, "owner": owner}, {"$set": fields})
+
+    def rate(self, owner: str, conversation_id: str, turn: int, feedback: Feedback | None) -> None:
+        """The owner rates one turn (T47), or withdraws the rating with None. ``LookupError`` when
+        there is no such turn."""
+        c = self.conversation(owner, conversation_id)
+        if c is None or not 0 <= turn < len(c.turns):
+            raise LookupError(f"No turn {turn} in {conversation_id!r}")
+        c.turns[turn].feedback = feedback and feedback.model_copy(update={"at": _now(), "scorecard": False})
+        self._update("conversations", {"_id": conversation_id, "owner": owner},
+                     {"$set": {"turns": [t.model_dump(mode="json") for t in c.turns],
+                               "rated": any(t.feedback for t in c.turns)}})
+
+    # ---- rated turns: an admin's only read of a conversation, one turn at a time (T47) ----
+    def rated(self) -> list[Rated]:
+        """Every rated turn, newest rating first, each on its own: never the conversation around it,
+        its owner, its title or its draft."""
+        out = [Rated(conversation=d["_id"], turn=i, message=t["message"], asked=t.get("asked", []),
+                     reply=t.get("reply", {}), at=t.get("at", ""), feedback=t["feedback"])
+               for d in self._find("conversations", {"rated": True},
+                                   skip=("owner", "title", "document", "document_name", "item"))
+               for i, t in enumerate(d["turns"]) if t.get("feedback")]
+        return sorted(out, key=lambda r: r.feedback.at, reverse=True)
+
+    def flag(self, conversation_id: str, turn: int, scorecard: bool) -> None:
+        """An admin flags a rated turn to add to the scorecard; ``LookupError`` for any other turn."""
+        docs = self._find("conversations", {"_id": conversation_id, "rated": True}, skip=("document",))
+        turns = docs[0]["turns"] if docs else []
+        if not (0 <= turn < len(turns) and turns[turn].get("feedback")):
+            raise LookupError(f"No rated turn {turn} in {conversation_id!r}")
+        turns[turn]["feedback"]["scorecard"] = scorecard
+        self._update("conversations", {"_id": conversation_id}, {"$set": {"turns": turns}})
 
     def _read(self, coll: str, model: type[R], user: str, scope: Scope, match: dict, *,
               owner_field: str = "owner", versioned: bool = True) -> list[R]:
@@ -454,7 +492,7 @@ INDEXES = {
                IndexModel([("rule_version", ASCENDING), ("codes", ASCENDING)], unique=True,
                           partialFilterExpression={"codes.0": {"$exists": True}, "visibility": "org"})],
     "merges": [IndexModel([("item", ASCENDING)])],
-    "conversations": [IndexModel([("owner", ASCENDING)])],
+    "conversations": [IndexModel([("owner", ASCENDING)]), IndexModel([("rated", ASCENDING)])],
     "links": [IndexModel([("item", ASCENDING)]),
               IndexModel([("subject", ASCENDING)]),
               IndexModel([("object", ASCENDING)]),

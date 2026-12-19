@@ -1,14 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { isCitationA, isCitationB, type Reply } from "@/lib/contract";
 import type { Turn } from "@/lib/conversations";
 import { cleanQuote } from "@/lib/answerFormat";
-import { copyText, markerRuns, numberCitations, paragraphs } from "@/lib/consultFormat";
+import { markerRuns, numberCitations, paragraphs } from "@/lib/consultFormat";
 import { GapList } from "../answer/Gaps";
 import { SourceLink } from "../SourceLink";
 import a from "../answer/answer.module.scss";
-import s from "../ingestion/ingest.module.scss";
 import c from "./consult.module.scss";
 
 /**
@@ -20,14 +19,6 @@ export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scop
   const { parts, unanswered_detail: gaps } = turn.reply;
   const { refs, nums } = useMemo(() => numberCitations(parts), [parts]);
   const paras = useMemo(() => paragraphs(parts, nums), [parts, nums]);
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    await navigator.clipboard.writeText(copyText(parts));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-
   return (
     <div className={a.row}>
       <div className={a.main}>
@@ -70,14 +61,6 @@ export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scop
             <GapList gaps={gaps} question="" />
           </div>
         )}
-
-        <div className={a.reveal}>
-          {paras.length > 0 && (
-            <button type="button" className={s.textBtn} onClick={copy}>
-              {copied ? "Copied" : refs.length ? "Copy with references" : "Copy"}
-            </button>
-          )}
-        </div>
 
         {turn.asked.length > 0 && (
           <details className={a.reveal}>

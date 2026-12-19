@@ -121,8 +121,8 @@ same query.
 
 **`conversations`** — a person's conversations (§7.1): owner, title, the draft's text and name if
 they brought one, and the turns (message, the answer or the questions asked of the knowledge base,
-the reply, the draft brought with it). Read only by its owner; never searched, never evidence,
-outside every scope.
+the reply, the draft brought with it, and the owner's rating of it, T47), whether it is pinned.
+Read only by its owner, but for the turns they rated (§7.1); never evidence, outside every scope.
 
 **`settings`** — the current rule version, model ids per job, and the reprocess history.
 
@@ -369,8 +369,10 @@ document + earlier turns + message
 - **Gaps are stated.** Every refusal from the asks (a typed `Unanswered`) is shown under the
   reply. The composer cannot fill one: uncited text outside advice is never shown.
 - **Drafting on request.** "Write a previous-work paragraph" gives a reply whose cited sentences
-  are claims. Copy gives the text with numbered references (item title, location) that a reader
-  can check.
+  are claims. **Copy** gives the text with numbered sources (item title, location, quote) that a
+  reader can check; **Markdown** and **Word** download the same (T47). One module writes all three
+  from the kept turn (`wdb_api.export`): sources numbered once in reading order and listed at the
+  end, advice labelled, and no draft among them, since a draft is never cited.
 - **Contract.** `wdb_contract` gains `Advice` (text only) and `Reply`, which holds the ordered
   parts (`Claim | Advice`), the `unanswered` from the asks, and the asks themselves, each a
   `RouterAnswer`, shown as "what WDB asked the knowledge base". `Claim` keeps rule 1: no claim
@@ -378,11 +380,18 @@ document + earlier turns + message
   `mode` ("BC"); each citation keeps its own shape, and rendering follows the citation's type.
 - **Private to its owner, admins included.** Conversations live in their own collection, and the
   store reads one only when `owner` is the caller. There is no admin clause, no scope and no
-  `item_access`, and conversations appear in no admin view. A conversation's text never reaches
-  the cost log's recent questions, server logs or error responses. The owner can delete a
-  conversation, which deletes it for good; otherwise it is kept. This differs from items, which
-  admins can open (§6): the app gives admins no way into a conversation, though anyone with access
-  to the database itself still has one. The UI says so where a conversation starts.
+  `item_access`. A conversation's text never reaches the cost log's recent questions, server logs
+  or error responses. The owner can delete a conversation, which deletes it for good; otherwise it
+  is kept. This differs from items, which admins can open (§6): the app gives admins no way into a
+  conversation, though anyone with access to the database itself still has one. The UI says so
+  where a conversation starts.
+- **Feedback: one turn, by the owner's choice** (T47). The owner rates a turn up or down with an
+  optional reason (`Feedback`, kept on the turn); the form says, before it is sent, that an admin
+  will read that turn. The admin's one read is `Store.rated()`: each rated turn on its own (the
+  message, the answer or reply with what WDB asked, the rating), never the conversation's owner,
+  title, draft, the draft's name or its other turns. An admin may flag a rated turn **Add to the
+  scorecard**, a flag only: the question is written into `knowledge_base/` by hand. Withdrawing the
+  rating, or deleting the conversation, takes the turn out of the admin's view.
 - **Why a fixed pipeline, not an agent loop.** Plan, ask, compose is two Claude calls plus the
   asks, the same every turn, so it replays offline and its cost is bounded. Letting the model
   choose its own searches in a loop costs more calls and more time, and measured gains in

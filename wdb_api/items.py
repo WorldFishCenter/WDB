@@ -248,6 +248,11 @@ def _hit(words: list[str], *texts: str) -> bool:
     return all(w in text for w in words)
 
 
+def matches(q: str, *texts: str) -> bool:
+    """Every word of ``q`` is in the texts, case and accents aside; an empty ``q`` keeps everything."""
+    return _hit(_fold(q).split(), *texts)
+
+
 def _rank(words: list[str], name: str) -> tuple[bool, bool, bool]:
     """Sorts best first: the name itself, then a name that starts with the words, then one that
     holds them."""
@@ -336,8 +341,7 @@ def search(b: BackendsDep, by: By, q: str = "", limit: Annotated[int, Query(ge=1
     items.sort(key=lambda i: _rank(words, i.title))
     things = sorted((t for t in named.things.values() if _hit(words, t.name, *t.aliases)),
                     key=lambda t: (*_rank(words, t.name), t.name.casefold()))
-    talks = [c for c in b.store.conversations(by.user)
-             if _hit(words, c.title, *(t.message for t in c.turns))]
+    talks = [c for c in b.store.conversations(by.user) if matches(q, c.title, *(t.message for t in c.turns))]
     return {"items": [_row(i, by) for i in items[:limit]], "total_items": len(items),
             "things": [_thing(t) for t in things[:limit]],
             "conversations": [{"id": c.id, "title": c.title, "created": c.created} for c in talks[:limit]]}

@@ -1,0 +1,68 @@
+// The admin's Feedback page (T47): one rated turn per entry, its answer folded away.
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  padding: var(--wf-space-6) 0;
+  border-top: 1px solid var(--wf-rule);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wf-space-2);
+  margin: 0;
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-3);
+
+  b {
+    color: var(--wf-ink);
+  }
+}
+
+.flag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wf-space-2);
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--wf-ink-2);
+}
+
+.reason {
+  margin: var(--wf-space-3) 0 0;
+  max-width: 72ch;
+  font-size: var(--wf-text-body);
+  line-height: 1.55;
+  color: var(--wf-ink-2);
+}
+
+.message {
+  margin: var(--wf-space-4) 0 0;
+  max-width: 72ch;
+  font-family: var(--wf-font-serif);
+  font-size: var(--wf-read-lead);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--wf-ink);
+}
+
+.answer {
+  margin-top: var(--wf-space-3);
+
+  summary {
+    font-size: var(--wf-text-meta);
+    font-weight: 600;
+    color: var(--wf-doc);
+    cursor: pointer;
+  }
+
+  &[open] summary {
+    margin-bottom: var(--wf-space-4);
+  }
+}

@@ -12,7 +12,9 @@ you are an admin, **review** what others share. **Search** from any page. Nothin
 **Ask** opens a new conversation. Type a question in plain words, in any language, and press Enter
 (Shift+Enter adds a line). Your conversations are listed on the left, newest first; open one to go
 on with it, or **New conversation** to start again. On a smaller screen the list opens from
-**Conversations** above the thread.
+**Conversations** above the thread. **Search your conversations**, above the list, keeps those whose
+name or messages hold every word you type. Above a conversation, **Rename** gives it a name of your
+own and **Pin** keeps it at the top of the list, under **Pinned**.
 
 The first answer to a question opens with one line saying what it is based on, then up to four parts,
 each headed by where it comes from:
@@ -27,6 +29,17 @@ Answers use only what you may see: the organisation's items and your own.
 
 Ask a follow-up in the same conversation ("and in Tanzania?", "who led it?"): WDB reads the earlier
 turns, so "it" and "that project" mean what you meant.
+
+Under every answer and reply:
+
+- **Copy** copies it as plain text, each statement with its source number and the numbered sources
+  at the end, ready to paste into your document. **Markdown** and **Word** download it as a file,
+  with the same numbered sources. WDB's advice stays marked as advice; a draft you brought is never
+  listed as a source.
+- The **thumb up** and **thumb down** say whether it helped. Add a reason if you like, then
+  **Send feedback**. An admin then sees that one answer: your message, WDB's answer and your reason,
+  never the rest of the conversation or who you are. The form says so before you send. **Withdraw**
+  takes the feedback back.
 
 ## Search everywhere
 
@@ -152,11 +165,13 @@ Read a reply like this:
 - **Not in the knowledge base** lists what it could not find, rather than making it up.
 - **What WDB asked the knowledge base** shows the questions it asked for this reply.
 
-**Copy with references** copies the reply as plain text with its numbered references, ready to paste
-into your document. Your draft is used only in the conversation, shown above it, and is never added
-to the knowledge base or cited (add it on the **Add** page if you want it there).
+**Copy** copies the reply as plain text with its numbered sources, ready to paste into your
+document (or download it as **Markdown** or **Word**). Your draft is used only in the conversation,
+shown above it, and is never added to the knowledge base or cited (add it on the **Add** page if you
+want it there).
 
-**Only you can see your conversations, not even WDB's admins**, your questions included. They are
+**Only you can see your conversations**, your questions included. The one exception is an answer you
+rate: an admin sees that answer, your message and your reason, and nothing else. Conversations are
 kept until you delete them (**Delete** above the conversation). A reply takes a minute or two; you
 can open another conversation meanwhile.
 
@@ -180,6 +195,14 @@ mention stay. WDB asks twice, the second time saying it cannot be undone.
 **Admin tools**, at the bottom of the page, lists the items stuck being read (still being read an
 hour after their last change, as when WDB's AI service was down); **Read again** puts them back on
 the queue.
+
+## Feedback (admins)
+
+The **Feedback** page lists the answers readers rated, newest first: **Not helpful**, **Helpful**,
+and **For the scorecard**. Each shows the rating, the reader's reason and message, and **WDB's
+answer** (open it to read). It never shows the rest of the conversation or who rated it. Tick **Add
+to the scorecard** on an answer worth testing WDB against; it is a flag only. Write the question
+into the scorecard in the knowledge base yourself: scorecard questions never go in the code.
 
 ## Something wrong?
 

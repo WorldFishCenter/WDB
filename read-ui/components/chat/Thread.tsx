@@ -8,9 +8,11 @@ import { ReplyView } from "@/components/consult/ReplyView";
 import { isReply, OPENING, type Conversation, type Draft, type Turn } from "@/lib/conversations";
 import { call, when, type Item } from "@/lib/items";
 import a from "@/components/answer/answer.module.scss";
+import s from "@/components/ingestion/ingest.module.scss";
 import { NEW, useChat, type Pending } from "./ChatProvider";
 import { Composer } from "./Composer";
 import { Intro } from "./Intro";
+import { TurnTools } from "./TurnTools";
 import c from "./chat.module.scss";
 
 function reveal(el: HTMLElement | null, smooth: boolean) {
@@ -35,7 +37,8 @@ export function Thread({ id }: { id: string | null }) {
   const [aboutError, setAboutError] = useState<string | null>(null);
   const [dropped, setDropped] = useState<{ file: File; at: number } | null>(null);
   const [confirm, setConfirm] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [barError, setBarError] = useState<string | null>(null);
   const last = useRef<HTMLElement>(null);
   const waiting = useRef<HTMLElement>(null);
   const opened = useRef(false);
@@ -122,19 +125,50 @@ export function Thread({ id }: { id: string | null }) {
           <Icon name="menu" size={16} />
           <span>Conversations</span>
         </button>
-        <h1 className={c.barTitle}>{title}</h1>
-        <span className={c.barMeta}>
-          {conv && <>Started {when(conv.created)} · </>}
-          <Icon name="lock" size={12} /> only you can see it
-        </span>
-        {conv && (
+        {conv && renaming !== null ? (
+          <form
+            className={c.barRename}
+            onSubmit={(e) => {
+              e.preventDefault();
+              chat.edit(conv.id, { title: renaming.trim() }).then(
+                () => setRenaming(null),
+                (err: Error) => setBarError(`Not renamed: ${err.message}`),
+              );
+            }}
+          >
+            <input
+              aria-label="Name of the conversation"
+              className={`${s.field} ${s.fieldSans}`}
+              value={renaming}
+              maxLength={120}
+              autoFocus
+              onChange={(e) => setRenaming(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
+            />
+            <button type="submit" className={c.textBtn} disabled={!renaming.trim()}>
+              Save
+            </button>
+            <button type="button" className={c.textBtn} onClick={() => setRenaming(null)}>
+              Cancel
+            </button>
+          </form>
+        ) : (
+          <>
+            <h1 className={c.barTitle}>{title}</h1>
+            <span className={c.barMeta}>
+              {conv && <>Started {when(conv.created)} · </>}
+              <Icon name="lock" size={12} /> only you can see it
+            </span>
+          </>
+        )}
+        {conv && renaming === null && (
           <span className={c.barActions}>
             {confirm ? (
               <>
                 <button
                   type="button"
                   className={c.danger}
-                  onClick={() => chat.remove(conv.id).catch((e: Error) => (setDeleteError(e.message), setConfirm(false)))}
+                  onClick={() => chat.remove(conv.id).catch((e: Error) => (setBarError(`Not deleted: ${e.message}`), setConfirm(false)))}
                 >
                   Delete for good
                 </button>
@@ -144,12 +178,23 @@ export function Thread({ id }: { id: string | null }) {
               </>
             ) : (
               <>
-                {deleteError && (
+                {barError && (
                   <span className={c.barError} role="alert">
-                    Not deleted: {deleteError}
+                    {barError}
                   </span>
                 )}
-                <button type="button" className={c.textBtn} onClick={() => (setConfirm(true), setDeleteError(null))}>
+                <button type="button" className={c.textBtn} onClick={() => (setRenaming(conv.title), setBarError(null))}>
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  className={c.textBtn}
+                  onClick={() => (setBarError(null), chat.edit(conv.id, { pinned: !conv.pinned }).catch(
+                    (e: Error) => setBarError(`Not ${conv.pinned ? "unpinned" : "pinned"}: ${e.message}`)))}
+                >
+                  {conv.pinned ? "Unpin" : "Pin"}
+                </button>
+                <button type="button" className={c.textBtn} onClick={() => (setConfirm(true), setBarError(null))}>
                   Delete
                 </button>
               </>
@@ -161,7 +206,18 @@ export function Thread({ id }: { id: string | null }) {
       <div className={c.sheet}>
         {conv?.document && <DraftStrip conv={conv} />}
         {turns.map((t, i) => (
-          <Entry key={i} ref={i === turns.length - 1 ? last : undefined} turn={t} scope={`t${i}`} first={i === 0} fresh={i === fresh} />
+          <Entry
+            key={i}
+            ref={i === turns.length - 1 ? last : undefined}
+            turn={t}
+            scope={`t${i}`}
+            first={i === 0}
+            fresh={i === fresh}
+            tools={conv && (
+              <TurnTools id={conv.id} n={i} turn={t} heading={heading(t.message, t.brought)}
+                onTurn={(next) => chat.setTurn(conv.id, i, next)} />
+            )}
+          />
         ))}
         {pending && <Waiting ref={waiting} pending={pending} first={turns.length === 0} followUp={turns.length > 0} />}
       </div>
@@ -259,12 +315,14 @@ function Entry({
   scope,
   first,
   fresh,
+  tools,
   ref,
 }: {
   turn: Turn;
   scope: string;
   first: boolean;
   fresh: boolean;
+  tools?: React.ReactNode;
   ref?: React.Ref<HTMLElement>;
 }) {
   return (
@@ -278,6 +336,11 @@ function Entry({
         <ReplyView turn={turn} scope={scope} />
       ) : (
         turn.asked[0] && <AnswerView answer={turn.asked[0]} scope={`${scope}-`} inThread />
+      )}
+      {tools && (
+        <div className={a.row}>
+          <div className={a.main}>{tools}</div>
+        </div>
       )}
     </article>
   );

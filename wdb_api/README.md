@@ -13,9 +13,15 @@ locally and on Cloud Run ([RUNNING.md → Deploy](../RUNNING.md#deploy)).
 | --- | --- | --- |
 | `POST /conversations` | `{message?, text?}`, `{message?, file_name, file_data}` (base64) or `{message?, item}` (an idea): a message, a draft, or both | the new conversation `{id, title, document, document_name, item, created, turns}` with its first turn; 422 with neither, 413 above 200,000 characters or 20 MB |
 | `POST /conversations/{id}/turns` | the same | the turn `{message, asked, reply, brought, at}`; 409 for a second draft |
-| `GET /conversations` | — | the caller's conversations `[{id, title, created, turns, draft}]`, newest first |
+| `GET /conversations?q=` | — | the caller's conversations `[{id, title, created, turns, draft, pinned}]`, pinned first, then newest; `q` keeps those whose title or messages hold every word |
 | `GET /conversations/{id}` | — | the conversation; 404 for anyone but its owner, admins included |
+| `PATCH /conversations/{id}` | `{title?, pinned?}` | rename or pin; the conversation |
 | `DELETE /conversations/{id}` | — | 204; the conversation is gone for good |
+| `POST /conversations/{id}/turns/{n}/feedback` | `{rating: "up" \| "down", reason?}` | the turn with its `feedback`; from now on an admin reads this turn (and only it) |
+| `DELETE /conversations/{id}/turns/{n}/feedback` | — | the turn, its rating withdrawn |
+| `GET /conversations/{id}/turns/{n}/export?format=` | `text` (default), `markdown`, `docx` | the answer or reply with its numbered sources at the end (`export.py`) |
+| `GET /feedback` | admin | every rated turn, newest first: `{conversation, turn, message, asked, reply, at, feedback}`, never the owner, title or draft |
+| `PATCH /feedback/{id}/{n}` | admin, `{scorecard}` | flag a rated turn to add to the scorecard (a flag only) |
 | `GET /health`  | — | `{status, backend: "live"\|"replay"\|"off", cost_tracking}` |
 | `GET /cost` · `/cost/report` | — | model calls and cost since startup, per turn, never its text (JSON · text) |
 

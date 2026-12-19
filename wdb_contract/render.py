@@ -7,6 +7,7 @@ happens here and nowhere else. The scorecard's judge reads :func:`render`'s outp
 from __future__ import annotations
 
 import json
+import re
 
 
 def citation_lines(mode: str, cit, *, indent: str = "      ", quote_len: int = 200) -> list[str]:
@@ -37,6 +38,20 @@ def citation_lines(mode: str, cit, *, indent: str = "      ", quote_len: int = 2
             out.append(f"{indent}grain  : one row is {cit.grain}")
         out.extend(f"{indent}assumed: {a}" for a in cit.assumptions)
     return out
+
+
+def source_line(cit) -> str:
+    """A citation in one line a reader can check, for an answer copied or exported (T47): its item,
+    then the link it states, where in it and the quote, or the query computed."""
+    title = cit.title or cit.source_file
+    mode = type(cit).__name__[-1]
+    if mode == "A":
+        note = f" (“{cit.note}”)" if cit.note else ""
+        return f"{title}. Link: {cit.subject} {cit.relation.replace('_', ' ').strip()} {cit.object}{note}"
+    if mode == "B":
+        quote = " ".join(re.sub(r"^#{1,6}\s+|\*\*|__", "", cit.quote, flags=re.M).split())
+        return f"{title}{', ' + cit.location if cit.location else ''}. “{quote}”"
+    return f"{title}. Computed: {' '.join(cit.sql.split())}"
 
 
 def claim_lines(claim, *, index: int | None = None, indent: str = "      ") -> list[str]:

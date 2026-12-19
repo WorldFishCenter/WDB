@@ -5,7 +5,15 @@
  */
 
 import type { Reply, RouterAnswer } from "./contract";
-import { call } from "./items";
+import { BASE, call } from "./items";
+
+/** The owner's rating of one turn (T47): the one part of a conversation an admin then reads. */
+export interface Feedback {
+  rating: "up" | "down";
+  reason: string;
+  at: string;
+  scorecard: boolean; // an admin flagged it to add to the scorecard
+}
 
 export interface Turn {
   message: string;
@@ -13,6 +21,7 @@ export interface Turn {
   reply: Reply | Record<string, never>; // empty when the turn was a question answered as Ask answers it
   brought: string | null; // the draft brought with this message
   at: string;
+  feedback: Feedback | null;
 }
 
 export interface Conversation {
@@ -23,6 +32,7 @@ export interface Conversation {
   item: string | null; // the idea it is about, if the draft was one
   turns: Turn[];
   created: string;
+  pinned: boolean;
 }
 
 export interface ConversationSummary {
@@ -31,6 +41,7 @@ export interface ConversationSummary {
   created: string;
   turns: number;
   draft: boolean;
+  pinned: boolean;
 }
 
 /** A draft brought into a conversation: pasted text, a file, or an idea from its page. */
@@ -81,6 +92,53 @@ export const startConversation = async (m: Message) =>
   call<Conversation>("/conversations", { method: "POST", body: await body(m) });
 export const addTurn = async (id: string, m: Message) =>
   call<Turn>(`/conversations/${id}/turns`, { method: "POST", body: await body(m) });
-export const listConversations = () => call<ConversationSummary[]>("/conversations");
+/** The reader's conversations, pinned first; `q` keeps those whose title or messages hold every word. */
+export const listConversations = (q = "") =>
+  call<ConversationSummary[]>(`/conversations${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`);
 export const getConversation = (id: string) => call<Conversation>(`/conversations/${id}`);
 export const deleteConversation = (id: string) => call(`/conversations/${id}`, { method: "DELETE" });
+export const editConversation = (id: string, fields: { title?: string; pinned?: boolean }) =>
+  call<Conversation>(`/conversations/${id}`, { method: "PATCH", body: fields });
+
+const turnPath = (id: string, n: number) => `/conversations/${id}/turns/${n}`;
+export const rateTurn = (id: string, n: number, rating: Feedback["rating"], reason: string) =>
+  call<Turn>(`${turnPath(id, n)}/feedback`, { method: "POST", body: { rating, reason } });
+export const unrateTurn = (id: string, n: number) => call<Turn>(`${turnPath(id, n)}/feedback`, { method: "DELETE" });
+
+export type Format = "text" | "markdown" | "docx";
+/** One answer or reply with its numbered sources, as the server writes it (`wdb_api.export`). */
+export async function exportTurn(id: string, n: number, format: Format): Promise<Blob> {
+  const res = await fetch(`${BASE}${turnPath(id, n)}/export?format=${format}`, { cache: "no-store" });
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.detail ?? `Request failed (${res.status}).`);
+  return res.blob();
+}
+
+/** A file name from the entry's heading: its first words, safe on every system. */
+export function downloadName(heading: string, format: "markdown" | "docx"): string {
+  const words = heading.replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").slice(0, 8).join(" ");
+  return `${words || "WDB answer"}.${format === "docx" ? "docx" : "md"}`;
+}
+
+const DAY = 86_400_000;
+
+/** Pinned, then today, the previous seven days and everything older: the groups people scan a history by. */
+export function groups(list: ConversationSummary[], now = Date.now()): [string, ConversationSummary[]][] {
+  const today = new Date(now).setHours(0, 0, 0, 0);
+  const named: [string, (x: ConversationSummary, t: number) => boolean][] = [
+    ["Pinned", (x) => x.pinned],
+    ["Today", (x, t) => !x.pinned && t >= today],
+    ["Previous 7 days", (x, t) => !x.pinned && t >= today - 7 * DAY && t < today],
+    ["Older", (x, t) => !x.pinned && t < today - 7 * DAY],
+  ];
+  return named
+    .map(([name, test]) => [name, list.filter((x) => test(x, new Date(x.created).getTime()))] as [string, ConversationSummary[]])
+    .filter(([, rows]) => rows.length > 0);
+}
+
+// ---- admin: the rated turns (T47) ----
+
+/** A rated turn as an admin reads it: the turn alone, without its conversation, owner or draft. */
+export type Rated = Omit<Turn, "brought" | "feedback"> & { conversation: string; turn: number; feedback: Feedback };
+export const ratedTurns = () => call<Rated[]>("/feedback");
+export const flagTurn = (r: Rated, scorecard: boolean) =>
+  call<{ scorecard: boolean }>(`/feedback/${r.conversation}/${r.turn}`, { method: "PATCH", body: { scorecard } });
