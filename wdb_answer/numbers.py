@@ -7,17 +7,19 @@ the resolver proof found mandatory (``proof_c/RESOLVER_FINDINGS.md``)."""
 from __future__ import annotations
 
 import json
+import re
 import tempfile
 
 import duckdb
 
-from wdb_contract import Answer, CitationC, Claim, Unanswered, UnansweredCode, refusal
+from wdb_contract import Answer, CitationC, Claim, Figure, Unanswered, UnansweredCode, refusal
 from wdb_store.models import Item, Scope
 from wdb_store.store import Store
 
 from .cite import RULES, source_name
 from .claude import Claude, NoRecording
 MAX_ROWS = 50
+TOP = 10  # bars a chart draws; every row stays in the table under it
 
 SYSTEM = """You answer one quantitative question for WDB, WorldFish's knowledge base, by writing one DuckDB query over one of the datasets below, or by saying you cannot.
 
@@ -94,6 +96,46 @@ def _plain(v):
         return str(v)
 
 
+_DATE = re.compile(r"\d{4}(-\d{2}(-\d{2})?)?([ T].*)?$")  # 2023, 2023-04, 2023-04-01, a timestamp
+# ponytail: a period is an ISO date or an integer year/month/quarter/week; month names ("Jan") draw no line
+_PERIOD = {"year": (1900, 2100), "month": (1, 12), "quarter": (1, 4), "week": (1, 53)}
+
+
+def _number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _period(name: str, values: list) -> bool:
+    if all(isinstance(v, str) and _DATE.match(v) for v in values):
+        return True
+    ranges = [_PERIOD[w] for w in name.lower().split("_") if w in _PERIOD]
+    return bool(ranges) and all(isinstance(v, int) and not isinstance(v, bool) and ranges[0][0] <= v <= ranges[0][1]
+                                for v in values)
+
+
+def chart(rows: list[dict], sql: str) -> Figure | None:
+    """A chart of the query's own rows when their shape suits one, decided in code with no model
+    call: one category and one number make bars (drawn largest first, the top :data:`TOP`); a
+    date, month or year and one number make a line; one row or any other shape makes none. Counts
+    (``n``, ``n_trips``) are the rows behind the number, charted only when there is no other. The
+    figure carries the SQL and the rows unchanged, so it always matches the table under it (§8)."""
+    if len(rows) < 2:
+        return None
+    cols = {c: [r.get(c) for r in rows] for c in rows[0]}
+    periods = [c for c, vs in cols.items() if _period(c, vs)]
+    numbers = [c for c, vs in cols.items() if c not in periods and all(map(_number, vs))]
+    labels = [c for c in cols if c not in periods and c not in numbers]
+    counts = [c for c in numbers if c == "n" or c.startswith("n_")]  # the rows behind a value
+    ys = [c for c in numbers if c not in counts] or [c for c in counts if c != "n"] or counts
+    if len(ys) != 1:
+        return None
+    if len(periods) == 1 and not labels:
+        return Figure(spec={"kind": "line", "x": periods[0], "y": ys[0]}, query=sql.strip(), result=rows)
+    if len(labels) == 1 and not periods:
+        return Figure(spec={"kind": "bar", "x": labels[0], "y": ys[0], "top": TOP}, query=sql.strip(), result=rows)
+    return None
+
+
 def _rows_text(rows: list[dict]) -> str:
     return "; ".join(", ".join(f"{k} = {v}" for k, v in r.items()) for r in rows)
 
@@ -140,4 +182,5 @@ def answer(store: Store, files, user: str, scope: Scope, question: str, claude: 
                                        result=rows, item=item.id, title=item.title, grain=item.grain or "",
                                        assumptions=tuple(plan.get("assumptions", []))),),
                   mode="C")
-    return Answer(claims=[claim])
+    figure = chart(rows, plan["sql"])
+    return Answer(claims=[claim], figures=[figure] if figure else [])

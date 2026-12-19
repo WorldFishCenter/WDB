@@ -1,8 +1,19 @@
 "use client";
 
+import { useState } from "react";
 import type { Claim, Figure, Row } from "@/lib/contract";
 import { isCitationC } from "@/lib/contract";
-import { fileName, groupDigits, headlineNumber, splitNumbers } from "@/lib/answerFormat";
+import {
+  chartPoints,
+  chartWords,
+  fileName,
+  formatNumber,
+  groupDigits,
+  headlineNumber,
+  niceTicks,
+  splitNumbers,
+  type ChartPoint,
+} from "@/lib/answerFormat";
 import { SourceLink } from "../SourceLink";
 import { Icon } from "../Icon";
 import s from "./answer.module.scss";
@@ -21,7 +32,7 @@ export function ComputedSection({ claims, figures }: { claims: Claim[]; figures:
       {figures.map((figure, i) => (
         <div className={s.row} key={`f${i}`}>
           <div className={s.main}>
-            <BarChart figure={figure} index={i + 1} />
+            <Chart figure={figure} index={i + 1} />
           </div>
         </div>
       ))}
@@ -108,42 +119,118 @@ function Statement({ text }: { text: string }) {
   );
 }
 
-function BarChart({ figure, index }: { figure: Figure; index: number }) {
-  const xKey = figure.spec.x;
-  const yKey = figure.spec.y;
-  const rows = figure.result || [];
-  const bars = rows
-    .map((r) => ({ label: String(r[xKey] ?? "—"), value: toNum(r[yKey]) }))
-    .filter((b): b is { label: string; value: number } => b.value !== null);
-  const max = bars.reduce((m, b) => Math.max(m, b.value), 0) || 1;
+/** A computed figure: its chart, its values in words, and the query and every row under it (§8). */
+function Chart({ figure, index }: { figure: Figure; index: number }) {
+  const { kind, points, rest } = chartPoints(figure);
+  const title = `${sentence(words(figure.spec.y))} by ${words(figure.spec.x)}`;
+  const said = chartWords(kind, points);
 
   return (
     <figure className={s.chart}>
       <figcaption className={s.chartCaption}>
         <b>Figure {index}.</b>
-        {words(yKey)} by {words(xKey)}
+        {title}. {said}
       </figcaption>
-      <div className={s.bars} role="list">
-        {bars.map((b, i) => (
-          <div className={s.barRow} key={i} role="listitem">
-            <span className={s.barLabel} title={b.label}>
-              {b.label}
-            </span>
-            <span className={s.barTrack} aria-hidden>
-              <span className={s.bar} style={{ display: "block", width: `${(b.value / max) * 100}%` }} />
-            </span>
-            <span className={s.barValue}>{formatNum(b.value)}</span>
-          </div>
-        ))}
-      </div>
+      {points.length > 0 &&
+        (kind === "line" ? <LineChart points={points} label={`${title}. ${said}`} /> : <Bars points={points} />)}
+      {rest > 0 && (
+        <p className={s.fine}>
+          The {points.length} largest are drawn; the table lists all {points.length + rest}.
+        </p>
+      )}
       <details className={s.reveal}>
         <summary>Show the query and the rows it returned</summary>
         <div className={s.revealBody}>
           <pre className={s.sql}>{figure.query}</pre>
-          <RowsTable rows={rows} />
+          <RowsTable rows={figure.result} />
         </div>
       </details>
     </figure>
+  );
+}
+
+function Bars({ points }: { points: ChartPoint[] }) {
+  const max = points.reduce((m, b) => Math.max(m, b.value), 0) || 1;
+  return (
+    <div className={s.bars} role="list">
+      {points.map((b, i) => (
+        <div className={s.barRow} key={i} role="listitem">
+          <span className={s.barLabel} title={b.label}>
+            {b.label}
+          </span>
+          <span className={s.barTrack} aria-hidden>
+            <span className={s.bar} style={{ display: "block", width: `${(Math.max(b.value, 0) / max) * 100}%` }} />
+          </span>
+          <span className={s.barValue}>{formatNumber(b.value)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A line over time: an SVG path stretched to the plot (its stroke kept at 2px), HTML for the
+ * text and dots so they never stretch. Pointer or arrow keys move a crosshair over the points. */
+function LineChart({ points, label }: { points: ChartPoint[]; label: string }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const ticks = niceTicks(points.map((p) => p.value));
+  const [lo, hi] = [ticks[0], ticks[ticks.length - 1]];
+  const [a0, a1] = [points[0].at, points[points.length - 1].at];
+  const x = (p: ChartPoint) => (a1 === a0 ? 50 : ((p.at - a0) / (a1 - a0)) * 100);
+  const y = (v: number) => 100 - ((v - lo) / (hi - lo || 1)) * 100;
+  const path = points.map((p, i) => `${i ? "L" : "M"}${x(p)},${y(p.value)}`).join("");
+  const last = points.length - 1;
+  const shown = hover === null ? null : points[hover];
+  const at = (p: ChartPoint) => ({ left: `${x(p)}%`, top: `${y(p.value)}%` });
+
+  const nearest = (pct: number) =>
+    points.reduce((best, p, i) => (Math.abs(x(p) - pct) < Math.abs(x(points[best]) - pct) ? i : best), 0);
+  const step = (by: number) => setHover((h) => Math.min(last, Math.max(0, (h ?? last) + by)));
+
+  return (
+    <div className={s.line}>
+      <div
+        className={s.plot}
+        role="img"
+        aria-label={label}
+        tabIndex={0}
+        onPointerMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setHover(nearest(((e.clientX - r.left) / r.width) * 100));
+        }}
+        onPointerLeave={() => setHover(null)}
+        onFocus={() => setHover(last)}
+        onBlur={() => setHover(null)}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          step(e.key === "ArrowLeft" ? -1 : 1);
+        }}
+      >
+        {ticks.map((t) => (
+          <div key={t} className={s.gridLine} style={{ top: `${y(t)}%` }}>
+            <span className={s.tick}>{formatNumber(t)}</span>
+          </div>
+        ))}
+        <svg className={s.lineSvg} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+          <path d={path} />
+        </svg>
+        {shown && <div className={s.crosshair} style={{ left: `${x(shown)}%` }} />}
+        <span className={s.dot} style={at(shown ?? points[last])} />
+        {shown ? (
+          <span className={`${s.tooltip} ${x(shown) > 60 ? s.tooltipLeft : ""}`} style={{ left: `${x(shown)}%` }}>
+            <b>{formatNumber(shown.value)}</b> {shown.label}
+          </span>
+        ) : (
+          <span className={s.endLabel} style={at(points[last])}>
+            {formatNumber(points[last].value)}
+          </span>
+        )}
+      </div>
+      <div className={s.xAxis} aria-hidden>
+        <span>{points[0].label}</span>
+        {last > 0 && <span>{points[last].label}</span>}
+      </div>
+    </div>
   );
 }
 
@@ -181,15 +268,10 @@ export function RowsTable({ rows, max = 25 }: { rows: Row[]; max?: number }) {
   );
 }
 
-function toNum(v: unknown): number | null {
-  const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) ? n : null;
-}
-
-function formatNum(n: number): string {
-  return Number.isInteger(n) ? n.toLocaleString("en") : n.toFixed(2);
-}
-
 function words(key: string): string {
   return key.replace(/_/g, " ");
+}
+
+function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
