@@ -581,3 +581,15 @@
 .toolStatus:empty {
   display: none;
 }
+
+// Possible duplicates (T50): the two side by side, one above the other on a phone.
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--wf-space-4) var(--wf-space-6);
+  margin-top: var(--wf-space-3);
+
+  button {
+    margin-top: var(--wf-space-3);
+  }
+}

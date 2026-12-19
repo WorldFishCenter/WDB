@@ -316,7 +316,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
                 <span className={x.grow}>
                   “{m.mention.name}” is <b>{name(m.thing)}</b>
                   <span className={x.meta}>
-                    {" "}· {m.method === "code" ? "same standard code" : "judged the same by Claude"}
+                    {" "}· {m.method === "code" ? "same standard code" : m.method === "name" ? "same name" : "judged the same by Claude"}
                   </span>
                 </span>
                 <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}

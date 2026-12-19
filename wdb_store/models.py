@@ -98,6 +98,11 @@ class Thing(_Record):
     visibility: Literal["private", "org"] = "private"
     owners: list[str] = []  # whose items mention it: who sees it while it is private
 
+    def readers(self) -> str | frozenset[str]:
+        """Who may read it: the organisation, or the owners of a private thing. Two things merge
+        only when these are the same (T50), so a merge never shows a reader a name they could not read."""
+        return "org" if self.visibility == "org" else frozenset(self.owners)
+
 
 class Link(_Record):
     item: str = ""
@@ -120,11 +125,12 @@ class Link(_Record):
 
 
 class Merge(_Record):
-    """One mention matched to an existing thing on arrival: enough to undo it (architecture §5.6)."""
-    item: str
+    """One mention matched to an existing thing on arrival, or an admin's merge of two things (T50):
+    enough to undo it (architecture §5.6)."""
+    item: str = ""  # "" for an admin's merge of two things
     thing: str
-    mention: dict  # the thing as the item's extraction gave it
-    method: Literal["code", "model"]
+    mention: dict  # the thing as the item's extraction gave it; for an admin's merge, the thing merged away
+    method: Literal["code", "name", "model", "admin"]
     model: str | None = None  # who decided, for a "model" match
     rule_version: int
     at: str
@@ -135,6 +141,10 @@ class Merge(_Record):
     # False while they wait for the item's approval: the thing has readers the item does not.
     applied: bool = True
     undone: dict | None = None  # who undid it, and when
+    # An admin's merge: who merged, and per "collection.field" the ids it pointed at the kept thing
+    # ("owners": the readers it gave it), which an undo points back.
+    by: str = ""
+    moved: dict[str, list[str]] | None = None
 
 
 class Feedback(BaseModel):

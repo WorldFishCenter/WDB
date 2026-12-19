@@ -215,7 +215,13 @@ class Store:
         return [Passage.model_validate(d) for d in self._find("passages", query)]
 
     def all_things(self) -> list[Thing]:
-        return [Thing.model_validate(d) for d in self._find("things", {"rule_version": self.rule_version()})]
+        """Without the vectors, as every read but the searches: they are most of a thing's bytes."""
+        query = {"rule_version": self.rule_version()}
+        return [Thing.model_validate(d) for d in self._find("things", query, skip=("embedding",))]
+
+    def all_passages(self) -> list[Passage]:
+        query = {"rule_version": self.rule_version()}
+        return [Passage.model_validate(d) for d in self._find("passages", query, skip=("embedding",))]
 
     def all_links(self) -> list[Link]:
         return [Link.model_validate(d) for d in self._find("links", {"rule_version": self.rule_version()})]
@@ -285,6 +291,66 @@ class Store:
         query = {"$and": [{"item": item_id}, {"undone": None}]}
         return [Merge.model_validate(d) for d in self._find("merges", query)]
 
+    def merge_things(self, keep_id: str, gone_id: str, by: str) -> Merge:
+        """An admin says two things are one (T50): the other one's links, merges, names, codes and
+        readers move to the kept one and it goes, in one transaction, logged for
+        :meth:`unmerge_things`. A link between the two is set aside: a thing does not relate to
+        itself. ``LookupError`` unless both are there; ``ValueError`` unless the same readers read
+        both, under one rule version."""
+        with self._transaction() as s:
+            found = {d["_id"]: d for d in self._find("things", {"_id": {"$in": [keep_id, gone_id]}}, s)}
+            if keep_id == gone_id or len(found) != 2:
+                raise LookupError("Pick two things that are there.")
+            keep, gone = Thing.model_validate(found[keep_id]), Thing.model_validate(found[gone_id])
+            if (keep.rule_version, keep.readers()) != (gone.rule_version, gone.readers()):
+                raise ValueError("Not everyone who reads one of these reads the other, so merging them "
+                                 "would show someone a name they may not read.")
+            known = {n.casefold() for n in (keep.name, *keep.aliases)}
+            aliases = [n for n in dict.fromkeys((gone.name, *gone.aliases)) if n.casefold() not in known]
+            codes = [c for c in gone.codes if c not in keep.codes]
+            between = {"$or": [{"$and": [{"subject": keep_id}, {"object": gone_id}]},
+                               {"$and": [{"subject": gone_id}, {"object": keep_id}]}]}
+            aside = self._find("links", between, s)
+            for d in aside:
+                self._replace("removed_links", d, s)
+            self._delete("links", between, s)
+            moved = {"owners": [o for o in gone.owners if o not in keep.owners],
+                     "set_aside": [d["_id"] for d in aside]}
+            for coll, field in (("links", "subject"), ("links", "object"), ("removed_links", "subject"),
+                                ("removed_links", "object"), ("merges", "thing")):
+                moved[f"{coll}.{field}"] = [d["_id"] for d in self._find(coll, {field: gone_id}, s)]
+                self._update(coll, {field: gone_id}, {"$set": {field: keep_id}}, s)
+            self._delete("things", {"_id": gone_id}, s)  # first: the organisation holds a code once
+            self._update("things", {"_id": keep_id}, {"$addToSet": {
+                "aliases": {"$each": aliases}, "codes": {"$each": codes}, "owners": {"$each": moved["owners"]}}}, s)
+            merge = Merge(thing=keep_id, mention=found[gone_id], method="admin", by=by,
+                          rule_version=gone.rule_version, at=_now(), aliases=aliases, codes=codes, moved=moved)
+            self._insert("merges", [_doc(merge)], s)
+        return merge
+
+    def unmerge_things(self, merge: Merge, by: str, at: str) -> None:
+        """Undo an admin's merge of two things: the one merged away comes back as it was, under its
+        own id, with what the merge moved; what reached the kept thing since stays there."""
+        gone, moved = merge.mention["_id"], merge.moved
+        with self._transaction() as s:
+            self._update("things", {"_id": merge.thing}, {"$pull": {
+                "aliases": {"$in": merge.aliases}, "codes": {"$in": merge.codes},
+                "owners": {"$in": moved["owners"]}}}, s)
+            self._insert("things", [merge.mention], s)
+            for key, ids in moved.items():
+                if "." in key:
+                    coll, field = key.split(".")
+                    self._update(coll, {"_id": {"$in": ids}}, {"$set": {field: gone}}, s)
+            back = {"_id": {"$in": moved["set_aside"]}}
+            self._insert("links", self._find("removed_links", back, s), s)
+            self._delete("removed_links", back, s)
+            self._update("merges", {"_id": merge.id}, {"$set": {"undone": {"by": by, "at": at}}}, s)
+
+    def thing_merges(self) -> list[Merge]:
+        """Admins' merges of two things that stand, newest first (T50)."""
+        found = self._find("merges", {"$and": [{"method": "admin"}, {"undone": None}]})
+        return sorted((Merge.model_validate(d) for d in found), key=lambda m: m.at, reverse=True)
+
     def erase_item(self, item_id: str) -> None:
         """Remove a deleted item for good, in one transaction: it, its passages, links and merges,
         and the things no other item names. A thing another item names stays, without the names
@@ -300,7 +366,7 @@ class Store:
                                                                 {"object": {"$in": named}}]}, s)
                       if lk["item"] != item_id]
             kept = {lk[e] for lk in others for e in ("subject", "object")} | {
-                m["thing"] for m in self._find("merges", {"thing": {"$in": named}}, s) if m["item"] != item_id}
+                m["thing"] for m in self._find("merges", {"thing": {"$in": named}}, s) if m["item"] not in (item_id, "")}
             for m in merges:
                 if m["thing"] in kept and m["applied"] and not m["undone"] and m["aliases"] is not None:
                     self._update("things", {"_id": m["thing"]}, {"$pull": {

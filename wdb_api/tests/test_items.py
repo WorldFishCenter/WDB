@@ -11,7 +11,7 @@ from wdb_process.describe import ReplayDescriber
 from wdb_process.extract import ReplayExtractor
 from wdb_process.receive import Unreadable, content_hash, fetch, receive_link
 from wdb_store.files import MemoryFiles
-from wdb_store.models import Merge
+from wdb_store.models import Merge, Thing
 from wdb_store.store import MemoryStore
 
 ORIGIN = "http://localhost:3000"
@@ -303,6 +303,35 @@ def test_undo_refuses_a_merge_logged_before_it_recorded_what_it_added(as_, setup
     setup.store._insert("merges", [old.model_dump(mode="json", exclude={"aliases", "codes"})])
     r = admin.post(f"/merges/{old.id}/undo")
     assert r.status_code == 409 and "cannot be undone safely" in r.json()["detail"]
+
+
+def test_an_admin_lists_possible_duplicates_merges_two_things_and_undoes_it(as_, setup):
+    ana, admin = as_("ana"), as_("root", admin=True)
+    item_id = ana.post("/items", json={"kind": "note", "text": NOTE, "share": True}).json()["item"]["id"]
+    admin.post(f"/items/{item_id}/approve", json={})
+    peskas = next(t for t in ana.get(f"/items/{item_id}").json()["things"].values() if t["name"] == "Peskas")
+    twin = Thing(rule_version=1, category="project", name="PESKAS", aliases=["PeskAAS"], visibility="org",
+                 owners=["bea"])
+    private = Thing(rule_version=1, category="project", name="Peskas", owners=["bea"])
+    setup.store.add_things([twin, private])
+
+    assert ana.get("/duplicates").status_code == 403
+    assert ana.post(f"/things/{peskas['id']}/merge", json={"other": twin.id}).status_code == 403
+    (pair,) = admin.get("/duplicates").json()["things"]  # bea's private one pairs with nothing
+    assert {pair["a"]["id"], pair["b"]["id"]} == {peskas["id"], twin.id} and pair["name"] == "peskas"
+    assert "owners" not in pair["a"] and "embedding" not in pair["a"]
+
+    assert admin.post(f"/things/{peskas['id']}/merge", json={"other": private.id}).status_code == 409
+    assert admin.post(f"/things/{peskas['id']}/merge", json={"other": "nope"}).status_code == 404
+    merge_id = admin.post(f"/things/{peskas['id']}/merge", json={"other": twin.id}).json()["merge"]
+    listed = admin.get("/duplicates").json()
+    assert listed["things"] == []
+    assert [(m["kept"]["name"], m["gone"]["name"]) for m in listed["merged"]] == [("Peskas", "PESKAS")]
+    assert ana.get(f"/items/{item_id}").json()["things"][peskas["id"]]["aliases"] == ["PeskAAS"]
+
+    assert admin.post(f"/merges/{merge_id}/undo").json()["thing"]["name"] == "PESKAS"
+    listed = admin.get("/duplicates").json()
+    assert len(listed["things"]) == 1 and listed["merged"] == []
 
 
 def test_with_atlas_but_no_model_keys_items_fail_honestly_and_asking_is_off(auth, monkeypatch):

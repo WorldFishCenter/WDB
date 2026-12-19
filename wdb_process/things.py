@@ -2,15 +2,19 @@
 against the things already known, then store the item's links.
 
 Matching on arrival reads only what **the item's owner may read**: a thing with the same standard
-code is the same thing; otherwise the closest things by meaning are candidates, and Claude decides
-"same" or "new". Every merge is logged with enough to undo it, and a private item's names for an
-organisation thing wait in the log until the item is approved. This is the canonical-entity guard
-as code.
+code is the same thing, and so is one that already holds the mention's name (T50); otherwise the
+closest things by meaning are candidates, and Claude decides "same" or "new". Every merge is logged
+with enough to undo it, and a private item's names for an organisation thing wait in the log until
+the item is approved. This is the canonical-entity guard as code.
 """
 
 from __future__ import annotations
 
 import json
+import math
+import operator
+import re
+import unicodedata
 from collections import defaultdict
 from datetime import datetime, timezone
 from itertools import combinations
@@ -70,6 +74,23 @@ def _card(t: dict | Thing) -> dict:
     return {k: t[k] for k in ("category", "name", "aliases", "codes", "description")}
 
 
+def fold(name: str) -> str:
+    """A name with case, accents, punctuation and spacing aside: "peskas.mocambique" is "Peskas Moçambique"."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c))
+    return " ".join(re.findall(r"\w+", plain.casefold()))
+
+
+def named(things: list[Thing], mention: dict) -> Thing | None:
+    """The thing of the mention's category that holds one of its names, as name or alias, unless
+    their codes disagree; its own name before an alias, an organisation thing first."""
+    keys = {fold(n) for n in (mention["name"], *mention["aliases"])}
+    codes = set(mention["codes"])
+    hits = [t for t in things if t.category == mention["category"]
+            and keys & {fold(n) for n in (t.name, *t.aliases)}
+            and not (codes and t.codes and not codes & set(t.codes))]
+    return min(hits, key=lambda t: (fold(t.name) not in keys, t.visibility != "org"), default=None)
+
+
 def match_prompt(mentions: list[dict], candidates: dict[int, list[Thing]]) -> str:
     return json.dumps([{"mention": i, **_card(mentions[i]),
                         "candidates": [{"id": c.id, **_card(c)} for c in cands]}
@@ -106,12 +127,16 @@ def things(store: Store, files, item_id: str, extractor, matcher, embedder: Embe
     found, extracted_by = extractor(want["model"], item.content_hash, source)
     mentions, relations, dropped = check(found, source)
 
-    # 1. Same standard code → same thing, among what the owner may read.
+    # 1. Same standard code, else a name already known → same thing, among what the owner may read.
+    known = store.things(item.owner, "both")
     ids: list[str | None] = [None] * len(mentions)
     for i, m in enumerate(mentions):
         if m["codes"] and (hit := store.things_by_codes(item.owner, m["codes"])):
             ids[i] = hit[0].id
             _merge(store, item, hit[0], m, "code", None)
+        elif by_name := named(known, m):
+            ids[i] = by_name.id
+            _merge(store, item, by_name, m, "name", None)
 
     # 2. Otherwise candidates by meaning, inside what the owner may read, and Claude decides.
     rest = [i for i, t in enumerate(ids) if t is None]
@@ -130,7 +155,10 @@ def things(store: Store, files, item_id: str, extractor, matcher, embedder: Embe
             if d["same_as"] in offered:
                 same[d["mention"]] = offered[d["same_as"]]
 
-    # 3. Merge or create. A code claimed earlier in this item is the same thing.
+    # 3. Merge or create. A code claimed earlier in this item is the same thing, and so is a name
+    # known now: read again, as an item read at the same time may have made it while Claude decided.
+    # ponytail: two runs creating one name in the same instant still make two; Possible duplicates lists them.
+    known = store.things(item.owner, "both")
     new: list[Thing] = []
     for i in rest:
         m = mentions[i]
@@ -141,6 +169,9 @@ def things(store: Store, files, item_id: str, extractor, matcher, embedder: Embe
         elif claimed:
             ids[i] = claimed.id
             _merge(store, item, claimed, m, "code", None)
+        elif by_name := named(known + new, m):
+            ids[i] = by_name.id
+            _merge(store, item, by_name, m, "name", None)
         else:
             t = Thing(rule_version=rv, category=m["category"], name=m["name"], aliases=m["aliases"],
                       codes=m["codes"], description=m["description"], embedding=vectors[i],
@@ -175,10 +206,14 @@ def things(store: Store, files, item_id: str, extractor, matcher, embedder: Embe
 def undo_merge(store: Store, embedder: Embedder, merge_id: str, by: str) -> Thing:
     """An admin says a mention is not the thing it was merged into (architecture §5.6): it becomes
     a thing of its own, the names and codes the merge added leave the old thing, and the item's
-    links move to the new one. Returns the new thing."""
+    links move to the new one. An admin's merge of two things (T50) puts the other thing back.
+    Returns the thing that is back on its own."""
     merge = store.get_merge(merge_id)
     if merge is None or merge.undone:
         raise LookupError(f"No merge {merge_id!r} to undo.")
+    if merge.method == "admin":
+        store.unmerge_things(merge, by, _now())
+        return Thing.model_validate(merge.mention)
     if merge.aliases is None:
         raise ValueError("This merge was logged before WDB recorded what it added, so it cannot be "
                          "undone safely; reprocess the item instead.")
@@ -194,6 +229,69 @@ def undo_merge(store: Store, embedder: Embedder, merge_id: str, by: str) -> Thin
                   visibility="org" if item.visibility == "org" else "private")
     store.undo_merge(merge, thing, by, _now())
     return thing
+
+
+# Possible duplicates (T50), set on the live store 2026-12-19: the twin "Peskas Kenya" things are
+# 0.97 alike in meaning, two first names 0.94, so 0.93 lists a few to dismiss by eye; sibling
+# repositories' READMEs share 0.49 of their wording and templated dataset summaries 0.85.
+ALIKE = 0.93
+SAME_TEXT = 0.6
+SAME_SUMMARY = 0.9
+LISTED_STATES = {"private", "pending", "returned", "org"}
+
+
+def _unit(v: list[float]) -> list[float]:
+    n = math.sqrt(sum(x * x for x in v)) or 1.0
+    return [x / n for x in v]
+
+
+def _runs(text: str, n: int) -> set[tuple[str, ...]]:
+    """The text's runs of ``n`` words, case and accents aside."""
+    words = fold(text).split()
+    return {tuple(words[i:i + n]) for i in range(len(words) - n + 1)}
+
+
+def _shared(a: set, b: set) -> float:
+    """How much of the smaller of two sets the other holds: a v2 that adds pages still scores high."""
+    return len(a & b) / min(len(a), len(b)) if a and b else 0.0
+
+
+def possible_duplicates(store: Store, embedder: Embedder) -> dict:
+    """What an admin may want to merge or delete (T50); nothing merges by itself.
+
+    ``things``: pairs of one category that the same readers read (only those can merge), with a name
+    in common (:func:`fold`) or at least :data:`ALIKE` in meaning. Their text is embedded again, with
+    the names merged since: Atlas sends the stored vectors too slowly (71 s for 519 things).
+    ``items``: pairs whose passages share :data:`SAME_TEXT` of their wording, or whose summaries
+    :data:`SAME_SUMMARY` (another version of a report, the PDF and the Word file of one text)."""
+    all_things = store.all_things()
+    vectors = embedder([thing_text(t) for t in all_things], query=False) if all_things else []
+    groups: dict[tuple, list[tuple[Thing, set[str], list[float]]]] = defaultdict(list)
+    for t, v in zip(all_things, vectors):
+        groups[(t.category, t.readers())].append((t, {fold(n) for n in (t.name, *t.aliases)} - {""}, _unit(v)))
+    things = []
+    for group in groups.values():
+        # ponytail: every pair of one category, ~0.3 s for 500 things; Atlas Vector Search per thing past ~5,000.
+        for (a, na, va), (b, nb, vb) in combinations(group, 2):
+            name = min(na & nb, default=None)
+            alike = sum(map(operator.mul, va, vb))
+            if name or alike >= ALIKE:
+                things.append({"a": a, "b": b, "name": name, "alike": round(alike, 3)})
+    things.sort(key=lambda p: (p["name"] is None, -p["alike"]))
+
+    items = [i for i in store.open_items("", True, brief=True) if i.state.value in LISTED_STATES]
+    text: dict[str, list[str]] = defaultdict(list)
+    for p in store.all_passages():
+        text[p.item].append(p.text)
+    runs = {i.id: (_runs(" ".join(text[i.id]), 5), _runs(i.summary, 3)) for i in items}
+    pairs = []
+    for a, b in combinations(items, 2):
+        shared = _shared(runs[a.id][0], runs[b.id][0])
+        summary = _shared(runs[a.id][1], runs[b.id][1])
+        if shared >= SAME_TEXT or summary >= SAME_SUMMARY:
+            pairs.append({"a": a, "b": b, "text": round(shared, 2), "summary": round(summary, 2)})
+    pairs.sort(key=lambda p: -max(p["text"], p["summary"]))
+    return {"things": things, "items": pairs}
 
 
 def connection_checks(store: Store) -> dict:

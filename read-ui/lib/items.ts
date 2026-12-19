@@ -95,7 +95,7 @@ export interface Merge {
   id: string;
   thing: string;
   mention: { name: string; category: string };
-  method: "code" | "model";
+  method: "code" | "name" | "model";
   at: string;
   applied: boolean;
 }
@@ -223,6 +223,19 @@ export const editLink = (id: string, linkId: string, link: CuratedInput) =>
 /** Admin: remove a deleted item for good. */
 export const eraseItem = (id: string) => call(`/items/${id}`, { method: "DELETE" });
 export const undoMerge = (mergeId: string) => call(`/merges/${mergeId}/undo`, { method: "POST" });
+
+/** Two things that may be one (T50): a name in common (folded), and how alike they are in meaning (0–1). */
+export interface ThingPair { a: Thing; b: Thing; name: string | null; alike: number }
+/** Two items that may be one: the share of their wording and of their summaries in common (0–1). */
+export interface ItemPair { a: Item; b: Item; text: number; summary: number }
+/** An admin's merge of two things that stands: `kept` is gone too if it was erased since. */
+export interface ThingMerge { id: string; kept: Thing | null; gone: { name: string; category: string }; at: string }
+export interface Duplicates { things: ThingPair[]; items: ItemPair[]; merged: ThingMerge[] }
+
+export const duplicates = () => call<Duplicates>("/duplicates");
+/** `keep` stays; `other` goes, and its names, codes and connections move to `keep`. */
+export const mergeThings = (keep: string, other: string) =>
+  call<{ merge: string }>(`/things/${keep}/merge`, { method: "POST", body: { other } });
 
 /** Links in the order given, those stating one quote together, so the quote shows once. */
 export function byQuote<L extends { id: string; quote: string }>(links: L[]): { quote: string; links: L[] }[] {

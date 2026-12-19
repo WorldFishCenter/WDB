@@ -25,6 +25,7 @@ const NAV = [
   { href: "/add", label: "Add" },
   { href: "/review", label: "Review", adminOnly: true },
   { href: "/feedback", label: "Feedback", adminOnly: true },
+  { href: "/duplicates", label: "Duplicates", adminOnly: true },
   { href: "/about", label: "About" },
 ];
 

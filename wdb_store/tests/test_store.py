@@ -177,6 +177,63 @@ def test_reprocessing_and_undoing_a_merge_keep_curated_links(store):
     assert by_basis["extracted"].object == new.id and by_basis["curated"].subject == a.id
 
 
+def _twins(store, *owners, visibility="org"):
+    """Two items, each about its own "Peskas Kenya"; the second also says it feeds the first's."""
+    items, things = [], []
+    for n, owner in enumerate(owners):
+        item = gate.receive(owner)
+        store.add_item(item)
+        t = Thing(rule_version=1, category="project", name="Peskas Kenya", aliases=[f"pk{n}"],
+                  codes=[f"x:{n}"], owners=[owner], visibility=visibility, embedding=[1.0, 0.0])
+        store.add_things([t])
+        links = [Link(rule_version=1, subject=item.id, relation="about", object=t.id, basis="extracted", model="m")]
+        if things:
+            links.append(Link(rule_version=1, subject=t.id, relation="feeds", object=things[0].id,
+                              basis="extracted", model="m"))
+        store.replace_links(item.id, links)
+        items.append(item)
+        things.append(t)
+    return items, things
+
+
+def _state(store):
+    return {c: sorted(map(repr, store.data[c].values())) for c in ("things", "links", "removed_links")}
+
+
+def test_an_admin_merges_two_things_and_undoing_it_puts_everything_back(store):
+    (one, two), (keep, gone) = _twins(store, "u", "v")
+    store._insert("merges", [Merge(item=two.id, thing=gone.id, mention={}, method="model", rule_version=1,
+                                   at="t", aliases=[], codes=[]).model_dump(mode="json")])
+    before = _state(store) if hasattr(store, "data") else None
+
+    merge = store.merge_things(keep.id, gone.id, "admin")
+    assert store.things_by_ids([gone.id]) == []
+    kept, = store.things_by_ids([keep.id])
+    assert (kept.aliases, kept.codes, sorted(kept.owners)) == (["pk0", "pk1"], ["x:0", "x:1"], ["u", "v"])
+    assert {(lk.relation, lk.object) for lk in store.item_links(two.id)} == {("about", keep.id)}  # "feeds" set aside
+    assert [m.thing for m in store.merges(two.id)] == [keep.id]
+    assert [m.id for m in store.thing_merges()] == [merge.id] and merge.by == "admin"
+
+    store.unmerge_things(store.get_merge(merge.id), "admin", "t2")
+    if before is not None:
+        assert _state(store) == before
+    assert {lk.object for lk in store.item_links(two.id)} == {gone.id, keep.id}
+    assert [m.thing for m in store.merges(two.id)] == [gone.id] and store.thing_merges() == []
+    assert store.things_by_ids([keep.id])[0].aliases == ["pk0"]
+
+
+def test_two_things_merge_only_when_the_same_readers_read_both(store):
+    _, (ana, bea) = _twins(store, "ana", "bea", visibility="private")
+    _, (org,) = _twins(store, "cy")
+    for a, b in ((ana, bea), (ana, org), (org, ana)):
+        with pytest.raises(ValueError):
+            store.merge_things(a.id, b.id, "admin")
+    _, (one, two) = _twins(store, "ana", "ana", visibility="private")
+    store.merge_things(one.id, two.id, "admin")  # one owner's two
+    with pytest.raises(LookupError):
+        store.merge_things(one.id, two.id, "admin")
+
+
 def test_putting_a_curated_link_again_replaces_it_and_only_curated_links_are_put(store):
     item = gate.receive("u")
     store.add_item(item)
