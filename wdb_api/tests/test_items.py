@@ -83,7 +83,7 @@ def test_add_review_and_approve_end_to_end(as_, setup):
 
     # Nobody else opens it, or finds it in their list; adding it again finds it.
     assert bea.get(f"/items/{note['item']['id']}").status_code == 404
-    assert bea.get("/items").json() == []
+    assert bea.get("/items").json()["items"] == []
     assert ana.post("/items", json={"kind": "note", "text": NOTE}).json()["new"] is False
 
     # An idea that shares the place: merged by code into the note's Mozambique.
@@ -261,7 +261,7 @@ def test_the_queues_last_attempt_fails_the_item_and_its_owner_tries_again(as_, s
     r = ana.post(task, headers={"authorization": "Bearer q", "X-CloudTasks-TaskRetryCount": "2"})
     assert r.status_code == 200 and r.json() == {"state": "failed"}
 
-    (row,) = ana.get("/items").json()
+    (row,) = ana.get("/items").json()["items"]
     assert row["state"] == "failed" and row["can"]["retry"] and "Try again later" in row["history"][-1]["note"]
     assert bea.post(f"/items/{item_id}/retry", json={}).status_code == 404
     assert ana.post(f"/items/{item_id}/retry", json={}).json()["item"]["state"] == "processing"
@@ -381,7 +381,7 @@ def test_the_owner_changes_the_type_an_admin_at_review_and_the_kind_follows(as_,
     note = ana.post("/items", json={"kind": "note", "text": NOTE, "share": True}).json()["item"]["id"]
 
     # The Add page's list and the review queue say who may change each item's type.
-    (row,) = ana.get("/items").json()
+    (row,) = ana.get("/items").json()["items"]
     assert (row["id"], row["type"], row["type_by"], row["can"]["edit"]) == (note, "note", "", True)
     assert admin.get("/review").json()[0]["can"]["edit"]
 
@@ -394,7 +394,7 @@ def test_the_owner_changes_the_type_an_admin_at_review_and_the_kind_follows(as_,
     assert (item["type"], item["type_by"], item["kind"]) == ("report", "Root", "document")
     admin.post(f"/items/{note}/approve", json={})
     assert ana.patch(f"/items/{note}", json={"type": "idea"}).status_code == 403
-    assert not ana.get("/items").json()[0]["can"]["edit"]
+    assert not ana.get("/items").json()["items"][0]["can"]["edit"]
     assert bea.get(f"/items/{note}").json()["item"]["kind"] == "document"
 
 
@@ -412,7 +412,7 @@ def test_an_owner_deletes_their_item_and_an_admin_restores_or_erases_it(as_, set
 
     # Gone for its owner: no page, not in their list, and adding it again makes a new item.
     assert ana.get(f"/items/{idea}").status_code == 404
-    assert [i["id"] for i in ana.get("/items").json()] == [note]
+    assert [i["id"] for i in ana.get("/items").json()["items"]] == [note]
     assert ana.post(f"/items/{idea}/restore", json={}).status_code == 404
 
     # Review lists it for admins, who see it and may restore or erase it.

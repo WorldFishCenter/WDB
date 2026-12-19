@@ -17,7 +17,8 @@ Every endpoint but ``/health`` and the queue's needs a signed-in user's Clerk se
   knowledge base holds on it; anything later is a consultation turn. ``GET /conversations`` lists
   the caller's; ``GET``/``DELETE /conversations/{id}``. Only the owner reaches a conversation,
   admins included; its text never enters the cost log, a log line or an error's body.
-* Adding and reviewing: ``/items``, ``/review``, ``/merges``; the map: ``/graph`` (:mod:`wdb_api.items`).
+* Adding and reviewing: ``/items``, ``/review``, ``/merges``; the map: ``/graph``; the Library and Search
+  everywhere: ``/library``, ``/search`` (:mod:`wdb_api.items`).
 * ``POST /tasks/process/{id}`` — the processing queue's call (a Google identity token, not Clerk).
 """
 

@@ -7,7 +7,9 @@ import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
 import { Icon } from "@/components/Icon";
 import { TypePicker } from "@/components/items/TypePicker";
 import { Confirm, DELETING } from "@/components/items/Confirm";
-import { addFile, addItem, editItem, itemName, moveItem, myItems, sha256, STATE_LABEL, when, type AddInput, type FileSteps, type Item, type ItemType, type Row } from "@/lib/items";
+import { addFile, addItem, editItem, itemName, moveItem, sha256, STATE_LABEL, when, type AddInput, type FileSteps, type Item, type ItemType } from "@/lib/items";
+import { BROWSE, myItems, type Browse } from "@/lib/search";
+import { FindAndSort, Pager, useListing } from "@/components/items/ListControls";
 import { admit, FILE_TYPES, MAX_BATCH, parseLinks, readable, sendAll, summary, type Status } from "@/lib/batch";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
@@ -51,22 +53,19 @@ export default function AddPage() {
   const [share, setShare] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [items, setItems] = useState<Row[] | null>(null);
+  const [b, setB] = useState<Browse>(BROWSE);
+  const { listing, error: loadError, reload } = useListing(myItems, b);
+  const items = listing?.items ?? null;
   const [listError, setListError] = useState<string | null>(null);
-  const [stale, setStale] = useState(false); // a look again failed while WDB reads an item
   const [deleting, setDeleting] = useState<string | null>(null); // the item whose deletion is being confirmed
-
-  useEffect(() => {
-    myItems().then(setItems, (e: Error) => setListError(e.message));
-  }, []);
 
   // While WDB reads an item, look again so its state changes here without a reload.
   const reading = !!items?.some((i) => i.state === "processing");
   useEffect(() => {
     if (!reading) return;
-    const timer = setInterval(() => myItems().then((r) => (setItems(r), setStale(false)), () => setStale(true)), 3000);
+    const timer = setInterval(reload, 3000);
     return () => clearInterval(timer);
-  }, [reading]);
+  }, [reading, reload]);
 
   const retype = (id: string, type: ItemType) => change(() => editItem(id, { type }));
 
@@ -75,7 +74,7 @@ export default function AddPage() {
     setListError(null);
     try {
       await run();
-      setItems(await myItems());
+      reload();
     } catch (e) {
       setListError((e as Error).message);
     }
@@ -105,7 +104,7 @@ export default function AddPage() {
   async function send(batch: Entry[]) {
     progress.current?.focus();
     await sendAll(batch, (e) => e.send(share), (e, st) => update(e.key, st));
-    myItems().then(setItems, (e: Error) => setListError(e.message));
+    reload();
   }
 
   function addLinks() {
@@ -295,20 +294,31 @@ export default function AddPage() {
       </div>
 
       <Section id="yours" title="Your items">
-        {listError && (
-          <Problem title={items === null ? "Your items cannot be loaded" : "That didn’t go through"}>{listError}</Problem>
+        {(!!listing?.total || b.q !== "") && (
+          <div className={x.filters} role="search" aria-label="Find your items">
+            <FindAndSort id="yours-q" label="A title, summary, or a thing it names" b={b}
+              onChange={(f) => setB({ ...b, offset: 0, ...f })} />
+          </div>
         )}
+        {loadError && !reading && (
+          <Problem title={items === null ? "Your items cannot be loaded" : "The list could not refresh"}>{loadError}</Problem>
+        )}
+        {listError && <Problem title="That didn’t go through">{listError}</Problem>}
         {reading && (
           <p className={s.labelHint}>
-            {stale ? "The list could not refresh: reload the page to see the latest." : "This list updates by itself while WDB reads."}
+            {loadError ? "The list could not refresh: reload the page to see the latest." : "This list updates by itself while WDB reads."}
           </p>
         )}
         {items === null ? (
-          !listError && <Loading />
+          !loadError && <Loading />
         ) : items.length === 0 ? (
-          <Empty title="Nothing added yet">
-            What you add appears here, with what WDB made of it. Only you and the admins see it until you share it.
-          </Empty>
+          b.q.trim() ? (
+            <Empty title="None of your items matches">Try fewer words.</Empty>
+          ) : (
+            <Empty title="Nothing added yet">
+              What you add appears here, with what WDB made of it. Only you and the admins see it until you share it.
+            </Empty>
+          )
         ) : (
           <ul className={`${x.rows} ${x.items}`}>
             {items.map((i) => (
@@ -342,6 +352,7 @@ export default function AddPage() {
             ))}
           </ul>
         )}
+        {listing && <Pager offset={b.offset} total={listing.total} onPage={(offset) => setB({ ...b, offset })} />}
       </Section>
     </Page>
   );

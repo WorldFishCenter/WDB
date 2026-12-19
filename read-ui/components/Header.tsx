@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { BrandMark } from "./BrandMark";
+import { Icon } from "./Icon";
+import { SearchPalette } from "./search/SearchPalette";
 import styles from "./header.module.scss";
 
 export interface Health {
@@ -16,6 +18,7 @@ export interface Health {
 
 const NAV = [
   { href: "/", label: "Ask" },
+  { href: "/library", label: "Library" },
   { href: "/map", label: "Map" },
   { href: "/add", label: "Add" },
   { href: "/review", label: "Review", adminOnly: true },
@@ -39,6 +42,20 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
   }, [health]);
   const { user } = useUser();
   const admin = user?.publicMetadata?.role === "admin";
+  const [searching, setSearching] = useState(false);
+  const mac = useSyncExternalStore(() => () => {}, () => /Mac|iPhone|iPad/.test(navigator.userAgent), () => false);
+
+  // Cmd+K or Ctrl+K opens Search everywhere from any page, and closes it again.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearching((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <header className={styles.bar}>
@@ -71,10 +88,17 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
         </nav>
 
         <div className={styles.status}>
+          <button type="button" className={styles.search} onClick={() => setSearching(true)}
+            aria-label="Search everywhere" aria-keyshortcuts="Meta+K Control+K">
+            <Icon name="search" size={16} />
+            <span className={styles.searchText}>Search</span>
+            <kbd className={styles.searchKey}>{mac ? "⌘K" : "Ctrl K"}</kbd>
+          </button>
           {status ?? <ApiStatus health={health !== undefined ? health : checked} />}
           <UserButton />
         </div>
       </div>
+      <SearchPalette open={searching} onClose={() => setSearching(false)} />
     </header>
   );
 }

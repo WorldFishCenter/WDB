@@ -21,6 +21,13 @@ def test_reads_see_only_the_current_rule_version(store):
     assert [p.text for p in store.passages("u", "mine")] == ["new"]
 
 
+def test_scoped_reads_leave_the_vectors_behind_and_the_store_keeps_them(store):
+    store.add_things([Thing(id="t", rule_version=1, category="place", name="Kenya", owners=["u"],
+                            embedding=[1.0, 0.0])])
+    assert [(t.name, t.embedding) for t in store.things("u", "mine")] == [("Kenya", None)]
+    assert [t.id for t in store.search_things("u", "mine", [1.0, 0.0], 1)] == ["t"]
+
+
 def test_an_unknown_scope_is_refused():
     with pytest.raises(ValueError):
         scope_filter("u", "everyone")

@@ -174,7 +174,6 @@ export async function addFile(file: File, share: boolean, steps: FileSteps = {})
   return { item, new: steps.added.new };
 }
 
-export const myItems = () => call<Row[]>("/items");
 /** Admin: items waiting for review, deleted ones, or the ones being read. */
 export const reviewQueue = (state: "pending" | "deleted" | "processing" = "pending") => call<Row[]>(`/review?state=${state}`);
 export const itemPage = (id: string) => call<ItemPage>(`/items/${id}`);

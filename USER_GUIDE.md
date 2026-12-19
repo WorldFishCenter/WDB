@@ -3,9 +3,9 @@
 ![Version](https://img.shields.io/badge/version-0.0.5-blue) · [CHANGELOG](CHANGELOG.md)
 
 The Digital Brain (WDB) is a web app. You sign in with your email (you need an invitation: ask an
-admin), then **ask** questions and talk through your own work in one conversation window, see the
-knowledge base on a **map**, **add** what you know, and, if you are an admin, **review** what others
-share. Nothing needs installing.
+admin), then **ask** questions and talk through your own work in one conversation window, browse
+every item in the **library**, see the knowledge base on a **map**, **add** what you know, and, if
+you are an admin, **review** what others share. **Search** from any page. Nothing needs installing.
 
 ## Ask
 
@@ -27,6 +27,26 @@ Answers use only what you may see: the organisation's items and your own.
 
 Ask a follow-up in the same conversation ("and in Tanzania?", "who led it?"): WDB reads the earlier
 turns, so "it" and "that project" mean what you meant.
+
+## Search everywhere
+
+The **Search** box in the top bar, or **Cmd+K** (Mac) / **Ctrl+K** (Windows, Linux) on any page,
+opens one search over the items and things you may see and your own conversations. Type a few
+words: items whose title, summary or things hold them all, things (projects, places, species,
+people…) by name, and conversations by their title or what you wrote. Move with **↑** and **↓**,
+press **Enter** to open: an item opens its page, a thing opens on the **Map**, a conversation
+opens in **Ask**. **See all … items in the Library** lists every item that matches. **Esc** closes
+it. Nobody else's private items or conversations ever appear.
+
+## Library
+
+**Library** lists every item you may see: the organisation's and your own (your private ones are
+marked, such as **Only you**). Each shows its summary, the places it is about, who added it, when,
+and how many things it names. **Search** finds items whose title, summary or the things they name
+hold all your words; capitals and accents do not matter. Narrow the list by **Type**, **Place**,
+**Added by** and **Added** (in the last 7 or 30 days, or before), and sort it by **Newest**,
+**Oldest** or **Most connected** (naming the most things). Long lists come 25 at a time, with
+**Previous** and **Next**.
 
 ## Map
 
@@ -56,7 +76,8 @@ On the **Add** page, add any of:
 | An idea | Write it: something to explore, a proposal, a question |
 
 What you add is **private to you** unless you tick **Share with the organisation**. Either way you
-can ask questions about it straight away, once it has been read.
+can ask questions about it straight away, once it has been read. **Your items**, below, lists
+everything you added, in every state, with the Library's search and sort.
 
 **Up to 20 files or links at a time.** Each is added on its own, so one that fails never holds up
 the rest. The list under them says how each went: **Added**, **Already in WDB** (you, or the

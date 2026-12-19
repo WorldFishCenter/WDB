@@ -15,7 +15,7 @@
     "start": "next start -p 3000",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "tsc --module commonjs --moduleResolution node --target es2022 --esModuleInterop --outDir .tmp-test lib/graphData.test.ts lib/answerFormat.test.ts lib/consultFormat.test.ts lib/mapData.test.ts lib/batch.test.ts lib/items.test.ts lib/review.test.ts && node --test .tmp-test/graphData.test.js .tmp-test/answerFormat.test.js .tmp-test/consultFormat.test.js .tmp-test/mapData.test.js .tmp-test/batch.test.js .tmp-test/items.test.js .tmp-test/review.test.js && rm -rf .tmp-test"
+    "test": "tsc --module commonjs --moduleResolution node --target es2022 --esModuleInterop --outDir .tmp-test lib/graphData.test.ts lib/answerFormat.test.ts lib/consultFormat.test.ts lib/mapData.test.ts lib/batch.test.ts lib/items.test.ts lib/review.test.ts lib/search.test.ts && node --test .tmp-test/graphData.test.js .tmp-test/answerFormat.test.js .tmp-test/consultFormat.test.js .tmp-test/mapData.test.js .tmp-test/batch.test.js .tmp-test/items.test.js .tmp-test/review.test.js .tmp-test/search.test.js && rm -rf .tmp-test"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.15.0",

@@ -14,6 +14,12 @@ A local **Next.js + SCSS** app over the API ([`wdb_api`](../wdb_api)), behind Cl
   category in clusters (Louvain, `lib/mapData.ts`) drawn as named sheets, with clusters, bridges,
   thin clusters and unlinked things in the panel, a thing's links, quotes and items, **Ask about
   this** (`/?q=…`), and a list view of the same data.
+- **Library (`/library`)** — every item a reader may see, from `GET /library`: searched, filtered
+  (type, place, who added it, when) and sorted (newest, oldest, most connected) on the server, a page
+  at a time; `/library?q=…` starts with a search.
+- **Search everywhere** — the top bar's search box, or Cmd+K / Ctrl+K on any page: items, things and
+  the reader's own conversations from `GET /search`, moved through with the arrow keys; a thing opens
+  on the Map (`/map?thing=<id>`).
 - **Add (`/add`), item pages (`/items/[id]`), Review (`/review`)** — adding, reading and reviewing
   items (below).
 
@@ -52,7 +58,7 @@ the user's Clerk session token:
 | Route | Proxies to | Purpose |
 | --- | --- | --- |
 | `GET /api/health` | `GET {WDB_API_URL}/health` | backend (live / off) + reachability |
-| `/api/core/[...path]` | `{WDB_API_URL}/…` | conversations ([`lib/conversations.ts`](lib/conversations.ts)), items, review and merges ([`lib/items.ts`](lib/items.ts)) |
+| `/api/core/[...path]` | `{WDB_API_URL}/…` | conversations ([`lib/conversations.ts`](lib/conversations.ts)), items, review and merges ([`lib/items.ts`](lib/items.ts)), the Library and Search everywhere ([`lib/search.ts`](lib/search.ts)) |
 
 ## Built against the real contract
 
@@ -74,7 +80,7 @@ The TypeScript types in [`lib/contract.ts`](lib/contract.ts) mirror these shapes
 
 | Route | Who | What it does |
 | --- | --- | --- |
-| `/add` | everyone | add a file, link, note or idea, private unless "Share with the organisation" is ticked; your items below |
+| `/add` | everyone | add a file, link, note or idea, private unless "Share with the organisation" is ticked; your items below, with the Library's search and sort |
 | `/items/[id]` | the owner, admins, anyone once in the organisation | summary, kind, state, what it is about and the connections it states, with quotes; the owner edits and shares; an admin reviewing it approves, returns with a reason, removes wrong links and undoes wrong matches |
 | `/review` | admins | items waiting to join the organisation |
 
