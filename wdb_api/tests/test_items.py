@@ -2,6 +2,8 @@
 with real session tokens."""
 
 
+from urllib.parse import unquote
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -79,7 +81,8 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     assert (note["item"]["state"], note["item"]["kind"]) == ("private", "note")
     assert {t["name"] for t in note["things"].values()} == {"Peskas", "Mozambique"}
     assert note["can"] == {"edit": True, "share": True, "review": False, "retry": False, "revise": False,
-                           "consult": False, "delete": True, "restore": False, "erase": False}
+                           "consult": False, "delete": True, "restore": False, "erase": False,
+                           "download": False}
 
     # Nobody else opens it, or finds it in their list; adding it again finds it.
     assert bea.get(f"/items/{note['item']['id']}").status_code == 404
@@ -135,7 +138,8 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     org = bea.get(f"/items/{idea_id}").json()
     assert org["item"]["title"] == "Counting fishers" and org["merges"] == []
     assert org["can"] == {"edit": False, "share": False, "review": False, "retry": False, "revise": False,
-                          "consult": True, "delete": False, "restore": False, "erase": False}
+                          "consult": True, "delete": False, "restore": False, "erase": False,
+                          "download": False}
     for t in ana.get(f"/items/{note['item']['id']}").json()["things"].values():
         assert "owners" not in t and "embedding" not in t
 
@@ -589,3 +593,57 @@ def test_the_weekly_check_queues_one_task_per_link_and_an_admin_sees_what_it_fou
     (row,) = found["items"]
     assert (row["id"], row["state"], row["refresh"]["outcome"]) == (item.id, "processing", "changed")
     assert found["last"] == row["refresh"]["at"]
+
+
+def test_an_original_is_downloaded_by_who_may_see_it_and_never_from_a_private_item_of_someone_else(as_, setup):
+    ana, bea, admin = as_("ana"), as_("bea"), as_("root", admin=True)
+
+    def download(who, item_id):
+        r = who.get(f"/items/{item_id}/original", follow_redirects=False)
+        return unquote(r.headers["location"]) if r.status_code == 307 else r.status_code
+
+    body = {"kind": "file", "name": "Captura Moçambique.csv", "hash": content_hash(CSV), "size": len(CSV),
+            "content_type": "text/csv", "origin": ORIGIN}
+    r = ana.post("/items", json=body).json()
+    item_id = r["item"]["id"]
+    setup.files.put(r["upload_url"], CSV)
+    ana.post(f"/items/{item_id}/uploaded")
+    saved = (f"memory://items/{item_id}/Captura Moçambique.csv?attachment; filename=\"Captura Mocambique.csv\"; "
+             "filename*=UTF-8''Captura Moçambique.csv")
+
+    # Private: its owner only; an admin opens the page but not a file never offered to the organisation.
+    assert download(ana, item_id) == saved and ana.get(f"/items/{item_id}").json()["can"]["download"]
+    assert download(bea, item_id) == 404
+    assert download(admin, item_id) == 404 and not admin.get(f"/items/{item_id}").json()["can"]["download"]
+
+    # Waiting for review: the admin too. The organisation's: every member.
+    ana.post(f"/items/{item_id}/share", json={})
+    assert (download(admin, item_id), download(bea, item_id)) == (saved, 404)
+    admin.post(f"/items/{item_id}/approve", json={})
+    assert download(bea, item_id) == saved
+
+    # A new version is saved under the name it was uploaded with, not the name WDB stores it under.
+    setup.describer.recorded[content_hash(DOC)] = _desc("report", "Peskas")
+    setup.extractor.recorded[content_hash(DOC)] = {"things": [], "relations": []}
+    v = ana.post(f"/items/{item_id}/versions", json={"name": "peskas.md", "hash": content_hash(DOC),
+                                                     "size": len(DOC), "origin": ORIGIN}).json()
+    setup.files.put(v["upload_url"], DOC)
+    ana.post(f"/items/{item_id}/versions/uploaded", json={"file": v["file"], "hash": content_hash(DOC)})
+    assert download(bea, item_id).endswith('filename="peskas.md"; filename*=UTF-8\'\'peskas.md')
+
+    # Deleted: admins only.
+    ana.post(f"/items/{item_id}/delete", json={})
+    assert (download(ana, item_id), download(bea, item_id)) == (404, 404)
+    assert download(admin, item_id).startswith(f"memory://items/{item_id}/{v['file']}?")
+
+    # A deleted item never offered stays its owner's, even for an admin.
+    note = ana.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]["id"]
+    ana.post(f"/items/{note}/delete", json={})
+    assert download(admin, note) == 404
+
+    # A note or idea has no file; a link's original is its source.
+    idea = ana.post("/items", json={"kind": "idea", "text": IDEA}).json()["item"]["id"]
+    assert download(ana, idea) == 404
+    link, _ = receive_link(setup.store, setup.files, "ana", "https://e.org/catches.csv", get=served("text/csv", CSV))
+    assert download(ana, link.id) == "https://e.org/catches.csv"
+    assert download(bea, link.id) == 404

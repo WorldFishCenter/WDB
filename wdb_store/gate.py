@@ -178,6 +178,7 @@ class Allowed:
     delete: bool
     restore: bool  # undo a deletion
     erase: bool    # remove a deleted item for good
+    download: bool  # its original: the stored file, or a link's source
 
 
 def allowed(item: Item, by: Caller) -> Allowed:
@@ -189,7 +190,14 @@ def allowed(item: Item, by: Caller) -> Allowed:
     return Allowed(edit=can_edit(item, by), share=may("share"), review=may("approve"), retry=may("retry"),
                    revise=may("revise") and revisable(item, by),
                    consult=item.kind == "idea" and (seen == "org" or (seen == "private" and by.user == item.owner)),
-                   delete=may("delete"), restore=may("restore"), erase=by.admin and item.state is S.DELETED)
+                   delete=may("delete"), restore=may("restore"), erase=by.admin and item.state is S.DELETED,
+                   download=bool(item.file or item.url) and (by.user == item.owner or offered(item)))
+
+
+def offered(item: Item) -> bool:
+    """Its owner once offered it to the organisation. Only then may anyone but its owner (an admin
+    opening it, at review or once deleted) download its original: one never shared stays the owner's."""
+    return any(h.state is S.PENDING for h in item.history)
 
 
 def can_remove_link(item: Item, link: Link, by: Caller) -> bool:

@@ -67,7 +67,8 @@ is remembered in this browser.
 
 **Library** lists every item you may see: the organisation's and your own (your private ones are
 marked, such as **Only you**). Each shows its summary, the places it is about, who added it, when,
-and how many things it names. **Search** finds items whose title, summary or the things they name
+and how many things it names; its icon downloads the original file, or opens a link's source.
+**Search** finds items whose title, summary or the things they name
 hold all your words; capitals and accents do not matter. Narrow the list by **Type**, **Place**,
 **Added by** and **Added** (in the last 7 or 30 days, or before), and sort it by **Newest**,
 **Oldest** or **Most connected** (naming the most things). Long lists come 25 at a time, with
@@ -169,6 +170,11 @@ or format.
 **As of**, at the top of an item's page, says when its content is from: the source's own date when
 WDB knows it (a repository's last change, a web page's last update, or the date the item states),
 else the day WDB read it. Answers show it beside each source.
+
+**Download original** on an item's page saves the file as it was added, under its own name (the
+current version, if there are several). For a link it is **Open the source**; a note or idea has no
+file. You can download what you may see, with one exception: an item its owner never shared stays
+theirs alone, even for admins. The download link works for a few minutes, so open it from the page.
 
 **Versions.** A file you upload is a snapshot. When there is a newer one, such as next month's
 dataset, press **Upload a new version** on your item's page and choose the file (an admin can too,

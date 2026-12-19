@@ -273,6 +273,28 @@
   inset: 0;
 }
 
+// A Library row's end: the original's icon, then the type.
+.rowEnd {
+  display: flex;
+  align-items: center;
+  gap: var(--wf-space-2);
+}
+
+// Above the row's own link (.linkRow), so it downloads rather than opens the item.
+.original {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  padding: 4px;
+  border-radius: var(--wf-radius-md);
+  color: var(--wf-ink-muted);
+
+  &:hover {
+    color: var(--wf-ink);
+    background: var(--wf-paper);
+  }
+}
+
 // In a list row, the type sits top right as a quiet badge.
 .queue .typeText {
   @include ui.pill;

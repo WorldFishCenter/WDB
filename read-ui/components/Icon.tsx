@@ -18,6 +18,7 @@ export type IconName =
   | "fit" //    fit to view
   | "check" //  done
   | "upload" // add a file
+  | "download" // an item's original
   | "attach" // bring a draft into a conversation
   | "lock" //   private to its owner
   | "menu" //   open the conversations drawer
@@ -114,6 +115,12 @@ const PATHS: Record<IconName, React.ReactNode> = {
   upload: (
     <>
       <path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9" />
+      <path d="M4.5 15v3a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3" />
+    </>
+  ),
+  download: (
+    <>
+      <path d="M12 4.5v11M7.5 11 12 15.5 16.5 11" />
       <path d="M4.5 15v3a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3" />
     </>
   ),

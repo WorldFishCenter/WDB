@@ -70,6 +70,7 @@ export interface Can {
   delete: boolean;
   restore: boolean; // undo a deletion (admin)
   erase: boolean; // remove a deleted item for good (admin)
+  download: boolean; // its original: the stored file, or a link's source
 }
 
 /** An item in a list (yours, the review queue), with what the reader may do with it. */
@@ -129,6 +130,9 @@ export type AddInput =
   | { kind: "note" | "idea"; share: boolean; text: string };
 
 export const BASE = "/api/core";
+
+/** Where an item's original opens: a link's source, else its file, which the API saves under its own name. */
+export const originalHref = (item: Pick<Item, "id" | "url">) => item.url || `${BASE}/items/${item.id}/original`;
 
 /**
  * This tab's last reply to each read, kept per signed-in user so a page can show it at once while
