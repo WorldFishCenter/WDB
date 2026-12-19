@@ -314,14 +314,27 @@ def refresh_task(item_id: str, b: BackendsDep) -> dict:
     return {"outcome": _refresh(b, item_id)}
 
 
+UPLOADED_DAYS = 30  # how far back Review lists new versions people uploaded
+
+
 @router.get("/refreshes")
-def refreshes(store: StoreDep, by: By) -> list[dict]:
-    """Admin: the links whose last weekly check found a change or could not reach them, latest first."""
+def refreshes(store: StoreDep, by: By) -> dict:
+    """Admin: when the weekly check last ran (None before its first run), the links whose last check
+    found a change or could not reach them, and the new versions people uploaded in the last
+    :data:`UPLOADED_DAYS` days (none waits for review), latest first."""
     if not by.admin:
-        raise HTTPException(403, "Only an admin sees what the weekly check found.")
-    found = [i for i in store.open_items(by.user, True, brief=True)
-             if i.refresh.get("outcome") in ("changed", "failed")]
-    return [_row(i, by) for i in sorted(found, key=lambda i: i.refresh["at"], reverse=True)]
+        raise HTTPException(403, "Only an admin sees what changed.")
+    items = store.open_items(by.user, True, brief=True)
+    checked = [i for i in items if i.refresh.get("at")]
+    found = [i for i in checked if i.refresh.get("outcome") in ("changed", "failed")]
+    since = (datetime.now(timezone.utc) - timedelta(days=UPLOADED_DAYS)).isoformat()
+    # The history records each upload (gate.NOTES), with who and when.
+    upload = {i.id: h for i in items for h in i.history if h.note == gate.NOTES["revise"] and h.at >= since}
+    uploaded = sorted((i for i in items if i.id in upload), key=lambda i: upload[i.id].at, reverse=True)
+    return {"last": max((i.refresh["at"] for i in checked), default=None),
+            "items": [_row(i, by) for i in sorted(found, key=lambda i: i.refresh["at"], reverse=True)],
+            "uploaded": [_row(i, by) | {"uploaded": upload[i.id].model_dump(include={"at", "name", "actor"})}
+                         for i in uploaded]}
 
 
 @router.post("/requeue")

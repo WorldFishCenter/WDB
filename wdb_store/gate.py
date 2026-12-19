@@ -144,8 +144,11 @@ def can_edit(item: Item, by: Caller) -> bool:
 
 def revisable(item: Item, by: Caller | None) -> bool:
     """A new version is uploaded for a file someone uploaded (a link's is fetched by the weekly
-    check), by whoever may edit the item now."""
-    return by is not None and bool(item.file) and not item.url and can_edit(item, by)
+    check), by whoever may edit the item now or by its owner once it is the organisation's: they
+    keep their dataset current without a new review, as the weekly check does a link's. Review's
+    admin tools list each upload."""
+    return (by is not None and bool(item.file) and not item.url
+            and (can_edit(item, by) or (by.user == item.owner and item.state in READ)))
 
 
 def _before(item: Item) -> State | None:
