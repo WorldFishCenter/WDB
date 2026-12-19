@@ -126,7 +126,8 @@ holding its value. If it is not, WDB says what to fix and you can add it again.
 
 WDB reads each item: it writes a short summary, works out what the item is about, and finds the
 connections it states, each with the sentence that states it. Open an item (from **Add**, or from
-an answer's reference) to see all this. Its state is shown in words:
+an answer's reference) to see all this: things named by one sentence share a row, and each name
+opens that thing on the Map. Its state is shown in words:
 
 | State | Means |
 |---|---|
@@ -199,8 +200,8 @@ can open another conversation meanwhile.
 The **Review** page lists items waiting to join the organisation, oldest first, with a count on
 each tab: **To review** and **Deleted**. Each item shows its name, the start of WDB's summary, who
 shared it and when; narrow the list by **Type**, **Shared by** or **Shared** (when). Open an item to
-check the summary, the connections and, for a dataset, what one row records; remove any connection
-that is wrong, undo a wrong match (two different things taken for one), then **approve** it or
+check the summary, the connections and, for a dataset, what one row records; take off any that is
+wrong (**Not about this**, **Not right**; **Undo** puts it back), undo a wrong match (two different things taken for one), then **approve** it or
 **return** it with a reason the owner will see. To approve several at once, tick them (or **Select
 all**) and press **Approve**: each is approved on its own and kept in its history; one that cannot
 be approved stays ticked, with the reason.

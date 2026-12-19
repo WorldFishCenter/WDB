@@ -185,6 +185,9 @@ export const moveItem = (id: string, action: "share" | "approve" | "return" | "r
 export const requeueStuck = () => call<{ requeued: string[] }>("/requeue", { method: "POST" });
 export const removeLink = (id: string, linkId: string) =>
   call(`/items/${id}/links/${linkId}`, { method: "DELETE" });
+/** Undo a removal: the link comes back as it was. */
+export const restoreLink = (id: string, linkId: string) =>
+  call(`/items/${id}/links/${linkId}/restore`, { method: "POST" });
 export const linkableThings = (id: string, q: string) =>
   call<Thing[]>(`/items/${id}/things?q=${encodeURIComponent(q)}`);
 export const addLink = (id: string, link: CuratedInput) =>
@@ -194,6 +197,18 @@ export const editLink = (id: string, linkId: string, link: CuratedInput) =>
 /** Admin: remove a deleted item for good. */
 export const eraseItem = (id: string) => call(`/items/${id}`, { method: "DELETE" });
 export const undoMerge = (mergeId: string) => call(`/merges/${mergeId}/undo`, { method: "POST" });
+
+/** Links in the order given, those stating one quote together, so the quote shows once. */
+export function byQuote<L extends { id: string; quote: string }>(links: L[]): { quote: string; links: L[] }[] {
+  const groups = new Map<string, { quote: string; links: L[] }>();
+  for (const l of links) {
+    const key = l.quote.trim() || `#${l.id}`; // no quote: nothing to share
+    const group = groups.get(key) ?? { quote: l.quote, links: [] };
+    group.links.push(l);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
 
 /** What a person sees for each state, in plain words. */
 export const STATE_LABEL: Record<ItemState, string> = {

@@ -170,8 +170,9 @@ export function citedNumbers(markdown: string, citationCount: number): number[] 
  *  collapsed. */
 export function cleanQuote(quote: string): string {
   return quote
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1") // a link or picture keeps only its words
     .replace(/^#{1,6}\s+/gm, "")
-    .replace(/\*\*|__/g, "")
+    .replace(/\*\*|__|`/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }

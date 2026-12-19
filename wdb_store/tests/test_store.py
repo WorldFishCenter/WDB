@@ -138,6 +138,25 @@ def test_putting_a_curated_link_again_replaces_it_and_only_curated_links_are_put
         store.put_curated_link(item.id, curated.model_copy(update={"basis": "extracted"}))
 
 
+def test_a_removed_link_comes_back_as_the_item_is_now_and_reading_again_drops_it(store):
+    item = gate.receive("u")
+    store.add_item(item)
+    a = Thing(rule_version=1, category="place", name="Kenya", owners=["u"])
+    store.add_things([a])
+    found = Link(rule_version=1, subject=item.id, relation="about", object=a.id, basis="extracted", model="m")
+    store.replace_links(item.id, [found])
+    assert store.remove_link(item.id, found.id) and store.item_links(item.id) == []
+
+    gate.apply(store, item.id, "ready", by=None)  # it became visible while the link was away
+    assert store.restore_link(item.id, found.id) and not store.restore_link(item.id, found.id)
+    (back,) = store.item_links(item.id)
+    assert (back.id, back.quote, back.visibility) == (found.id, found.quote, "private")
+
+    store.remove_link(item.id, found.id)
+    store.replace_links(item.id, [])
+    assert store.removed_link(item.id, found.id) is None
+
+
 def test_erasing_a_deleted_item_leaves_no_orphans_and_a_shared_thing_stays(store):
     """The item, its passages, links and merges go, with the thing only it names; the thing another
     item names stays, without the names the erased item's merge gave it nor its owner as a reader."""
@@ -169,7 +188,7 @@ def test_erasing_a_deleted_item_leaves_no_orphans_and_a_shared_thing_stays(store
     store.erase_item(gone.id)
 
     assert store.get_item(gone.id) is None
-    for coll in ("passages", "links", "merges"):
+    for coll in ("passages", "links", "removed_links", "merges"):
         assert store._find(coll, {"item": gone.id}) == [], coll
     assert store.things_by_ids([own.id]) == []
     (left,) = store.things_by_ids([shared.id])

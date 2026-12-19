@@ -23,7 +23,7 @@ from .scope import item_access, scope_filter
 
 R = TypeVar("R", bound=_Record)
 RRF_K = 60  # reciprocal rank fusion's usual constant
-COLLECTIONS = ("items", "passages", "things", "links", "merges", "settings", "conversations")
+COLLECTIONS = ("items", "passages", "things", "links", "removed_links", "merges", "settings", "conversations")
 RULE_VERSION = 1  # until settings names another
 FOUND = {"basis": {"$in": ["extracted", "inferred"]}}  # links processing found, not curated ones
 
@@ -104,6 +104,7 @@ class Store:
         with self._transaction() as s:
             self._delete("links", {"$and": [{"item": item_id}, {"rule_version": self.rule_version()},
                                             FOUND]}, s)
+            self._delete("removed_links", {"$and": [{"item": item_id}, FOUND]}, s)  # read again: nothing to undo
             self._insert_links(docs, s)
 
     def linkable(self, item: Item) -> list[Thing]:
@@ -211,11 +212,37 @@ class Store:
 
     def remove_link(self, item_id: str, link_id: str) -> bool:
         """An admin removes a wrong link of an item at review (owner decision §9.6), or whoever may
-        edit the item removes a curated one."""
+        edit the item removes a curated one. It is kept aside, so :meth:`restore_link` can undo it."""
         query = {"$and": [{"_id": link_id}, {"item": item_id}]}
-        if not self._find("links", query):
+        with self._transaction() as s:
+            docs = self._find("links", query, s)
+            if not docs:
+                return False
+            self._replace("removed_links", docs[0], s)
+            self._delete("links", query, s)
+        return True
+
+    def removed_link(self, item_id: str, link_id: str) -> Link | None:
+        docs = self._find("removed_links", {"$and": [{"_id": link_id}, {"item": item_id}]})
+        return Link.model_validate(docs[0]) if docs else None
+
+    def restore_link(self, item_id: str, link_id: str) -> bool:
+        """Put a removed link back, seen by whoever reads the item now. ``ValueError`` when a thing it
+        names is gone, or, for a curated link, is no longer one every reader of the item may read."""
+        link = self.removed_link(item_id, link_id)
+        if link is None:
             return False
-        self._delete("links", query)
+        ends = {link.subject, link.object} - {item_id}
+        if link.basis == "curated":
+            known = {t.id for t in self.linkable(self.get_item(item_id))}
+        else:
+            known = {t.id for t in self.things_by_ids(list(ends))}
+        if not ends <= known:
+            raise ValueError("A thing it names is no longer there for everyone who reads this item.")
+        docs = self._stamped(item_id, [link])
+        with self._transaction() as s:
+            self._delete("removed_links", {"_id": link_id}, s)
+            self._insert_links(docs, s)
         return True
 
     def undo_merge(self, merge: Merge, thing: Thing, by: str, at: str) -> None:
@@ -260,7 +287,7 @@ class Store:
             still = {lk[e] for lk in others if lk["owner"] == item["owner"] for e in ("subject", "object")}
             self._update("things", {"_id": {"$in": list(kept - still)}}, {"$pull": {"owners": item["owner"]}}, s)
             self._delete("things", {"_id": {"$in": [t for t in named if t not in kept]}}, s)
-            for coll in ("passages", "links", "merges"):
+            for coll in ("passages", "links", "removed_links", "merges"):
                 self._delete(coll, {"item": item_id}, s)
             self._delete("items", {"_id": item_id}, s)
 
@@ -492,6 +519,7 @@ INDEXES = {
                IndexModel([("rule_version", ASCENDING), ("codes", ASCENDING)], unique=True,
                           partialFilterExpression={"codes.0": {"$exists": True}, "visibility": "org"})],
     "merges": [IndexModel([("item", ASCENDING)])],
+    "removed_links": [IndexModel([("item", ASCENDING)])],
     "conversations": [IndexModel([("owner", ASCENDING)]), IndexModel([("rated", ASCENDING)])],
     "links": [IndexModel([("item", ASCENDING)]),
               IndexModel([("subject", ASCENDING)]),

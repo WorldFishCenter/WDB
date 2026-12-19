@@ -212,7 +212,8 @@ An item's `state`, moved only by `gate.apply()`:
 - Uploading is private by default; "share with the organisation" at upload goes straight on to
   `pending` once processed.
 - At approval the admin sees the summary and the links the system found, and can remove wrong
-  ones (owner decision §9.6), then or at any later time. Whoever may edit a dataset confirms or rewrites its grain; a grain
+  ones (owner decision §9.6), then or at any later time. A removed link waits in `removed_links`,
+  so the removal can be undone, until the item is read again or erased. Whoever may edit a dataset confirms or rewrites its grain; a grain
   that names a shape is refused.
 - **Curated links** (T24). Whoever may edit an item (owner while private, pending or returned;
   admin while pending or in the organisation) adds, edits or removes a link thing —relation→ thing

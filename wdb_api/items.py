@@ -560,6 +560,22 @@ def remove_link(item_id: str, link_id: str, b: BackendsDep, by: By) -> dict:
     return {"removed": link_id}
 
 
+@router.post("/items/{item_id}/links/{link_id}/restore")
+def restore_link(item_id: str, link_id: str, b: BackendsDep, by: By) -> dict:
+    """Undo a removal: whoever may remove the link puts it back."""
+    item = _open(b, by, item_id)
+    link = b.store.removed_link(item.id, link_id)
+    if link is None:
+        raise HTTPException(404, "No such removed link on this item.")
+    if not gate.can_remove_link(item, link, by):
+        raise HTTPException(403, "Only an admin puts back links WDB found.")
+    try:
+        b.store.restore_link(item.id, link_id)
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
+    return {"restored": link_id}
+
+
 @router.post("/merges/{merge_id}/undo")
 def undo(merge_id: str, b: BackendsDep, by: By) -> dict:
     """An admin undoes a wrong merge from the item's merge log."""
