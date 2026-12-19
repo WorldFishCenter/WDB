@@ -5,55 +5,6 @@
 
 @use "../../styles/controls" as ui;
 
-.page {
-  max-width: var(--page-max, 1440px);
-  margin: 0 auto;
-  padding: var(--wf-space-9) var(--wf-space-7) var(--wf-space-11);
-
-  @media (max-width: 640px) {
-    padding: var(--wf-space-7) var(--wf-space-5) var(--wf-space-10);
-  }
-}
-
-.pageHead {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--wf-space-6);
-  margin-bottom: var(--wf-space-7);
-
-  @media (max-width: 760px) {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
-
-.title {
-  font-family: var(--wf-font-serif);
-  font-size: var(--wf-read-title);
-  line-height: 1.2;
-  font-weight: 650;
-  letter-spacing: -0.012em;
-}
-
-.lead {
-  margin: var(--wf-space-2) 0 0;
-  max-width: 72ch;
-  text-wrap: pretty;
-  font-family: var(--wf-font-serif);
-  font-size: var(--wf-read-lead);
-  line-height: 1.55;
-  color: var(--wf-ink-2);
-}
-
-.headAction {
-  margin-left: auto;
-  flex: none;
-
-  @media (max-width: 760px) {
-    margin-left: 0;
-  }
-}
-
 // ---------------------------------------------------------------- buttons
 .btn {
   @include ui.btn;
@@ -277,13 +228,6 @@
 
 .statusDone {
   color: var(--wf-success);
-}
-
-.columnEmpty {
-  padding: var(--wf-space-4) 0;
-  font-size: var(--wf-text-meta);
-  line-height: 1.5;
-  color: var(--wf-ink-muted);
 }
 
 .showAll {
@@ -871,11 +815,4 @@ textarea.field {
 
 .confirm {
   margin-top: var(--wf-space-2);
-}
-
-// An empty list shows the mark, quiet, above its sentence.
-.emptyMark {
-  display: block;
-  margin-bottom: var(--wf-space-3);
-  color: var(--wf-rule-input);
 }

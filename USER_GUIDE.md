@@ -141,18 +141,24 @@ can open another conversation meanwhile.
 
 ## Review (admins)
 
-The **Review** page lists items waiting to join the organisation, oldest first. On each, check the
-summary, the connections and, for a dataset, what one row records; remove any connection that is wrong, undo a wrong match (two different
-things taken for one), then **approve** it or **return** it with a reason the owner will see.
+The **Review** page lists items waiting to join the organisation, oldest first, with a count on
+each tab: **To review** and **Deleted**. Each item shows its name, the start of WDB's summary, who
+shared it and when; narrow the list by **Type**, **Shared by** or **Shared** (when). Open an item to
+check the summary, the connections and, for a dataset, what one row records; remove any connection
+that is wrong, undo a wrong match (two different things taken for one), then **approve** it or
+**return** it with a reason the owner will see. To approve several at once, tick them (or **Select
+all**) and press **Approve**: each is approved on its own and kept in its history; one that cannot
+be approved stays ticked, with the reason.
 
-Below the queue, **Deleted** lists the items people deleted, with who deleted them and when. An
-admin can delete any item from its page too. On a deleted item's page, **Restore** puts it back in
-the state it was deleted from (an approved item returns to the organisation). **Erase for good**
-removes it with its file, its passages and connections, and the things no other item mentions;
-things other items mention stay. WDB asks twice, the second time saying it cannot be undone.
+**Deleted** lists the items people deleted, with who deleted them and when. An admin can delete any
+item from its page too. On a deleted item's page, **Restore** puts it back in the state it was
+deleted from (an approved item returns to the organisation). **Erase for good** removes it with its
+file, its passages and connections, and the things no other item mentions; things other items
+mention stay. WDB asks twice, the second time saying it cannot be undone.
 
-**Read again items stuck being read**, at the bottom of the page, puts back on the queue every
-item still being read an hour after its last change.
+**Admin tools**, at the bottom of the page, lists the items stuck being read (still being read an
+hour after their last change, as when WDB's AI service was down); **Read again** puts them back on
+the queue.
 
 ## Something wrong?
 

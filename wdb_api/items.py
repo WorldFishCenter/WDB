@@ -222,8 +222,10 @@ def mine(b: BackendsDep, by: By) -> list[dict]:
 
 
 @router.get("/review")
-def review(b: BackendsDep, by: By, state: Literal["pending", "deleted"] = "pending") -> list[dict]:
-    """The admin queue: items waiting to join the organisation, or deleted ones, oldest first."""
+def review(b: BackendsDep, by: By,
+           state: Literal["pending", "deleted", "processing"] = "pending") -> list[dict]:
+    """The admin queue: items waiting to join the organisation, deleted ones, or the ones being
+    read (so the admin sees which are stuck), oldest first."""
     if not by.admin:
         raise HTTPException(403, "Only an admin reviews.")
     items = b.store.open_items(by.user, True, state=state)

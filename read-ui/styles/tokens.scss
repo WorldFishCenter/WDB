@@ -61,6 +61,17 @@
   --wf-space-10: 64px;
   --wf-space-11: 80px;
 
+  // ============================================================ PAGE (components/page/Page.tsx)
+  // Every page's head and width, so Ask, Map, Add, Review and item pages read as one app.
+  --wf-page-title: 28px; //       serif 650, the one page title size
+  --wf-page-lead: 17px; //        serif, the sentence under it
+  --wf-page-narrow: 820px; //     forms, lists, one item
+  --wf-page-wide: 1200px; //      tables and overviews
+  --wf-page-pad: var(--wf-space-9) var(--wf-space-7) var(--wf-space-11);
+  --wf-page-pad-phone: var(--wf-space-7) var(--wf-space-4) var(--wf-space-10);
+  --wf-section-gap: var(--wf-space-9); // between a page's sections
+  --wf-header-h: 60px; //         the sticky top bar (Header)
+
   // ============================================================ CONTROLS (styles/_controls.scss)
   --wf-control-h: 38px; //        buttons and selects in a form
   --wf-control-h-sm: 30px; //     the same in a row, a toolbar, a margin or the composer

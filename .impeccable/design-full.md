@@ -334,7 +334,8 @@ Ink on paper, with three quiet evidence hues that each mean one thing.
 **Character:** A scholarly serif for everything a person reads (the question, the answer, quotes, the computed statement) against a plain civic sans for everything a person operates. Both are loaded through next/font and exposed as `--font-serif` / `--font-sans`.
 
 ### Hierarchy
-- **Display** (serif, 650, 40px, 1.15; 31px on phones): the start-page title only.
+- **Page title** (serif, 650, 28px, 1.2, `--wf-page-title`): the title of every page (Ask's start page, the Map, Add, Review, an item), with its lead under it (serif, 17px/1.55, Ink 2, `--wf-page-lead`). One size, so the pages read as one app.
+- **Display** (serif, 650, 40px, 1.15): kept as a token; no page title uses it.
 - **Headline** (serif, 650, 32px, 1.25; 26px on phones): the question set as the answer's title. Refusal titles use the same voice at 24px.
 - **Figure** (serif, 650, 48px, 1, tabular lining numerals, Table Green): the one number a computed section leads with, under a 2px ink rule.
 - **Statement** (serif, 400, 22px, 1.45; 19px on phones): a computed claim written as a sentence.
@@ -350,7 +351,7 @@ Ink on paper, with three quiet evidence hues that each mean one thing.
 
 **The Sentence Case Rule.** Labels are sentence case at 12-13px in Muted Ink, weight 600. No uppercase, no tracked-out small caps, no eyebrow above a heading.
 
-**The Write-Side Voices Rule.** On Contribute and Curate, Public Sans works the board, cards, column heads, journey pills, buttons, labels, tables and notices; Source Serif 4 carries the page titles (32px/650), the page lead (17px/1.55), the drawer title (26px/650), the one-sentence "to do" (18px/1.55) and the note's prose and fields (17px/1.6; the field drops to 17px/1.5). Fields that hold a filename, a column description or a pick-list switch to the sans. Copy is sentence-case plain words: no system vocabulary ("enricher", "template", "pinned model", "git") in what a contributor reads.
+**The Write-Side Voices Rule.** On Contribute and Curate, Public Sans works the board, cards, column heads, journey pills, buttons, labels, tables and notices; Source Serif 4 carries the page titles (28px/650), the page lead (17px/1.55), the drawer title (26px/650), the one-sentence "to do" (18px/1.55) and the note's prose and fields (17px/1.6; the field drops to 17px/1.5). Fields that hold a filename, a column description or a pick-list switch to the sans. Copy is sentence-case plain words: no system vocabulary ("enricher", "template", "pinned model", "git") in what a contributor reads.
 
 ## Layout
 
@@ -377,6 +378,9 @@ Responsive behaviour:
 - **Below 760px** the bar's "Started …" line goes; **below 640px** the drawer button keeps only its icon and the draft chip drops "Put it in the message instead".
 
 Spacing is a 4px base (4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80). The top bar is 60px tall and sticky.
+
+### Page template
+Every page that is not a window (Add, Review, an item, and the pages to come) is `Page` from `read-ui/components/page/Page.tsx`: the top bar, then a centred column (820px, or 1200px with `width="wide"`; padding 48px 32px 80px, 32px 16px 64px on phones), the title and lead, 32px of air, then the page's sections. `Section` gives each part a 17px/650 sans heading, an optional 13px muted line on what it holds, and 48px between sections. Lists are in one of three states, each its own component: `Loading` (a quiet ring and "Loading…"), `Empty` (a Ground box, a 15px/600 line saying what is missing and a 13px muted line on what will appear, with an optional action; never a lone icon) and `Problem` (the same box in danger tints, the server's words under its title). Ask and the Map are windows, not pages, but take the same title and lead tokens. The values live in `tokens.scss` under PAGE.
 
 ### Write side (Contribute, Curate)
 The page is the same centred 1440px frame (padding 48px 32px 80px; 32px 20px 64px on phones) with a head row: serif title and lead left, the page's one action right (stacked below 760px). Under it the stage board: four columns of equal width, 16px apart, one per stage, each a Ground column (8px, 16px padding, min 240px tall) headed by its sans title, a tabular count and a one-line hint, then an 8px-gapped stack of contribution cards (six shown, then "Show all N").

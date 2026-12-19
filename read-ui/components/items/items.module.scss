@@ -2,11 +2,6 @@
 
 @use "../../styles/controls" as ui;
 
-// A custom property, so the width holds whichever module's styles load last.
-.narrow {
-  --page-max: 820px;
-}
-
 // The four things one can add, as one segmented choice.
 .choice {
   margin-bottom: var(--wf-space-5);
@@ -41,15 +36,17 @@
   margin-top: var(--wf-space-6);
 }
 
-.section {
-  margin-top: var(--wf-space-9);
+// Running text in a section, and a notice that follows the content above it.
+.body {
+  margin: 0;
+  max-width: 68ch;
+  font-size: var(--wf-text-body);
+  line-height: 1.55;
+  color: var(--wf-ink-2);
+}
 
-  h2,
-  h3 {
-    margin: 0 0 var(--wf-space-4);
-    font-size: var(--wf-text-body-lg);
-    font-weight: 650;
-  }
+.after {
+  margin-top: var(--wf-space-4);
 }
 
 // A list of items, or of links: one row each.
@@ -201,4 +198,252 @@
   .grow {
     overflow-wrap: anywhere;
   }
+}
+
+// ---------------------------------------------------------------- the review queue
+// A count inside a segmented choice: the number of items behind each tab.
+.count {
+  margin-left: 6px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--wf-space-3) var(--wf-space-4);
+  margin-bottom: var(--wf-space-5);
+
+  label {
+    display: grid;
+    flex: 0 1 12rem;
+    gap: 4px;
+    font-size: var(--wf-text-meta);
+    font-weight: 600;
+    color: var(--wf-ink-3);
+
+    @media (max-width: 640px) {
+      flex: 1 1 9rem; // two to a line, the third across
+    }
+  }
+}
+
+.filterSelect {
+  @include ui.select($small: true);
+  width: 100%;
+}
+
+.filterCount {
+  display: flex;
+  align-items: center;
+  gap: var(--wf-space-3);
+  min-height: var(--wf-control-h-sm);
+  margin: 0;
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+// Select all and the one action on what is selected; stays under the top bar while the list scrolls.
+.selectBar {
+  position: sticky;
+  top: var(--wf-header-h);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wf-space-4);
+  padding: var(--wf-space-2) 0;
+  background: var(--wf-paper);
+  border-bottom: 1px solid var(--wf-rule-strong);
+}
+
+// A checkbox with room to hit it: the whole cell is the target.
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wf-space-3);
+  min-height: 44px;
+  font-size: var(--wf-text-meta);
+  font-weight: 600;
+  color: var(--wf-ink-2);
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--wf-ink);
+    cursor: pointer;
+  }
+}
+
+.queue {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 var(--wf-space-4);
+    align-items: start;
+    // Reaches a little past the text, so a selected row's tint frames it.
+    margin: 0 calc(-1 * var(--wf-space-2));
+    padding: var(--wf-space-4) var(--wf-space-2);
+    border-bottom: 1px solid var(--wf-rule);
+
+    // Without a checkbox (the deleted list) the text starts the row.
+    &:not(:has(> .pick)) {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    > .pick {
+      min-height: 0;
+      padding: 3px var(--wf-space-1) var(--wf-space-2) 0;
+      align-self: stretch;
+      align-items: flex-start;
+    }
+  }
+
+  @media (max-width: 640px) {
+    > li {
+      grid-template-columns: auto minmax(0, 1fr);
+
+      > :last-child:not(.queueBody) {
+        grid-column: 2;
+        justify-self: start;
+        margin-top: var(--wf-space-3);
+      }
+
+      &:not(:has(> .pick)) > :last-child:not(.queueBody) {
+        grid-column: 1;
+      }
+    }
+  }
+}
+
+.picked {
+  background: var(--wf-ground);
+}
+
+.queueBody {
+  min-width: 0;
+}
+
+.queueName {
+  font-size: var(--wf-text-body-lg);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--wf-ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// What WDB made of it, in the reading voice; two lines, enough to recognise it.
+.preview {
+  display: -webkit-box;
+  margin: var(--wf-space-1) 0 0;
+  max-width: 68ch;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-family: var(--wf-font-serif);
+  font-size: var(--wf-text-body);
+  line-height: 1.5;
+  color: var(--wf-ink-3);
+}
+
+.queueMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--wf-space-4);
+  margin: var(--wf-space-2) 0 0;
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-muted);
+}
+
+.outcome {
+  margin: 0 0 var(--wf-space-3);
+  font-size: var(--wf-text-meta);
+  font-weight: 600;
+  color: var(--wf-success);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.listHint {
+  margin: 0 0 var(--wf-space-3);
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-muted);
+}
+
+// Admin tools: one quiet panel, a row per tool: what it does and its one button.
+.tools {
+  border: 1px solid var(--wf-rule-strong);
+  border-radius: var(--wf-radius-lg);
+}
+
+.tool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--wf-space-3) var(--wf-space-6);
+  padding: var(--wf-space-4) var(--wf-space-5);
+
+  & + & {
+    border-top: 1px solid var(--wf-rule);
+  }
+
+  > div {
+    flex: 1 1 22rem;
+    min-width: 0;
+  }
+
+  strong {
+    font-size: var(--wf-text-body);
+    font-weight: 600;
+    color: var(--wf-ink);
+  }
+
+  p {
+    margin: 2px 0 0;
+    max-width: 64ch;
+    font-size: var(--wf-text-meta);
+    line-height: 1.5;
+    color: var(--wf-ink-muted);
+  }
+}
+
+.toolList {
+  margin: var(--wf-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--wf-text-meta);
+
+  li {
+    padding: 2px 0;
+  }
+
+  a {
+    font-weight: 600;
+    color: var(--wf-ink);
+  }
+
+  span {
+    color: var(--wf-ink-muted);
+  }
+}
+
+.toolStatus:empty {
+  display: none;
 }

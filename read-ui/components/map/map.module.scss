@@ -123,10 +123,10 @@
 .title {
   margin: 0;
   font-family: var(--wf-font-serif);
-  font-size: 26px;
+  font-size: var(--wf-page-title); // the same title as every page
   font-weight: 650;
-  line-height: var(--wf-leading-tight);
-  letter-spacing: -0.01em;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
   color: var(--wf-ink);
   text-wrap: balance;
 }

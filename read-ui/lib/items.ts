@@ -175,8 +175,8 @@ export async function addFile(file: File, share: boolean, steps: FileSteps = {})
 }
 
 export const myItems = () => call<Row[]>("/items");
-/** Admin: items waiting for review, or deleted ones. */
-export const reviewQueue = (state: "pending" | "deleted" = "pending") => call<Row[]>(`/review?state=${state}`);
+/** Admin: items waiting for review, deleted ones, or the ones being read. */
+export const reviewQueue = (state: "pending" | "deleted" | "processing" = "pending") => call<Row[]>(`/review?state=${state}`);
 export const itemPage = (id: string) => call<ItemPage>(`/items/${id}`);
 export const editItem = (id: string, fields: Partial<Pick<Item, "title" | "summary" | "grain" | "type">>) =>
   call<{ item: Item }>(`/items/${id}`, { method: "PATCH", body: fields });
