@@ -1,7 +1,6 @@
 """The router (architecture §7): Claude reads the question and returns which modes to ask and the
 specific things it names; those names are then matched against ``things`` in scope by name, alias
-and code, so a question in Portuguese or Swahili finds the same things. No initiative lists. It also
-says whether the text is a question at all, or the person's own work to consult about (§7.1)."""
+and code, so a question in Portuguese or Swahili finds the same things. No initiative lists."""
 
 from __future__ import annotations
 
@@ -26,8 +25,6 @@ Decide which modes the question needs:
 - C, numbers: a figure computed from a data table: a count, total, average, minimum or maximum, ranking, comparison or trend.
 Ask every mode the question needs: a question asking for facts and a figure asks B and C. When unsure between A and B, ask both. Always ask at least one.
 
-Say what the text is: "question" when it asks WDB something, however long and with whatever context; "draft" when it sets out the person's own work for WDB to help develop (an idea, a plan, a proposal, a paper or a section of one), even when it ends by asking what the knowledge base holds for it.
-
 List every specific thing the question names: a person, organisation, place, project or initiative, publication, dataset or species. Do not list general topics (aquaculture, nutrition, catch, gear) as entities. For each give:
 - as_written: exactly as it appears in the question;
 - english: its usual English or scientific name ("tilápia" gives "tilapia"; the same as as_written when already English);
@@ -36,9 +33,8 @@ List every specific thing the question names: a person, organisation, place, pro
 
 SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["kind", "modes", "entities"],
+    "required": ["modes", "entities"],
     "properties": {
-        "kind": {"type": "string", "enum": ["question", "draft"]},
         "modes": {"type": "array", "items": {"type": "string", "enum": ["A", "B", "C"]}},
         "entities": {"type": "array", "items": {
             "type": "object", "additionalProperties": False,
@@ -58,7 +54,6 @@ class Routed:
     modes: list[str]
     things: list[Thing] = field(default_factory=list)   # the named things found, in question order
     missing: list[dict] = field(default_factory=list)   # the named entities the knowledge base lacks
-    kind: str = "question"   # or "draft": the person's own work, consulted about rather than answered
 
 
 def _key(s: str) -> str:
@@ -99,5 +94,4 @@ def route(store: Store, user: str, scope: Scope, question: str, claude: Claude, 
         out = {"modes": ["A", "B", "C"], "entities": []}
     routed = match(store, user, scope, out["entities"], embedder, reranker)
     routed.modes = [m for m in "ABC" if m in out["modes"]] or ["A", "B", "C"]
-    routed.kind = out.get("kind", "question")
     return routed

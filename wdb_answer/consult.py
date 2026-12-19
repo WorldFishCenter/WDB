@@ -89,6 +89,21 @@ FORM: plain text in short paragraphs separated by a blank line. No Markdown: no 
 """ + RULES
 
 
+KIND_SYSTEM = """A colleague writes one message to WDB, WorldFish's knowledge base. Say what it is: "question" when it asks WDB something, however long and with whatever context; "draft" when it sets out the colleague's own work for WDB to help develop (an idea, a plan, a proposal, a paper or a section of one), even when it ends by asking what the knowledge base holds for it."""
+KIND_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["kind"],
+               "properties": {"kind": {"type": "string", "enum": ["question", "draft"]}}}
+
+
+def is_draft(message: str, b: Backends) -> bool:
+    """Whether a message is the person's own work rather than a question (architecture §7.1): its own
+    small call, so answering a question never changes."""
+    try:
+        return b.claude.json("consult_kind", message, system=KIND_SYSTEM, schema=KIND_SCHEMA, max_tokens=1000,
+                             effort="low", messages=[{"role": "user", "content": message}])["kind"] == "draft"
+    except NoRecording:  # offline with nothing recorded: a question, as before
+        return False
+
+
 def _transcript(history: list[dict]) -> str:
     return "\n\n".join(f"Colleague: {h['message']}\n\nWDB: {h['reply']}" for h in history)
 
@@ -243,18 +258,16 @@ def paragraphs(pieces: list[list]) -> list[tuple[str, list, bool]]:
     return out
 
 
-def opening(c: Conversation, user: str, b: Backends, message: str = OPENING, routed=None) -> Reply:
+def opening(c: Conversation, user: str, b: Backends, message: str = OPENING) -> Reply:
     """The turn a document arrives with: what the knowledge base holds on it. The things it names are
     matched like a question's, and the things it is about by meaning are found beside them; T27's link
     sections are read from both; then a turn on the person's message, or :data:`OPENING` when they
     brought the document without one, whose plan says what the document is. Colleagues' ideas about
-    the same things are listed with the reply, never as evidence. ``routed``: the document already
-    routed (a message the router read as a draft)."""
+    the same things are listed with the reply, never as evidence."""
     with ThreadPoolExecutor(max_workers=1) as pool:  # the two searches are independent: side by side
-        routing = routed or pool.submit(route, b.store, user, SCOPE, c.document, b.claude, b.embedder,
-                                        b.reranker)
+        routing = pool.submit(route, b.store, user, SCOPE, c.document, b.claude, b.embedder, b.reranker)
         near = by_meaning(b.store, user, c.document, b.embedder, b.reranker)
-        routed = routed or routing.result()
+        routed = routing.result()
     reply = turn(c, message, user, b, first=True,
                  extra=link_sections(b.store, user, routed.things, routed.missing, near))
     exclude = frozenset({c.item} if c.item else ())

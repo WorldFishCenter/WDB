@@ -282,9 +282,7 @@ question → router → connections · passages · numbers → answer contract �
 
 - **Router.** Claude reads the question and returns which modes to ask, and the things it names,
   matched against `things` by name, alias and code — so a question in Portuguese or Swahili finds
-  the same things. No initiative lists anywhere. In the same call it says whether the text is a
-  question or the person's own work (`kind`: question or draft), which only the conversation
-  window reads (§7.1); `answer()` ignores it.
+  the same things. No initiative lists anywhere.
 - **Connections (Mode A).** Reads the links in scope into a small in-memory graph (a few thousand
   links need no graph database) and reasons over it. Its cite-check verifies every cited link
   exists, and now each link carries a quote. A curated link counts as stated (`EXTRACTED`), and
@@ -344,11 +342,12 @@ picks the tools for each message (`wdb_api.app`):
 - a draft arrives with it (attached, dropped, pasted, or an idea's **Consult about this**): the
   draft becomes the conversation's context and the reply is the opening below, on the person's
   message, or on the opening question when they wrote none. A conversation holds one draft;
-- a message in a conversation with no draft that the router reads as the person's own work (T53):
-  an idea, plan, proposal or paper written into the box rather than brought, whatever its length
-  and even when it ends by asking what the knowledge base holds. It becomes the draft, and the
-  reply is the opening below on that message, reusing that routing; the notice says what WDB took
-  it for. Before, the window decided by how text arrived (a file, a paste over 2,000 characters),
+- a message in a conversation with no draft that is the person's own work (T53): an idea, plan,
+  proposal or paper written into the box rather than brought, whatever its length and even when it
+  ends by asking what the knowledge base holds. One small Claude call (`consult_kind`) reads each
+  such message and says question or draft, about $0.002; it is its own call so that answering a
+  question, and so the scorecard, never changes. A draft becomes the conversation's draft and the
+  reply is the opening below on that message; the notice says what WDB took it for. Before, the window decided by how text arrived (a file, a paste over 2,000 characters),
   so an idea typed in was answered as a question;
 - the conversation's first message, read as a question, with no draft: `answer()`, exactly as a
   question was answered before T32, shown as an answer (the scorecard measures the same call);
@@ -462,7 +461,7 @@ document + earlier turns + message
   asks, the same every turn, so it replays offline and its cost is bounded. Letting the model
   choose its own searches in a loop costs more calls and more time, and measured gains in
   faithfulness from it are small.
-- **Models.** `consult_plan` and `consult_compose` in `settings`, `claude-opus-5-5` by default. The
+- **Models.** `consult_kind`, `consult_plan` and `consult_compose` in `settings`, `claude-opus-5-5` by default. The
   document opens every plan and compose call with a cache breakpoint, so a later turn reads it at
   the cached rate.
 - **Measured** on a few written consultations kept in `knowledge_base/`, at least one about

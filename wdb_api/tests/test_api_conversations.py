@@ -175,9 +175,9 @@ SHORT_IDEA = "Idea: SMS price signals for fish traders from Peskas data. Anythin
 LONG_ASK = "What has Peskas recorded at landing sites in Mozambique, " + "and in which districts, " * 30 + "since 2020?"
 
 
-def test_the_router_reads_an_idea_written_in_the_box_as_the_draft_whatever_its_length(make_client, kb):
-    routes = {SHORT_IDEA: dict(ROUTE, kind="draft"), LONG_ASK: dict(ROUTE, kind="question")}
-    c = make_client(memory_backends(kb, routes={ASK: ROUTE, **routes}, asks={SHORT_IDEA: [ASK]},
+def test_an_idea_written_in_the_box_is_read_as_the_draft_whatever_its_length(make_client, kb):
+    c = make_client(memory_backends(kb, routes={ASK: ROUTE, SHORT_IDEA: ROUTE, LONG_ASK: ROUTE},
+                                    kinds={SHORT_IDEA: "draft", LONG_ASK: "question"}, asks={SHORT_IDEA: [ASK]},
                                     written={ASK: [{"text": "Peskas records catch.",
                                                     "citations": [{"index": 0, "cited_text": QUOTE}]}]},
                                     replies={SHORT_IDEA: REPLY}))

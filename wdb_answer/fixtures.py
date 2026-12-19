@@ -71,7 +71,7 @@ def memory_kb():
 
 
 def memory_backends(kb, routes=None, reasoned=None, written=None, plans=None, score=0.9,
-                    asks=None, replies=None, **processing) -> Backends:
+                    asks=None, replies=None, kinds=None, **processing) -> Backends:
     """``processing``: the describer, extractor and matcher, for tests that add items."""
     store, files = kb
     flat = Flat(score)
@@ -80,6 +80,7 @@ def memory_backends(kb, routes=None, reasoned=None, written=None, plans=None, sc
                 "consult_plan": {m: q if isinstance(q, dict) else {"questions": [{"section": "", "question": x}
                                                                                  for x in q]}
                                  for m, q in (asks or {}).items()},
-                "consult_compose": replies}
+                "consult_compose": replies,
+                "consult_kind": {m: {"kind": k} for m, k in (kinds or {}).items()}}
     return Backends(store, files, ReplayClaude({j: r for j, r in recorded.items() if r}), flat, flat.rerank,
                     **processing)

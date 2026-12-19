@@ -1,8 +1,8 @@
 """One seam for Claude in answering (architecture §7): a call that returns JSON, or text blocks with
 their citations.
 
-Each job names itself: ``route``, ``connections``, ``passages``, ``numbers``, ``consult_plan`` and
-``consult_compose``. The name is its model's key in the store's settings, its line in the cost log and
+Each job names itself: ``route``, ``connections``, ``passages``, ``numbers``, ``consult_kind``,
+``consult_plan`` and ``consult_compose``. The name is its model's key in the store's settings, its line in the cost log and
 its replay recordings. :class:`LiveClaude` reads the model on every call, so a changed setting takes
 effect at the next question. The modes keep their prompts and read the result; nothing else.
 """

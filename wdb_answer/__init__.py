@@ -20,7 +20,7 @@ from wdb_store.store import Store
 
 from . import connections, numbers, passages
 from .claude import Claude, LiveClaude
-from .route import Routed, route
+from .route import route
 
 REASONS = {"A": "connections", "B": "passages", "C": "numbers"}
 
@@ -61,11 +61,11 @@ def ideas(store: Store, user: str, scope: Scope) -> frozenset[str]:
 
 
 def answer(question: str, user: str, scope: Scope, b: Backends,
-           exclude: frozenset[str] = frozenset(), routed: Routed | None = None) -> RouterAnswer:
+           exclude: frozenset[str] = frozenset()) -> RouterAnswer:
     """``exclude``: other items that are never evidence for this answer (a consultation's own item).
-    Ideas never are: every mode answers without them. ``routed``: the question already routed."""
+    Ideas never are: every mode answers without them."""
     exclude = exclude | ideas(b.store, user, scope)
-    routed = routed or route(b.store, user, scope, question, b.claude, b.embedder, b.reranker)
+    routed = route(b.store, user, scope, question, b.claude, b.embedder, b.reranker)
     named = ", ".join(t.name for t in routed.things) or "nothing found"
     ra = RouterAnswer(question=question,
                       routes=[Route(mode=m, reason=f"{REASONS[m]}; names: {named}") for m in routed.modes])
