@@ -22,6 +22,7 @@ const NAV = [
   { href: "/map", label: "Map" },
   { href: "/add", label: "Add" },
   { href: "/review", label: "Review", adminOnly: true },
+  { href: "/feedback", label: "Feedback", adminOnly: true },
 ];
 
 /**

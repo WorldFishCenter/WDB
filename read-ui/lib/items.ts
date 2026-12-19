@@ -113,7 +113,7 @@ export type AddInput =
   | { kind: "link"; share: boolean; url: string }
   | { kind: "note" | "idea"; share: boolean; text: string };
 
-const BASE = "/api/core";
+export const BASE = "/api/core";
 
 export async function call<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {

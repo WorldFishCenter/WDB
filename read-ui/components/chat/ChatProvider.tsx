@@ -5,12 +5,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import {
   addTurn,
   deleteConversation,
+  editConversation,
   getConversation,
   listConversations,
   startConversation,
   type Conversation,
   type ConversationSummary,
   type Message,
+  type Turn,
 } from "@/lib/conversations";
 
 /** The key of a conversation that does not exist yet: its first message is on its way. */
@@ -37,6 +39,8 @@ interface Chat {
   load: (id: string) => Promise<void>;
   send: (id: string | null, m: Message) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  edit: (id: string, fields: { title?: string; pinned?: boolean }) => Promise<void>;
+  setTurn: (id: string, n: number, turn: Turn) => void;
 }
 
 const Ctx = createContext<Chat | null>(null);
@@ -115,9 +119,23 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     [router],
   );
 
+  /** Rename or pin: the conversation and the side list follow. */
+  const edit = useCallback(
+    async (id: string, fields: { title?: string; pinned?: boolean }) => {
+      const c = await editConversation(id, fields);
+      setCache((all) => ({ ...all, [id]: c }));
+      refresh();
+    },
+    [refresh],
+  );
+
+  const setTurn = useCallback((id: string, n: number, turn: Turn) => {
+    setCache((all) => all[id] ? { ...all, [id]: { ...all[id], turns: all[id].turns.map((t, i) => (i === n ? turn : t)) } } : all);
+  }, []);
+
   const value = useMemo(
-    () => ({ list, listError, cache, pending, announce, drawer, setDrawer, load, send, remove }),
-    [list, listError, cache, pending, announce, drawer, load, send, remove],
+    () => ({ list, listError, cache, pending, announce, drawer, setDrawer, load, send, remove, edit, setTurn }),
+    [list, listError, cache, pending, announce, drawer, load, send, remove, edit, setTurn],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -137,6 +137,14 @@ class Merge(_Record):
     undone: dict | None = None  # who undid it, and when
 
 
+class Feedback(BaseModel):
+    """The owner's rating of one turn (T47): the one part of a conversation an admin may read."""
+    rating: Literal["up", "down"]
+    reason: str = ""
+    at: str = ""
+    scorecard: bool = False  # an admin's flag: add it to the scorecard (its questions stay in knowledge_base/)
+
+
 class Turn(BaseModel):
     """One turn of a consultation: the person's message and WDB's reply, both as the API sends them."""
     message: str
@@ -144,11 +152,23 @@ class Turn(BaseModel):
     reply: dict = {}        # the serialized Reply; empty when the turn was a question answered as Ask answers it
     brought: str | None = None  # the name of the draft the person brought with this message
     at: str = ""
+    feedback: Feedback | None = None
+
+
+class Rated(BaseModel):
+    """A rated turn as an admin reads it (T47): the turn alone, without its conversation, owner or draft."""
+    conversation: str
+    turn: int
+    message: str
+    asked: list[dict]
+    reply: dict
+    at: str
+    feedback: Feedback
 
 
 class Conversation(_Record):
     """A person's consultation (architecture §7.1). Read only by its owner: never by scope, by an
-    admin or as evidence."""
+    admin or as evidence; an admin reads only a turn its owner rated (:class:`Rated`)."""
     owner: str
     title: str = ""
     document: str = ""        # the person's own text, if they brought one; stays here, never an item or a passage
@@ -156,3 +176,5 @@ class Conversation(_Record):
     item: str | None = None   # the item consulted about, left out of its own evidence
     turns: list[Turn] = []
     created: str = ""
+    pinned: bool = False
+    rated: bool = False  # a turn has feedback: what the admin's read looks for

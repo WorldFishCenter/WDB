@@ -2,26 +2,28 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { Icon } from "@/components/Icon";
-import type { ConversationSummary } from "@/lib/conversations";
+import { groups, listConversations, type ConversationSummary } from "@/lib/conversations";
+import s from "@/components/ingestion/ingest.module.scss";
 import { NEW, useChat } from "./ChatProvider";
 import c from "./chat.module.scss";
 
-const DAY = 86_400_000;
-
-/** Today, the previous seven days, then everything older: the groups people scan a history by. */
-function groups(list: ConversationSummary[]): [string, ConversationSummary[]][] {
-  const today = new Date().setHours(0, 0, 0, 0);
-  const named: [string, (t: number) => boolean][] = [
-    ["Today", (t) => t >= today],
-    ["Previous 7 days", (t) => t >= today - 7 * DAY && t < today],
-    ["Older", (t) => t < today - 7 * DAY],
-  ];
-  return named
-    .map(([name, test]) => [name, list.filter((x) => test(new Date(x.created).getTime()))] as [string, ConversationSummary[]])
-    .filter(([, rows]) => rows.length > 0);
+/** The reader's conversations that hold every word of `q`, asked a moment after the last key. */
+function useFound(q: string, list: ConversationSummary[] | null) {
+  const [found, setFound] = useState<{ q: string; rows: ConversationSummary[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!q.trim()) return;
+    let live = true;
+    const timer = setTimeout(() => listConversations(q).then(
+      (rows) => live && (setFound({ q, rows }), setError(null)),
+      (e: Error) => live && setError(e.message),
+    ), 200);
+    return () => { live = false; clearTimeout(timer); };
+  }, [q, list]); // the list changing (a rename, a pin) asks again
+  return { rows: q.trim() ? (found?.rows ?? null) : null, error: q.trim() ? error : null };
 }
 
 /**
@@ -29,9 +31,13 @@ function groups(list: ConversationSummary[]): [string, ConversationSummary[]][] 
  * thread; below 1400px it is a drawer opened from the thread bar.
  */
 export function Sidebar() {
-  const { list, listError, pending, drawer, setDrawer } = useChat();
+  const { list: all, listError, pending, drawer, setDrawer } = useChat();
   const pathname = usePathname();
   const first = useRef<HTMLAnchorElement>(null);
+  const [q, setQ] = useState("");
+  const found = useFound(q, all);
+  const searching = q.trim() !== "";
+  const list = searching ? found.rows : all;
 
   useEffect(() => {
     if (!drawer) return;
@@ -49,6 +55,14 @@ export function Sidebar() {
           <Icon name="plus" size={15} />
           New conversation
         </Link>
+        <input
+          type="search"
+          className={`${s.field} ${s.fieldSans} ${c.sideFind}`}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search your conversations"
+          aria-label="Search your conversations"
+        />
 
         {pending[NEW] && !pending[NEW].done && (
           <p className={c.sideRow} aria-current={pathname === "/" ? "page" : undefined}>
@@ -57,9 +71,9 @@ export function Sidebar() {
           </p>
         )}
 
-        {listError ? (
+        {(searching ? found.error : listError) ? (
           <p className={c.sideEmpty} role="alert">
-            Your conversations could not be loaded: {listError}
+            Your conversations could not be {searching ? "searched" : "loaded"}: {searching ? found.error : listError}
           </p>
         ) : list === null ? (
           <div className={c.sideSkeleton} aria-label="Loading your conversations">
@@ -67,6 +81,8 @@ export function Sidebar() {
             <span />
             <span />
           </div>
+        ) : searching && list.length === 0 ? (
+          <p className={c.sideEmpty}>None of your conversations holds “{q.trim()}”.</p>
         ) : list.length === 0 && !pending[NEW] ? (
           <p className={c.sideEmpty}>
             <BrandMark size={28} className={c.emptyMark} />
@@ -102,7 +118,8 @@ export function Sidebar() {
 
         <p className={c.sideFoot}>
           <Icon name="lock" size={14} />
-          Private: only you can see your conversations, not even WDB’s admins.
+          Private: only you can see your conversations. Rate an answer and an admin sees that answer, nothing
+          else.
         </p>
       </nav>
     </>

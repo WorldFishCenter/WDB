@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { copyText, markerRuns, numberCitations, paragraphs } from "./consultFormat";
+import { markerRuns, numberCitations, paragraphs } from "./consultFormat";
 import type { CitationA, CitationB, ReplyPart } from "./contract";
 
 const quote: CitationB = { type: "B", source_file: "peskas.pdf", note: "", location: "page 2", quote: "Peskas records catch.",
@@ -27,21 +27,6 @@ test("paragraphs split at blank lines and the numbers sit on the end of each cla
   assert.deepEqual(paras[0].map((s) => [s.advice, s.nums]), [[false, [1]], [true, []]]);
   assert.deepEqual(paras[1].map((s) => [s.text, s.advice, s.nums]),
     [["Next, ", true, []], ["WorldFish runs Peskas, which records catch.", false, [2, 1]]]);
-});
-
-test("the copy carries every reference, numbered as shown", () => {
-  assert.equal(
-    copyText(parts),
-    "Peskas records catch at landing sites. [1] You could build on it.\n\n" +
-      "Next, WorldFish runs Peskas, which records catch. [2, 1]\n\n" +
-      "References\n" +
-      "[1] Peskas overview, page 2. “Peskas records catch.”\n" +
-      "[2] Peskas overview. Link: WorldFish runs Peskas (“runs”)",
-  );
-});
-
-test("a reply of advice only copies without references", () => {
-  assert.equal(copyText([{ type: "advice", text: "Which project do you mean?" }]), "Which project do you mean?");
 });
 
 test("a run of three or more consecutive sources is one marker", () => {

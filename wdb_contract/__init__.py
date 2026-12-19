@@ -29,6 +29,7 @@ from .render import (
     claim_lines,
     figure_lines,
     render,
+    source_line,
     unanswered_lines,
 )
 from .wire import from_wire, to_wire
@@ -57,6 +58,7 @@ __all__ = [
     "claim_lines",
     "figure_lines",
     "render",
+    "source_line",
     "unanswered_lines",
     "from_wire",
     "to_wire",

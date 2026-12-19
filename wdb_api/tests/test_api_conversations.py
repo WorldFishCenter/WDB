@@ -56,7 +56,7 @@ def test_a_draft_gets_a_cited_opening(c):
     assert t["message"] == OPENING and t["brought"] == DOCUMENT and t["at"] == conv["created"]
     assert t["asked"][-1]["question"] == ASK and "owner" not in conv
     assert c.get("/conversations").json() == [{"id": conv["id"], "title": DOCUMENT, "created": conv["created"],
-                                               "turns": 1, "draft": True}]
+                                               "turns": 1, "draft": True, "pinned": False}]
     r = _turn(c, conv, message="And then?")
     assert r.status_code == 200 and r.json()["message"] == "And then?" and r.json()["reply"]["parts"]
     assert len(c.get(f"/conversations/{conv['id']}").json()["turns"]) == 2

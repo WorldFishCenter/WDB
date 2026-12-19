@@ -9,7 +9,9 @@ A local **Next.js + SCSS** app over the API ([`wdb_api`](../wdb_api)), behind Cl
   and the connections behind the answer, with the answer's own links drawn as a graph one toggle
   away. A draft (attached, dropped, pasted or an idea's **Consult about this**, `/?about=<id>`) gets
   replies whose cited sentences carry their sources in the margin and whose advice is set apart.
-  `/?q=…` starts a conversation with that question. Every reference opens its item.
+  `/?q=…` starts a conversation with that question. Every reference opens its item. Under each
+  answer: **Copy**, **Markdown**, **Word** (the server's export) and a thumb up or down with an
+  optional reason; the side list searches, and a conversation is renamed and pinned from its bar.
 - **Map (`/map`)** — the knowledge base a reader may see, from `GET /graph`: things coloured by
   category in clusters (Louvain, `lib/mapData.ts`) drawn as named sheets, with clusters, bridges,
   thin clusters and unlinked things in the panel, a thing's links, quotes and items, **Ask about
@@ -22,6 +24,8 @@ A local **Next.js + SCSS** app over the API ([`wdb_api`](../wdb_api)), behind Cl
   on the Map (`/map?thing=<id>`).
 - **Add (`/add`), item pages (`/items/[id]`), Review (`/review`)** — adding, reading and reviewing
   items (below).
+- **Feedback (`/feedback`, admins)** — the rated turns from `GET /feedback`, each alone, with **Add
+  to the scorecard**.
 
 Its whole job on the Ask page is to make the system's **honesty legible** — exactly what the API
 returns, nothing added:

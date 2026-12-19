@@ -21,7 +21,10 @@ export type IconName =
   | "attach" // bring a draft into a conversation
   | "lock" //   private to its owner
   | "menu" //   open the conversations drawer
-  | "close"; // remove, dismiss
+  | "close" //  remove, dismiss
+  | "up" //     a helpful answer
+  | "down" //   an unhelpful answer
+  | "pin"; //   kept at the top of the list
 
 const PATHS: Record<IconName, React.ReactNode> = {
   doc: (
@@ -77,6 +80,19 @@ const PATHS: Record<IconName, React.ReactNode> = {
   ),
   menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" />,
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
+  up: (
+    <>
+      <path d="M7.5 10.5v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3Z" />
+      <path d="M7.5 10.5 11 3.5a2.5 2.5 0 0 1 2.5 2.5v3h5a2 2 0 0 1 2 2.3l-1.2 6.5a2 2 0 0 1-2 1.7H7.5" />
+    </>
+  ),
+  down: (
+    <>
+      <path d="M7.5 13.5v-9H4.5a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h3Z" />
+      <path d="M7.5 13.5 11 20.5a2.5 2.5 0 0 0 2.5-2.5v-3h5a2 2 0 0 0 2-2.3l-1.2-6.5a2 2 0 0 0-2-1.7H7.5" />
+    </>
+  ),
+  pin: <path d="M9 3.5h6M10 3.5v6l-3.5 4h11L14 9.5v-6M12 13.5v7" />,
   upload: (
     <>
       <path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9" />

@@ -557,6 +557,120 @@ p.sideRow {
   }
 }
 
+// ---------------------------------------------------------------- an entry's tools: copy, download, rate (T47)
+.turnTools {
+  margin-top: var(--wf-space-5);
+}
+
+.toolRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wf-space-4);
+}
+
+.rate {
+  display: inline-flex;
+  gap: var(--wf-space-1);
+  margin-left: auto;
+}
+
+.rateBtn {
+  @include ui.btn($small: true);
+
+  & {
+    padding: 0 var(--wf-space-2);
+  }
+
+  &[aria-pressed="true"] {
+    border-color: var(--wf-ink);
+    background: var(--wf-ground);
+    color: var(--wf-ink);
+  }
+}
+
+.rateForm {
+  display: grid;
+  gap: var(--wf-space-2);
+  max-width: 560px;
+  margin-top: var(--wf-space-3);
+
+  label {
+    font-size: var(--wf-text-meta);
+    font-weight: 600;
+    color: var(--wf-ink-2);
+  }
+}
+
+.rateNotice {
+  display: flex;
+  gap: var(--wf-space-2);
+  margin: 0;
+  font-size: var(--wf-text-caption);
+  line-height: 1.5;
+  color: var(--wf-ink-muted);
+
+  svg {
+    flex: none;
+    margin-top: 2px;
+  }
+}
+
+.rateActions {
+  display: flex;
+  align-items: center;
+  gap: var(--wf-space-4);
+}
+
+.rateSend {
+  @include ui.btn($small: true);
+}
+
+.rateSent {
+  margin: var(--wf-space-3) 0 0;
+  font-size: var(--wf-text-meta);
+  line-height: 1.5;
+  color: var(--wf-ink-3);
+}
+
+.rateSaid,
+.rateError {
+  margin: var(--wf-space-2) 0 0;
+  font-size: var(--wf-text-caption);
+  color: var(--wf-ink-muted);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.rateError {
+  color: var(--wf-danger);
+}
+
+// renaming in the bar: the title becomes a field
+.barRename {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--wf-space-3);
+
+  input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 4px 8px;
+    font-size: var(--wf-text-body);
+  }
+}
+
+// searching the side list
+.sideFind {
+  margin-top: var(--wf-space-3);
+  padding: 6px var(--wf-space-3);
+  font-size: var(--wf-text-meta);
+}
+
 // ---------------------------------------------------------------- composer
 // Docked under the reading column; the thread passes beneath a short fade into paper.
 .dock {

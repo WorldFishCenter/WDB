@@ -15,8 +15,11 @@ Every endpoint but ``/health`` and the queue's needs a signed-in user's Clerk se
   or both; ``POST /conversations/{id}/turns`` adds the next. WDB picks the tools: a first question
   with no draft is answered exactly as :func:`wdb_answer.answer` answers it; a draft gets what the
   knowledge base holds on it; anything later is a consultation turn. ``GET /conversations`` lists
-  the caller's; ``GET``/``DELETE /conversations/{id}``. Only the owner reaches a conversation,
-  admins included; its text never enters the cost log, a log line or an error's body.
+  the caller's (``?q=`` searches them by words, pinned first); ``GET``/``PATCH`` (rename, pin)/
+  ``DELETE /conversations/{id}``. Only the owner reaches a conversation, admins included; its text
+  never enters the cost log, a log line or an error's body. T47: ``…/turns/{n}/feedback`` rates one
+  turn, the only part an admin then reads (``GET /feedback``, which flags one for the scorecard with
+  ``PATCH /feedback/{id}/{n}``); ``…/turns/{n}/export`` gives it as text, Markdown or Word.
 * Adding and reviewing: ``/items``, ``/review``, ``/merges``; the map: ``/graph``; the Library and Search
   everywhere: ``/library``, ``/search`` (:mod:`wdb_api.items`).
 * ``POST /tasks/process/{id}`` — the processing queue's call (a Google identity token, not Clerk).
@@ -32,9 +35,10 @@ import time
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 
 from cost_sim.rates import label as _model_label
@@ -45,10 +49,11 @@ from wdb_answer import consult
 from wdb_process.read import read_document
 from wdb_process.receive import Unreadable
 from wdb_store import gate
-from wdb_store.models import Conversation, Turn
+from wdb_store.models import Conversation, Feedback, Rated, Turn
 
-from .auth import Caller, current_user
-from .items import backends
+from . import export
+from .auth import Caller, Role, current_user
+from .items import backends, matches
 from .items import router as items_router
 
 
@@ -160,12 +165,30 @@ class MessageRequest(BaseModel):
     item: str | None = None
 
 
+class EditRequest(BaseModel):
+    title: str | None = Field(None, min_length=1, max_length=120)
+    pinned: bool | None = None
+
+
+class FeedbackRequest(BaseModel):
+    rating: Literal["up", "down"]
+    reason: str = Field("", max_length=2_000)
+
+
+class FlagRequest(BaseModel):
+    scorecard: bool
+
+
+EXPORT = {"text": "text/plain; charset=utf-8", "markdown": "text/markdown; charset=utf-8",
+          "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+
+
 def _turn(message: str, reply, brought: str | None = None) -> Turn:
     return Turn(message=message, asked=[to_wire(a) for a in reply.asked],
                 reply=to_wire(reply), brought=brought)
 
 
-def _current(t: Turn) -> dict:
+def _current(t: Turn | Rated) -> dict:
     """A kept turn in today's wire form, however long ago it was kept."""
     return t.model_dump(mode="json") | {"asked": [to_wire(from_wire(a)) for a in t.asked],
                                         "reply": to_wire(from_wire(t.reply)) if t.reply else {}}
@@ -311,10 +334,14 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
         return _conversation(b.store.conversation(who.id, c.id))
 
     @app.get("/conversations")
-    def list_conversations(request: Request, who: Caller = Depends(current_user)) -> list[dict]:
-        """The caller's own conversations, newest first."""
-        return [{"id": c.id, "title": c.title, "created": c.created, "turns": len(c.turns), "draft": bool(c.document)}
-                for c in _backends(request).store.conversations(who.id)]
+    def list_conversations(request: Request, who: Caller = Depends(current_user), q: str = "") -> list[dict]:
+        """The caller's own conversations, pinned first, then newest; ``q`` keeps those whose title or
+        messages hold every word (as Search everywhere finds them)."""
+        found = [c for c in _backends(request).store.conversations(who.id)
+                 if matches(q, c.title, *(t.message for t in c.turns))]
+        return [{"id": c.id, "title": c.title, "created": c.created, "turns": len(c.turns),
+                 "draft": bool(c.document), "pinned": c.pinned}
+                for c in sorted(found, key=lambda c: not c.pinned)]
 
     def _own(request: Request, who: Caller, conversation_id: str) -> Conversation:
         c = _backends(request).store.conversation(who.id, conversation_id)
@@ -345,6 +372,70 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
         fields = {"document": c.document, "document_name": c.document_name, "item": c.item} if draft else {}
         b.store.add_turn(who.id, c.id, t, **fields)
         return _current(b.store.conversation(who.id, c.id).turns[-1])
+
+    @app.patch("/conversations/{conversation_id}")
+    def edit_conversation(conversation_id: str, req: EditRequest, request: Request,
+                          who: Caller = Depends(current_user)) -> dict:
+        """Rename it, or pin it to the top of the list."""
+        _own(request, who, conversation_id)
+        fields = req.model_dump(exclude_none=True)
+        if "title" in fields:
+            fields["title"] = fields["title"].strip() or "Untitled"
+        _backends(request).store.edit_conversation(who.id, conversation_id, fields)
+        return _conversation(_own(request, who, conversation_id))
+
+    def _kept(c: Conversation, turn: int) -> Turn:
+        if not 0 <= turn < len(c.turns):
+            raise HTTPException(404, "No such turn.")
+        return c.turns[turn]
+
+    @app.post("/conversations/{conversation_id}/turns/{turn}/feedback")
+    def rate(conversation_id: str, turn: int, req: FeedbackRequest, request: Request,
+             who: Caller = Depends(current_user)) -> dict:
+        """Rate one turn: from now on an admin can read that turn, and only that one."""
+        _kept(_own(request, who, conversation_id), turn)
+        b = _backends(request)
+        b.store.rate(who.id, conversation_id, turn, Feedback(rating=req.rating, reason=req.reason.strip()))
+        return _current(b.store.conversation(who.id, conversation_id).turns[turn])
+
+    @app.delete("/conversations/{conversation_id}/turns/{turn}/feedback")
+    def unrate(conversation_id: str, turn: int, request: Request, who: Caller = Depends(current_user)) -> dict:
+        """Withdraw the rating: no admin reads the turn any more."""
+        _kept(_own(request, who, conversation_id), turn)
+        b = _backends(request)
+        b.store.rate(who.id, conversation_id, turn, None)
+        return _current(b.store.conversation(who.id, conversation_id).turns[turn])
+
+    @app.get("/conversations/{conversation_id}/turns/{turn}/export")
+    def export_turn(conversation_id: str, turn: int, request: Request,
+                    format: Literal["text", "markdown", "docx"] = "text",
+                    who: Caller = Depends(current_user)) -> Response:
+        """One answer or reply with its numbered sources at the end, to copy or download."""
+        doc = export.document(_kept(_own(request, who, conversation_id), turn))
+        body = export.docx(doc) if format == "docx" else export.markdown(doc) if format == "markdown" else export.text(doc)
+        return Response(body, media_type=EXPORT[format])
+
+    def _admin(who: Caller) -> None:
+        if who.role is not Role.CURATOR:
+            raise HTTPException(403, "Only an admin reads feedback.")
+
+    @app.get("/feedback")
+    def feedback(request: Request, who: Caller = Depends(current_user)) -> list[dict]:
+        """Admin: every rated turn, newest first, each without the conversation it sits in."""
+        _admin(who)
+        return [_current(r) for r in _backends(request).store.rated()]
+
+    @app.patch("/feedback/{conversation_id}/{turn}")
+    def flag(conversation_id: str, turn: int, req: FlagRequest, request: Request,
+             who: Caller = Depends(current_user)) -> dict:
+        """Admin: flag a rated turn to add to the scorecard (a flag only; the question goes to
+        knowledge_base/ by hand)."""
+        _admin(who)
+        try:
+            _backends(request).store.flag(conversation_id, turn, req.scorecard)
+        except LookupError:
+            raise HTTPException(404, "No such rated turn.") from None
+        return {"scorecard": req.scorecard}
 
     @app.delete("/conversations/{conversation_id}", status_code=204)
     def delete_conversation(conversation_id: str, request: Request, who: Caller = Depends(current_user)) -> None:

@@ -1,7 +1,7 @@
 /**
  * A consultation reply as text (architecture §7.1): its citations numbered once in order of first
- * use, its paragraphs as runs of claim and advice, and the copy a person pastes into their own
- * document with its references.
+ * use, and its paragraphs as runs of claim and advice. The copy a person takes away is the server's
+ * (`wdb_api.export`).
  */
 
 import { isCitationA, isCitationB, type Citation, type ReplyPart } from "./contract";
@@ -61,27 +61,4 @@ export function markerRuns(nums: number[]): [number, number][] {
     else runs.push([n, n]);
   }
   return runs.flatMap(([a, b]) => (b - a >= 2 ? [[a, b] as [number, number]] : Array.from({ length: b - a + 1 }, (_, i) => [a + i, a + i] as [number, number])));
-}
-
-/** A citation in one line: its item and where in it. */
-export function refLine(c: Citation): string {
-  const title = c.title || c.source_file;
-  if (isCitationA(c)) return `${title}. Link: ${c.subject} ${c.relation} ${c.object}${c.note ? ` (“${c.note}”)` : ""}`;
-  if (isCitationB(c)) return `${title}${c.location ? `, ${c.location}` : ""}. “${c.quote.trim()}”`;
-  return `${title}. Computed: ${c.sql.replace(/\s+/g, " ").trim()}`;
-}
-
-/** The reply as plain text with [n] after each cited claim, then its numbered references. */
-export function copyText(parts: ReplyPart[]): string {
-  const { refs, nums } = numberCitations(parts);
-  const body = paragraphs(parts, nums)
-    .map((para) =>
-      para
-        .map((s) => (s.nums.length ? s.text.replace(/\s*$/, (ws) => ` [${s.nums.join(", ")}]${ws}`) : s.text))
-        .join("")
-        .trim(),
-    )
-    .join("\n\n");
-  if (refs.length === 0) return body;
-  return `${body}\n\nReferences\n${refs.map((c, i) => `[${i + 1}] ${refLine(c)}`).join("\n")}`;
 }
