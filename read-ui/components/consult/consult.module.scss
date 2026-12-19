@@ -1,6 +1,6 @@
 // A consultation reply (architecture §7.1), on the answer sheet's row grid (DESIGN.md, the Shared Row
-// Rule). The knowledge base speaks in the serif reading voice with numbered sources; WDB's own
-// advice is set in the sans working voice, muted, and each run of it opens with its name.
+// Rule). The knowledge base speaks in the reading voice with numbered sources; WDB's own advice is
+// set smaller and muted, and each run of it opens with its name.
 
 .advice {
   font-family: var(--wf-font-sans);
@@ -58,7 +58,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
-  font-family: var(--wf-font-serif);
+  font-family: var(--wf-font-sans);
   font-style: italic;
   color: var(--wf-ink-3);
 }

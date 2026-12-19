@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-18T15:52:37Z",
+  "generatedAt": "2026-12-19T12:00:00Z",
   "title": "Design System: WorldFish Digital Brain",
   "extensions": {
     "colorMeta": {
@@ -22,136 +22,151 @@
       "ground": {
         "role": "neutral",
         "displayName": "Ground",
-        "canonical": "#f6f7f8",
+        "canonical": "#f7f7f8",
         "tonalRamp": [
           "#0b0b0c",
           "#262627",
-          "#444546",
-          "#656667",
-          "#88898a",
-          "#adaeaf",
-          "#d0d1d2",
-          "#edeeef"
+          "#454546",
+          "#666667",
+          "#89898a",
+          "#aeaeaf",
+          "#d1d1d2",
+          "#eeeeef"
+        ]
+      },
+      "track": {
+        "role": "neutral",
+        "displayName": "Track",
+        "canonical": "#efeff1",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262628",
+          "#454546",
+          "#666667",
+          "#89898b",
+          "#aeaeaf",
+          "#d1d1d3",
+          "#eeeef0"
         ]
       },
       "ink": {
         "role": "neutral",
         "displayName": "Ink",
-        "canonical": "#1d2125",
+        "canonical": "#18191b",
         "tonalRamp": [
-          "#090b0e",
-          "#23272b",
-          "#41464a",
-          "#62676b",
-          "#858a8f",
-          "#a9afb4",
-          "#cdd1d6",
-          "#ebeff3"
+          "#0a0b0d",
+          "#252629",
+          "#444547",
+          "#656668",
+          "#88898c",
+          "#acaeb1",
+          "#cfd1d4",
+          "#edeef1"
         ]
       },
       "ink-2": {
         "role": "neutral",
         "displayName": "Ink 2",
-        "canonical": "#343a40",
+        "canonical": "#34363a",
         "tonalRamp": [
-          "#080c0f",
-          "#22272c",
-          "#40464c",
-          "#60676e",
-          "#838a91",
-          "#a8afb5",
-          "#ccd2d7",
-          "#ebeff3"
+          "#0a0b0e",
+          "#25262a",
+          "#434549",
+          "#64666b",
+          "#87898e",
+          "#abaeb3",
+          "#ced1d6",
+          "#eceef4"
         ]
       },
       "ink-3": {
         "role": "neutral",
         "displayName": "Ink 3",
-        "canonical": "#4a5158",
+        "canonical": "#4b4e54",
         "tonalRamp": [
-          "#080c0f",
-          "#22272c",
-          "#3f464c",
-          "#60676e",
-          "#838a91",
-          "#a9afb5",
-          "#ccd2d7",
-          "#ebeff3"
+          "#090b10",
+          "#24262c",
+          "#42454b",
+          "#63666c",
+          "#868990",
+          "#aaaeb5",
+          "#cdd1d8",
+          "#ebeff6"
         ]
       },
       "ink-muted": {
         "role": "neutral",
         "displayName": "Muted Ink",
-        "canonical": "#5b636b",
+        "canonical": "#5e6168",
         "tonalRamp": [
-          "#080c0f",
-          "#22272c",
-          "#3f464c",
-          "#5f676f",
-          "#838a91",
-          "#a8afb5",
-          "#ccd2d7",
-          "#ebeff3"
+          "#090b10",
+          "#24262c",
+          "#42454c",
+          "#63666d",
+          "#868991",
+          "#aaaeb6",
+          "#cdd1d9",
+          "#ebeef7"
         ]
       },
       "ink-faint": {
         "role": "neutral",
         "displayName": "Faint Ink",
-        "canonical": "#6b737b",
+        "canonical": "#6f727a",
         "tonalRamp": [
-          "#080c0f",
-          "#22272c",
-          "#3f464d",
-          "#5f676f",
-          "#838a92",
-          "#a8afb5",
-          "#ccd2d7",
-          "#ebeff3"
+          "#090b11",
+          "#24262d",
+          "#42454c",
+          "#63666e",
+          "#868991",
+          "#aaaeb6",
+          "#cdd1da",
+          "#ebeef7"
         ]
       },
       "rule": {
         "role": "neutral",
         "displayName": "Hairline",
-        "canonical": "#e4e6e8",
+        "canonical": "#ececee",
         "tonalRamp": [
-          "#0a0b0d",
-          "#252728",
-          "#444547",
-          "#646668",
-          "#87898b",
-          "#acaeb0",
-          "#cfd1d3",
-          "#edeff0"
+          "#0b0b0c",
+          "#262628",
+          "#454546",
+          "#666667",
+          "#89898b",
+          "#aeaeaf",
+          "#d1d1d3",
+          "#eeeef0"
         ]
       },
       "rule-strong": {
         "role": "neutral",
         "displayName": "Strong Hairline",
-        "canonical": "#cdd2d7",
+        "canonical": "#dcdde1",
         "tonalRamp": [
-          "#080c0f",
-          "#23272b",
-          "#41464a",
-          "#62676b",
-          "#858a8e",
-          "#aaaeb3",
-          "#cdd2d7",
-          "#ebeff3"
+          "#0a0b0e",
+          "#262629",
+          "#444548",
+          "#656669",
+          "#88898d",
+          "#adaeb1",
+          "#d0d1d5",
+          "#edeef2"
         ]
       },
       "rule-input": {
         "role": "neutral",
         "displayName": "Control Edge",
-        "canonical": "#aab2bb",
+        "canonical": "#cfd1d6",
         "tonalRamp": [
-          "#070c11",
-          "#21272e",
-          "#3f464d",
-          "#60676f",
-          "#828a93",
-          "#a7afb8",
-          "#cbd2d9",
-          "#e9eff5"
+          "#0a0b0e",
+          "#25262a",
+          "#434549",
+          "#64666a",
+          "#87898e",
+          "#acaeb3",
+          "#cfd1d6",
+          "#eceef3"
         ]
       },
       "doc": {
@@ -428,7 +443,7 @@
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "Start-page title only."
+        "purpose": "Kept as a token; no page title uses it."
       },
       "headline": {
         "displayName": "Headline",
@@ -456,11 +471,11 @@
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Small heads, nav, buttons, outline links, margin notes."
+        "purpose": "Buttons, nav, segmented options, text buttons, outline links, margin notes."
       },
       "caption": {
         "displayName": "Caption",
-        "purpose": "Note locations, outline block titles, key descriptions."
+        "purpose": "Note locations, outline block titles, key descriptions, list-row meta."
       },
       "marker": {
         "displayName": "Marker",
@@ -472,6 +487,11 @@
       }
     },
     "shadows": [
+      {
+        "name": "control-lift",
+        "value": "0 1px 2px rgba(16, 24, 40, 0.06)",
+        "purpose": "Buttons, selects and fields at rest (--wf-shadow-xs), so a light Control Edge still reads as a control; dropped when disabled. Controls only, never a block on the page."
+      },
       {
         "name": "soft",
         "value": "0 1px 2px rgba(16, 24, 40, 0.05), 0 2px 6px rgba(16, 24, 40, 0.05)",
@@ -590,9 +610,9 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Ink fill, Paper text; turns Reference Blue on hover. Regular (38px) for a form's actions, small (30px) in a row, a toolbar or the docked composer.",
+      "description": "Ink fill, Paper text; turns Ink 2 on hover. Regular (36px) for a form's actions, small (32px) in a row, a toolbar or the docked composer.",
       "html": "<button class=\"ds-btn-primary\">Add</button> <button class=\"ds-btn-primary ds-btn-sm\">Send</button>",
-      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 16px;border-radius:6px;font-family:\"Public Sans\",system-ui,sans-serif;font-size:15px;font-weight:600;line-height:1.2;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease;border:1px solid #1d2125;background:#1d2125;color:#fff}.ds-btn-primary:hover:not(:disabled){border-color:#2b4c8c;background:#2b4c8c}.ds-btn-primary:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-btn-primary:disabled{opacity:.45;cursor:not-allowed}.ds-btn-sm{min-height:30px;padding:0 12px;font-size:13px}"
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:0 16px;border-radius:8px;font-family:\"Inter\",system-ui,sans-serif;font-size:14px;font-weight:500;line-height:1.2;text-decoration:none;white-space:nowrap;box-shadow:0 1px 2px rgba(16,24,40,.06);cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease;border:1px solid #18191b;background:#18191b;color:#fff}.ds-btn-primary:hover:not(:disabled){border-color:#34363a;background:#34363a}.ds-btn-primary:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-btn-primary:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}.ds-btn-sm{min-height:32px;padding:0 12px;font-size:13px}"
     },
     {
       "name": "Secondary Button",
@@ -600,39 +620,39 @@
       "refersTo": "button-secondary",
       "description": "Paper fill with a Control Edge border, e.g. Edit, Add a connection; small in rows (Confirm) and the side list (New conversation).",
       "html": "<button class=\"ds-btn-secondary\">Edit</button> <button class=\"ds-btn-secondary ds-btn-sm\">Confirm</button>",
-      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 16px;border-radius:6px;font-family:\"Public Sans\",system-ui,sans-serif;font-size:15px;font-weight:600;line-height:1.2;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease;border:1px solid #aab2bb;background:#fff;color:#343a40}.ds-btn-secondary:hover:not(:disabled){border-color:#4a5158;background:#f6f7f8;color:#1d2125}.ds-btn-secondary:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-btn-secondary:disabled{opacity:.45;cursor:not-allowed}.ds-btn-sm{min-height:30px;padding:0 12px;font-size:13px}"
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:0 16px;border-radius:8px;font-family:\"Inter\",system-ui,sans-serif;font-size:14px;font-weight:500;line-height:1.2;text-decoration:none;white-space:nowrap;box-shadow:0 1px 2px rgba(16,24,40,.06);cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease;border:1px solid #cfd1d6;background:#fff;color:#18191b}.ds-btn-secondary:hover:not(:disabled){border-color:#cfd1d6;background:#f7f7f8;color:#18191b}.ds-btn-secondary:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-btn-secondary:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}.ds-btn-sm{min-height:32px;padding:0 12px;font-size:13px}"
     },
     {
       "name": "Composer",
       "kind": "input",
       "refersTo": null,
-      "description": "The conversation window's field: serif message, Attach a draft, ink Send; a draft waits above as a chip.",
+      "description": "The conversation window's field: the message at the reading lead, Attach a draft, ink Send; a draft waits above as a chip.",
       "html": "<form class=\"ds-composer\"><div class=\"ds-chip\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M13 2.5H6.5A1.5 1.5 0 0 0 5 4v16a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20V8.5L13 2.5Z\"/><path d=\"M13 2.5V8.5H19\"/></svg><span class=\"ds-chip-t\"><b>Draft proposal.docx</b><span>4,210 words</span></span><button type=\"button\" class=\"ds-chip-x\" aria-label=\"Remove the draft\">×</button></div><textarea class=\"ds-field\" rows=\"2\" placeholder=\"Ask something about your draft, or press Send to see what the knowledge base holds on it\"></textarea><div class=\"ds-tools\"><button type=\"button\" class=\"ds-attach\">Attach a draft</button><button class=\"ds-send\">Send</button></div></form>",
-      "css": ".ds-composer{display:grid;gap:8px;max-width:620px;padding:10px 10px 10px 16px;border:1px solid #aab2bb;border-radius:10px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.05),0 2px 6px rgba(16,24,40,.05);transition:border-color .15s ease,box-shadow .15s ease}.ds-composer:focus-within{border-color:#2b4c8c;box-shadow:0 1px 2px rgba(16,24,40,.05),0 2px 6px rgba(16,24,40,.05),0 0 0 3px rgba(43,76,140,.22)}.ds-field{width:100%;padding:6px 0;border:0;outline:none;background:transparent;resize:none;font-family:\"Source Serif 4\",Georgia,serif;font-size:17px;line-height:1.5;color:#1d2125}.ds-field::placeholder{color:#6b737b}.ds-tools{display:flex;align-items:center}.ds-attach{min-height:30px;margin-left:-6px;padding:0 8px;border:0;border-radius:6px;background:none;font-family:\"Public Sans\",system-ui,sans-serif;font-size:13px;font-weight:600;color:#4a5158;cursor:pointer;transition:background .15s ease,color .15s ease}.ds-attach:hover{background:#f6f7f8;color:#1d2125}.ds-send{margin-left:auto;min-height:30px;padding:0 12px;border:1px solid #1d2125;border-radius:6px;background:#1d2125;font-family:\"Public Sans\",system-ui,sans-serif;font-size:13px;font-weight:600;color:#fff;cursor:pointer;transition:background .15s ease}.ds-send:hover{background:#2b4c8c}.ds-send:focus-visible,.ds-attach:focus-visible,.ds-chip-x:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-chip{display:flex;align-items:center;gap:12px;margin-right:6px;padding:8px 8px 8px 12px;border:1px solid #e4e6e8;border-radius:6px;background:#f6f7f8;color:#4a5158}.ds-chip-t{flex:1;min-width:0}.ds-chip-t b,.ds-chip-t span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:\"Public Sans\",system-ui,sans-serif;}.ds-chip-t b{font-size:13px;font-weight:600;color:#1d2125}.ds-chip-t span{font-size:12px;color:#5b636b}.ds-chip-x{width:28px;height:28px;border:0;border-radius:4px;background:none;color:#4a5158;font-size:18px;cursor:pointer}.ds-chip-x:hover{background:#fff;color:#1d2125}"
+      "css": ".ds-composer{display:grid;gap:8px;max-width:620px;padding:10px 10px 10px 16px;border:1px solid #cfd1d6;border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.05),0 2px 6px rgba(16,24,40,.05);transition:border-color .15s ease,box-shadow .15s ease}.ds-composer:focus-within{border-color:#2b4c8c;box-shadow:0 1px 2px rgba(16,24,40,.05),0 2px 6px rgba(16,24,40,.05),0 0 0 3px rgba(43,76,140,.22)}.ds-field{width:100%;padding:6px 0;border:0;outline:none;background:transparent;resize:none;font-family:\"Inter\",system-ui,sans-serif;font-size:15px;line-height:1.5;color:#18191b}.ds-field::placeholder{color:#6f727a}.ds-tools{display:flex;align-items:center}.ds-attach{min-height:32px;margin-left:-6px;padding:0 8px;border:0;border-radius:8px;background:none;font-family:\"Inter\",system-ui,sans-serif;font-size:13px;font-weight:600;color:#4b4e54;cursor:pointer;transition:background .15s ease,color .15s ease}.ds-attach:hover{background:#f7f7f8;color:#18191b}.ds-send{margin-left:auto;min-height:32px;padding:0 12px;border:1px solid #18191b;border-radius:8px;background:#18191b;font-family:\"Inter\",system-ui,sans-serif;font-size:13px;font-weight:500;color:#fff;cursor:pointer;transition:background .15s ease}.ds-send:hover{background:#34363a}.ds-send:focus-visible,.ds-attach:focus-visible,.ds-chip-x:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-chip{display:flex;align-items:center;gap:12px;margin-right:6px;padding:8px 8px 8px 12px;border:1px solid #ececee;border-radius:8px;background:#f7f7f8;color:#4b4e54}.ds-chip-t{flex:1;min-width:0}.ds-chip-t b,.ds-chip-t span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:\"Inter\",system-ui,sans-serif;}.ds-chip-t b{font-size:13px;font-weight:600;color:#18191b}.ds-chip-t span{font-size:12px;color:#5e6168}.ds-chip-x{width:28px;height:28px;border:0;border-radius:5px;background:none;color:#4b4e54;font-size:18px;cursor:pointer}.ds-chip-x:hover{background:#fff;color:#18191b}"
     },
     {
       "name": "Top Bar Navigation",
       "kind": "nav",
       "refersTo": "nav-link",
-      "description": "Sticky 60px Paper bar; the active link is Ink 600 with a 2px ink underline drawn as an inset shadow.",
+      "description": "Sticky 56px bar, frosted Paper; links are soft tabs, the active one on Track in Ink, with no underline.",
       "html": "<nav class=\"ds-nav\"><a href=\"#\" class=\"ds-nav-a ds-nav-on\" aria-current=\"page\">Ask</a><a href=\"#\" class=\"ds-nav-a\">Map</a><a href=\"#\" class=\"ds-nav-a\">Add</a><a href=\"#\" class=\"ds-nav-a\">Review</a></nav>",
-      "css": ".ds-nav{display:flex;gap:24px;height:60px;padding:0 24px;align-items:stretch;background:#fff;border-bottom:1px solid #e4e6e8;font-family:\"Public Sans\",system-ui,sans-serif;}.ds-nav-a{display:inline-flex;align-items:center;padding:0 2px;font-size:13px;font-weight:500;color:#5b636b;text-decoration:none;box-shadow:inset 0 -2px 0 transparent;transition:color .15s ease,box-shadow .15s ease}.ds-nav-a:hover{color:#1d2125;box-shadow:inset 0 -2px 0 #cdd2d7}.ds-nav-on,.ds-nav-on:hover{color:#1d2125;font-weight:600;box-shadow:inset 0 -2px 0 #1d2125}.ds-nav-a:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}"
+      "css": ".ds-nav{display:flex;gap:2px;height:56px;padding:0 24px;align-items:center;background:rgba(255,255,255,.86);-webkit-backdrop-filter:saturate(180%) blur(12px);backdrop-filter:saturate(180%) blur(12px);border-bottom:1px solid #ececee;font-family:\"Inter\",system-ui,sans-serif;}.ds-nav-a{display:inline-flex;align-items:center;height:30px;padding:0 10px;border-radius:8px;font-size:13px;font-weight:500;color:#5e6168;text-decoration:none;transition:color .15s ease,background .15s ease}.ds-nav-a:hover{color:#18191b;background:#f7f7f8}.ds-nav-on,.ds-nav-on:hover{color:#18191b;background:#efeff1}.ds-nav-a:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}"
     },
     {
       "name": "Notebook Entry",
       "kind": "custom",
       "refersTo": null,
-      "description": "A conversation turn headed by the person's own words in the serif under a caption: no bubble, no avatar.",
+      "description": "A conversation turn headed by the person's own words under a caption: no bubble, no avatar.",
       "html": "<article class=\"ds-entry\"><p class=\"ds-who\"><b>You</b> · 10:42 · brought Draft proposal.docx</p><h2 class=\"ds-ask\">Which earlier projects worked on this, and what did they find?</h2></article>",
-      "css": ".ds-entry{max-width:680px;padding-top:24px;border-top:1px solid #e4e6e8}.ds-who{margin:0 0 8px;font-family:\"Public Sans\",system-ui,sans-serif;font-size:12px;font-weight:600;color:#5b636b}.ds-who b{font-weight:600;color:#343a40}.ds-ask{margin:0;font-family:\"Source Serif 4\",Georgia,serif;font-size:24px;line-height:1.3;font-weight:650;letter-spacing:-.01em;color:#1d2125;text-wrap:balance}"
+      "css": ".ds-entry{max-width:680px;padding-top:24px;border-top:1px solid #ececee}.ds-who{margin:0 0 8px;font-family:\"Inter\",system-ui,sans-serif;font-size:12px;font-weight:600;color:#5e6168}.ds-who b{font-weight:600;color:#34363a}.ds-ask{margin:0;font-family:\"Inter\",system-ui,sans-serif;font-size:24px;line-height:1.3;font-weight:650;letter-spacing:-.018em;color:#18191b;text-wrap:balance}"
     },
     {
       "name": "Passage Marker and Margin Note",
       "kind": "custom",
       "refersTo": "cite-marker",
-      "description": "Serif prose with a raised [n] marker and its quote in the margin, rule-led, never boxed.",
+      "description": "Reading prose with a raised [n] marker and its quote, in Inter italic, in the margin, rule-led, never boxed.",
       "html": "<div class=\"ds-row\"><p class=\"ds-prose\">The survey team records each landing at the site as boats return to shore<a class=\"ds-cite\" href=\"#\">3</a></p><aside class=\"ds-note ds-note-active\"><b>3</b> <u>Sample report.pdf</u><small>page 3</small><em>“Enumerators record every landing at the site, with the boat, the gear and the catch.”</em></aside></div>",
-      "css": ".ds-row{display:grid;grid-template-columns:minmax(0,420px) 240px;column-gap:48px;align-items:start}.ds-prose{margin:0;font-family:\"Source Serif 4\",Georgia,serif;font-size:18px;line-height:1.65;color:#1d2125}.ds-cite{display:inline-block;min-width:1.45em;margin:0 1px 0 2px;padding:0 .35em;border-radius:4px;background:#eef2f9;color:#2b4c8c;font-family:\"Public Sans\",system-ui,sans-serif;font-size:11px;font-weight:700;line-height:1.55;text-align:center;vertical-align:.42em;text-decoration:none;font-variant-numeric:tabular-nums;transition:background .15s ease,color .15s ease}.ds-cite:hover{background:#2b4c8c;color:#fff}.ds-cite:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-note{display:block;padding:2px 0 2px 12px;border-left:1px solid #c5d1e8;font-family:\"Public Sans\",system-ui,sans-serif;font-size:13px;line-height:1.5;color:#343a40;transition:background .2s ease,border-color .2s ease}.ds-note-active{background:#eef2f9;border-left-color:#2b4c8c}.ds-note b{color:#2b4c8c;font-variant-numeric:tabular-nums}.ds-note u{font-weight:600;color:#1d2125;text-decoration-color:#cdd2d7;text-underline-offset:.2em}.ds-note small{display:block;font-size:12px;color:#5b636b}.ds-note em{display:block;margin-top:8px;font-family:\"Source Serif 4\",Georgia,serif;font-size:14px;line-height:1.55;color:#343a40}.ds-note a{display:inline-block;margin-top:8px;font-size:12px;font-weight:600;color:#2b4c8c;text-underline-offset:.2em}.ds-note a:hover{color:#1f3a6e}"
+      "css": ".ds-row{display:grid;grid-template-columns:minmax(0,420px) 240px;column-gap:48px;align-items:start}.ds-prose{margin:0;font-family:\"Inter\",system-ui,sans-serif;font-size:16px;line-height:1.7;color:#18191b}.ds-cite{display:inline-block;min-width:1.45em;margin:0 1px 0 2px;padding:0 .35em;border-radius:5px;background:#eef2f9;color:#2b4c8c;font-family:\"Inter\",system-ui,sans-serif;font-size:11px;font-weight:700;line-height:1.55;text-align:center;vertical-align:.42em;text-decoration:none;font-variant-numeric:tabular-nums;transition:background .15s ease,color .15s ease}.ds-cite:hover{background:#2b4c8c;color:#fff}.ds-cite:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-note{display:block;padding:2px 0 2px 12px;border-left:1px solid #c5d1e8;font-family:\"Inter\",system-ui,sans-serif;font-size:13px;line-height:1.5;color:#34363a;transition:background .2s ease,border-color .2s ease}.ds-note-active{background:#eef2f9;border-left-color:#2b4c8c}.ds-note b{color:#2b4c8c;font-variant-numeric:tabular-nums}.ds-note u{font-weight:600;color:#18191b;text-decoration-color:#dcdde1;text-underline-offset:.2em}.ds-note small{display:block;font-size:12px;color:#5e6168}.ds-note em{display:block;margin-top:8px;font-style:italic;font-family:\"Inter\",system-ui,sans-serif;font-size:14px;line-height:1.55;color:#34363a}.ds-note a{display:inline-block;margin-top:8px;font-size:12px;font-weight:600;color:#2b4c8c;text-underline-offset:.2em}.ds-note a:hover{color:#1f3a6e}"
     },
     {
       "name": "Evidence Key",
@@ -640,7 +660,7 @@
       "refersTo": null,
       "description": "The start page's \"What an answer contains\": each mark beside its words; the only place kinds of answer are explained.",
       "html": "<dl class=\"ds-key\"><div><dt><i class=\"ds-sq\" style=\"background:#2b4c8c\"></i>From documents</dt><dd>A written answer whose numbered references open the exact passage they quote.</dd></div><div><dt><i class=\"ds-sq\" style=\"background:#2e6b4f\"></i>Computed from data</dt><dd>Figures calculated from WorldFish datasets, with the query and rows behind them.</dd></div><div><dt><i class=\"ds-sq\" style=\"background:#5a4e8c\"></i>Recorded links</dt><dd>How projects, datasets, places and people connect across initiatives.</dd></div><div><dt><i class=\"ds-sq ds-sq-miss\">…</i>Not in the knowledge base</dt><dd>Parts the knowledge base cannot answer are listed, never filled in.</dd></div><div><dt><i class=\"ds-sq ds-sq-none\"></i>WDB’s advice</dt><dd>When you bring a draft, WDB may suggest what to build on. Its advice is labelled, apart from what the knowledge base holds.</dd></div></dl>",
-      "css": ".ds-key{margin:0;display:grid;gap:12px;max-width:300px;font-family:\"Public Sans\",system-ui,sans-serif;font-size:13px;line-height:1.4;color:#343a40}.ds-key dt{font-weight:600;color:#1d2125}.ds-key dd{margin:2px 0 0;padding-left:15px;font-size:12px;color:#5b636b}.ds-sq{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}.ds-sq-miss{width:auto;height:auto;font-style:normal;font-weight:700;color:#4a5158}.ds-sq-none{background:transparent}"
+      "css": ".ds-key{margin:0;display:grid;gap:12px;max-width:300px;font-family:\"Inter\",system-ui,sans-serif;font-size:13px;line-height:1.4;color:#34363a}.ds-key dt{font-weight:600;color:#18191b}.ds-key dd{margin:2px 0 0;padding-left:15px;font-size:12px;color:#5e6168}.ds-sq{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}.ds-sq-miss{width:auto;height:auto;font-style:normal;font-weight:700;color:#4b4e54}.ds-sq-none{background:transparent}"
     },
     {
       "name": "Inferred Connection",
@@ -648,7 +668,7 @@
       "refersTo": "inferred-tag",
       "description": "A connection row whose relation is inferred: ochre, dashed, tagged.",
       "html": "<div class=\"ds-fact\"><span><b>Landing survey</b> <em>likely informs</em> <b>District fisheries plan</b></span><span class=\"ds-inf\">inferred</span></div>",
-      "css": ".ds-fact{display:flex;justify-content:space-between;align-items:baseline;gap:16px;max-width:560px;padding:9px 0;border-top:1px solid #e4e6e8;font-family:\"Public Sans\",system-ui,sans-serif;font-size:15px;line-height:1.45}.ds-fact b{font-weight:500;color:#1d2125}.ds-fact em{font-style:normal;margin:0 .35em;color:#81631a;text-decoration:underline dashed #b8963e;text-decoration-thickness:1.5px;text-underline-offset:.25em}.ds-inf{padding:0 6px;border:1px dashed #b8963e;border-radius:4px;background:#fbf6e9;color:#81631a;font-size:11px;font-weight:600;line-height:1.6;white-space:nowrap}"
+      "css": ".ds-fact{display:flex;justify-content:space-between;align-items:baseline;gap:16px;max-width:560px;padding:9px 0;border-top:1px solid #ececee;font-family:\"Inter\",system-ui,sans-serif;font-size:15px;line-height:1.45}.ds-fact b{font-weight:500;color:#18191b}.ds-fact em{font-style:normal;margin:0 .35em;color:#81631a;text-decoration:underline dashed #b8963e;text-decoration-thickness:1.5px;text-underline-offset:.25em}.ds-inf{padding:0 6px;border:1px dashed #b8963e;border-radius:5px;background:#fbf6e9;color:#81631a;font-size:11px;font-weight:600;line-height:1.6;white-space:nowrap}"
     },
     {
       "name": "Computed Figure",
@@ -656,23 +676,23 @@
       "refersTo": null,
       "description": "A computed claim set as a ruled figure in Table Green, flat on the page. (Sample numbers.)",
       "html": "<figure class=\"ds-fig\"><div class=\"ds-fig-n\">12.4</div><figcaption>Average catch per trip in the sample district is <b>12.4</b> kg (computed over <b>1,250</b> trips).</figcaption></figure>",
-      "css": ".ds-fig{margin:0;max-width:560px;padding-top:16px;border-top:2px solid #1d2125}.ds-fig-n{margin:0 0 8px;font-family:\"Source Serif 4\",Georgia,serif;font-size:48px;line-height:1;font-weight:650;letter-spacing:-.02em;color:#2e6b4f;font-variant-numeric:tabular-nums lining-nums}.ds-fig figcaption{font-family:\"Public Sans\",system-ui,sans-serif;font-size:15px;line-height:1.5;color:#4a5158}.ds-fig b{font-weight:600;color:#343a40}"
+      "css": ".ds-fig{margin:0;max-width:560px;padding-top:16px;border-top:2px solid #18191b}.ds-fig-n{margin:0 0 8px;font-family:\"Inter\",system-ui,sans-serif;font-size:48px;line-height:1;font-weight:650;letter-spacing:-.02em;color:#2e6b4f;font-variant-numeric:tabular-nums lining-nums}.ds-fig figcaption{font-family:\"Inter\",system-ui,sans-serif;font-size:15px;line-height:1.5;color:#4b4e54}.ds-fig b{font-weight:600;color:#34363a}"
     },
     {
       "name": "Segmented Control",
       "kind": "custom",
       "refersTo": null,
-      "description": "Two to four choices of the same thing: List / Graph on connections, Map / List and depth on the Map, what to add on Add. As tall as a small button.",
+      "description": "Two to four choices of the same thing on a grey Track, the chosen one lifted out in Paper: List / Graph on connections, Map / List and depth on the Map, what to add on Add. As tall as a small button.",
       "html": "<div class=\"ds-seg\" role=\"group\" aria-label=\"View\"><button class=\"ds-seg-b ds-seg-on\" aria-pressed=\"true\">Map</button><button class=\"ds-seg-b\" aria-pressed=\"false\">List</button></div>",
-      "css": ".ds-seg{display:inline-flex;padding:2px;border:1px solid #cdd2d7;border-radius:6px;background:#fff}.ds-seg-b{min-height:24px;padding:0 12px;border:0;border-radius:4px;background:none;font-family:\"Public Sans\",system-ui,sans-serif;font-size:13px;font-weight:600;color:#5b636b;cursor:pointer;transition:background .15s ease,color .15s ease}.ds-seg-b:hover{color:#1d2125}.ds-seg-on,.ds-seg-on:hover{background:#1d2125;color:#fff}.ds-seg-b:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}"
+      "css": ".ds-seg{display:inline-flex;gap:2px;padding:3px;border-radius:8px;background:#efeff1}.ds-seg-b{min-height:26px;padding:0 12px;border:0;border-radius:5px;background:none;font-family:\"Inter\",system-ui,sans-serif;font-size:13px;font-weight:500;color:#5e6168;cursor:pointer;transition:background .15s ease,color .15s ease,box-shadow .15s ease}.ds-seg-b:hover{color:#18191b}.ds-seg-on,.ds-seg-on:hover{background:#fff;color:#18191b;box-shadow:0 1px 2px rgba(16,24,40,.08),0 0 0 1px rgba(16,24,40,.04)}.ds-seg-b:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}"
     },
     {
       "name": "Select",
       "kind": "input",
       "refersTo": "select",
-      "description": "A field's box with one drawn chevron, the same in every browser: 38px in a form, 30px inside a row of text (an item's type).",
+      "description": "A field's box with one drawn chevron and the Control lift, the same in every browser: 36px in a form, 32px inside a row of text (an item's type).",
       "html": "<select class=\"ds-select\" aria-label=\"Thing\"><option>Choose…</option><option>Kilifi · place</option></select> <select class=\"ds-select ds-select-sm\" aria-label=\"Type\"><option>dataset</option><option>report</option></select>",
-      "css": ".ds-select{display:inline-block;min-width:220px;min-height:38px;padding:0 34px 0 12px;border:1px solid #aab2bb;border-radius:6px;background:#fff url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%234a5158' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") no-repeat right 12px center/12px;appearance:none;font-family:\"Public Sans\",system-ui,sans-serif;font-size:15px;line-height:1.4;color:#1d2125;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease}.ds-select:hover{border-color:#4a5158}.ds-select:focus{outline:none;border-color:#2b4c8c;box-shadow:0 0 0 3px rgba(43,76,140,.22)}.ds-select-sm{min-width:0;min-height:30px;padding:0 28px 0 8px;background-position:right 9px center;background-size:10px;font-size:13px}"
+      "css": ".ds-select{display:inline-block;min-width:220px;min-height:36px;padding:0 34px 0 12px;border:1px solid #cfd1d6;border-radius:8px;background:#fff url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235e6168' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") no-repeat right 12px center/12px;appearance:none;font-family:\"Inter\",system-ui,sans-serif;font-size:14px;line-height:1.4;color:#18191b;box-shadow:0 1px 2px rgba(16,24,40,.06);cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease}.ds-select:hover{border-color:#6f727a}.ds-select:focus{outline:none;border-color:#2b4c8c;box-shadow:0 0 0 3px rgba(43,76,140,.22)}.ds-select-sm{min-width:0;min-height:32px;padding:0 28px 0 8px;background-position:right 9px center;background-size:10px;font-size:13px}"
     },
     {
       "name": "Pill",
@@ -680,7 +700,7 @@
       "refersTo": "pill",
       "description": "A state or a fact in a row, never a control; the inferred one is dashed ochre.",
       "html": "<span class=\"ds-pill\">In the organisation</span> <span class=\"ds-pill\">drafted by WDB</span> <span class=\"ds-pill ds-pill-inf\">concluded</span>",
-      "css": ".ds-pill{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid #cdd2d7;border-radius:999px;font-family:\"Public Sans\",system-ui,sans-serif;font-size:12px;font-weight:500;line-height:1.5;color:#343a40;white-space:nowrap}.ds-pill-inf{border-style:dashed;border-color:#b8963e}"
+      "css": ".ds-pill{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid #ececee;border-radius:999px;background:#f7f7f8;font-family:\"Inter\",system-ui,sans-serif;font-size:12px;font-weight:500;line-height:1.5;color:#34363a;white-space:nowrap}.ds-pill-inf{border-style:dashed;border-color:#b8963e}"
     },
     {
       "name": "Notices",
@@ -688,7 +708,7 @@
       "refersTo": "notice",
       "description": "Default and danger notices: Ground with a Strong Hairline, and the error rule.",
       "html": "<div class=\"ds-ntc\"><strong>Waiting for an admin</strong><p>It joins the organisation once it is reviewed.</p></div><div class=\"ds-ntc ds-ntc-danger\"><strong>The service is not answering</strong><p>Your item is kept; try again in a minute.</p></div>",
-      "css": ".ds-ntc{max-width:620px;margin-bottom:12px;padding:16px 20px;border:1px solid #cdd2d7;border-radius:8px;background:#f6f7f8;color:#343a40;font-family:\"Public Sans\",system-ui,sans-serif;font-size:15px}.ds-ntc strong{display:block;margin-bottom:2px;color:#1d2125}.ds-ntc p{margin:0}.ds-ntc-danger{border-color:#f1c8c2;background:#fdf1ef}.ds-ntc-danger strong{color:#b42318}"
+      "css": ".ds-ntc{max-width:620px;margin-bottom:12px;padding:16px 20px;border:1px solid #dcdde1;border-radius:10px;background:#f7f7f8;color:#34363a;font-family:\"Inter\",system-ui,sans-serif;font-size:15px}.ds-ntc strong{display:block;margin-bottom:2px;color:#18191b}.ds-ntc p{margin:0}.ds-ntc-danger{border-color:#f1c8c2;background:#fdf1ef}.ds-ntc-danger strong{color:#b42318}"
     },
     {
       "name": "Add-file Drop Zone",
@@ -696,7 +716,7 @@
       "refersTo": "drop-zone",
       "description": "A dashed ground well for choosing or dropping a file.",
       "html": "<button class=\"ds-drop\" type=\"button\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 16V4M7 9l5-5 5 5M5 20h14\"/></svg><span class=\"ds-drop-t\">Choose a file, or drop it here</span><span class=\"ds-drop-h\">PDF, Word (.docx), Markdown, or one table (.csv, .xlsx)</span></button>",
-      "css": ".ds-drop{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:620px;padding:32px 20px;border:1.5px dashed #aab2bb;border-radius:8px;background:#f6f7f8;text-align:center;color:#4a5158;font-family:\"Public Sans\",system-ui,sans-serif;cursor:pointer;transition:border-color .15s ease,background .15s ease}.ds-drop:hover{border-color:#4a5158;background:#fff}.ds-drop:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-drop svg{color:#5b636b}.ds-drop-t{font-size:16px;font-weight:600;color:#1d2125}.ds-drop-h{font-size:13px;color:#5b636b}"
+      "css": ".ds-drop{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:620px;padding:32px 20px;border:1.5px dashed #cfd1d6;border-radius:10px;background:#f7f7f8;text-align:center;color:#4b4e54;font-family:\"Inter\",system-ui,sans-serif;cursor:pointer;transition:border-color .15s ease,background .15s ease}.ds-drop:hover{border-color:#4b4e54;background:#fff}.ds-drop:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-drop svg{color:#5e6168}.ds-drop-t{font-size:16px;font-weight:600;color:#18191b}.ds-drop-h{font-size:13px;color:#5e6168}"
     },
     {
       "name": "Map Category Key",
@@ -704,18 +724,18 @@
       "refersTo": null,
       "description": "The Map's category counts, which are its key and its filter: each Map-only hue beside its name (The Map Key Rule).",
       "html": "<ul class=\"ds-cats\"><li><label class=\"ds-cat\"><input type=\"checkbox\" checked><i class=\"ds-dot\" style=\"background:#d0587e\"></i><span>People</span><b>23</b></label></li><li><label class=\"ds-cat\"><input type=\"checkbox\" checked><i class=\"ds-dot\" style=\"background:#0092b8\"></i><span>Organisations</span><b>64</b></label></li><li><label class=\"ds-cat\"><input type=\"checkbox\" checked><i class=\"ds-dot\" style=\"background:#d2741c\"></i><span>Places</span><b>69</b></label></li><li><label class=\"ds-cat\"><input type=\"checkbox\"><i class=\"ds-dot\" style=\"background:#7a5cc7\"></i><span>Topics</span><b>141</b></label></li></ul>",
-      "css": ".ds-cats{margin:0;padding:0;list-style:none;max-width:330px}.ds-cat{display:flex;align-items:center;gap:8px;padding:5px 0;font-family:\"Public Sans\",system-ui,sans-serif;font-size:13px;color:#343a40;cursor:pointer}.ds-cat input{margin:0;accent-color:#1d2125}.ds-cat input:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-cat span{font-weight:500}.ds-cat b{margin-left:auto;font-weight:400;color:#5b636b;font-variant-numeric:tabular-nums}.ds-dot{flex:none;width:10px;height:10px;border-radius:50%}"
+      "css": ".ds-cats{margin:0;padding:0;list-style:none;max-width:330px}.ds-cat{display:flex;align-items:center;gap:8px;padding:5px 0;font-family:\"Inter\",system-ui,sans-serif;font-size:13px;color:#34363a;cursor:pointer}.ds-cat input{margin:0;accent-color:#18191b}.ds-cat input:focus-visible{outline:2px solid #2b4c8c;outline-offset:2px}.ds-cat span{font-weight:500}.ds-cat b{margin-left:auto;font-weight:400;color:#5e6168;font-variant-numeric:tabular-nums}.ds-dot{flex:none;width:10px;height:10px;border-radius:50%}"
     }
   ],
   "narrative": {
     "northStar": "The Annotated Paper",
-    "overview": "An answer is set as a short research note: a white page, near-black ink, hairline rules, a serif reading column, and a margin that holds each cited passage's verbatim quote beside the line that cites it. The reader reads it like a paper and checks any sentence without leaving the line. The shell around it (top bar, outline rail, labels, data, controls) works quietly in a sans, so the reading voice is never mistaken for the machinery.\n\nColour carries meaning, not mood. Three evidence colours mark where a claim came from (a document passage, a computed figure, a graph link), each always paired with its words; inferred links are ochre and dashed; what the knowledge base could not answer is marked with a grey ellipsis. Everything else is ink on paper. Depth comes from rules and the pale ground shelf, not from cards. The density is that of a well-set report: generous line-height in the reading column, compact 13px working type in the rails.\n\nThis world replaces the earlier dark \"AI brain\" dashboard, which the owner rejected as too dark, too techy and overwhelming. Contribute and Curate, the write side, live in the same world: a board of contributions by stage on the Ground tone, and a right-hand drawer that opens one contribution's note to check. The board works in the sans; the note reads in the serif; the only colour on it marks what a person still has to fill in.",
+    "overview": "An answer is set as a short research note: a white page, near-black ink, hairline rules, a reading column set larger and looser than the shell, and a margin that holds each cited passage's verbatim quote beside the line that cites it. The reader reads it like a paper and checks any sentence without leaving the line. The shell around it (top bar, outline rail, labels, data, controls) works quietly in smaller type in the same face, Inter, so the reading text is never mistaken for the machinery.\n\nColour carries meaning, not mood. Three evidence colours mark where a claim came from (a document passage, a computed figure, a graph link), each always paired with its words; inferred links are ochre and dashed; what the knowledge base could not answer is marked with a grey ellipsis. Everything else is ink on paper. Depth comes from rules and the pale ground shelf, not from cards. The density is that of a well-set report: generous line-height in the reading column, compact 13px working type in the rails.\n\nThis world replaces the earlier dark \"AI brain\" dashboard, which the owner rejected as too dark, too techy and overwhelming. Contribute and Curate, the write side, live in the same world: a board of contributions by stage on the Ground tone, and a right-hand drawer that opens one contribution's note to check. The board works at the working sizes; the note reads at the reading sizes; the only colour on it marks what a person still has to fill in.\n\nThe finish bar is Linear and Notion, the reference products the owner chose: one quiet typeface, soft neutral greys, controls lifted a hair off the page, and lists framed and split by hairlines.",
     "keyCharacteristics": [
-      "White paper (#ffffff) and near-black ink; no dark theme.",
-      "Two voices: Source Serif 4 reads, Public Sans works.",
+      "White paper (#ffffff) and near-black ink by default; an opt-in dark theme swaps only the colour values (The Night Paper Rule).",
+      "- One typeface, Inter (cv11, ss01), for every role; reading text is told apart by size and leading, quotes by its italic.",
       "Three evidence colours, each always next to its words; inferred is dashed ochre; not-found is a grey ellipsis.",
       "A three-column sheet: outline rail, 680px reading column, 300px margin of quotes.",
-      "Flat page built from 1px hairlines; shadows only on what floats above the page.",
+      "- Flat page built from 1px hairlines; shadows only on what floats above the page, and a 1px lift on controls.",
       "Sentence-case labels throughout; no uppercase eyebrows.",
       "The write side is a four-stage board and a right-hand drawer; ochre and dashed marks the gaps a person still has to fill."
     ],
@@ -737,22 +757,22 @@
       },
       {
         "name": "The Advice Voice Rule",
-        "body": "In a consultation reply, what the knowledge base holds is set in the serif reading voice with a numbered Reference Blue marker, its source in the margin; WDB's own advice is set inline in the sans working voice at 0.86em in Ink 3, with no colour, rule or marker, and each run of it opens with a visible label, \"WDB's advice:\" in 600 Ink 2. No key explains the two voices: the label says it where it applies. Ochre is never used for advice: advice is not a gap to fill.",
+        "body": "In a consultation reply, what the knowledge base holds is set in the reading voice with a numbered Reference Blue marker, its source in the margin; WDB's own advice is set inline, smaller (0.86em) and in Ink 3, with no colour, rule or marker, and each run of it opens with a visible label, \"WDB's advice:\" in 600 Ink 2. No key explains the difference: the label says it where it applies. Ochre is never used for advice: advice is not a gap to fill.",
         "section": "colors"
       },
       {
-        "name": "The Two Voices Rule",
-        "body": "Serif reads, sans works. Questions, answers, quotes and computed statements are serif; every label, control, count, table and piece of chrome is sans. A serif button or a sans answer paragraph breaks the world.",
+        "name": "The One Voice Rule",
+        "body": "One face, Inter, for every role. Reading text (questions, answers, quotes, computed statements) is set larger and looser (16px/1.7 in a 680px measure) than the 13-14px working text of labels, controls, counts and tables, and quotes take Inter's italic. No second reading or display face: size, leading and weight carry the difference.",
         "section": "typography"
       },
       {
         "name": "The Sentence Case Rule",
-        "body": "Labels are sentence case at 12-13px in Muted Ink, weight 600. No uppercase, no tracked-out small caps, no eyebrow above a heading.",
+        "body": "Labels are sentence case at 12-13px in Muted Ink, weight 500-600. No uppercase, no tracked-out small caps, no eyebrow above a heading.",
         "section": "typography"
       },
       {
         "name": "The Write-Side Voices Rule",
-        "body": "On Contribute and Curate, Public Sans works the board, cards, column heads, journey pills, buttons, labels, tables and notices; Source Serif 4 carries the page titles (32px/650), the page lead (17px/1.55), the drawer title (26px/650), the one-sentence \"to do\" (18px/1.55) and the note's prose and fields (17px/1.6; the field drops to 17px/1.5). Fields that hold a filename, a column description or a pick-list switch to the sans. Copy is sentence-case plain words: no system vocabulary (\"enricher\", \"template\", \"pinned model\", \"git\") in what a contributor reads.",
+        "body": "On Contribute and Curate, the board, cards, column heads, journey pills, buttons, labels, tables and notices are set at working sizes; the page titles (26px/650), the page lead (15px/1.55), the drawer title (26px/650), the one-sentence \"to do\" (18px/1.55) and the note's prose and fields (15px/1.6; the field 15px/1.5) are set at reading sizes. Copy is sentence-case plain words: no system vocabulary (\"enricher\", \"template\", \"pinned model\", \"git\") in what a contributor reads.",
         "section": "typography"
       },
       {
@@ -767,28 +787,28 @@
       },
       {
         "name": "The Notebook Rule",
-        "body": "A conversation is a notebook of entries on one sheet, not a chat of bubbles. Each entry is headed by the person's own words in the serif (24px/650; a long message 18px/1.6 regular, folded to six lines past 600 characters) under a caption \"You · time · brought <draft>\", and WDB's answer or reply follows on the row grid with its sources in the margin. Entries are 64px apart over a hairline. No avatars, no tinted bubbles, no right-aligned messages; a message just sent opens at its heading, because answers are read from the top.",
+        "body": "A conversation is a notebook of entries on one sheet, not a chat of bubbles. Each entry is headed by the person's own words (24px/650; a long message 16px/1.6 regular, folded to six lines past 600 characters) under a caption \"You · time · brought <draft>\", and WDB's answer or reply follows on the row grid with its sources in the margin. Entries are 64px apart over a hairline. No avatars, no tinted bubbles, no right-aligned messages; a message just sent opens at its heading, because answers are read from the top.",
         "section": "layout"
       },
       {
         "name": "The Flat Paper Rule",
-        "body": "Nothing on the sheet casts a shadow. If a block needs separation, give it a hairline or the Ground tone; shadow is reserved for drawers, modals, dropdowns and the field that asks to be typed in.",
+        "body": "Nothing on the sheet casts a shadow. If a block needs separation, give it a hairline or the Ground tone; shadow is reserved for drawers, modals, dropdowns and the field that asks to be typed in, plus the hair-thin Control lift under controls.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** set every question, answer, quote and computed statement in Source Serif 4, and every control, label and table in Public Sans.",
+      "**Do** set everything in Inter: questions, answers, quotes and computed statements at reading sizes (quotes in its italic), every control, label and table at the 13-14px working sizes.",
       "**Do** pair every evidence colour with its words: a square, rule or number in Reference Blue, Table Green or Slate Violet always has its label beside it.",
       "**Do** draw anything inferred in ochre and dashed, and mark anything not found with the grey ellipsis.",
-      "**Do** keep the reading column at 680px with 18px/1.65 serif, and put side content in the 300px margin of the shared row grid.",
-      "**Do** separate blocks with 1px hairlines (#e4e6e8) or the Ground tone, not cards and shadows.",
+      "**Do** keep the reading column at 680px with 16px/1.7 type, and put side content in the 300px margin of the shared row grid.",
+      "**Do** separate blocks with 1px hairlines (#ececee) or the Ground tone, not cards and shadows.",
       "**Do** keep ochre and dashed for exactly two meanings: an inferred link on the Ask page, and a gap a person still has to fill on the write side.",
-      "**Do** set write-side titles, the \"to do\" sentence and note prose and fields in the serif, and the board, cards, pills, buttons and tables in the sans.",
+      "**Do** set write-side titles, the \"to do\" sentence and note prose and fields at reading sizes, and the board, cards, pills, buttons and tables at working sizes.",
       "**Do** put the viewer's own column first in the page order, and let grid placement return each column to its stage slot on wider screens.",
       "**Do** honour reduced motion; transitions are 0.15-0.22s and deliberate motion uses --wf-ease-out, cubic-bezier(0.22, 1, 0.36, 1)."
     ],
     "donts": [
-      "**Don't** bring back a dark theme, glowing accents or a dashboard of panels; the owner rejected the dark \"AI brain\" look.",
+      "**Don't** bring back the dark \"AI brain\" look the owner rejected: glowing accents, neon or a dashboard of panels. Dark is an opt-in theme of this same world (The Night Paper Rule), never a different one.",
       "**Don't** let colour alone carry an honesty signal (source type, inferred, not found).",
       "**Don't** put a legend or key above answers that teaches colour or font codes; say the source in words where it appears (The Words in Place Rule).",
       "**Don't** add uppercase eyebrows or kickers above headings; labels are sentence case.",

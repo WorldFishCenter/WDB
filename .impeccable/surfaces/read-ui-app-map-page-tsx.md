@@ -27,18 +27,18 @@ THESIS: The knowledge base drawn as a survey map on the paper ground: each clust
 on the Ground shelf labelled by its main topic, and the side panel is the map's gazetteer. Refuses
 the dark neon "brain" hairball and a dashboard of metric tiles.
 
-OWN-WORLD: Ground #f6f7f8 canvas; clusters as Paper sheets with a Strong Hairline border and 10px
-corners, labelled in Public Sans 600 Ink 3; things as dots in the Map-only category palette with a
+OWN-WORLD: Ground #f7f7f8 canvas; clusters as Paper sheets with a Strong Hairline border and 10px
+corners, labelled in Inter 600 Ink 3; things as dots in the Map-only category palette with a
 white ring, sized by items; links as grey hairlines, inferred ones dashed ochre; selection an ink
-ring. Panel on Paper with a left hairline; the selected thing's name in the serif; quotes in the
-serif Ink 3 under a 1px Slate Violet rule, like graph side-notes.
+ring. Panel on Paper with a left hairline; the selected thing's name as a 24px heading; quotes in
+italic Ink 3 under a 1px Slate Violet rule, like graph side-notes.
 
 STORY: The reader takes in the shape at once (clusters, the unlinked shelf), reads counts by
 category that double as the key and filter, scans clusters, bridges and thin areas, clicks a thing,
 reads its links and items, and asks about it.
 
-FIRST VIEWPORT: Under the 60px bar, full height: canvas left filling the width, 380px panel right.
-Panel top: serif title "Map of the knowledge base", one sentence of counts, a search field and the
+FIRST VIEWPORT: Under the 56px bar, full height: canvas left filling the width, 380px panel right.
+Panel top: title "Map of the knowledge base", one sentence of counts, a search field and the
 Map / List segmented control; then Categories (checkbox rows: swatch, name, count), Clusters,
 Bridges, Thin clusters, Not linked. Zoom controls bottom-right of the canvas.
 

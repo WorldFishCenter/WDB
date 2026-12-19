@@ -2,18 +2,20 @@
   position: sticky;
   top: 0;
   z-index: 100;
-  background: var(--wf-paper);
+  background: var(--wf-header-bg);
   border-bottom: 1px solid var(--wf-rule);
+  // Frosted so the list scrolling under the bar stays legible behind it.
+  backdrop-filter: saturate(180%) blur(12px);
 }
 
 .inner {
   max-width: 1440px;
   margin: 0 auto;
-  height: 60px;
-  padding: 0 var(--wf-space-7);
+  height: var(--wf-header-h);
+  padding: 0 var(--wf-space-6);
   display: flex;
   align-items: center;
-  gap: var(--wf-space-7);
+  gap: var(--wf-space-6);
 
   @media (max-width: 640px) {
     padding: 0 var(--wf-space-4);
@@ -39,9 +41,9 @@
 }
 
 .brandText {
-  font-weight: 650;
-  font-size: var(--wf-text-body-lg);
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  font-size: var(--wf-text-body);
+  letter-spacing: -0.011em;
 
   @media (max-width: 900px) {
     display: none;
@@ -66,44 +68,40 @@
 
 .nav {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   height: 100%;
-  gap: var(--wf-space-5);
+  gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
-
-  @media (max-width: 640px) {
-    gap: var(--wf-space-4);
-  }
 }
 
 .navLink {
   display: inline-flex;
   align-items: center;
-  padding: 0 2px;
+  height: 30px;
+  padding: 0 10px;
   border: 0;
+  border-radius: var(--wf-radius-md);
   background: none;
   font-size: var(--wf-text-meta);
   font-weight: 500;
   color: var(--wf-ink-muted);
   text-decoration: none;
   white-space: nowrap;
-  box-shadow: inset 0 -2px 0 transparent;
-  transition: color 0.15s ease, box-shadow 0.15s ease;
+  transition: color 0.15s ease, background 0.15s ease;
 
   &:hover {
     color: var(--wf-ink);
-    box-shadow: inset 0 -2px 0 var(--wf-rule-strong);
+    background: var(--wf-ground);
   }
 }
 
 .navActive {
   color: var(--wf-ink);
-  font-weight: 600;
-  box-shadow: inset 0 -2px 0 var(--wf-ink);
+  background: var(--wf-track);
 
   &:hover {
-    box-shadow: inset 0 -2px 0 var(--wf-ink);
+    background: var(--wf-track);
   }
 }
 
@@ -123,17 +121,18 @@
   min-width: 13rem;
   min-height: var(--wf-control-h-sm);
   padding: 0 var(--wf-space-2) 0 var(--wf-space-3);
-  border: 1px solid var(--wf-rule-input);
+  border: 1px solid var(--wf-rule);
   border-radius: var(--wf-radius-md);
-  background: var(--wf-paper);
+  background: var(--wf-ground);
   font-family: var(--wf-font-sans);
   font-size: var(--wf-text-meta);
   color: var(--wf-ink-muted);
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 
   &:hover {
-    border-color: var(--wf-ink-3);
+    border-color: var(--wf-rule-strong);
+    background: var(--wf-paper);
     color: var(--wf-ink);
   }
 
@@ -157,13 +156,116 @@
   padding: 0 5px;
   border: 1px solid var(--wf-rule-strong);
   border-radius: var(--wf-radius-sm);
+  background: var(--wf-paper);
   font-family: var(--wf-font-sans);
-  font-size: var(--wf-text-caption);
+  font-size: 11px;
   color: var(--wf-ink-muted);
 
   @media (max-width: 900px) {
     display: none;
   }
+}
+
+// ---------------------------------------------------------------- the theme setting
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--wf-control-h-sm);
+  height: var(--wf-control-h-sm);
+  padding: 0;
+  border: 1px solid var(--wf-rule);
+  border-radius: var(--wf-radius-md);
+  background: var(--wf-ground);
+  color: var(--wf-ink-muted);
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+
+  &:hover {
+    border-color: var(--wf-rule-strong);
+    background: var(--wf-paper);
+    color: var(--wf-ink);
+  }
+}
+
+// The button shows the theme on screen: the sun in light, the moon in dark.
+.whenDark {
+  display: none;
+}
+
+:global(:root[data-theme="dark"]) {
+  .whenLight {
+    display: none;
+  }
+
+  .whenDark {
+    display: contents;
+  }
+}
+
+// Opens under the bar at its right edge, where the button sits.
+.themeMenu {
+  position: fixed;
+  inset: auto;
+  top: calc(var(--wf-header-h) - 4px);
+  right: var(--wf-space-6);
+  margin: 0;
+  min-width: 13rem;
+  padding: var(--wf-space-1);
+  border: 1px solid var(--wf-rule);
+  border-radius: var(--wf-radius-lg);
+  background: var(--wf-paper);
+  box-shadow: var(--wf-shadow-card);
+  color: var(--wf-ink);
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.14s var(--wf-ease-out), transform 0.14s var(--wf-ease-out), display 0.14s allow-discrete,
+    overlay 0.14s allow-discrete;
+
+  &:not(:popover-open) {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  @starting-style {
+    &:popover-open {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  @media (max-width: 640px) {
+    right: var(--wf-space-4);
+  }
+}
+
+.themeOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--wf-control-h-sm);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--wf-radius-sm);
+  background: none;
+  font-size: var(--wf-text-meta);
+  font-weight: 500;
+  color: var(--wf-ink-2);
+  text-align: left;
+
+  &:hover {
+    background: var(--wf-ground);
+    color: var(--wf-ink);
+  }
+
+  &[aria-pressed="true"] {
+    color: var(--wf-ink);
+  }
+}
+
+.themeCheck {
+  margin-left: auto;
+  color: var(--wf-doc);
 }
 
 .statusItem {

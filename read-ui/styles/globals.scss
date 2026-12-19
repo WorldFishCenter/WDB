@@ -22,6 +22,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  // Inter's open digits and single-storey a, as Linear and Notion set it.
+  font-feature-settings: "cv11", "ss01";
   caret-color: var(--wf-doc);
   // Long graph ids / paths must never blow out a container.
   overflow-wrap: break-word;
@@ -35,8 +37,9 @@ h5,
 h6 {
   font-family: var(--wf-font-sans);
   color: var(--wf-ink);
-  font-weight: 650;
+  font-weight: 600;
   line-height: var(--wf-leading-tight);
+  letter-spacing: -0.011em;
   margin: 0;
   text-wrap: balance;
 }
@@ -74,7 +77,7 @@ table {
 }
 
 ::selection {
-  background: #d6e0f2;
+  background: var(--wf-selection);
   color: var(--wf-ink);
 }
 

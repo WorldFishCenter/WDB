@@ -26,12 +26,12 @@ inline-note fallback.
 
 ## Direction contract
 
-THESIS: The answer is set as a short annotated research note, a serif reading column whose numbered
+THESIS: The answer is set as a short annotated research note, a reading column whose numbered
 references open their verbatim quote in the margin beside the line that cites them. It refuses the
 dark "AI brain" dashboard and the chat-bubble answer engine with a sources carousel.
 
-OWN-WORLD: White page, near-black ink #1D2125, hairline rules #E4E6E8. Source Serif 4 sets the
-question and the answer prose; Public Sans sets the shell, labels, data and controls. Colour does
+OWN-WORLD: White page, near-black ink #18191B, hairline rules #ECECEE. Inter sets everything; the
+question and the answer prose read larger and looser (16px/1.7), quotes in Inter italic. Colour does
 three jobs only, always with words: reference blue #2B4C8C for document passages, table green for
 computed data, slate violet for graph links; inferred links are ochre and dashed; not-found is a
 grey ellipsis.
@@ -42,11 +42,11 @@ answer; opens connections, and the graph, only when they want them.
 
 FIRST VIEWPORT: Slim white top bar: wordmark left, Ask / Contribute / Curate / Explore graph, a
 compact question field right. Below, three columns: a ~200px sticky outline ("In this answer" with
-counts and the plain-words symbol key), a 680px serif column (the question as title, the coverage
+counts and the plain-words symbol key), a 680px reading column (the question as title, the coverage
 line under it, computed figure, written answer), a 300px margin holding the quotes for the visible
 references. (Adapted from 240/340 at build: the three columns and gutters must fit a 1366-1457px
 laptop with page padding; the reading column keeps its full 680px.)
-Idle: the same column holds a serif title, a one-paragraph explanation, the question field and
+Idle: the same column holds a title, a one-paragraph explanation, the question field and
 example questions.
 
 FORM: The Annotated Paper, position 1 on the ordered list (IMPECCABLE'S PICK, chosen by the user

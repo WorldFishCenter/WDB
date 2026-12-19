@@ -51,6 +51,12 @@ press **Enter** to open: an item opens its page, a thing opens on the **Map**, a
 opens in **Ask**. **See all … items in the Library** lists every item that matches. **Esc** closes
 it. Nobody else's private items or conversations ever appear.
 
+## Light or dark
+
+The sun or moon button in the top bar, beside your account, sets the look: **Light**, **Dark**, or
+**Match this device** (the starting choice, which follows your computer's or phone's setting). It
+is remembered in this browser.
+
 ## Library
 
 **Library** lists every item you may see: the organisation's and your own (your private ones are

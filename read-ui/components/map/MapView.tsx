@@ -10,7 +10,7 @@ import {
   type MapModel,
 } from "@/lib/mapData";
 import { Icon } from "../Icon";
-import { CY_COLORS, ensureFcose } from "../graph/cyConfig";
+import { cyColors, ensureFcose, useTheme } from "../graph/cyConfig";
 import m from "./map.module.scss";
 
 ensureFcose();
@@ -140,6 +140,12 @@ function Canvas({ model, data, focus, depth, hidden, onFocus }: {
       cyRef.current = null;
     };
   }, [model, data, onFocus]);
+
+  // Repaint in the theme on screen.
+  const theme = useTheme();
+  useEffect(() => {
+    cyRef.current?.style(style(getComputedStyle(document.body).fontFamily));
+  }, [theme]);
 
   useEffect(() => {
     const cy = cyRef.current;
@@ -294,6 +300,7 @@ function elements(model: MapModel, data: MapData): ElementDefinition[] {
 }
 
 function style(font: string): cytoscape.StylesheetJson {
+  const CY_COLORS = cyColors();
   return [
     {
       selector: "node",
@@ -312,13 +319,13 @@ function style(font: string): cytoscape.StylesheetJson {
       selector: "node.region",
       style: {
         shape: "round-rectangle", "corner-radius": 10, "background-color": CY_COLORS.bgNode,
-        "background-opacity": 1, "border-width": 1, "border-color": "#cdd2d7", padding: 24,
-        "font-size": 30, "font-weight": 600, color: "#4a5158", "text-valign": "top",
+        "background-opacity": 1, "border-width": 1, "border-color": CY_COLORS.regionBorder, padding: 24,
+        "font-size": 30, "font-weight": 600, color: CY_COLORS.textRegion, "text-valign": "top",
         "text-halign": "center", "text-outline-width": 0, "text-wrap": "ellipsis",
-        "text-background-color": "#f6f7f8", "text-background-opacity": 1, "min-zoomed-font-size": 0,
+        "text-background-color": CY_COLORS.ground, "text-background-opacity": 1, "min-zoomed-font-size": 0,
       },
     },
-    { selector: "node.shelf", style: { "background-color": "#f6f7f8", "border-style": "dashed", "border-color": "#aab2bb" } },
+    { selector: "node.shelf", style: { "background-color": CY_COLORS.ground, "border-style": "dashed", "border-color": CY_COLORS.borderNode } },
     { selector: "node.sel", style: { "border-width": 3, "border-color": CY_COLORS.textSeed, "z-index": 30 } },
     { selector: "node.off", style: { display: "none" } },
     { selector: ".faded", style: { opacity: 0.12 } },
@@ -329,7 +336,7 @@ function style(font: string): cytoscape.StylesheetJson {
                "transition-property": "opacity", "transition-duration": 180 },
     },
     { selector: "edge[?inferred]", style: { "line-style": "dashed", "line-color": CY_COLORS.inferredLine } },
-    { selector: "edge.hl", style: { width: 1.25, "line-color": "#4a5158", "z-index": 10 } },
+    { selector: "edge.hl", style: { width: 1.25, "line-color": CY_COLORS.textRegion, "z-index": 10 } },
     { selector: "edge.hl[?inferred]", style: { "line-color": CY_COLORS.inferred } },
   ] as unknown as cytoscape.StylesheetJson;
 }

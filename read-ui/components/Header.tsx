@@ -7,6 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { BrandMark } from "./BrandMark";
 import { Icon } from "./Icon";
 import { SearchPalette } from "./search/SearchPalette";
+import { ThemeMenu } from "./ThemeMenu";
 import styles from "./header.module.scss";
 
 export interface Health {
@@ -97,6 +98,7 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
             <kbd className={styles.searchKey}>{mac ? "⌘K" : "Ctrl K"}</kbd>
           </button>
           {status ?? <ApiStatus health={health !== undefined ? health : checked} />}
+          <ThemeMenu />
           <UserButton />
         </div>
       </div>

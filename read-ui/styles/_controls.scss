@@ -12,11 +12,12 @@
   border: 1px solid var(--wf-rule-input);
   border-radius: var(--wf-radius-md);
   background: var(--wf-paper);
+  box-shadow: var(--wf-shadow-xs);
   font-family: var(--wf-font-sans);
   font-size: var(--wf-text-body);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
-  color: var(--wf-ink-2);
+  color: var(--wf-ink);
   text-decoration: none; // the same when it is a link
   white-space: nowrap;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.16s var(--wf-ease-out);
@@ -35,11 +36,11 @@
 
   &:hover:not(:disabled) {
     @if $primary {
-      border-color: var(--wf-doc);
-      background: var(--wf-doc);
+      border-color: var(--wf-ink-2);
+      background: var(--wf-ink-2);
       color: var(--wf-paper);
     } @else {
-      border-color: var(--wf-ink-3);
+      border-color: var(--wf-rule-input);
       background: var(--wf-ground);
       color: var(--wf-ink);
     }
@@ -51,6 +52,7 @@
 
   &:disabled {
     opacity: 0.45;
+    box-shadow: none;
   }
 }
 
@@ -61,15 +63,18 @@
   background: none;
   font-family: var(--wf-font-sans);
   font-size: var(--wf-text-meta);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--wf-doc);
   text-decoration: underline;
+  text-decoration-color: var(--wf-doc-rule);
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
+  text-underline-offset: 0.25em;
   white-space: nowrap;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
 
   &:hover {
     color: var(--wf-accent-strong);
+    text-decoration-color: currentColor;
   }
 }
 
@@ -78,8 +83,9 @@
   display: inline-flex;
   align-items: center;
   padding: 1px var(--wf-space-2);
-  border: 1px solid var(--wf-rule-strong);
+  border: 1px solid var(--wf-rule);
   border-radius: var(--wf-radius-pill);
+  background: var(--wf-ground);
   font-family: var(--wf-font-sans);
   font-size: var(--wf-text-caption);
   font-weight: 500;
@@ -96,9 +102,8 @@
   padding: 0 34px 0 var(--wf-space-3);
   border: 1px solid var(--wf-rule-input);
   border-radius: var(--wf-radius-md);
-  background: var(--wf-paper)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%234a5158' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    no-repeat right 12px center / 12px;
+  box-shadow: var(--wf-shadow-xs);
+  background: var(--wf-paper) var(--wf-chevron) no-repeat right 12px center / 12px;
   appearance: none;
   font-family: var(--wf-font-sans);
   font-size: var(--wf-text-body);
@@ -118,7 +123,7 @@
   }
 
   &:hover:not(:disabled) {
-    border-color: var(--wf-ink-3);
+    border-color: var(--wf-ink-faint);
   }
 
   &:focus {
@@ -133,14 +138,14 @@
   }
 }
 
-// One choice of a few, side by side; the chosen one in ink.
+// One choice of a few, side by side, on a grey track; the chosen one lifted out in white.
 @mixin segmented {
   display: inline-flex;
   flex: none;
-  padding: 2px;
-  border: 1px solid var(--wf-rule-strong);
+  gap: 2px;
+  padding: 3px;
   border-radius: var(--wf-radius-md);
-  background: var(--wf-paper);
+  background: var(--wf-track);
 }
 
 @mixin seg-btn {
@@ -151,9 +156,9 @@
   background: none;
   font-family: var(--wf-font-sans);
   font-size: var(--wf-text-meta);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--wf-ink-muted);
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 
   &:hover {
     color: var(--wf-ink);
@@ -161,10 +166,11 @@
 }
 
 @mixin seg-on {
-  background: var(--wf-ink);
-  color: var(--wf-paper);
+  background: var(--wf-raised);
+  box-shadow: var(--wf-shadow-seg);
+  color: var(--wf-ink);
 
   &:hover {
-    color: var(--wf-paper);
+    color: var(--wf-ink);
   }
 }

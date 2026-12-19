@@ -97,7 +97,7 @@ function Pick({ label, any, value, choices, onChange }: {
 /** An item: its name, what WDB made of it, where it is about, who added it and when, how connected. */
 function LibraryRow({ row }: { row: Listed }) {
   return (
-    <li>
+    <li className={x.linkRow}>
       <div className={x.queueBody}>
         <Link href={`/items/${row.id}`} className={x.queueName}>{itemName(row)}</Link>
         {row.summary && <p className={x.preview}>{row.summary}</p>}
