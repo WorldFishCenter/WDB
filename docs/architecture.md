@@ -176,8 +176,11 @@ safely.
    another item could also mention; a document's own outline stays in passage search. The
    format-blind rule is in the instructions and checked automatically afterwards.
 6. **Match.** Each thing found is matched against the things the item's owner may read: same
-   standard code → same thing; otherwise a few close candidates by meaning (Atlas Vector Search),
-   and Claude decides "same" or "new". Every merge is logged and can be undone. A private item's
+   standard code → same thing; else a thing of its category that already holds one of its names,
+   case, accents and punctuation aside, unless their codes disagree (T51); otherwise a few close
+   candidates by meaning (Atlas Vector Search), and Claude decides "same" or "new". The names are
+   read again just before a new thing is made, so an item read at the same time that made it
+   meanwhile is found. Every merge is logged and can be undone. A private item's
    other names for an organisation thing wait in the log until the item is approved; at approval
    a private thing whose code an organisation thing already holds is folded into it, without its
    private names. This replaces graphify's spelling-based dedup and the manual id remap in
@@ -222,6 +225,15 @@ An item's `state`, moved only by `gate.apply()`:
   item names stays, without the names the erased item's merges gave it, and without its owner as a
   reader if none of their other items names it.
 
+- **Duplicates** (T51). An admin's **Duplicates** page lists possible duplicates; nothing merges by
+  itself. Things: pairs of one category the same readers read, with a name in common or at least
+  0.93 alike in meaning (their text embedded afresh). Items: pairs sharing most of their wording
+  (passages) or near-identical summaries; a copy is deleted, never merged. An admin keeps one of two
+  things (`Store.merge_things`): the other's links, curated ones included, item merges, names,
+  codes and readers move to it and it goes; a link between the two is set aside; the merge is
+  logged in `merges` (method `admin`, with every id it moved) and undone exactly from the page.
+  Only two things the same readers read merge (`Thing.readers`), so a merge never shows a reader a
+  name they could not read.
 - Uploading is private by default; "share with the organisation" at upload goes straight on to
   `pending` once processed.
 - **New versions** (T50). `revise` (an uploaded file's owner while it is private, pending, returned

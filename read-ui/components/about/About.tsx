@@ -284,8 +284,9 @@ export function About() {
           <div className={s.prose}>
             <p>
               Tilapia, tilápia and <i>Oreochromis niloticus</i> are one thing, not three. A new mention is matched first
-              on a standard code, then against a few close candidates by meaning, and Claude decides whether it is the
-              same thing or a new one. Every merge is logged, so an admin can undo a wrong one.
+              on a standard code, then on a name WDB already knows for it, then against a few close candidates by
+              meaning, and Claude decides whether it is the same thing or a new one. Every merge is logged, so an admin
+              can undo a wrong one, and an admin merges two things found to be one.
             </p>
           </div>
 

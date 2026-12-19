@@ -1,7 +1,7 @@
 """Add and review on the new core (architecture §5–6, roadmap T22): add a file, link, note or idea;
 an item's page; the admin queue; the map of what a reader may see (T40); the Library and Search
 everywhere (T46); the Overview's counts (T30); new versions, uploaded or found by the weekly check of
-links (T50). Every state change is a
+links (T50); possible duplicates and merging two things (T51). Every state change is a
 :func:`wdb_store.gate.apply`; who may open an item is :func:`wdb_store.scope.item_access`.
 Processing goes on the Cloud Tasks queue, which calls ``/tasks/process/{id}`` back; without a queue
 (locally, in tests) it runs after the response.
@@ -25,7 +25,7 @@ from wdb_process import process
 from wdb_process.extract import format_blind
 from wdb_process.receive import Unreadable, receive, receive_link
 from wdb_process.refresh import refresh, version_name
-from wdb_process.things import undo_merge
+from wdb_process.things import possible_duplicates, undo_merge
 from wdb_store import gate
 from wdb_store.files import object_path
 from wdb_store.gate import Caller
@@ -704,9 +704,45 @@ def restore_link(item_id: str, link_id: str, store: StoreDep, by: By) -> dict:
     return {"restored": link_id}
 
 
+@router.get("/duplicates")
+def duplicates(b: BackendsDep, by: By) -> dict:
+    """An admin's list of things and items that may be the same (T51), and the merges of two things
+    that stand, to undo. Nothing merges by itself."""
+    if not by.admin:
+        raise HTTPException(403, "Only an admin reviews duplicates.")
+    found, merged = possible_duplicates(b.store, b.embedder), b.store.thing_merges()
+    kept = {t.id: t for t in b.store.things_by_ids([m.thing for m in merged])}
+    return {
+        "things": [p | {"a": _thing(p["a"]), "b": _thing(p["b"])} for p in found["things"]],
+        "items": [p | {"a": _item(p["a"]), "b": _item(p["b"])} for p in found["items"]],
+        "merged": [{"id": m.id, "kept": _thing(kept[m.thing]) if m.thing in kept else None,
+                    "gone": {k: m.mention[k] for k in ("name", "category")}, "at": m.at}
+                   for m in merged],
+    }
+
+
+class MergeBody(BaseModel):
+    other: str  # the thing merged into this one, which goes
+
+
+@router.post("/things/{thing_id}/merge")
+def merge_things(thing_id: str, body: MergeBody, store: StoreDep, by: By) -> dict:
+    """An admin says two things are one (T51): ``other`` goes and all it had moves to this thing.
+    Undone at ``POST /merges/{id}/undo``."""
+    if not by.admin:
+        raise HTTPException(403, "Only an admin merges things.")
+    try:
+        merge = store.merge_things(thing_id, body.other, by.user)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
+    return {"merge": merge.id}
+
+
 @router.post("/merges/{merge_id}/undo")
 def undo(merge_id: str, b: BackendsDep, by: By) -> dict:
-    """An admin undoes a wrong merge from the item's merge log."""
+    """An admin undoes a wrong merge from the item's merge log, or a merge of two things."""
     if not by.admin:
         raise HTTPException(403, "Only an admin undoes merges.")
     try:

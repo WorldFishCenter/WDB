@@ -7,7 +7,7 @@ from wdb_process import process
 from wdb_process.describe import ReplayDescriber
 from wdb_process.extract import SCHEMA, SYSTEM, LiveExtractor, ReplayExtractor, format_blind, quoted
 from wdb_process.receive import content_hash
-from wdb_process.things import connection_checks
+from wdb_process.things import connection_checks, possible_duplicates
 from wdb_store import gate
 from wdb_store.gate import Caller
 from wdb_store.models import Link, Thing
@@ -100,7 +100,8 @@ def test_an_item_gets_its_things_and_links_with_evidence_and_both_checks_hold(st
     things = {t.name: t for t in store.all_things()}
     assert set(things) == {"Peskas", "Mozambique", "Nile tilapia"}
     assert things["Mozambique"].codes == ["iso3166:MZ"] and things["Nile tilapia"].codes == ["asfis:TLN"]
-    assert all(t.owners == ["ana"] and t.visibility == "private" and t.embedding for t in things.values())
+    assert all(t.owners == ["ana"] and t.visibility == "private" for t in things.values())
+    assert all(d["embedding"] for d in store.data["things"].values())
 
     names = _names(store)
     links = _links(store, item)
@@ -138,6 +139,79 @@ def test_matching_on_arrival_by_code_then_by_claude_and_every_merge_is_logged(st
 
     # Both items now meet on Mozambique and Nile tilapia.
     assert connection_checks(store) == {"shared_codes": 0, "things_connecting_items": 2, "shape_links": 0}
+
+
+def _peskas(*names, aliases=()):
+    """An extraction of projects named in "# Peskas\\n\\n<names, one sentence>"."""
+    return {"things": [_thing("project", n, n, aliases=aliases) for n in names], "relations": []}
+
+
+def test_a_name_the_owner_already_knows_as_a_things_name_or_alias_is_that_thing(store, run):
+    # Live bug, 2026-12-19: "Peskas Mozambique" was an alias of "Peskas Mozambique data pipeline",
+    # yet a later item made a second thing of it. A known name now settles it before Claude.
+    run("ana", "a.md", b"# Peskas\n\nPeskas Mozambique data pipeline.",
+        _peskas("Peskas Mozambique data pipeline", aliases=["Peskas Mozambique", "Peskas Moçambique"]))
+    matcher = Matcher()  # would say "new"
+    item = run("ana", "b.md", b"# Peskas\n\npeskas.mozambique and PESKAS Mocambique.",
+               _peskas("peskas.mozambique", "PESKAS Mocambique"), matcher)
+    assert [t.name for t in store.all_things()] == ["Peskas Mozambique data pipeline"]
+    assert matcher.asked == []
+    assert {m.method for m in store.merges(item.id)} == {"name"}
+
+
+def test_a_known_name_never_reaches_another_users_private_thing_nor_one_whose_codes_differ(store, run):
+    run("bea", "a.md", b"# Peskas\n\nPeskas Kenya.", _peskas("Peskas Kenya"))
+    run("ana", "b.md", b"# Peskas\n\nPeskas Kenya.", _peskas("Peskas Kenya"))
+    assert sorted(t.owners[0] for t in store.all_things()) == ["ana", "bea"]
+
+    georgia = {"things": [_thing("place", "Georgia", "Georgia", codes=["iso3166:GE"])], "relations": []}
+    state = {"things": [_thing("place", "Georgia", "Georgia", codes=["iso3166:US"])], "relations": []}
+    run("ana", "c.md", b"# Places\n\nGeorgia.", georgia)
+    run("ana", "d.md", b"# Places\n\nGeorgia, again.", state)
+    assert sum(t.name == "Georgia" for t in store.all_things()) == 2
+
+
+def test_a_thing_a_concurrent_run_made_while_claude_decided_is_used_not_made_again(store, run, embedder):
+    # Live bug, 2026-12-18: three items read at once each made their own "Peskas Kenya".
+    class Concurrent(Matcher):
+        def __call__(self, model, content_hash, prompt):
+            store.add_things([Thing(rule_version=1, category="project", name="Peskas Kenya",
+                                    owners=["ana"], embedding=[1.0, 0.0])])
+            return super().__call__(model, content_hash, prompt)
+
+    run("ana", "a.md", b"# Peskas\n\nPeskas Coasts.", _peskas("Peskas Coasts"))
+    item = run("ana", "b.md", b"# Peskas\n\nPeskas Kenya.", _peskas("Peskas Kenya"), Concurrent())
+    assert sorted(t.name for t in store.all_things()) == ["Peskas Coasts", "Peskas Kenya"]
+    assert [m.method for m in store.merges(item.id)] == ["name"]
+
+
+def test_things_the_same_readers_read_with_a_name_in_common_or_alike_are_possible_duplicates(store):
+    def thing(name, category="project", visibility="org", owners=("ana",)):
+        return Thing(rule_version=1, category=category, name=name, visibility=visibility, owners=list(owners))
+
+    store.add_things([thing("Peskas Kenya"), thing("peskas.kenya"), thing("Water quality", "topic"),
+                      thing("Water-quality monitoring", "topic"), thing("Peskas Kenya", "place"),
+                      thing("Peskas Kenya", visibility="private", owners=["bea"])])
+
+    def water_apart(texts, *, query):
+        return [[1.0, 0.0] if "Water" in t else [0.0, 1.0] for t in texts]
+
+    pairs = possible_duplicates(store, water_apart)["things"]
+    assert [({p["a"].name, p["b"].name}, p["name"]) for p in pairs] == [
+        ({"Peskas Kenya", "peskas.kenya"}, "peskas kenya"), ({"Water quality", "Water-quality monitoring"}, None)]
+    assert pairs[1]["alike"] == 1.0
+
+
+def test_items_sharing_most_of_their_wording_are_listed_as_possible_duplicates(store, run, embedder):
+    text = " ".join(f"Catches at landing site {i} rose in month {i}." for i in range(40))
+    none = {"things": [], "relations": []}
+    v1 = run("ana", "v1.md", f"# Report\n\n{text}".encode(), none)
+    v2 = run("ana", "v2.md", f"# Report v2\n\n{text} One more line.".encode(), none)
+    run("ana", "other.md", b"# Other\n\nNutrition of small pelagic fish.", none)
+    (pair,) = possible_duplicates(store, embedder)["items"]
+    assert {pair["a"].id, pair["b"].id} == {v1.id, v2.id} and pair["text"] > 0.9
+    gate.apply(store, v2.id, "delete", by=Caller("ana"))
+    assert possible_duplicates(store, embedder)["items"] == []
 
 
 def test_an_id_claude_was_not_offered_counts_as_new(store, run):

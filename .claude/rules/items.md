@@ -63,5 +63,7 @@ through `Embedder`. Every stored link keeps its quote, basis (`extracted`/`infer
 rule version; a curated link (T24, `Store.put_curated_link`) keeps its note, author and date instead,
 joins only things every reader of its item may read (`Store.linkable`; the store raises `ValueError`
 otherwise), and is never replaced by reprocessing or moved
-by an undone merge; the format-blind check (`extract.format_blind`) and matching on arrival (`things`)
-run before anything is stored.
+by an undone merge; the format-blind check (`extract.format_blind`) and matching on arrival (`things`:
+code, then a known name, then Claude) run before anything is stored. An admin's merge of two things
+(`Store.merge_things`, T51) moves everything to the kept one, curated links included, and only
+between things the same readers read (`Thing.readers`); its log entry is what undoes it.

@@ -39,13 +39,13 @@ export function ThemeMenu() {
         ref={menu}
         id={id}
         popover="auto"
-        className={styles.themeMenu}
+        className={styles.menu}
         role="group"
         aria-label="Theme"
         onToggle={(e) => (e.nativeEvent as ToggleEvent).newState === "open" && setChoice(readChoice())}
       >
         {CHOICES.map((c) => (
-          <button key={c.id} type="button" className={styles.themeOption} aria-pressed={choice === c.id}
+          <button key={c.id} type="button" className={styles.menuItem} aria-pressed={choice === c.id}
             onClick={() => pick(c.id)}>
             <Icon name={c.icon} size={16} />
             <span>{c.label}</span>
