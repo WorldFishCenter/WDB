@@ -26,6 +26,8 @@ RRF_K = 60  # reciprocal rank fusion's usual constant
 COLLECTIONS = ("items", "passages", "things", "links", "removed_links", "merges", "settings", "conversations")
 RULE_VERSION = 1  # until settings names another
 FOUND = {"basis": {"$in": ["extracted", "inferred"]}}  # links processing found, not curated ones
+LISTED = ("text", "table", "steps")  # the bulk of an item: its page reads them, a list does not
+UNKEPT = "conversations"  # read only by their owner, written at every turn: never kept (Store._memo)
 
 
 def _doc(record: _Record) -> dict:
@@ -48,6 +50,25 @@ class Store:
     def _vector_search(self, coll: str, vector: list[float], query: dict, k: int) -> list[dict]: ...
     def _text_search(self, coll: str, text: str, query: dict, k: int) -> list[dict]: ...
     def _transaction(self): return nullcontext()
+    # The store's version: every write but a conversation's moves it, so what was read under it is current.
+    def _version(self) -> Any: ...
+    # Per item, the ids its links name; ``query`` is a scope-filter query.
+    def _link_ends(self, query: dict) -> dict[str, set[str]]: ...
+
+    _memo_at: Any = object()
+    _memo_kept: dict = {}
+
+    def _memo(self, key: Any, read: Any) -> Any:
+        """``read()`` once per version of the store. ``key`` is the whole query, the scope filter's
+        user included, so one reader is never given what another may read."""
+        v = self._version()
+        if v != self._memo_at:
+            # ponytail: one version's reads, every reader's, unbounded; an LRU if readers grow to thousands.
+            self._memo_kept, self._memo_at = {}, v
+        kept = self._memo_kept
+        if (v, key) not in kept:
+            kept[(v, key)] = read()
+        return kept[(v, key)]
 
     # ---- settings ----
     def get_setting(self, key: str, default: Any = None) -> Any:
@@ -311,20 +332,32 @@ class Store:
         return [_doc(r.model_copy(update=stamp)) for r in records]
 
     # ---- scoped reads: the only reads a user's request makes ----
-    def open_items(self, user: str, admin: bool, **match: Any) -> list[Item]:
+    def open_items(self, user: str, admin: bool, *, brief: bool = False, **match: Any) -> list[Item]:
         """The items ``user`` may open (item pages, lists, the admin queue), narrowed by ``match``;
-        processing reads them by id through :meth:`get_item`."""
+        processing reads them by id through :meth:`get_item`. ``brief``: as a list shows them (:meth:`_brief`)."""
         query = {"$and": [item_access(user, admin), match]}
-        return [Item.model_validate(d) for d in self._find("items", query)]
+        found = [Item.model_validate(d) for d in self._find("items", query, skip=LISTED if brief else ())]
+        return self._brief(found) if brief else found
 
-    def items(self, user: str, scope: Scope, **match: Any) -> list[Item]:
-        return self._read("items", Item, user, scope, match, versioned=False)
+    def items(self, user: str, scope: Scope, *, brief: bool = False, **match: Any) -> list[Item]:
+        found = self._read("items", Item, user, scope, match, versioned=False, skip=LISTED if brief else ())
+        return self._brief(found) if brief else found
+
+    def _brief(self, items: list[Item]) -> list[Item]:
+        """Items read without :data:`LISTED`, but for the text of those with no title yet, which names them."""
+        bare = [i.id for i in items if not i.title]
+        if not bare:
+            return items
+        text = {d["_id"]: d.get("text") for d in self._find("items", {"_id": {"$in": bare}}, skip=("table", "steps"))}
+        return [i.model_copy(update={"text": text[i.id]}) if i.id in text else i for i in items]
 
     def passages(self, user: str, scope: Scope, **match: Any) -> list[Passage]:
         return self._read("passages", Passage, user, scope, match)
 
-    def things(self, user: str, scope: Scope, **match: Any) -> list[Thing]:
-        return self._read("things", Thing, user, scope, match, owner_field="owners")
+    def things(self, user: str, scope: Scope, *, brief: bool = False, **match: Any) -> list[Thing]:
+        """``brief``: names and category only, as the lists and searches read them."""
+        return self._read("things", Thing, user, scope, match, owner_field="owners",
+                          skip=("description", "codes", "owners") if brief else ())
 
     def things_by_codes(self, user: str, codes: list[str]) -> list[Thing]:
         """Things holding any of ``codes`` that ``user`` may read, organisation things first: a code
@@ -334,6 +367,12 @@ class Store:
 
     def links(self, user: str, scope: Scope, **match: Any) -> list[Link]:
         return self._read("links", Link, user, scope, match)
+
+    def named(self, user: str, scope: Scope) -> dict[str, set[str]]:
+        """Per item, the ids the links ``user`` may read in ``scope`` name (an "about" link names its
+        item too): what the lists need of the links, without reading each one."""
+        query = {"$and": [scope_filter(user, scope), {"rule_version": self.rule_version()}]}
+        return self._memo(("named", repr(query)), lambda: self._link_ends(query))
 
     def search_passages(self, user: str, scope: Scope, text: str, vector: list[float],
                         k: int) -> list[Passage]:
@@ -369,8 +408,9 @@ class Store:
         return Conversation.model_validate(docs[0]) if docs else None
 
     def conversations(self, owner: str) -> list[Conversation]:
-        """The owner's conversations, newest first."""
-        docs = self._find("conversations", {"owner": owner})
+        """The owner's conversations, newest first, as their list shows them: without the draft, and
+        each turn without what WDB asked and replied."""
+        docs = self._find("conversations", {"owner": owner}, skip=("document", "turns.asked", "turns.reply"))
         return sorted((Conversation.model_validate(d) for d in docs), key=lambda c: c.created, reverse=True)
 
     def add_turn(self, owner: str, conversation_id: str, turn: Turn, **fields: Any) -> None:
@@ -423,18 +463,18 @@ class Store:
         self._update("conversations", {"_id": conversation_id}, {"$set": {"turns": turns}})
 
     def _read(self, coll: str, model: type[R], user: str, scope: Scope, match: dict, *,
-              owner_field: str = "owner", versioned: bool = True) -> list[R]:
+              owner_field: str = "owner", versioned: bool = True, skip: tuple[str, ...] = ()) -> list[R]:
         # $and: a caller's match can narrow the scope, never widen it.
         query = [scope_filter(user, scope, owner_field=owner_field), match]
         if versioned:
             query.append({"rule_version": self.rule_version()})
         # Without the vectors, as the searches: nothing reads one back, and they are most of a thing's bytes.
-        return [model.model_validate(d) for d in self._find(coll, {"$and": query}, skip=("embedding",))]
+        return [model.model_validate(d) for d in self._find(coll, {"$and": query}, skip=("embedding", *skip))]
 
 
 def _matches(doc: dict, query: dict) -> bool:
     """The subset of Mongo's query language the store uses: equality (an array matches any of its
-    elements), ``$in``, ``$and``, ``$or``."""
+    elements), ``$in``, ``$nin``, ``$and``, ``$or``."""
     for key, want in query.items():
         if key == "$and":
             ok = all(_matches(doc, q) for q in want)
@@ -445,9 +485,9 @@ def _matches(doc: dict, query: dict) -> bool:
             values = have if isinstance(have, list) else [have]
             if isinstance(want, dict):
                 (op, arg), = want.items()
-                if op != "$in":
+                if op not in ("$in", "$nin"):
                     raise NotImplementedError(op)
-                ok = any(v in arg for v in values)
+                ok = any(v in arg for v in values) == (op == "$in")
             else:
                 ok = want in values
         if not ok:
@@ -460,21 +500,38 @@ class MemoryStore(Store):
 
     def __init__(self) -> None:
         self.data: dict[str, dict[str, dict]] = {c: {} for c in COLLECTIONS}
+        self.version = 0
+
+    def _version(self):
+        return self.version
+
+    def _moved(self, coll):
+        self.version += coll != UNKEPT
 
     def _insert(self, coll, docs, session=None):
+        self._moved(coll)
         for d in docs:
             if d["_id"] in self.data[coll]:
                 raise ValueError(f"Duplicate _id {d['_id']!r} in {coll}")
             self.data[coll][d["_id"]] = copy.deepcopy(d)
 
     def _find(self, coll, query, session=None, *, skip=()):
-        return [{k: copy.deepcopy(v) for k, v in d.items() if k not in skip}
-                for d in self.data[coll].values() if _matches(d, query)]
+        def read():
+            return [_without(copy.deepcopy(d), skip) for d in self.data[coll].values() if _matches(d, query)]
+        return copy.deepcopy(read() if coll == UNKEPT else self._memo((coll, repr(query), skip), read))
+
+    def _link_ends(self, query):
+        ends: dict[str, set[str]] = {}
+        for d in self._find("links", query):
+            ends.setdefault(d["item"], set()).update((d["subject"], d["object"]))
+        return ends
 
     def _replace(self, coll, doc, session=None):
+        self._moved(coll)
         self.data[coll][doc["_id"]] = copy.deepcopy(doc)
 
     def _update(self, coll, query, update, session=None):
+        self._moved(coll)
         for d in self.data[coll].values():
             if _matches(d, query):
                 d.update(copy.deepcopy(update.get("$set", {})))
@@ -487,6 +544,7 @@ class MemoryStore(Store):
                     d[k] = [x for x in d.get(k, []) if x not in gone]
 
     def _delete(self, coll, query, session=None):
+        self._moved(coll)
         for i in [i for i, d in self.data[coll].items() if _matches(d, query)]:
             del self.data[coll][i]
 
@@ -501,6 +559,15 @@ class MemoryStore(Store):
         words = set(_words(text))
         scored = [(sum(w in words for w in _words(d["text"])), d) for d in self._find(coll, query)]
         return [d for n, d in sorted(scored, key=lambda x: x[0], reverse=True) if n][:k]
+
+
+def _without(doc: dict, skip: tuple[str, ...]) -> dict:
+    """``doc`` without the fields in ``skip``; "turns.reply" leaves it out of each of the turns, as Mongo does."""
+    out = {k: v for k, v in doc.items() if k not in skip}
+    for head, _, tail in (f.partition(".") for f in skip if "." in f):
+        if isinstance(out.get(head), list):
+            out[head] = [_without(x, (tail,)) for x in out[head]]
+    return out
 
 
 def _words(text: str) -> list[str]:
@@ -545,6 +612,9 @@ def search_indexes(dimensions: int) -> dict[str, list[SearchIndexModel]]:
     }})
     return {"passages": [vector("passages_vector", "owner"), keyword],
             "things": [vector("things_vector", "owners")]}
+
+
+VERSION = {"_id": "store_version"}  # in settings: MongoStore._version
 
 
 def _search_clause(query: dict) -> dict:
@@ -604,21 +674,43 @@ class MongoStore(Store):
                 raise TimeoutError("Search indexes are not queryable yet.")
             time.sleep(1)
 
+    def _version(self):
+        doc = self.collections["settings"].find_one(VERSION)
+        return doc["value"] if doc else 0
+
+    def _moved(self, coll, session):
+        """After a write, or once its transaction committed (:meth:`_transaction`): a version read
+        before it never names what it wrote."""
+        if session is None and coll != UNKEPT:
+            self.collections["settings"].update_one(VERSION, {"$inc": {"value": 1}}, upsert=True)
+
     def _insert(self, coll, docs, session=None):
         if docs:
             self.collections[coll].insert_many(docs, session=session)
+            self._moved(coll, session)
 
     def _find(self, coll, query, session=None, *, skip=()):
-        return list(self.collections[coll].find(query, {f: 0 for f in skip} or None, session=session))
+        def read():
+            return list(self.collections[coll].find(query, {f: 0 for f in skip} or None, session=session))
+        # A copy of what was kept: a caller changing what it read never changes another's.
+        return read() if session is not None or coll == UNKEPT else copy.deepcopy(self._memo((coll, repr(query), skip), read))
+
+    def _link_ends(self, query):
+        return {d["_id"]: {*d["s"], *d["o"]} for d in self.collections["links"].aggregate([
+            {"$match": query},
+            {"$group": {"_id": "$item", "s": {"$addToSet": "$subject"}, "o": {"$addToSet": "$object"}}}])}
 
     def _replace(self, coll, doc, session=None):
         self.collections[coll].replace_one({"_id": doc["_id"]}, doc, upsert=True, session=session)
+        self._moved(coll, session)
 
     def _update(self, coll, query, update, session=None):
         self.collections[coll].update_many(query, update, session=session)
+        self._moved(coll, session)
 
     def _delete(self, coll, query, session=None):
         self.collections[coll].delete_many(query, session=session)
+        self._moved(coll, session)
 
     def _vector_search(self, coll, vector, query, k):
         return list(self.collections[coll].aggregate([
@@ -638,5 +730,7 @@ class MongoStore(Store):
 
     @contextmanager
     def _transaction(self) -> Iterator[Any]:
-        with self.client.start_session() as s, s.start_transaction():
-            yield s
+        with self.client.start_session() as s:
+            with s.start_transaction():
+                yield s
+            self._moved("items", None)

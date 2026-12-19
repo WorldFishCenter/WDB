@@ -45,9 +45,11 @@ export function query(b: Partial<Browse>): string {
   return p.toString();
 }
 
-export const library = (b: Partial<Browse>) => call<Listing>(`/library?${query(b)}`);
+export const libraryPath = (b: Partial<Browse>) => `/library?${query(b)}`;
+export const library = (b: Partial<Browse>) => call<Listing>(libraryPath(b));
 /** The reader's own items, in every state they may open. */
-export const myItems = (b: Partial<Browse> = {}) => call<Listing>(`/items?${query(b)}`);
+export const myItemsPath = (b: Partial<Browse> = {}) => `/items?${query(b)}`;
+export const myItems = (b: Partial<Browse> = {}) => call<Listing>(myItemsPath(b));
 
 export interface Found {
   items: Row[];

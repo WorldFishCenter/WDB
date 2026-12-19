@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
-import { call, TYPES, type ItemType } from "@/lib/items";
+import { call, lastSeen, TYPES, type ItemType } from "@/lib/items";
 import { analyse, count, type MapData, type MapModel } from "@/lib/mapData";
 import { FILTERS, overview, params, ranked, thin, timeline, type Counts, type Filters, type Period } from "@/lib/overview";
 import { SINCE_LABEL, type Since } from "@/lib/review";
@@ -23,9 +23,15 @@ const onMap = (id: string) => `/map?thing=${encodeURIComponent(id)}`;
  */
 export function Overview() {
   const [f, setF] = useState<Filters>(FILTERS);
-  const [shown, setShown] = useState<{ f: Filters; counts: Counts } | null>(null);
+  const [shown, setShown] = useState<{ f: Filters; counts: Counts } | null>(() => {
+    const counts = lastSeen<Counts>(`/overview${params(FILTERS)}`);
+    return counts ? { f, counts } : null;
+  });
   const [error, setError] = useState<string | null>(null);
-  const [map, setMap] = useState<MapModel | null>(null);
+  const [map, setMap] = useState<MapModel | null>(() => {
+    const data = lastSeen<MapData>("/graph");
+    return data ? analyse(data) : null;
+  });
   const [mapError, setMapError] = useState<string | null>(null);
 
   useEffect(() => {

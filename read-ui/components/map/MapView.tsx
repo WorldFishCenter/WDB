@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import cytoscape, { type Core, type ElementDefinition } from "cytoscape";
-import { call } from "@/lib/items";
+import { call, lastSeen } from "@/lib/items";
 import { cleanQuote } from "@/lib/answerFormat";
 import {
   analyse, CATEGORIES, count, neighbourhood, search, type Category, type MapData, type MapLink,
@@ -29,7 +29,7 @@ const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").ma
 
 /** The whole knowledge base a reader may see, as clusters of things, with a list of the same data. */
 export function MapView({ thing: asked }: { thing?: string }) {
-  const [data, setData] = useState<MapData | null>(null);
+  const [data, setData] = useState<MapData | null>(() => lastSeen<MapData>("/graph") ?? null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<"map" | "list">("map");
   const [focus, setFocus] = useState<Focus>(null);
@@ -120,7 +120,12 @@ function Canvas({ model, data, focus, depth, hidden, onFocus }: {
     cy.on("mouseover", "node:childless", (e) => e.target.closedNeighborhood().addClass("named"));
     cy.on("mouseout", "node:childless", (e) => e.target.closedNeighborhood().removeClass("named"));
 
-    arrange(cy);
+    const kept = placed.get(model);
+    if (kept) cy.nodes(":childless").positions((n) => kept[n.id()]);
+    else {
+      arrange(cy);
+      placed.set(model, Object.fromEntries(cy.nodes(":childless").map((n) => [n.id(), { ...n.position() }])));
+    }
     cy.fit(undefined, 32);
     let frame = 0;
     cy.on("zoom", () => {
@@ -208,6 +213,9 @@ function Canvas({ model, data, focus, depth, hidden, onFocus }: {
 
 // Each cluster is laid out on its own sheet, then the sheets are packed in rows, largest first, so
 // no two overlap; small clusters share one sheet and the unlinked things fill the last, by category.
+// Where each thing was laid out, per analysis: the Map shown again is the same map, drawn at once.
+const placed = new WeakMap<MapModel, Record<string, cytoscape.Position>>();
+
 function arrange(cy: Core) {
   const blocks = cy.nodes(".region[id != 'shelf']").map((r) => r.children());
   for (const b of blocks)

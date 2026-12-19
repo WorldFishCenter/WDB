@@ -53,7 +53,7 @@ from wdb_store.models import Conversation, Feedback, Rated, Turn
 
 from . import export
 from .auth import Caller, Role, current_user
-from .items import backends, matches
+from .items import backends, matches, store
 from .items import router as items_router
 
 
@@ -232,10 +232,18 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
         }
 
     def _backends(request: Request) -> Backends:
+        _answering(request)
+        return backends(request)
+
+    def _store(request: Request):
+        """For a conversation's reads and edits: the store alone, no model client built (:func:`store`)."""
+        _answering(request)
+        return store(request)
+
+    def _answering(request: Request) -> None:
         if request.app.state.backend_mode == "off":
             raise HTTPException(503, "Answering needs Atlas and the model APIs: set WDB_MONGODB_URI, "
                                      "ANTHROPIC_API_KEY and VOYAGE_API_KEY.")
-        return backends(request)
 
     def _log_cost(request: Request, since: float) -> None:
         """Each turn's model calls and cost, for the cost report; never its text (architecture §7.1)."""
@@ -337,14 +345,14 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
     def list_conversations(request: Request, who: Caller = Depends(current_user), q: str = "") -> list[dict]:
         """The caller's own conversations, pinned first, then newest; ``q`` keeps those whose title or
         messages hold every word (as Search everywhere finds them)."""
-        found = [c for c in _backends(request).store.conversations(who.id)
+        found = [c for c in _store(request).conversations(who.id)
                  if matches(q, c.title, *(t.message for t in c.turns))]
         return [{"id": c.id, "title": c.title, "created": c.created, "turns": len(c.turns),
-                 "draft": bool(c.document), "pinned": c.pinned}
+                 "draft": bool(c.document_name), "pinned": c.pinned}
                 for c in sorted(found, key=lambda c: not c.pinned)]
 
     def _own(request: Request, who: Caller, conversation_id: str) -> Conversation:
-        c = _backends(request).store.conversation(who.id, conversation_id)
+        c = _store(request).conversation(who.id, conversation_id)
         if c is None:
             raise HTTPException(404, "No such conversation.")
         return c
@@ -381,7 +389,7 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
         fields = req.model_dump(exclude_none=True)
         if "title" in fields:
             fields["title"] = fields["title"].strip() or "Untitled"
-        _backends(request).store.edit_conversation(who.id, conversation_id, fields)
+        _store(request).edit_conversation(who.id, conversation_id, fields)
         return _conversation(_own(request, who, conversation_id))
 
     def _kept(c: Conversation, turn: int) -> Turn:
@@ -423,7 +431,7 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
     def feedback(request: Request, who: Caller = Depends(current_user)) -> list[dict]:
         """Admin: every rated turn, newest first, each without the conversation it sits in."""
         _admin(who)
-        return [_current(r) for r in _backends(request).store.rated()]
+        return [_current(r) for r in _store(request).rated()]
 
     @app.patch("/feedback/{conversation_id}/{turn}")
     def flag(conversation_id: str, turn: int, req: FlagRequest, request: Request,
@@ -432,7 +440,7 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
         knowledge_base/ by hand)."""
         _admin(who)
         try:
-            _backends(request).store.flag(conversation_id, turn, req.scorecard)
+            _store(request).flag(conversation_id, turn, req.scorecard)
         except LookupError:
             raise HTTPException(404, "No such rated turn.") from None
         return {"scorecard": req.scorecard}
@@ -441,7 +449,7 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
     def delete_conversation(conversation_id: str, request: Request, who: Caller = Depends(current_user)) -> None:
         """Delete the conversation for good."""
         _own(request, who, conversation_id)
-        _backends(request).store.delete_conversation(who.id, conversation_id)
+        _store(request).delete_conversation(who.id, conversation_id)
 
     @app.get("/cost", dependencies=signed)
     def get_cost(request: Request) -> dict:

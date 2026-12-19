@@ -54,6 +54,58 @@ def test_an_original_is_never_overwritten():
     assert files.read(ID, "a.csv") == b"a,b"
 
 
+def _ready_item(store, owner, **kw):
+    item = gate.receive(owner, **kw)
+    store.add_item(item)
+    gate.apply(store, item.id, "ready", by=None)
+    return item
+
+
+def test_a_kept_read_is_never_stale_nor_another_readers(store):
+    item = _ready_item(store, "a")
+    store.add_things([Thing(id="t", rule_version=1, category="place", name="Kenya", owners=["a"])])
+    store.add_links(item.id, [Link(rule_version=1, subject=item.id, relation="about", object="t", basis="extracted", model="m")])
+    assert [t.name for t in store.things("a", "both")] == ["Kenya"]
+    assert store.things("b", "both") == []  # the same query for another reader is its own read
+    assert store.named("a", "both") == {item.id: {item.id, "t"}} and store.named("b", "both") == {}
+
+    store.add_things([Thing(id="u", rule_version=1, category="place", name="Malawi", owners=["a"])])
+    store.add_links(item.id, [Link(rule_version=1, subject="t", relation="borders", object="u", basis="extracted", model="m")])
+    assert sorted(t.name for t in store.things("a", "both")) == ["Kenya", "Malawi"]
+    assert store.named("a", "both") == {item.id: {item.id, "t", "u"}}
+
+
+def test_a_conversation_written_leaves_what_was_kept(store):
+    from wdb_store.models import Conversation, Turn
+
+    v = store._version()
+    store.add_conversation(Conversation(owner="a", turns=[Turn(message="hi")]))
+    assert store._version() == v
+
+
+def test_a_list_reads_an_item_without_its_bulk_but_an_untitled_one_keeps_its_text(store):
+    named = _ready_item(store, "a", text="a long note", kind="note")
+    store.update_item(named.id, {"title": "A note", "table": [{"x": 1}]})
+    bare = _ready_item(store, "a", text="untitled note", kind="note")
+    got = {i.id: i for i in store.items("a", "both", brief=True)}
+    assert (got[named.id].text, got[named.id].table) == (None, None)
+    assert got[bare.id].text == "untitled note"
+    assert store.items("a", "both")[0].text  # read in full otherwise
+    assert {i.id for i in store.open_items("a", False, brief=True)} == {named.id, bare.id}
+
+
+def test_the_conversation_list_reads_neither_drafts_nor_replies(store):
+    from wdb_store.models import Conversation, Turn
+
+    c = Conversation(owner="a", document="my draft", document_name="Draft",
+                     turns=[Turn(message="hi", reply={"parts": ["long"]}, asked=[{"q": 1}])])
+    store.add_conversation(c)
+    listed, = store.conversations("a")
+    assert (listed.document, listed.document_name) == ("", "Draft")
+    assert (listed.turns[0].message, listed.turns[0].reply, listed.turns[0].asked) == ("hi", {}, [])
+    assert store.conversation("a", c.id).turns[0].reply == {"parts": ["long"]}
+
+
 # ---- Atlas Local only ----
 
 def _atlas(store):

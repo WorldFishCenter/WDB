@@ -14,6 +14,7 @@ import {
   type Message,
   type Turn,
 } from "@/lib/conversations";
+import { lastSeen } from "@/lib/items";
 
 /** The key of a conversation that does not exist yet: its first message is on its way. */
 export const NEW = "new";
@@ -59,7 +60,7 @@ export function useChat(): Chat {
 export function ChatProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [list, setList] = useState<ConversationSummary[] | null>(null);
+  const [list, setList] = useState<ConversationSummary[] | null>(() => lastSeen<ConversationSummary[]>("/conversations") ?? null);
   const [listError, setListError] = useState<string | null>(null);
   const [cache, setCache] = useState<Record<string, Conversation>>({});
   const [pending, setPending] = useState<Record<string, Pending>>({});
@@ -82,6 +83,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   }
 
   const load = useCallback(async (id: string) => {
+    const seen = lastSeen<Conversation>(`/conversations/${id}`);
+    if (seen) setCache((all) => ({ ...all, [id]: seen }));
     const c = await getConversation(id);
     setCache((all) => ({ ...all, [id]: c }));
   }, []);
@@ -92,13 +95,21 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       setPending((p) => ({ ...p, [key]: { input: m, error: null } }));
       setAnnounce("");
       try {
-        const c = id ? (await addTurn(id, m), await getConversation(id)) : await startConversation(m);
-        setCache((all) => ({ ...all, [c.id]: c }));
+        let started: string | null = null;
+        if (id && !m.draft) {
+          // The new turn is all that changed: added to what is shown, with no second read of the conversation.
+          const turn = await addTurn(id, m);
+          setCache((all) => (all[id] ? { ...all, [id]: { ...all[id], turns: [...all[id].turns, turn] } } : all));
+        } else {
+          const c = id ? (await addTurn(id, m), await getConversation(id)) : await startConversation(m);
+          setCache((all) => ({ ...all, [c.id]: c }));
+          if (!id) started = c.id;
+        }
         setAnnounce("WDB replied.");
-        if (!id && window.location.pathname === "/") {
+        if (started && window.location.pathname === "/") {
           // The start page shows the new conversation until the address follows; no flash of the start page.
-          setPending((p) => ({ ...p, [NEW]: { input: m, error: null, done: c.id } }));
-          router.replace(`/c/${c.id}`);
+          setPending((p) => ({ ...p, [NEW]: { input: m, error: null, done: started } }));
+          router.replace(`/c/${started}`);
         } else {
           setPending(({ [key]: _done, ...rest }) => rest);
         }

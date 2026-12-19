@@ -15,8 +15,6 @@ import tempfile
 from pathlib import Path
 from typing import Protocol, get_args
 
-import duckdb
-
 from wdb_store.models import Item, ItemType, kind_of
 from wdb_store.store import Store
 
@@ -144,6 +142,8 @@ def _location(loc: dict) -> str:
 def build_prompt(files, item: Item) -> str:
     """What Claude reads: a document's text with its locations, or a table's profile and first rows."""
     if item.table is not None:
+        import duckdb  # imported here: it is slow, and the API imports this module at every cold start
+
         name = item.file.rsplit("/", 1)[1]
         profile = [{k: c[k] for k in ("name", "type", "domain")} for c in item.table]
         with tempfile.TemporaryDirectory() as tmp:

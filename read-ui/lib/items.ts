@@ -115,18 +115,44 @@ export type AddInput =
 
 export const BASE = "/api/core";
 
+/**
+ * This tab's last reply to each read, kept per signed-in user so a page can show it at once while
+ * the fresh one loads (`lastSeen`). Any change made through `call` forgets them all.
+ */
+const kept = new Map<string, { text: string; body: unknown }>();
+const keyOf = (path: string) => {
+  const user = (globalThis as { Clerk?: { user?: { id: string } | null } }).Clerk?.user?.id;
+  return user && `${user} ${path}`;
+};
+export const lastSeen = <T>(path: string): T | undefined => {
+  const key = keyOf(path);
+  return (key ? kept.get(key)?.body : undefined) as T | undefined;
+};
+
 export async function call<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
+  const method = init?.method ?? "GET";
   const res = await fetch(`${BASE}${path}`, {
-    method: init?.method ?? "GET",
+    method,
     cache: "no-store",
     headers: init?.body === undefined ? undefined : { "content-type": "application/json" },
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
   });
-  const body = await res.json().catch(() => null);
+  if (method !== "GET") kept.clear();
+  const text = await res.text();
+  let body = null;
+  try {
+    body = JSON.parse(text);
+  } catch {}
   if (!res.ok) {
     const detail = body?.detail ?? body?.error;
     throw new Error(typeof detail === "string" ? detail : `Request failed (${res.status}).`);
   }
+  const key = method === "GET" && keyOf(path);
+  if (!key) return body as T;
+  // The same reply as last time is the same object: a page given it again does not draw again.
+  const before = kept.get(key);
+  if (before?.text === text) return before.body as T;
+  kept.set(key, { text, body });
   return body as T;
 }
 

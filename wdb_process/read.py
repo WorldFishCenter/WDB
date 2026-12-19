@@ -14,8 +14,6 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-import duckdb
-
 from wdb_store.models import Item
 from wdb_store.store import Store
 
@@ -116,6 +114,8 @@ def _sql(s: str) -> str:
 
 def read_table(name: str, data: bytes) -> tuple[list[dict], bytes]:
     """The column profile and the Parquet copy. Raises :class:`Unreadable` if the table is not tidy."""
+    import duckdb  # imported here: it is slow, and the API imports this module at every cold start
+
     with tempfile.TemporaryDirectory() as tmp:
         src, out = Path(tmp) / f"original{Path(name).suffix.lower()}", Path(tmp) / "table.parquet"
         src.write_bytes(data)
