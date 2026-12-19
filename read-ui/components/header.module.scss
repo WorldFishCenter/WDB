@@ -1,3 +1,6 @@
+// Below this the brand and search shrink, so the nav's links fit beside them (it needs ~430 px for an admin).
+$compact: 1120px;
+
 .bar {
   position: sticky;
   top: 0;
@@ -45,7 +48,7 @@
   font-size: var(--wf-text-body);
   letter-spacing: -0.011em;
 
-  @media (max-width: 900px) {
+  @media (max-width: $compact) {
     display: none;
   }
 }
@@ -56,7 +59,7 @@
   font-size: var(--wf-text-meta);
   letter-spacing: 0.02em;
 
-  @media (max-width: 900px) {
+  @media (max-width: $compact) {
     display: inline;
   }
 
@@ -142,7 +145,7 @@
     color: var(--wf-ink);
   }
 
-  @media (max-width: 900px) {
+  @media (max-width: $compact) {
     min-width: 0;
     min-height: 36px;
     padding: 0 var(--wf-space-2);
@@ -153,7 +156,7 @@
   flex: 1;
   text-align: left;
 
-  @media (max-width: 900px) {
+  @media (max-width: $compact) {
     display: none;
   }
 }
@@ -167,7 +170,7 @@
   font-size: 11px;
   color: var(--wf-ink-muted);
 
-  @media (max-width: 900px) {
+  @media (max-width: $compact) {
     display: none;
   }
 }

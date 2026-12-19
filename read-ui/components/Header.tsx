@@ -130,7 +130,7 @@ function AdminMenu({ pathname }: { pathname: string }) {
     <>
       <button ref={button} type="button" popoverTarget={id}
         className={`${styles.navLink} ${styles.navMenuBtn} ${active ? styles.navActive : ""}`}>
-        Admin <Icon name="down" size={14} />
+        Admin <Icon name="chevron" size={14} />
       </button>
       <div ref={menu} id={id} popover="auto" className={styles.menu} aria-label="Admin" onToggle={place}>
         {ADMIN.map((n) => (
