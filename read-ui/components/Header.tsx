@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { BrandMark } from "./BrandMark";
 import { Icon } from "./Icon";
 import { SearchPalette } from "./search/SearchPalette";
@@ -23,11 +23,14 @@ const NAV = [
   { href: "/map", label: "Map" },
   { href: "/overview", label: "Overview" },
   { href: "/add", label: "Add" },
-  { href: "/review", label: "Review", adminOnly: true },
-  { href: "/feedback", label: "Feedback", adminOnly: true },
-  { href: "/duplicates", label: "Duplicates", adminOnly: true },
-  { href: "/about", label: "About" },
 ];
+// One menu, so the bar fits a laptop as more admin pages come.
+const ADMIN = [
+  { href: "/review", label: "Review" },
+  { href: "/feedback", label: "Feedback" },
+  { href: "/duplicates", label: "Duplicates" },
+];
+const ABOUT = { href: "/about", label: "About" };
 
 /**
  * The one app bar for every view: the product name, where you can go, and — in plain words — the
@@ -76,20 +79,9 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
         </Link>
 
         <nav className={styles.nav} aria-label="Main">
-          {NAV.filter((n) => admin || !n.adminOnly).map((n) => {
-            // Ask is the conversation window: a new conversation and every one of the person's.
-            const active = n.href === "/" ? pathname === "/" || pathname.startsWith("/c/") : pathname.startsWith(n.href);
-            return (
-              <Link
-                key={n.href}
-                href={n.href}
-                className={`${styles.navLink} ${active ? styles.navActive : ""}`}
-                aria-current={active ? "page" : undefined}
-              >
-                {n.label}
-              </Link>
-            );
-          })}
+          {NAV.map((n) => <NavLink key={n.href} {...n} pathname={pathname} />)}
+          {admin && <AdminMenu pathname={pathname} />}
+          <NavLink {...ABOUT} pathname={pathname} />
         </nav>
 
         <div className={styles.status}>
@@ -106,6 +98,49 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
       </div>
       <SearchPalette open={searching} onClose={() => setSearching(false)} />
     </header>
+  );
+}
+
+function NavLink({ href, label, pathname }: { href: string; label: string; pathname: string }) {
+  // Ask is the conversation window: a new conversation and every one of the person's.
+  const active = href === "/" ? pathname === "/" || pathname.startsWith("/c/") : pathname.startsWith(href);
+  return (
+    <Link href={href} className={`${styles.navLink} ${active ? styles.navActive : ""}`}
+      aria-current={active ? "page" : undefined}>
+      {label}
+    </Link>
+  );
+}
+
+/**
+ * The admin pages as one menu, built as the theme menu is: a native popover (Escape and a click
+ * outside close it), opened under its button. It lives in the top layer, so the nav's scrolling
+ * never clips it.
+ */
+function AdminMenu({ pathname }: { pathname: string }) {
+  const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const active = ADMIN.some((n) => pathname.startsWith(n.href));
+  const place = (e: React.ToggleEvent<HTMLDivElement>) => {
+    const at = button.current?.getBoundingClientRect();
+    if (e.newState === "open" && at && menu.current) Object.assign(menu.current.style, { left: `${at.left}px`, right: "auto" });
+  };
+  return (
+    <>
+      <button ref={button} type="button" popoverTarget={id}
+        className={`${styles.navLink} ${styles.navMenuBtn} ${active ? styles.navActive : ""}`}>
+        Admin <Icon name="down" size={14} />
+      </button>
+      <div ref={menu} id={id} popover="auto" className={styles.menu} aria-label="Admin" onToggle={place}>
+        {ADMIN.map((n) => (
+          <Link key={n.href} href={n.href} className={styles.menuItem} onClick={() => menu.current?.hidePopover()}
+            aria-current={pathname.startsWith(n.href) ? "page" : undefined}>
+            {n.label}
+          </Link>
+        ))}
+      </div>
+    </>
   );
 }
 

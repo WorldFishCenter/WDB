@@ -96,6 +96,12 @@
   }
 }
 
+// The Admin menu's button reads as one of the links; its chevron is a quiet hint.
+.navMenuBtn {
+  gap: 4px;
+  cursor: pointer;
+}
+
 .navActive {
   color: var(--wf-ink);
   background: var(--wf-track);
@@ -202,8 +208,8 @@
   }
 }
 
-// Opens under the bar at its right edge, where the button sits.
-.themeMenu {
+// A menu in the bar (theme, Admin): opens under the bar, at its right edge unless placed under its button.
+.menu {
   position: fixed;
   inset: auto;
   top: calc(var(--wf-header-h) - 4px);
@@ -238,8 +244,9 @@
   }
 }
 
-.themeOption {
+.menuItem {
   display: flex;
+  text-decoration: none;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -258,7 +265,8 @@
     color: var(--wf-ink);
   }
 
-  &[aria-pressed="true"] {
+  &[aria-pressed="true"],
+  &[aria-current="page"] {
     color: var(--wf-ink);
   }
 }
