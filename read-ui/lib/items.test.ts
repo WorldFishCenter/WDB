@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { addFile, type FileSteps } from "./items";
+import { addFile, byQuote, type FileSteps } from "./items";
 
 test("a retry after a failed upload uploads again without adding the file again", async () => {
   const calls: string[] = [];
@@ -26,4 +26,10 @@ test("a retry after a failed upload uploads again without adding the file again"
     "POST /api/core/items", "PUT https://storage/session",
     "PUT https://storage/session", "POST /api/core/items/i1/uploaded",
   ]);
+});
+
+test("links stating one quote share a group, in the order they came; one with no quote stands alone", () => {
+  const l = (id: string, quote: string) => ({ id, quote });
+  const groups = byQuote([l("ke", "Kenya, Mozambique"), l("x", ""), l("mz", "Kenya, Mozambique"), l("y", " ")]);
+  assert.deepEqual(groups.map((g) => g.links.map((x) => x.id)), [["ke", "mz"], ["x"], ["y"]]);
 });

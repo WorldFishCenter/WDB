@@ -1,15 +1,16 @@
 "use client";
 
+import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useCallback, useEffect, useId, useState } from "react";
+import { use, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
 import { cleanQuote } from "@/lib/answerFormat";
 import { ConsultAbout } from "@/components/consult/ConsultAbout";
 import { TypePicker } from "@/components/items/TypePicker";
 import { Confirm, DELETING } from "@/components/items/Confirm";
 import {
-  addLink, editItem, editLink, eraseItem, itemName, itemPage, linkableThings, moveItem, removeLink, STATE_LABEL,
-  undoMerge, when, type CuratedInput, type ItemPage, type Link, type Thing,
+  addLink, byQuote, editItem, editLink, eraseItem, itemName, itemPage, linkableThings, moveItem, removeLink,
+  restoreLink, STATE_LABEL, undoMerge, when, type CuratedInput, type ItemPage, type Link, type Thing,
 } from "@/lib/items";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
@@ -28,6 +29,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   const [stale, setStale] = useState(false); // a look again failed while WDB reads it
   const [announce, setAnnounce] = useState("");
   const [confirm, setConfirm] = useState<"delete" | "erase" | "erase-final" | null>(null);
+  const [removed, setRemoved] = useState<Removed | null>(null); // the last link taken off, to undo
 
   const load = useCallback(() => itemPage(id).then(setPage, (e: Error) => setError(e.message)), [id]);
   useEffect(() => {
@@ -68,6 +70,14 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   const name = (thingId: string) => things[thingId]?.name ?? "something no longer there";
   const about = links.filter((l) => l.subject === item.id);
   const relations = links.filter((l) => l.subject !== item.id);
+  const thing = (thingId: string) => <ThingName id={thingId} thing={things[thingId]} />;
+  const takeOff = (l: Link, what: string, where: Removed["where"]) =>
+    act(async () => { await removeLink(id, l.id); setRemoved({ id: l.id, what, where, back: false }); });
+  const undo = removed && !removed.back
+    ? () => act(async () => { await restoreLink(id, removed.id); setRemoved({ ...removed, back: true }); })
+    : undefined;
+  const removal = (where: Removed["where"]) =>
+    removed?.where === where && <Undo key={`${removed.id}-${removed.back}`} removed={removed} busy={busy} onUndo={undo} />;
 
   return (
     <Page
@@ -203,20 +213,28 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
       )}
 
       {!processing && (
-        <Section id="about" title="What it is about">
+        <Section id="about" title="What it is about"
+          hint={about.length > 0 && `Things WDB found this item is about, each with the words that show it.${
+            about.some((l) => l.can_remove) ? " A wrong one can be taken off." : ""}`}>
+          {removal("about")}
           {about.length === 0 ? (
             <Empty title="Nothing specific">WDB found no person, place, project or other thing this item is about.</Empty>
           ) : (
             <ul className={x.rows}>
-              {about.map((l) => (
-                <li key={l.id}>
-                  <span className={x.grow}>
-                    <b>{name(l.object)}</b> <span className={x.meta}>{things[l.object]?.category}</span>
-                    {l.quote && <q className={x.quote}>{cleanQuote(l.quote)}</q>}
-                  </span>
-                  {l.can_remove && (
-                    <RemoveLink busy={busy} what={name(l.object)} onRemove={() => act(() => removeLink(id, l.id))} />
-                  )}
+              {byQuote(about).map((g) => (
+                <li key={g.links[0].id} className={x.group}>
+                  <ul className={x.things}>
+                    {g.links.map((l) => (
+                      <li key={l.id}>
+                        {thing(l.object)} <span className={x.meta}>{things[l.object]?.category}</span>
+                        {l.can_remove && (
+                          <TakeOff busy={busy} label="Not about this" what={name(l.object)}
+                            onClick={() => takeOff(l, name(l.object), "about")} />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {g.quote && <q className={x.quote}>{cleanQuote(g.quote)}</q>}
                 </li>
               ))}
             </ul>
@@ -225,34 +243,45 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
       )}
 
       {!processing && (relations.length > 0 || can.edit) && (
-        <Section id="connections" title="Connections">
+        <Section id="connections" title="Connections"
+          hint={relations.length > 0 && `How the things this item names relate, each with the words that say so.${
+            relations.some((l) => l.can_remove) ? " A wrong one can be taken off." : ""}`}>
+          {removal("connections")}
           {relations.length > 0 && (
             <ul className={x.rows}>
-              {relations.map((l) => (
-                <li key={l.id}>
-                  <span className={x.grow}>
-                    <b>{name(l.subject)}</b> {l.relation} <b>{name(l.object)}</b>
-                    {l.basis === "curated" ? (
-                      <span className={x.quote}>{l.note}</span>
-                    ) : (
-                      l.quote && <q className={x.quote}>{cleanQuote(l.quote)}</q>
-                    )}
-                  </span>
-                  {/* A stated link is the norm and goes untagged; the tag marks the exceptions. */}
-                  {l.basis !== "extracted" && (
-                    <span className={`${x.tag} ${l.basis === "inferred" ? x.inferred : ""}`}>
-                      {l.basis === "curated" ? `added by ${l.author_name} · ${when(l.at)}` : "concluded"}
-                    </span>
-                  )}
-                  {l.basis === "curated" && can.edit && (
-                    <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
-                      onClick={() => setLinkForm(l)}>
-                      Edit
-                    </button>
-                  )}
-                  {l.can_remove && (
-                    <RemoveLink busy={busy} what={`${name(l.subject)} ${l.relation} ${name(l.object)}`}
-                      onRemove={() => act(() => removeLink(id, l.id))} />
+              {byQuote(relations).map((g) => (
+                <li key={g.links[0].id} className={x.group}>
+                  <ul className={`${x.things} ${x.stack}`}>
+                    {g.links.map((l) => {
+                      const said = `${name(l.subject)} ${l.relation} ${name(l.object)}`;
+                      return (
+                        <li key={l.id}>
+                          <span className={x.grow}>{thing(l.subject)} {l.relation} {thing(l.object)}</span>
+                          {/* A stated link is the norm and goes untagged; the tag marks the exceptions. */}
+                          {l.basis !== "extracted" && (
+                            <span className={`${x.tag} ${l.basis === "inferred" ? x.inferred : ""}`}>
+                              {l.basis === "curated" ? `added by ${l.author_name} · ${when(l.at)}` : "concluded"}
+                            </span>
+                          )}
+                          {l.basis === "curated" && can.edit && (
+                            <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
+                              onClick={() => setLinkForm(l)}>
+                              Edit
+                            </button>
+                          )}
+                          {l.can_remove && (
+                            <TakeOff busy={busy} label={l.basis === "curated" ? "Remove" : "Not right"} what={said}
+                              onClick={() => takeOff(l, said, "connections")} />
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {/* A curated link has no quote, so it stands alone with its why. */}
+                  {g.links[0].basis === "curated" ? (
+                    <span className={x.quote}>{g.links[0].note}</span>
+                  ) : (
+                    g.quote && <q className={x.quote}>{cleanQuote(g.quote)}</q>
                   )}
                 </li>
               ))}
@@ -408,13 +437,38 @@ function Review({ id, busy, act }: { id: string; busy: boolean; act: (run: () =>
   );
 }
 
-/** Quiet on every row, so a list of links is not a column of red buttons; named for screen readers. */
-function RemoveLink({ busy, what, onRemove }: { busy: boolean; what: string; onRemove: () => void }) {
+/** Quiet on every row, so a list of links is not a column of red buttons; says which link to screen readers. */
+function TakeOff({ busy, label, what, onClick }: { busy: boolean; label: string; what: string; onClick: () => void }) {
   return (
-    <button type="button" className={x.remove} disabled={busy} onClick={onRemove} aria-label={`Remove: ${what}`}>
-      Remove
+    <button type="button" className={x.remove} disabled={busy} onClick={onClick} aria-label={`${label}: ${what}`}>
+      {label}
     </button>
   );
+}
+
+interface Removed {
+  id: string;
+  what: string;
+  where: "about" | "connections";
+  back: boolean; // undone
+}
+
+/** Said where the link was, and focused, since the button pressed went with its row. */
+function Undo({ removed, busy, onUndo }: { removed: Removed; busy: boolean; onUndo?: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.focus(), []);
+  return (
+    <div ref={box} tabIndex={-1} role="status" className={x.undo}>
+      {removed.back ? <span>Put back {removed.what}.</span> : <span>Removed {removed.what}.</span>}
+      {onUndo && <button type="button" disabled={busy} onClick={onUndo}>Undo</button>}
+    </div>
+  );
+}
+
+/** A thing's name opens it on the Map; one no longer there stays plain. */
+function ThingName({ id, thing }: { id: string; thing?: Thing }) {
+  if (!thing) return <b>something no longer there</b>;
+  return <NextLink className={x.thing} href={`/map?thing=${encodeURIComponent(id)}`}>{thing.name}</NextLink>;
 }
 
 /** A connection a person adds or edits: two things WDB knows, how they relate, and why. */

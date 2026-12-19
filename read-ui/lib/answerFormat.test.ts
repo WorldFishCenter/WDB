@@ -128,6 +128,11 @@ test("cleanQuote drops Markdown emphasis marks but keeps the words", () => {
   assert.equal(cleanQuote("Runs in **Malaysia, Kenya** and __Timor__; 2 * 3"), "Runs in Malaysia, Kenya and Timor; 2 * 3");
 });
 
+test("cleanQuote keeps a Markdown link's or code's words and drops the marks", () => {
+  assert.equal(cleanQuote("Led by [WorldFish](https://worldfishcenter.org) and ![a map](map.png) [ ] for `KEFS`"),
+    "Led by WorldFish and a map [ ] for KEFS");
+});
+
 const passage = (quote: string): CitationB => ({ type: "B", source_file: "peskas.pdf", note: "", location: "page 2", quote,
   nodes: [], item: "d1", title: "Peskas overview" });
 const stretch = (text: string, ...quotes: string[]): Claim => ({ mode: "B", text, citations: quotes.map(passage) });

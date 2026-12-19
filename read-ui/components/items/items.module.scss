@@ -81,6 +81,81 @@
   min-width: 0;
 }
 
+// What an item is about: the things one quote names, then that quote once.
+.rows li.group {
+  display: block;
+}
+
+// Side by side while they are only names; each on its own line once it carries an action, the action at its end.
+.things {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wf-space-2) var(--wf-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  .rows & li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wf-space-2);
+    align-items: baseline;
+    padding: 0;
+    border-top: 0;
+  }
+
+  .rows & li:has(button) {
+    flex-basis: 100%;
+  }
+
+  li button {
+    margin-left: auto;
+  }
+}
+
+// Connections are sentences: one to a line.
+.rows .stack li {
+  flex-basis: 100%;
+}
+
+// A thing's name opens it on the Map: underlined quietly, so it reads as a name first.
+.rows a.thing {
+  text-decoration: underline;
+  text-decoration-color: var(--wf-rule-strong);
+  text-underline-offset: 0.2em;
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+// A link just taken off, and the way to put it back.
+.undo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wf-space-2) var(--wf-space-4);
+  align-items: baseline;
+  margin-bottom: var(--wf-space-3);
+  padding: var(--wf-space-2) var(--wf-space-4);
+  border: 1px solid var(--wf-rule-strong);
+  border-radius: var(--wf-radius-md);
+  background: var(--wf-ground);
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-2);
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    box-shadow: var(--wf-focus-ring);
+  }
+
+  button {
+    @include ui.text-btn;
+  }
+}
+
 // A list of items (yours, the review queue): its name, then the same facts in columns that line up.
 .items {
   display: grid;

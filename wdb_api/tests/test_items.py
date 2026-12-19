@@ -183,6 +183,11 @@ def test_curated_links_are_added_edited_and_removed_by_who_may_edit_the_item(as_
     assert next(lk for lk in admin.get(f"/items/{note}").json()["links"] if lk["id"] == found["id"])["can_remove"]
     assert admin.delete(f"/items/{note}/links/{found['id']}").json() == {"removed": found["id"]}
     assert admin.delete(f"/items/{note}/links/{found['id']}").status_code == 404
+    # Undo: only who may remove it puts it back, once.
+    assert ana.post(f"/items/{note}/links/{found['id']}/restore").status_code == 403
+    assert admin.post(f"/items/{note}/links/{found['id']}/restore").json() == {"restored": found["id"]}
+    assert found["id"] in {lk["id"] for lk in bea.get(f"/items/{note}").json()["links"]}
+    assert admin.post(f"/items/{note}/links/{found['id']}/restore").status_code == 404
     added = admin.post(f"/items/{note}/links", json=body).json()["link"]
     assert added["author_name"] == "Root"
     assert [lk["id"] for lk in bea.get(f"/items/{note}").json()["links"] if lk["basis"] == "curated"] == [added["id"]]
