@@ -376,19 +376,19 @@ function Versions({ item, revise }: { item: Item; revise: boolean }) {
   return (
     <Section id="versions" title="Versions"
       hint={item.url
-        ? "WDB asks the link each week whether it changed, and reads it again only if it did."
+        ? "The weekly check asks the link whether it changed, and WDB reads it again only if it did."
         : revise && "A new version replaces the file in answers. Earlier versions stay listed here, and connections people added stay."}>
       <ul className={s.history}>
         <li>
           <time dateTime={read}>{when(read)}</time>
           <span>
             This version · as of {asOf(item.as_of)}
-            {check.at && (
+            {check.at ? (
               <span className={s.historyNote}>
                 Last checked {when(check.at)}: {CHECKED[check.outcome ?? ""] ?? check.outcome}
                 {check.outcome === "failed" && check.note ? ` (${check.note})` : "."}
               </span>
-            )}
+            ) : item.url && <span className={s.historyNote}>Not checked since WDB read it.</span>}
           </span>
         </li>
         {[...item.versions].reverse().map((v) => (

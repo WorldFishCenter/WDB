@@ -10,7 +10,7 @@ import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
 type Tab = "pending" | "deleted";
-interface Lists { pending: Row[]; deleted: Row[]; reading: Row[]; checked: Row[] }
+interface Lists { pending: Row[]; deleted: Row[]; reading: Row[]; checked: { last: string | null; items: Row[] } }
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The admin queue: items shared with the organisation, oldest first; the deleted ones; admin tools. */
@@ -249,7 +249,7 @@ function QueueRow({ row, moved, busy, picked, onPick, onRetype }: {
 /** What only an admin needs now and then, apart from the queue. */
 function AdminTools({ reading, checked, busy, requeued, onRequeue }: {
   reading: Row[];
-  checked: Row[];
+  checked: Lists["checked"];
   busy: boolean;
   requeued: number | null;
   onRequeue: () => void;
@@ -289,12 +289,12 @@ function AdminTools({ reading, checked, busy, requeued, onRequeue }: {
           <div>
             <strong>Weekly link check</strong>
             <p>
-              WDB asks every link and GitHub repository each week whether it changed. A changed one is read again as a new
-              version of the same item; one WDB could not reach keeps the version it has.
+              Once a week, WDB asks every link and GitHub repository whether it changed. A changed one is read again as a
+              new version of the same item; one WDB could not reach keeps the version it has.
             </p>
-            {checked.length > 0 ? (
+            {checked.items.length > 0 && (
               <ul className={x.toolList}>
-                {checked.map((r) => (
+                {checked.items.map((r) => (
                   <li key={r.id}>
                     <Link href={`/items/${r.id}`}>{itemName(r)}</Link>{" "}
                     <span>
@@ -306,9 +306,12 @@ function AdminTools({ reading, checked, busy, requeued, onRequeue }: {
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p className={x.toolStatus}>Nothing changed or out of reach at the last check.</p>
             )}
+            <p className={x.toolStatus}>
+              {!checked.last
+                ? "No check has run yet."
+                : `Last check ${when(checked.last)}${checked.items.length ? "." : ": nothing changed or out of reach."}`}
+            </p>
           </div>
         </div>
       </div>

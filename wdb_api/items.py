@@ -315,13 +315,15 @@ def refresh_task(item_id: str, b: BackendsDep) -> dict:
 
 
 @router.get("/refreshes")
-def refreshes(store: StoreDep, by: By) -> list[dict]:
-    """Admin: the links whose last weekly check found a change or could not reach them, latest first."""
+def refreshes(store: StoreDep, by: By) -> dict:
+    """Admin: when the weekly check last ran (None before its first run), and the links whose last
+    check found a change or could not reach them, latest first."""
     if not by.admin:
         raise HTTPException(403, "Only an admin sees what the weekly check found.")
-    found = [i for i in store.open_items(by.user, True, brief=True)
-             if i.refresh.get("outcome") in ("changed", "failed")]
-    return [_row(i, by) for i in sorted(found, key=lambda i: i.refresh["at"], reverse=True)]
+    checked = [i for i in store.open_items(by.user, True, brief=True) if i.refresh.get("at")]
+    found = [i for i in checked if i.refresh.get("outcome") in ("changed", "failed")]
+    return {"last": max((i.refresh["at"] for i in checked), default=None),
+            "items": [_row(i, by) for i in sorted(found, key=lambda i: i.refresh["at"], reverse=True)]}
 
 
 @router.post("/requeue")

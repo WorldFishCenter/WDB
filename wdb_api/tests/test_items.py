@@ -539,6 +539,7 @@ def test_the_weekly_check_queues_one_task_per_link_and_an_admin_sees_what_it_fou
     setup.queue = lambda item_id, task="process": queued.append((item_id, task))
     queue = {"authorization": "Bearer queue"}
 
+    assert admin.get("/refreshes").json() == {"last": None, "items": []}  # no check has run
     assert ana.post("/tasks/refresh").status_code == 401  # a Clerk session is not the scheduler
     assert ana.post("/tasks/refresh", headers=queue).json() == {"queued": 1}
     assert queued == [(item.id, "refresh")]
@@ -548,5 +549,7 @@ def test_the_weekly_check_queues_one_task_per_link_and_an_admin_sees_what_it_fou
     assert ana.post(f"/tasks/refresh/{item.id}", headers=queue).json() == {"outcome": "changed"}
     assert queued[-1] == (item.id, "process")  # read again on the queue, like anything added
     assert as_("bea").get("/refreshes").status_code == 403
-    (row,) = admin.get("/refreshes").json()
+    found = admin.get("/refreshes").json()
+    (row,) = found["items"]
     assert (row["id"], row["state"], row["refresh"]["outcome"]) == (item.id, "processing", "changed")
+    assert found["last"] == row["refresh"]["at"]
