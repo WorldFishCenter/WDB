@@ -48,6 +48,12 @@ class GcsFiles:
         """A derived file; rewritten when the item is reprocessed."""
         self.bucket.blob(object_path(item_id, _derived(name))).upload_from_string(data)
 
+    def delete(self, item_id: str) -> None:
+        """Every object of the item, every stored version of each (the bucket keeps old versions);
+        the bucket's soft delete still holds them for its retention period."""
+        for blob in self.bucket.list_blobs(prefix=_folder(item_id), versions=True):
+            blob.delete()  # this version: the listed blob carries its generation
+
 
 class MemoryFiles:
     """In memory, for unit tests; :meth:`put` stands in for the browser's upload."""
@@ -73,6 +79,14 @@ class MemoryFiles:
 
     def write(self, item_id: str, name: str, data: bytes) -> None:
         self.objects[object_path(item_id, _derived(name))] = data
+
+    def delete(self, item_id: str) -> None:
+        for path in [p for p in self.objects if p.startswith(_folder(item_id))]:
+            del self.objects[path]
+
+
+def _folder(item_id: str) -> str:
+    return object_path(item_id, "_").removesuffix("_")  # items/<item_id>/, the id checked
 
 
 def _derived(name: str) -> str:

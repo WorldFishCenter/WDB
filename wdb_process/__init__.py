@@ -41,11 +41,14 @@ def refused(e: Exception) -> str | None:
 
 
 def process(store: Store, files, item_id: str, describer: Describer, embedder: Embedder,
-            extractor: Describer, matcher: Describer, *, last: bool = False) -> Item:
+            extractor: Describer, matcher: Describer, *, last: bool = False) -> Item | None:
     """Read, describe, passages, things and links; then the item is ready for its owner. A file
     that cannot be read, described or extracted, or a call WDB's AI service refuses, moves the item
     to ``failed`` with the reason. Any other error (a timeout, say) is raised so the queue retries,
     unless this is the ``last`` try: then the item fails too, so it is never left being read."""
+    item = store.get_item(item_id)
+    if item is None or item.state is State.DELETED:  # deleted, or erased, while it waited
+        return item
     try:
         read(store, files, item_id)
         describe(store, files, item_id, describer)

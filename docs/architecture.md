@@ -85,7 +85,7 @@ and the API streams it or signs a short-lived URL after checking.
 | `type`, `type_by` | What the item is, as readers see it (T29): `scientific paper`, `report`, `proposal`, `presentation`, `protocol or manual`, `dataset`, `code repository`, `application or website`, `project`, `note`, `idea` or `other`; who chose it, empty while it is describe's. Whoever may edit the item changes it. |
 | `kind` | Internal, never shown: written from `type` (`kind_of`): `dataset`, `note` and `idea` are their own kind, anything else is `document`. Processing and answering go by it (a dataset feeds numbers, an idea is never evidence). |
 | `title`, `summary`, `authors`, `date`, `language` | Drafted by the system (§5), editable at review. |
-| `owner`, `state`, `visibility` | Who added it; where it is in its life (§6); `private`, `org`, or `hidden` while processing, failed or retired (set from the state by `gate.apply()`). |
+| `owner`, `state`, `visibility` | Who added it; where it is in its life (§6); `private`, `org`, or `hidden` while processing, failed, retired or deleted (set from the state by `gate.apply()`). |
 | `file` / `text` / `url` | The GCS path of the original, the text of a note or idea, or the source link. |
 | `content_hash` | Catches duplicates at upload; keys the processing cache. |
 | `table` | Datasets only: each column's type, meaning and value domain (what `_dict.md` holds today). |
@@ -200,6 +200,14 @@ An item's `state`, moved only by `gate.apply()`:
 | `org` | everyone; feeds organisation answers | admin retires → `retired` |
 | `failed` | owner, with the reason | owner retries → `processing` |
 | `retired` | admins; kept for history, out of every answer | — |
+| `deleted` | admins; listed in Review, out of every answer, search, the Map and list | admin restores → the state it was deleted from |
+
+- The owner deletes their own item in any state, an admin any item (T44): `delete` moves it to
+  `deleted`. An admin may **erase** a deleted item for good (`Store.erase_item`, files first): the
+  item, its passages, links and merges, every stored version of its files (the bucket's soft delete
+  still holds them for its retention period), and the things no other item names. A thing another
+  item names stays, without the names the erased item's merges gave it, and without its owner as a
+  reader if none of their other items names it.
 
 - Uploading is private by default; "share with the organisation" at upload goes straight on to
   `pending` once processed.
@@ -214,12 +222,12 @@ An item's `state`, moved only by `gate.apply()`:
   other (`Store.put_curated_link`), whoever calls it. Reprocessing and an undone merge leave it as
   its author made it.
 - **Permissions** (`gate.allowed`). What a reader may do with an item now (edit, share, review,
-  consult about it) and whether they may remove a link (`gate.can_remove_link`) are worked out by
+  consult about it, delete, restore, erase) and whether they may remove a link (`gate.can_remove_link`) are worked out by
   the gate from its own tables, the same ones `gate.apply()` checks. The API sends them with the
   item and the web app only shows them. Only its owner consults about an idea that is not yet the
   organisation's; anyone does once it is.
 - `gate.apply()` sets the item's visibility from its state (`hidden` for processing, failed and
-  retired; `private` for private, pending and returned; `org` for org), copies it onto its
+  retired and deleted; `private` for private, pending and returned; `org` for org), copies it onto its
   passages and links in the same transaction, and makes a thing `org` once an organisation item
   mentions it. A private item's links point at the organisation's things,
   so "my brain" is one query: organisation material plus mine.

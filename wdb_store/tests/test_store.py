@@ -1,6 +1,7 @@
 import pytest
 
 from wdb_store import gate
+from wdb_store.gate import Caller
 from wdb_store.files import MemoryFiles, object_path
 from wdb_store.models import Link, Merge, Passage, Thing
 from wdb_store.scope import scope_filter
@@ -128,3 +129,43 @@ def test_putting_a_curated_link_again_replaces_it_and_only_curated_links_are_put
     assert [lk.relation for lk in store.item_links(item.id)] == ["funds"]
     with pytest.raises(ValueError):
         store.put_curated_link(item.id, curated.model_copy(update={"basis": "extracted"}))
+
+
+def test_erasing_a_deleted_item_leaves_no_orphans_and_a_shared_thing_stays(store):
+    """The item, its passages, links and merges go, with the thing only it names; the thing another
+    item names stays, without the names the erased item's merge gave it nor its owner as a reader."""
+    shared = Thing(rule_version=1, category="place", name="Mozambique")
+    own = Thing(rule_version=1, category="person", name="named only by the erased item")
+    store.add_things([shared, own])
+
+    def approved(owner, h, ends, merge=None):
+        item = gate.receive(owner, share=True, content_hash=h)
+        store.add_item(item)
+        store.add_passages(item.id, [Passage(rule_version=1, text="words")])
+        store.add_links(item.id, [Link(rule_version=1, subject=item.id, relation="about", object=t.id,
+                                       basis="extracted", model="m") for t in ends])
+        if merge:  # held back until the item is approved, then applied
+            store.merge_thing(Merge(item=item.id, thing=shared.id, mention={"name": "Moçambique"},
+                                    method="code", rule_version=1, at="t", **merge))
+        gate.apply(store, item.id, "ready", by=None)
+        gate.apply(store, item.id, "approve", by=Caller("admin", admin=True))
+        return item
+
+    keep = approved("user_b", "k", [shared])
+    gone = approved("user_a", "g", [shared, own], merge={"aliases": ["Moçambique"], "codes": ["iso3166:MZ"]})
+    (named,) = store.things_by_ids([shared.id])
+    assert (named.aliases, named.codes, sorted(named.owners)) == (["Moçambique"], ["iso3166:MZ"], ["user_a", "user_b"])
+
+    with pytest.raises(ValueError):
+        store.erase_item(gone.id)  # only a deleted item
+    gate.apply(store, gone.id, "delete", by=Caller("user_a"))
+    store.erase_item(gone.id)
+
+    assert store.get_item(gone.id) is None
+    for coll in ("passages", "links", "merges"):
+        assert store._find(coll, {"item": gone.id}) == [], coll
+    assert store.things_by_ids([own.id]) == []
+    (left,) = store.things_by_ids([shared.id])
+    assert (left.aliases, left.codes, left.owners, left.visibility) == ([], [], ["user_b"], "org")
+    assert [lk.object for lk in store.item_links(keep.id)] == [shared.id]
+    assert [p.item for p in store.passages("user_b", "org")] == [keep.id]

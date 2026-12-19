@@ -3,7 +3,7 @@
  * `/api/core/*` proxy. The server decides who may see and do what; `can` on an item page says so.
  */
 
-export type ItemState = "processing" | "private" | "pending" | "returned" | "org" | "failed" | "retired";
+export type ItemState = "processing" | "private" | "pending" | "returned" | "org" | "failed" | "retired" | "deleted";
 export type Kind = "document" | "dataset" | "note" | "idea";
 /** What an item is (T29), as `wdb_store.models.ItemType`; the order people see in the picker. */
 export const TYPES = [
@@ -52,6 +52,9 @@ export interface Can {
   review: boolean;
   retry: boolean; // read a failed item again
   consult: boolean;
+  delete: boolean;
+  restore: boolean; // undo a deletion (admin)
+  erase: boolean; // remove a deleted item for good (admin)
 }
 
 /** An item in a list (yours, the review queue), with what the reader may do with it. */
@@ -172,11 +175,12 @@ export async function addFile(file: File, share: boolean, steps: FileSteps = {})
 }
 
 export const myItems = () => call<Row[]>("/items");
-export const reviewQueue = () => call<Row[]>("/review");
+/** Admin: items waiting for review, or deleted ones. */
+export const reviewQueue = (state: "pending" | "deleted" = "pending") => call<Row[]>(`/review?state=${state}`);
 export const itemPage = (id: string) => call<ItemPage>(`/items/${id}`);
 export const editItem = (id: string, fields: Partial<Pick<Item, "title" | "summary" | "grain" | "type">>) =>
   call<{ item: Item }>(`/items/${id}`, { method: "PATCH", body: fields });
-export const moveItem = (id: string, action: "share" | "approve" | "return" | "retry", note?: string) =>
+export const moveItem = (id: string, action: "share" | "approve" | "return" | "retry" | "delete" | "restore", note?: string) =>
   call<{ item: Item }>(`/items/${id}/${action}`, { method: "POST", body: { note: note ?? null } });
 /** Admin: read again the items left being read for over an hour; returns their ids. */
 export const requeueStuck = () => call<{ requeued: string[] }>("/requeue", { method: "POST" });
@@ -188,6 +192,8 @@ export const addLink = (id: string, link: CuratedInput) =>
   call(`/items/${id}/links`, { method: "POST", body: link });
 export const editLink = (id: string, linkId: string, link: CuratedInput) =>
   call(`/items/${id}/links/${linkId}`, { method: "PATCH", body: link });
+/** Admin: remove a deleted item for good. */
+export const eraseItem = (id: string) => call(`/items/${id}`, { method: "DELETE" });
 export const undoMerge = (mergeId: string) => call(`/merges/${mergeId}/undo`, { method: "POST" });
 
 /** What a person sees for each state, in plain words. */
@@ -199,6 +205,7 @@ export const STATE_LABEL: Record<ItemState, string> = {
   org: "In the organisation",
   failed: "Could not be read",
   retired: "Retired",
+  deleted: "Deleted",
 };
 
 /** The best name an item has before (or without) a title. */

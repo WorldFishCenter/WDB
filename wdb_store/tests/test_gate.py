@@ -107,16 +107,18 @@ def test_only_the_gate_saves_a_move():
     assert found == ["wdb_store/gate.py"]
 
 
-# Who may do what, by state: (edit, share, review, consult) for an idea, as its owner, an admin
-# and another reader see it. Derived by the gate from TRANSITIONS and EDITABLE; the page shows it.
-ALLOWED = {  #           owner                       admin                       other
-    S.PROCESSING: ((0, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0)),
-    S.FAILED:     ((0, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0)),
-    S.PRIVATE:    ((1, 1, 0, 1), (0, 0, 0, 0), (0, 0, 0, 0)),
-    S.PENDING:    ((1, 0, 0, 1), (1, 0, 1, 0), (0, 0, 0, 0)),
-    S.RETURNED:   ((1, 1, 0, 1), (0, 0, 0, 0), (0, 0, 0, 0)),
-    S.ORG:        ((0, 0, 0, 1), (1, 0, 0, 1), (0, 0, 0, 1)),
-    S.RETIRED:    ((0, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0)),
+# Who may do what, by state: (edit, share, review, consult, delete, restore, erase) for an idea, as
+# its owner, an admin and another reader see it. Derived by the gate from TRANSITIONS and EDITABLE;
+# the page shows it.
+ALLOWED = {  #           owner                          admin                          other
+    S.PROCESSING: ("0000100", "0000100", "0000000"),
+    S.FAILED:     ("0000100", "0000100", "0000000"),
+    S.PRIVATE:    ("1101100", "0000100", "0000000"),
+    S.PENDING:    ("1001100", "1010100", "0000000"),
+    S.RETURNED:   ("1101100", "0000100", "0000000"),
+    S.ORG:        ("0001100", "1001100", "0001000"),
+    S.RETIRED:    ("0000100", "0000100", "0000000"),
+    S.DELETED:    ("0000000", "0000011", "0000000"),
 }
 
 
@@ -125,7 +127,8 @@ def test_what_each_reader_may_do_in_each_state(state):
     idea = gate.receive(OWNER.user, kind="idea").model_copy(update={"state": state})
     for by, expected in zip((OWNER, ADMIN, Caller("other")), ALLOWED[state]):
         a = gate.allowed(idea, by)
-        assert (a.edit, a.share, a.review, a.consult) == tuple(map(bool, expected)), (state, by)
+        assert (a.edit, a.share, a.review, a.consult, a.delete, a.restore, a.erase) == tuple(
+            c == "1" for c in expected), (state, by)
     assert not gate.allowed(idea.model_copy(update={"kind": "note"}), OWNER).consult
 
 
@@ -137,3 +140,27 @@ def test_an_admin_removes_any_link_and_an_editor_only_a_curated_one(state):
     assert gate.can_remove_link(item, found, ADMIN) and gate.can_remove_link(item, curated, ADMIN)
     assert not gate.can_remove_link(item, found, OWNER)
     assert gate.can_remove_link(item, curated, OWNER) == gate.can_edit(item, OWNER)
+
+
+def test_a_deletion_records_who_and_only_an_admin_restores_the_state_it_left(store):
+    item_id = _item(store)
+    gate.apply(store, item_id, "ready", by=None)
+    gate.apply(store, item_id, "share", by=OWNER)
+    item = gate.apply(store, item_id, "delete", by=OWNER)
+    assert (item.state, item.visibility, item.history[-1].actor) == (S.DELETED, "hidden", "owner_1")
+    for by in (OWNER, Caller("someone_else")):
+        with pytest.raises(GateError) as e:
+            gate.apply(store, item_id, "restore", by=by)
+        assert e.value.forbidden
+    with pytest.raises(GateError):
+        gate.apply(store, item_id, "delete", by=ADMIN)  # already deleted
+    restored = gate.apply(store, item_id, "restore", by=ADMIN)
+    assert (restored.state, restored.visibility) == (S.PENDING, "private")
+
+
+def test_only_the_owner_or_an_admin_deletes(store):
+    item_id = _item(store)
+    with pytest.raises(GateError) as e:
+        gate.apply(store, item_id, "delete", by=Caller("someone_else"))
+    assert e.value.forbidden
+    assert gate.apply(store, item_id, "delete", by=ADMIN).history[-1].actor == "admin_1"

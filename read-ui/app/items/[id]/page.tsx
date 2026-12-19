@@ -1,12 +1,14 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useId, useState } from "react";
 import { Header } from "@/components/Header";
 import { cleanQuote } from "@/lib/answerFormat";
 import { ConsultAbout } from "@/components/consult/ConsultAbout";
 import { TypePicker } from "@/components/items/TypePicker";
+import { Confirm, DELETING } from "@/components/items/Confirm";
 import {
-  addLink, editItem, editLink, itemName, itemPage, linkableThings, moveItem, removeLink, STATE_LABEL,
+  addLink, editItem, editLink, eraseItem, itemName, itemPage, linkableThings, moveItem, removeLink, STATE_LABEL,
   undoMerge, when, type CuratedInput, type ItemPage, type Link, type Thing,
 } from "@/lib/items";
 import s from "@/components/ingestion/ingest.module.scss";
@@ -16,6 +18,7 @@ import x from "@/components/items/items.module.scss";
 /** One item: what WDB made of it, what it is about and connects, and what its owner or an admin can do. */
 export default function ItemPageView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const router = useRouter();
   const [page, setPage] = useState<ItemPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -24,6 +27,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   const [grain, setGrain] = useState<string | null>(null); // the grain line being written
   const [stale, setStale] = useState(false); // a look again failed while WDB reads it
   const [announce, setAnnounce] = useState("");
+  const [confirm, setConfirm] = useState<"delete" | "erase" | "erase-final" | null>(null);
 
   const load = useCallback(() => itemPage(id).then(setPage, (e: Error) => setError(e.message)), [id]);
   useEffect(() => {
@@ -43,12 +47,12 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
     return () => clearInterval(timer);
   }, [processing, id]);
 
-  async function act(run: () => Promise<unknown>) {
+  async function act(run: () => Promise<unknown>, after: () => Promise<unknown> = load) {
     setBusy(true);
     setError(null);
     try {
       await run();
-      await load();
+      await after();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -130,7 +134,47 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
               Try again
             </button>
           )}
+          {can.restore && (
+            <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy}
+              onClick={() => act(() => moveItem(id, "restore"))}>
+              Restore
+            </button>
+          )}
+          {can.delete && (
+            <button type="button" className={`${s.btn} ${s.danger}`} disabled={busy} onClick={() => setConfirm("delete")}>
+              Delete
+            </button>
+          )}
+          {can.erase && (
+            <button type="button" className={`${s.btn} ${s.danger}`} disabled={busy} onClick={() => setConfirm("erase")}>
+              Erase for good
+            </button>
+          )}
         </div>
+
+        {confirm === "delete" && (
+          <Confirm key="delete" title={`Delete “${itemName(item)}”?`} action="Delete" busy={busy}
+            onCancel={() => setConfirm(null)}
+            onConfirm={() => act(async () => { await moveItem(id, "delete"); setConfirm(null); },
+              // Its owner can no longer open it; an admin stays, to restore or erase it.
+              () => itemPage(id).then(setPage, () => router.push("/add")))}>
+            {DELETING}
+          </Confirm>
+        )}
+        {confirm === "erase" && (
+          <Confirm key="erase" title={`Erase “${itemName(item)}” for good?`} action="Continue" busy={busy}
+            onCancel={() => setConfirm(null)} onConfirm={() => setConfirm("erase-final")}>
+            WDB removes the item, its file, its passages and connections, and the things no other item mentions.
+            Things other items mention stay.
+          </Confirm>
+        )}
+        {confirm === "erase-final" && (
+          <Confirm key="erase-final" title="This cannot be undone" action="Erase for good" busy={busy}
+            onCancel={() => setConfirm(null)}
+            onConfirm={() => act(() => eraseItem(id), async () => router.push("/review"))}>
+            Once erased, “{itemName(item)}” cannot be restored by anyone.
+          </Confirm>
+        )}
 
         {can.review && <Review busy={busy} act={act} id={id} />}
 
@@ -318,10 +362,11 @@ function StateNotice({ state, note, summarised, stale }: {
     pending: ["Waiting for an admin", "Once approved, everyone can find it and Ask can answer from it."],
     returned: ["An admin returned it", note ?? ""],
     failed: ["WDB could not read it", note ?? ""],
+    deleted: ["Deleted", "It is out of answers, search, the Map and every list; only admins see it. Restore puts it back as it was."],
   };
   const said = says[state];
   if (!said) return null;
-  const tone = state === "failed" ? s.noticeDanger : state === "returned" ? s.noticeGap : "";
+  const tone = state === "failed" ? s.noticeDanger : state === "returned" || state === "deleted" ? s.noticeGap : "";
   return (
     <div className={`${s.notice} ${s.noticeAfter} ${tone}`}>
       <strong className={state === "processing" ? s.noticeBusy : undefined}>

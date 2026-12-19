@@ -123,7 +123,7 @@ def _open(b: Backends, by: Caller, item_id: str) -> Item:
     return found[0]
 
 
-def _process(b: Backends, item_id: str, last: bool = True) -> Item:
+def _process(b: Backends, item_id: str, last: bool = True) -> Item | None:
     """Without a queue nothing retries, so every try is the last."""
     return process(b.store, b.files, item_id, b.describer, b.embedder, b.extractor, b.matcher, last=last)
 
@@ -196,7 +196,8 @@ def process_task(item_id: str, b: BackendsDep,
                  retries: Annotated[int, Header(alias="X-CloudTasks-TaskRetryCount")] = 0) -> dict:
     """The queue's call: process the item. An error that may pass answers 500, so Cloud Tasks
     retries; on the queue's last attempt it fails the item instead."""
-    return {"state": _process(b, item_id, last=retries + 1 >= QUEUE_ATTEMPTS).state}
+    item = _process(b, item_id, last=retries + 1 >= QUEUE_ATTEMPTS)
+    return {"state": item.state if item else None}
 
 
 @router.post("/requeue")
@@ -221,11 +222,11 @@ def mine(b: BackendsDep, by: By) -> list[dict]:
 
 
 @router.get("/review")
-def review(b: BackendsDep, by: By) -> list[dict]:
-    """The admin queue: items waiting to join the organisation, oldest first."""
+def review(b: BackendsDep, by: By, state: Literal["pending", "deleted"] = "pending") -> list[dict]:
+    """The admin queue: items waiting to join the organisation, or deleted ones, oldest first."""
     if not by.admin:
         raise HTTPException(403, "Only an admin reviews.")
-    items = b.store.open_items(by.user, True, state=State.PENDING.value)
+    items = b.store.open_items(by.user, True, state=state)
     return [_row(i, by) for i in sorted(items, key=lambda i: i.history[-1].at)]
 
 
@@ -372,18 +373,30 @@ class MoveBody(BaseModel):
 
 
 @router.post("/items/{item_id}/{action}")
-def move(item_id: str, action: Literal["share", "approve", "return", "retry"], body: MoveBody,
-         b: BackendsDep, by: By, tasks: BackgroundTasks) -> dict:
-    """Share or retry a failed item (owner), approve or return with a reason (admin): each is one
-    gate move."""
+def move(item_id: str, action: Literal["share", "approve", "return", "retry", "delete", "restore"],
+         body: MoveBody, b: BackendsDep, by: By, tasks: BackgroundTasks) -> dict:
+    """Share or retry a failed item (owner), approve or return with a reason, restore a deleted
+    one (admin), delete (owner or admin): each is one gate move."""
     _open(b, by, item_id)
     try:
         moved = gate.apply(b.store, item_id, action, by=by, note=(body.note or "").strip() or None)
     except gate.GateError as e:
         raise HTTPException(403 if e.forbidden else 409, str(e)) from e
-    if action == "retry":
+    if moved.state is State.PROCESSING:  # retried, or restored while it was being read
         _enqueue(b, item_id, tasks)
     return {"item": _item(moved)}
+
+
+@router.delete("/items/{item_id}")
+def erase(item_id: str, b: BackendsDep, by: By) -> dict:
+    """An admin erases a deleted item for good: its files first, so a failure leaves it deleted
+    and the erase can be asked again."""
+    item = _open(b, by, item_id)
+    if not gate.allowed(item, by).erase:
+        raise HTTPException(409 if by.admin else 403, "Only an admin erases, and only a deleted item.")
+    b.files.delete(item.id)
+    b.store.erase_item(item.id)
+    return {"erased": item.id}
 
 
 @router.delete("/items/{item_id}/links/{link_id}")

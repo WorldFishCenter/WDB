@@ -79,7 +79,7 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     assert (note["item"]["state"], note["item"]["kind"]) == ("private", "note")
     assert {t["name"] for t in note["things"].values()} == {"Peskas", "Mozambique"}
     assert note["can"] == {"edit": True, "share": True, "review": False, "retry": False,
-                           "consult": False}
+                           "consult": False, "delete": True, "restore": False, "erase": False}
 
     # Nobody else opens it, or finds it in their list; adding it again finds it.
     assert bea.get(f"/items/{note['item']['id']}").status_code == 404
@@ -135,7 +135,7 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     org = bea.get(f"/items/{idea_id}").json()
     assert org["item"]["title"] == "Counting fishers" and org["merges"] == []
     assert org["can"] == {"edit": False, "share": False, "review": False, "retry": False,
-                          "consult": True}
+                          "consult": True, "delete": False, "restore": False, "erase": False}
     for t in ana.get(f"/items/{note['item']['id']}").json()["things"].values():
         assert "owners" not in t and "embedding" not in t
 
@@ -395,3 +395,63 @@ def test_the_owner_changes_the_type_an_admin_at_review_and_the_kind_follows(as_,
     assert ana.patch(f"/items/{note}", json={"type": "idea"}).status_code == 403
     assert not ana.get("/items").json()[0]["can"]["edit"]
     assert bea.get(f"/items/{note}").json()["item"]["kind"] == "document"
+
+
+def test_an_owner_deletes_their_item_and_an_admin_restores_or_erases_it(as_, setup):
+    ana, bea, admin = as_("ana"), as_("bea"), as_("root", admin=True)
+    note = ana.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]["id"]
+    # An idea merged by code into the note's Mozambique, giving it the name "Moçambique".
+    idea = ana.post("/items", json={"kind": "idea", "text": IDEA}).json()["item"]["id"]
+
+    assert bea.post(f"/items/{note}/delete", json={}).status_code == 404  # she cannot open it
+    assert ana.post(f"/items/{note}/restore", json={}).status_code == 403
+    assert ana.delete(f"/items/{note}").status_code == 403
+    moved = ana.post(f"/items/{idea}/delete", json={}).json()["item"]
+    assert (moved["state"], moved["visibility"], moved["history"][-1]["name"]) == ("deleted", "hidden", "Ana")
+
+    # Gone for its owner: no page, not in their list, and adding it again makes a new item.
+    assert ana.get(f"/items/{idea}").status_code == 404
+    assert [i["id"] for i in ana.get("/items").json()] == [note]
+    assert ana.post(f"/items/{idea}/restore", json={}).status_code == 404
+
+    # Review lists it for admins, who see it and may restore or erase it.
+    assert admin.get("/review").json() == []
+    assert [i["id"] for i in admin.get("/review?state=deleted").json()] == [idea]
+    can = admin.get(f"/items/{idea}").json()["can"]
+    assert (can["delete"], can["restore"], can["erase"], can["edit"]) == (False, True, True, False)
+    assert admin.post(f"/items/{idea}/restore", json={}).json()["item"]["state"] == "private"
+    assert ana.get(f"/items/{idea}").status_code == 200
+    assert admin.delete(f"/items/{idea}").status_code == 409  # erase only what is deleted
+
+    # Erased: the note's Mozambique stays, without the name the idea gave it.
+    admin.post(f"/items/{idea}/delete", json={})
+    assert admin.delete(f"/items/{idea}").json() == {"erased": idea}
+    assert admin.get(f"/items/{idea}").status_code == 404
+    (mz,) = [t for t in ana.get(f"/items/{note}").json()["things"].values() if t["name"] == "Mozambique"]
+    assert "Moçambique" not in mz["aliases"] and mz["codes"] == ["iso3166:MZ"]
+    assert setup.store.merges(idea) == [] and setup.store.item_links(idea) == []
+    assert ana.post("/items", json={"kind": "idea", "text": IDEA}).json()["new"]
+
+
+def test_an_item_deleted_while_waiting_to_be_read_is_not_read_and_erase_takes_its_files(as_, setup):
+    from wdb_api.items import _process
+
+    ana, admin = as_("ana"), as_("root", admin=True)
+    r = ana.post("/items", json={"kind": "file", "name": "catches.csv", "hash": content_hash(CSV),
+                                 "size": len(CSV), "content_type": "text/csv", "origin": ORIGIN}).json()
+    item_id = r["item"]["id"]
+    setup.files.put(r["upload_url"], CSV)
+    assert ana.post(f"/items/{item_id}/delete", json={}).json()["item"]["state"] == "deleted"
+    assert ana.post(f"/items/{item_id}/uploaded").status_code == 404
+    assert _process(setup, item_id).state == "deleted"  # the queue's call, had it been queued
+    assert setup.store.item_passages(item_id) == []
+
+    # Restored while it was being read: it is read now.
+    assert admin.post(f"/items/{item_id}/restore", json={}).json()["item"]["state"] == "processing"
+    assert ana.get(f"/items/{item_id}").json()["item"]["state"] == "private"
+    assert [p for p in setup.files.objects if item_id in p]  # the original and the table WDB derived
+
+    admin.post(f"/items/{item_id}/delete", json={})
+    admin.delete(f"/items/{item_id}")
+    assert [p for p in setup.files.objects if item_id in p] == []
+    assert _process(setup, item_id) is None  # a queued call for an erased item does nothing
