@@ -367,3 +367,11 @@ def test_a_datasets_grain_names_a_subject_extraction_may_connect_on(store, files
                                            topic("Long-format catch table", "catch_kg")],
                                 "relations": []}, source)
     assert [t["name"] for t in things] == ["Fishing trip"] and dropped["format_blind"] == 1
+
+
+def test_a_tool_an_item_only_uses_is_a_topic_not_a_project():
+    # A project is work WorldFish or its partners run: a survey app or a data repository is not one,
+    # so it never counts as an initiative a draft connects to (wdb_answer.idea).
+    one = " ".join(SYSTEM.split())
+    assert "project (initiatives, programmes and platforms that WorldFish or its partners run)" in one
+    assert "a tool or service an item only uses, such as a survey app or a data repository" in one

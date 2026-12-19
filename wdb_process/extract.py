@@ -29,9 +29,11 @@ things.
 
 A thing is a real-world entity that another item could also mention. Each gets one category:
 - person; organisation (funders, partners, ministries, companies); place (countries, regions, \
-districts, sites, water bodies); project (initiatives, programmes, platforms); publication (a \
-paper, report or book the item cites or is); dataset (a named data collection); species (an \
-organism or group of organisms); topic (everything else: gear, nutrients, methods, policies…).
+districts, sites, water bodies); project (initiatives, programmes and platforms that WorldFish \
+or its partners run); publication (a paper, report or book the item cites or is); dataset (a \
+named data collection); species (an organism or group of organisms); topic (everything else: \
+gear, nutrients, methods, policies, and a tool or service an item only uses, such as a survey app \
+or a data repository…).
 - Do not list the item's own outline (its sections, chapters or figures): those are found by \
 searching its text.
 - A code repository is about the project it serves, the places it works in, the people and \
