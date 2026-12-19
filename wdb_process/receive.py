@@ -4,6 +4,7 @@ fetching a link."""
 from __future__ import annotations
 
 import hashlib
+import http.client
 import ipaddress
 import json
 import os
@@ -111,6 +112,9 @@ def _get(url: str, headers: dict[str, str] | None = None) -> tuple[dict[str, str
     except urllib.error.URLError as e:
         raise Unreadable(f"WDB could not fetch that link: {getattr(e, 'reason', e)}.",
                          getattr(e, "code", None)) from e
+    except (ValueError, http.client.HTTPException, OSError) as e:
+        # Never the error's own words: a bad header's would repeat the request's credential.
+        raise Unreadable("WDB could not fetch that link.") from e
     if len(data) > MAX_LINK_BYTES:
         raise Unreadable("That link serves more than 32 MB.")
     return got, data
@@ -177,7 +181,7 @@ def _github(owner: str, repo: str, get, pushed: str | None = None) -> dict | Non
     README and small docs/ Markdown files, never its code, as ``{"text", "date"}`` (its last push).
     None, after one request, when its last push is still ``pushed``. ``GITHUB_TOKEN``, when set,
     reaches private repositories."""
-    token = os.environ.get("GITHUB_TOKEN")
+    token = os.environ.get("GITHUB_TOKEN", "").strip()  # a secret pasted with its line end still works
 
     def api(path: str, raw: bool = False):
         headers = {"Accept": "application/vnd.github.raw+json" if raw else "application/vnd.github+json",
