@@ -179,3 +179,19 @@ def test_a_token_is_never_carried_across_a_redirect(monkeypatch):
         receive_module._get("https://api.github.com/repos/a/b", {"Authorization": "Bearer t", "Accept": "x"})
     assert sent[0].unredirected_hdrs == {"Authorization": "Bearer t"}
     assert sent[0].headers["Accept"] == "x"
+
+
+def test_a_failed_request_never_shows_the_token_and_a_pasted_line_end_is_trimmed(monkeypatch):
+    sent = []
+
+    class Opener:
+        def open(self, req, timeout):
+            sent.append(req.unredirected_hdrs["Authorization"])
+            raise ValueError(f"Invalid header value {req.unredirected_hdrs['Authorization']!r}")
+
+    monkeypatch.setattr(receive_module, "_public", lambda url: None)
+    monkeypatch.setattr(receive_module.urllib.request, "build_opener", lambda *a: Opener())
+    monkeypatch.setenv("GITHUB_TOKEN", "t0ken\n")
+    with pytest.raises(Unreadable) as e:
+        fetch("https://github.com/WorldFishCenter/secret")
+    assert "t0ken" not in str(e.value) and sent == ["Bearer t0ken"]
