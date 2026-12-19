@@ -155,6 +155,12 @@
 }
 
 // Removing a link: a quiet text action on each row that only turns red when pointed at.
+// A confirmation inside a list row takes the row's full width, under its text (grid rows, and flex on phones).
+.rowConfirm {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+}
+
 .remove {
   flex: none;
   padding: 2px 0;

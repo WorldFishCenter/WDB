@@ -50,7 +50,7 @@ def receive(store: Store, owner: str, *, name: str | None = None, file_hash: str
         raise ValueError(f"{name!r} is reserved for a file WDB derives; rename the file.")
     h = content_hash(text.encode()) if text is not None else file_hash
     for item in store.items_by_hash(h):
-        if item.visibility == "org" or (item.owner == owner and item.state is not State.RETIRED):
+        if item.visibility == "org" or (item.owner == owner and item.state not in (State.RETIRED, State.DELETED)):
             return item, False
     item_id = uuid4().hex
     item = gate.receive(owner, share=share, owner_name=owner_name, id=item_id, content_hash=h,

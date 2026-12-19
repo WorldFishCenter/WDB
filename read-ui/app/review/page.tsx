@@ -9,15 +9,17 @@ import { editItem, itemName, requeueStuck, reviewQueue, when, type ItemType, typ
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
-/** The admin queue: items shared with the organisation, oldest first. */
+/** The admin queue: items shared with the organisation, oldest first; then the deleted ones. */
 export default function ReviewPage() {
   const [items, setItems] = useState<Row[] | null>(null);
+  const [deleted, setDeleted] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requeued, setRequeued] = useState<number | null>(null);
 
   useEffect(() => {
     reviewQueue().then(setItems, (e: Error) => setError(e.message));
+    reviewQueue("deleted").then(setDeleted, (e: Error) => setError(e.message));
   }, []);
 
   async function retype(id: string, type: ItemType) {
@@ -79,6 +81,26 @@ export default function ReviewPage() {
             </ul>
           )}
         </section>
+        {deleted.length > 0 && (
+          <section className={x.section} aria-labelledby="deleted">
+            <h2 id="deleted">Deleted</h2>
+            <p className={s.labelHint}>Out of answers and every list. Open one to restore it or erase it for good.</p>
+            <ul className={`${x.rows} ${x.items}`}>
+              {deleted.map((i) => {
+                const gone = i.history[i.history.length - 1];
+                return (
+                  <li key={i.id}>
+                    <span className={x.grow}>
+                      <Link href={`/items/${i.id}`}>{itemName(i)}</Link>
+                    </span>
+                    <span className={x.meta}>by {i.owner_name || i.owner}</span>
+                    <span className={x.meta}>deleted {when(gone.at)} by {gone.name || gone.actor}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         <section className={x.section}>
           <button type="button" className={s.btn} disabled={busy} onClick={requeue}>
             Read again items stuck being read

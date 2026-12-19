@@ -76,3 +76,12 @@ def test_another_users_private_links_never_answer(make_client, auth):
     assert ana["verdict"] == "VERIFIED_NEGATIVE"            # Bob's private link is not Ana's to see
     bob = ask(c, PAIR, headers=auth(user="bob"))
     assert bob["verdict"] == "GROUNDED"
+
+
+def test_a_deleted_item_never_answers_nor_reaches_the_map(make_client, auth):
+    c = _client(make_client)
+    admin = auth("admin", "root")
+    assert c.post(f"/items/{DOC}/delete", json={}, headers=admin).status_code == 200
+    data, seen = ask(c, MOZ), c.get("/graph").json()
+    assert data["answered"] is False and DOC not in json.dumps(data) and QUOTE not in json.dumps(data)
+    assert DOC not in json.dumps(seen) and seen["links"] == []

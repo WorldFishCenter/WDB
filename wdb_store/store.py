@@ -236,6 +236,33 @@ class Store:
         query = {"$and": [{"item": item_id}, {"undone": None}]}
         return [Merge.model_validate(d) for d in self._find("merges", query)]
 
+    def erase_item(self, item_id: str) -> None:
+        """Remove a deleted item for good, in one transaction: it, its passages, links and merges,
+        and the things no other item names. A thing another item names stays, without the names
+        this item's merges gave it and without this owner as a reader if none of theirs names it."""
+        with self._transaction() as s:
+            item, = self._find("items", {"_id": item_id}, s)
+            if item["state"] != State.DELETED.value:
+                raise ValueError("Only a deleted item is erased.")
+            links = self._find("links", {"item": item_id}, s)
+            merges = self._find("merges", {"item": item_id}, s)
+            named = list({lk[e] for lk in links for e in ("subject", "object")} | {m["thing"] for m in merges})
+            others = [lk for lk in self._find("links", {"$or": [{"subject": {"$in": named}},
+                                                                {"object": {"$in": named}}]}, s)
+                      if lk["item"] != item_id]
+            kept = {lk[e] for lk in others for e in ("subject", "object")} | {
+                m["thing"] for m in self._find("merges", {"thing": {"$in": named}}, s) if m["item"] != item_id}
+            for m in merges:
+                if m["thing"] in kept and m["applied"] and not m["undone"] and m["aliases"] is not None:
+                    self._update("things", {"_id": m["thing"]}, {"$pull": {
+                        "aliases": {"$in": m["aliases"]}, "codes": {"$in": m["codes"]}}}, s)
+            still = {lk[e] for lk in others if lk["owner"] == item["owner"] for e in ("subject", "object")}
+            self._update("things", {"_id": {"$in": list(kept - still)}}, {"$pull": {"owners": item["owner"]}}, s)
+            self._delete("things", {"_id": {"$in": [t for t in named if t not in kept]}}, s)
+            for coll in ("passages", "links", "merges"):
+                self._delete(coll, {"item": item_id}, s)
+            self._delete("items", {"_id": item_id}, s)
+
     def save_move(self, item: Item) -> None:
         """Save a moved item and copy its visibility onto its passages and links, in one
         transaction; an organisation item makes the things it names organisation things.

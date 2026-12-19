@@ -32,9 +32,9 @@ class Caller:
 @dataclass(frozen=True)
 class Transition:
     action: str
-    who: Literal["system", "owner", "admin"]
+    who: Literal["system", "owner", "admin", "owner or admin"]
     from_states: frozenset[State]
-    to_state: State
+    to_state: State | None  # None: back to the state before the last move
 
 
 TRANSITIONS = {t.action: t for t in (
@@ -47,18 +47,21 @@ TRANSITIONS = {t.action: t for t in (
     Transition("approve", "admin", frozenset({S.PENDING}), S.ORG),
     Transition("return", "admin", frozenset({S.PENDING}), S.RETURNED),
     Transition("retire", "admin", frozenset({S.ORG}), S.RETIRED),
+    Transition("delete", "owner or admin", frozenset(S) - {S.DELETED}, S.DELETED),
+    Transition("restore", "admin", frozenset({S.DELETED}), None),
 )}
 
 # What each state lets readers see; copied onto the item's passages and links.
 VISIBILITY: dict[State, Visibility] = {
-    S.PROCESSING: "hidden", S.FAILED: "hidden", S.RETIRED: "hidden",
+    S.PROCESSING: "hidden", S.FAILED: "hidden", S.RETIRED: "hidden", S.DELETED: "hidden",
     S.PRIVATE: "private", S.PENDING: "private", S.RETURNED: "private",
     S.ORG: "org",
 }
 
 
 _REFUSED = {"system": "{action!r} is a system move; no caller may request it.",
-            "owner": "Only the item's owner may {action!r}.", "admin": "Only an admin may {action!r}."}
+            "owner": "Only the item's owner may {action!r}.", "admin": "Only an admin may {action!r}.",
+            "owner or admin": "Only the item's owner or an admin may {action!r}."}
 
 
 def _now() -> str:
@@ -93,7 +96,8 @@ def apply(store: Store, item_id: str, action: str, *, by: Caller | None,
     if action == "return" and not note:
         raise GateError("Returning an item needs a reason.")
 
-    to = S.PENDING if action == "ready" and item.share else t.to_state
+    to = (S.PENDING if action == "ready" and item.share
+          else item.history[-2].state if t.to_state is None else t.to_state)
     moved = item.model_copy(update={
         "state": to,
         "visibility": VISIBILITY[to],
@@ -118,7 +122,10 @@ def can_edit(item: Item, by: Caller) -> bool:
 def _actor(t: Transition, item: Item, by: Caller | None) -> bool:
     if t.who == "system":
         return by is None
-    return by is not None and (by.user == item.owner if t.who == "owner" else by.admin)
+    if by is None:
+        return False
+    return {"owner": by.user == item.owner, "admin": by.admin,
+            "owner or admin": by.user == item.owner or by.admin}[t.who]
 
 
 @dataclass(frozen=True)
@@ -129,6 +136,9 @@ class Allowed:
     review: bool   # approve or return
     retry: bool    # read a failed item again
     consult: bool  # bring it to a conversation: an idea WDB has read, that the reader may open as themselves
+    delete: bool
+    restore: bool  # undo a deletion
+    erase: bool    # remove a deleted item for good
 
 
 def allowed(item: Item, by: Caller) -> Allowed:
@@ -138,7 +148,8 @@ def allowed(item: Item, by: Caller) -> Allowed:
 
     seen = VISIBILITY[item.state]
     return Allowed(edit=can_edit(item, by), share=may("share"), review=may("approve"), retry=may("retry"),
-                   consult=item.kind == "idea" and (seen == "org" or (seen == "private" and by.user == item.owner)))
+                   consult=item.kind == "idea" and (seen == "org" or (seen == "private" and by.user == item.owner)),
+                   delete=may("delete"), restore=may("restore"), erase=by.admin and item.state is S.DELETED)
 
 
 def can_remove_link(item: Item, link: Link, by: Caller) -> bool:

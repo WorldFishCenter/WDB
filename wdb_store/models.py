@@ -31,6 +31,7 @@ class State(str, Enum):
     ORG = "org"
     FAILED = "failed"
     RETIRED = "retired"
+    DELETED = "deleted"
 
 
 class _Record(BaseModel):

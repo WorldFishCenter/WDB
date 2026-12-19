@@ -20,7 +20,7 @@ action up in `TRANSITIONS`, checks the actor (`system`, `owner`, `admin`) and th
 returns the item with a history entry appended: the history is the audit log (state, time, actor,
 note). A wrong actor is a 403, a wrong state a 409. Adding a state or move means declaring it there.
 
-What a reader may do with an item (`gate.allowed`: edit, share, review, consult) and whether they may
+What a reader may do with an item (`gate.allowed`: edit, share, review, consult, delete, restore, erase) and whether they may
 remove a link (`gate.can_remove_link`) come from the same tables. The API sends them and the web
 app shows them: never re-derive a permission from a state or role in a handler or a page.
 
@@ -31,7 +31,7 @@ links, so a search never has to join back to the item.
 
 Every read of items, passages, things and links goes through `wdb_store.scope.scope_filter`:
 `org` is approved material, `mine` the reader's own, `both` either. `hidden` (processing, failed,
-retired) matches no scope. Things name their readers in `owners`.
+retired, deleted) matches no scope. Things name their readers in `owners`.
 
 ## Storage behind one interface
 

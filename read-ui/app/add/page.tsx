@@ -7,6 +7,7 @@ import { Header } from "@/components/Header";
 import { BrandMark } from "@/components/BrandMark";
 import { Icon } from "@/components/Icon";
 import { TypePicker } from "@/components/items/TypePicker";
+import { Confirm, DELETING } from "@/components/items/Confirm";
 import { addFile, addItem, editItem, itemName, moveItem, myItems, sha256, STATE_LABEL, when, type AddInput, type FileSteps, type Item, type ItemType, type Row } from "@/lib/items";
 import { admit, FILE_TYPES, MAX_BATCH, parseLinks, readable, sendAll, summary, type Status } from "@/lib/batch";
 import s from "@/components/ingestion/ingest.module.scss";
@@ -54,6 +55,7 @@ export default function AddPage() {
   const [items, setItems] = useState<Row[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [stale, setStale] = useState(false); // a look again failed while WDB reads an item
+  const [deleting, setDeleting] = useState<string | null>(null); // the item whose deletion is being confirmed
 
   useEffect(() => {
     myItems().then(setItems, (e: Error) => setListError(e.message));
@@ -339,6 +341,19 @@ export default function AddPage() {
                     </button>
                   )}
                   <span className={x.meta}>{when(i.history[0].at)}</span>
+                  {i.can.delete && (
+                    <button type="button" className={x.remove} disabled={busy}
+                      aria-label={`Delete ${itemName(i)}`} onClick={() => setDeleting(i.id)}>
+                      Delete
+                    </button>
+                  )}
+                  {deleting === i.id && (
+                    <Confirm className={x.rowConfirm} title={`Delete “${itemName(i)}”?`} action="Delete" busy={busy}
+                      onCancel={() => setDeleting(null)}
+                      onConfirm={() => change(async () => { await moveItem(i.id, "delete"); setDeleting(null); })}>
+                      {DELETING}
+                    </Confirm>
+                  )}
                 </li>
               ))}
             </ul>

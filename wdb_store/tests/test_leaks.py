@@ -81,6 +81,25 @@ def test_a_failed_item_is_hidden_from_everyone(store):
     assert _seen(store, A, "both")["passages"] == set()
 
 
+def test_a_deleted_item_is_hidden_from_everyone_its_owner_included_until_restored(store):
+    item, thing = _seed(store, A)
+    owner = Caller(A)
+    gate.apply(store, item.id, "ready", by=None)
+    for by in (owner, ADMIN):  # deleted while private by its owner, then while approved by an admin
+        gate.apply(store, item.id, "delete", by=by)
+        for user in (A, *OTHERS):
+            for scope in SCOPES:
+                seen = _seen(store, user, scope)
+                assert item.id not in seen["items"] | seen["passages"] | seen["links"], (user, scope)
+        gate.apply(store, item.id, "restore", by=ADMIN)
+        if by is owner:
+            assert item.id in _seen(store, A, "mine")["passages"]
+            _nobody_else_sees(store, item, thing)
+            gate.apply(store, item.id, "share", by=owner)
+            gate.apply(store, item.id, "approve", by=ADMIN)
+    assert item.id in _seen(store, B, "org")["passages"]  # restored into the organisation
+
+
 def test_a_private_link_to_an_organisation_thing_stays_private(store):
     shared_thing = Thing(rule_version=1, category="place", name="a shared place")
     store.add_things([shared_thing])
