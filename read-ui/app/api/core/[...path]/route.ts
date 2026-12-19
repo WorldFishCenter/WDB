@@ -18,6 +18,8 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     headers: { ...session, "content-type": "application/json" },
     // Fetching a link and checking an idea happen inside the request; processing runs after it.
     signal: AbortSignal.timeout(300_000),
+    // An original's download is a redirect to storage: the browser follows it, the file never passes here.
+    redirect: "manual",
   };
   if (req.method !== "GET") init.body = await req.text();
 
@@ -29,6 +31,10 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       { detail: `Could not reach the WDB API at ${API_URL}. Start it with: uv run uvicorn wdb_api.app:app` },
       { status: 502 },
     );
+  }
+  const location = upstream.headers.get("location");
+  if (upstream.status >= 300 && upstream.status < 400 && location) {
+    return NextResponse.redirect(location, upstream.status);
   }
   // A 204 (a deletion) carries no body; Response refuses one.
   return new NextResponse(upstream.status === 204 ? null : await upstream.arrayBuffer(), {

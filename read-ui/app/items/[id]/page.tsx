@@ -9,7 +9,7 @@ import { ConsultAbout } from "@/components/consult/ConsultAbout";
 import { TypePicker } from "@/components/items/TypePicker";
 import { Confirm, DELETING } from "@/components/items/Confirm";
 import {
-  addLink, byQuote, editItem, editLink, eraseItem, itemName, itemPage, lastSeen, linkableThings, moveItem, removeLink,
+  addLink, byQuote, editItem, editLink, eraseItem, itemName, itemPage, lastSeen, linkableThings, moveItem, originalHref, removeLink,
   restoreLink, STATE_LABEL, undoMerge, uploadVersion, when, type CuratedInput, type Item, type ItemPage, type Link,
   type Thing,
 } from "@/lib/items";
@@ -112,6 +112,9 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
       <div className={x.actions}>
         {can.edit && !editing && (
           <button type="button" className={s.btn} onClick={() => setEditing(true)}>Edit</button>
+        )}
+        {can.download && (
+          <a className={s.btn} href={originalHref(item)}>{item.url ? "Open the source" : "Download original"}</a>
         )}
         {can.share && (
           <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy}

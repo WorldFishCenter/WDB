@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Empty, Loading, Page, Problem } from "@/components/page/Page";
-import { itemName, STATE_LABEL, when, type ItemType } from "@/lib/items";
+import { Icon } from "@/components/Icon";
+import { itemName, originalHref, STATE_LABEL, when, type ItemType } from "@/lib/items";
 import { SINCE_LABEL, type Since } from "@/lib/review";
 import { BROWSE, libraryPath, type Browse, type Choice, type Listed } from "@/lib/search";
 import { FindAndSort, Pager, useListing } from "./ListControls";
@@ -109,7 +110,16 @@ function LibraryRow({ row }: { row: Listed }) {
           {row.visibility !== "org" && <span className={x.tag}>{STATE_LABEL[row.state]}</span>}
         </p>
       </div>
-      <span className={x.typeText}>{row.type}</span>
+      <span className={x.rowEnd}>
+        {row.can.download && (
+          <a href={originalHref(row)} className={x.original}
+            aria-label={`${row.url ? "Open the source of" : "Download the original of"} ${itemName(row)}`}
+            title={row.url ? "Open the source" : "Download original"}>
+            <Icon name={row.url ? "external" : "download"} />
+          </a>
+        )}
+        <span className={x.typeText}>{row.type}</span>
+      </span>
     </li>
   );
 }

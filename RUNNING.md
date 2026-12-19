@@ -32,7 +32,8 @@ Deployed, the same variables live in Secret Manager and Cloud Run's settings (th
 Vercel's environment settings (the web app): [Deploy](#deploy).
 
 Files go to the `wdb-kb` bucket with Google application-default credentials
-(`gcloud auth application-default login`).
+(`gcloud auth application-default login`). Downloading an original needs a service account to sign
+its URL, so locally, signed in as yourself, **Download original** answers 500; everything else works.
 
 ## Run it
 
@@ -119,6 +120,9 @@ gcloud iam service-accounts add-iam-policy-binding $D --project $P --role roles/
   --member principalSet://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/github/attribute.repository_id/$REPO
 gh variable set GCP_WIF_PROVIDER --repo WorldFishCenter/WDB \
   --body projects/$N/locations/global/workloadIdentityPools/github/providers/wdb-github
+# wdb-api signs the short-lived URL that downloads an original (no key: IAM signs it, at no cost).
+gcloud iam service-accounts add-iam-policy-binding wdb-api@$P.iam.gserviceaccount.com --project $P \
+  --member serviceAccount:wdb-api@$P.iam.gserviceaccount.com --role roles/iam.serviceAccountTokenCreator
 ```
 
 By hand, only while Actions cannot deploy, from a clean checkout of `main`:

@@ -7,6 +7,9 @@ before asking for its file.
 from __future__ import annotations
 
 import re
+import unicodedata
+from datetime import timedelta
+from urllib.parse import quote
 
 BUCKET = "wdb-kb"
 # Files processing writes next to the original (architecture §4.1); an original may not take these names.
@@ -47,6 +50,20 @@ class GcsFiles:
     def exists(self, item_id: str, name: str) -> bool:
         return self.bucket.blob(object_path(item_id, name)).exists()
 
+    def download_url(self, item_id: str, name: str, *, filename: str) -> str:
+        """A URL that downloads the object as ``filename`` for :data:`DOWNLOAD_MINUTES`. Signed through
+        IAM as the service's own account (it needs Service Account Token Creator on itself,
+        RUNNING.md): Cloud Run holds no key."""
+        import google.auth
+        from google.auth.transport.requests import Request
+
+        creds, _ = google.auth.default()
+        creds.refresh(Request())  # the token, and the account's email in place of "default"
+        return self.bucket.blob(object_path(item_id, name)).generate_signed_url(
+            version="v4", expiration=timedelta(minutes=DOWNLOAD_MINUTES), method="GET",
+            service_account_email=creds.service_account_email, access_token=creds.token,
+            response_disposition=attachment(filename))
+
     def write(self, item_id: str, name: str, data: bytes) -> None:
         """A derived file; rewritten when the item is reprocessed."""
         self.bucket.blob(object_path(item_id, _derived(name))).upload_from_string(data)
@@ -83,12 +100,26 @@ class MemoryFiles:
     def exists(self, item_id: str, name: str) -> bool:
         return object_path(item_id, name) in self.objects
 
+    def download_url(self, item_id: str, name: str, *, filename: str) -> str:
+        return f"memory://{object_path(item_id, name)}?{attachment(filename)}"
+
     def write(self, item_id: str, name: str, data: bytes) -> None:
         self.objects[object_path(item_id, _derived(name))] = data
 
     def delete(self, item_id: str) -> None:
         for path in [p for p in self.objects if p.startswith(_folder(item_id))]:
             del self.objects[path]
+
+
+DOWNLOAD_MINUTES = 5
+
+
+def attachment(filename: str) -> str:
+    """A Content-Disposition that saves the file under its own name (RFC 6266): an ASCII fallback
+    for old browsers, the exact name in UTF-8 for the rest."""
+    plain = unicodedata.normalize("NFKD", filename).encode("ascii", "ignore").decode()
+    plain = re.sub(r'["\\\x00-\x1f]', "_", plain) or "original"
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(filename, safe='')}"
 
 
 def _folder(item_id: str) -> str:

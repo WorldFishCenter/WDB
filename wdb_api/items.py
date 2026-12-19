@@ -15,9 +15,10 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 from wdb_answer import Backends, live_backends
@@ -108,12 +109,25 @@ def store(request: Request) -> Store:
     return state.store
 
 
+def files(request: Request):
+    """The originals alone, as :func:`store` the store."""
+    state = request.app.state
+    if state.backends is not None:
+        return state.backends.files
+    if getattr(state, "files", None) is None:
+        from wdb_store.files import GcsFiles
+
+        state.files = GcsFiles()
+    return state.files
+
+
 def _caller(who: Annotated[Who, Depends(current_user)]) -> Caller:
     return Caller(who.id, admin=who.role == Role.CURATOR, name=who.name)
 
 
 BackendsDep = Annotated[Backends, Depends(backends)]
 StoreDep = Annotated[Store, Depends(store)]
+FilesDep = Annotated[Any, Depends(files)]
 By = Annotated[Caller, Depends(_caller)]
 router = APIRouter()
 
@@ -544,6 +558,21 @@ def graph(store: StoreDep, by: By) -> dict:
     return {"things": [_thing(t) | {"items": sorted(mentions[t.id])} for t in things.values()],
             "links": links,
             "items": {i: {"title": items[i].title, "kind": items[i].kind} for i in sorted(cited)}}
+
+
+@router.get("/items/{item_id}/original")
+def original(item_id: str, store: StoreDep, files: FilesDep, by: By) -> RedirectResponse:
+    """The item's original: a link's source, or its stored file through a URL that works for a few
+    minutes (:data:`wdb_store.files.DOWNLOAD_MINUTES`) and saves it under its own name."""
+    item = _open(store, by, item_id)
+    if not gate.allowed(item, by).download:
+        raise HTTPException(404, "This item has no original you may download.")
+    if item.url:
+        return RedirectResponse(item.url)
+    name = item.file.rsplit("/", 1)[-1]
+    # A new version is stored as ``report.<hash>.pdf`` (refresh.version_name): saved as ``report.pdf``.
+    shown = name.replace("." + item.content_hash.removeprefix("sha256:")[:12], "", 1)
+    return RedirectResponse(files.download_url(item.id, name, filename=shown))
 
 
 class EditBody(BaseModel):
