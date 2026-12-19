@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 
 import {
+  chartPoints,
+  chartWords,
+  niceTicks,
   citedNumbers,
   cleanQuote,
   groupDigits,
@@ -159,4 +162,32 @@ test("a trimmed stretch that opens a list item or a heading starts its own line"
     stretch("## Kenya\n\nKenya uses it.", "c"),
   ]);
   assert.equal(markdown, "Peskas records catch.[1]\n- It validates surveys.[2]\n\n## Kenya\n\nKenya uses it.[3]");
+});
+
+test("a bar chart draws the largest first and only its top bars; a line runs in time order", () => {
+  const bar = fixtures.find(([f]) => f === "quantitative_c.json")![1].figures[0];
+  const top = chartPoints({ ...bar, spec: { ...bar.spec, top: 2 } });
+  assert.deepEqual(top.points.map((p) => p.value), [71.98, 60.92]);
+  assert.equal(top.rest, bar.result.length - 2);
+  assert.match(chartWords("bar", top.points), /^Lamu is highest at 71\.98, Tana River lowest at 60\.92\.$/);
+
+  const line = fixtures.find(([f]) => f === "trend_c.json")![1].figures[0];
+  const shuffled = chartPoints({ ...line, result: [...line.result].reverse() });
+  assert.equal(shuffled.kind, "line");
+  assert.deepEqual(shuffled.points.map((p) => p.label), ["2019", "2020", "2021", "2022", "2023", "2024"]);
+  assert.equal(chartWords("line", shuffled.points), "From 4.1 in 2019 to 5.7 in 2024.");
+
+  const peaked = shuffled.points.map((p, i) => (i === 3 ? { ...p, value: 9 } : p));
+  assert.equal(chartWords("line", peaked), "From 4.1 in 2019 to 5.7 in 2024; highest 9 in 2022.");
+
+  const months = chartPoints({ spec: { kind: "line", x: "m", y: "v" }, query: "", result: [
+    { m: "2024-03-01", v: 1 }, { m: "2024-01-01", v: 2 }, { m: "2024-02-01", v: 3 }] });
+  assert.deepEqual(months.points.map((p) => p.label), ["2024-01-01", "2024-02-01", "2024-03-01"]);
+});
+
+test("axis ticks are round steps from zero past the largest value", () => {
+  assert.deepEqual(niceTicks([4.1, 5.7]), [0, 2, 4, 6]);
+  assert.deepEqual(niceTicks([71.98, 31.88]), [0, 20, 40, 60, 80]);
+  assert.deepEqual(niceTicks([-3, 9]), [-5, 0, 5, 10]);
+  assert.deepEqual(niceTicks([0, 0]), [0]);
 });

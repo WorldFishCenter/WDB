@@ -4,7 +4,7 @@ import pytest
 
 from wdb_answer import answer
 from wdb_answer.fixtures import DATA, DOC, QUOTE, memory_backends, memory_kb, parquet
-from wdb_answer.numbers import QueryError, run
+from wdb_answer.numbers import QueryError, chart, run
 from wdb_contract import UnansweredCode, Verdict, render
 from wdb_store.models import Item, Link, Passage, State
 from wdb_store.store import _doc
@@ -145,6 +145,45 @@ def test_numbers_aggregate_at_the_datasets_grain_and_say_it(kb):
     assert "One row is: one landing at a site" in sent["system"][0]["text"]  # the catalog the writer reads
     assert ans.claims[0].citations[0].grain == "one landing at a site"
     assert "grain  : one row is one landing at a site" in render(ans)  # what the scorecard's judge reads
+
+
+def test_a_charted_answer_makes_the_same_claude_calls_and_charts_the_cited_rows(kb):
+    one, many = "Average catch in Beira?", "Average catch by site?"
+    sqls = {one: "SELECT COUNT(*) AS n, ROUND(AVG(catch_kg), 2) AS avg_catch_kg FROM t WHERE site = 'Beira'",
+            many: "SELECT site, COUNT(*) AS n, ROUND(AVG(catch_kg), 2) AS avg_catch_kg FROM t GROUP BY site"}
+    calls = {}
+    for q, sql in sqls.items():
+        b = backends(kb, routes={q: {"modes": ["C"], "entities": []}}, plans={q: plan(sql)})
+        calls[q] = (answer(q, "ana", "org", b), [job for job, _, _ in b.claude.calls])
+    (plain, plain_jobs), (charted, charted_jobs) = calls[one], calls[many]
+    assert plain.figures == [] and plain_jobs == charted_jobs == ["route", "numbers"]
+    (fig,) = charted.figures
+    cite = charted.claims[0].citations[0]
+    assert fig.spec == {"kind": "bar", "x": "site", "y": "avg_catch_kg", "top": 10}
+    assert (fig.query, fig.result) == (cite.sql, cite.result)  # the chart is the cited query and rows
+    assert "FIGURE" in render(charted) and cite.sql.splitlines()[0] in render(charted).split("FIGURE")[1]
+
+
+@pytest.mark.parametrize("rows,spec", [
+    ([{"site": "Beira", "n": 2}, {"site": "Pemba", "n": 1}], {"kind": "bar", "x": "site", "y": "n", "top": 10}),
+    ([{"year": 2021, "n": 4, "avg_kg": 2.5}, {"year": 2022, "n": 3, "avg_kg": 3.1}],
+     {"kind": "line", "x": "year", "y": "avg_kg"}),
+    ([{"landing_month": "2024-01", "total_kg": 9.0}, {"landing_month": "2024-02", "total_kg": 7.5}],
+     {"kind": "line", "x": "landing_month", "y": "total_kg"}),
+    ([{"county": "Lamu", "avg_kg": 72.0, "n_trips": 81, "n": 85}, {"county": "Kwale", "avg_kg": 31.9, "n_trips": 503, "n": 504}],
+     {"kind": "bar", "x": "county", "y": "avg_kg", "top": 10}),                       # counts behind the value
+    ([{"site": "Beira", "n_trips": 2, "n": 5}, {"site": "Pemba", "n_trips": 1, "n": 2}],
+     {"kind": "bar", "x": "site", "y": "n_trips", "top": 10}),
+    ([{"n": 3, "avg_kg": 2.5}], None),                                                   # one row
+    ([{"site": "Beira", "avg_kg": 2.5, "max_kg": 4}, {"site": "Pemba", "avg_kg": 9, "max_kg": 9}], None),  # two numbers
+    ([{"site": "Beira", "gear": "net", "avg_kg": 2}, {"site": "Pemba", "gear": "line", "avg_kg": 9}], None),  # two categories
+    ([{"site": "Beira", "year": 2021, "avg_kg": 2}, {"site": "Pemba", "year": 2021, "avg_kg": 9}], None),  # a series per site
+    ([{"site": "Beira", "avg_kg": None}, {"site": "Pemba", "avg_kg": 9}], None),          # a missing number
+])
+def test_the_rows_shape_alone_decides_the_chart(rows, spec):
+    fig = chart(rows, " SELECT 1 ")
+    assert (fig.spec if fig else None) == spec
+    assert fig is None or (fig.result is rows and fig.query == "SELECT 1")
 
 
 @pytest.mark.parametrize("sql,code", [

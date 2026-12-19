@@ -22,12 +22,15 @@ import refusal from "@/fixtures/refusal.json";
 import verified_negative from "@/fixtures/verified_negative.json";
 import disambiguation_c from "@/fixtures/disambiguation_c.json";
 import items_blend from "@/fixtures/items_blend.json";
+import trend_c from "@/fixtures/trend_c.json";
 
 const FIXTURES: { key: string; label: string; data: RouterAnswer }[] = [
   // a live answer: Mode B's Markdown with [n] markers, a computed figure and 104 associations
   { key: "markdown_blend", label: "Live blend · Markdown", data: markdown_blend as RouterAnswer },
   { key: "single_mode_a", label: "Single · Mode A", data: single_mode_a as RouterAnswer },
   { key: "quantitative_c", label: "Computed · Mode C", data: quantitative_c as RouterAnswer },
+  // made-up rows by year: the line chart a number answer draws over time (T48)
+  { key: "trend_c", label: "Computed trend · line chart", data: trend_c as RouterAnswer },
   { key: "blended_abc", label: "Full blend · A+B+C", data: blended_abc as RouterAnswer },
   { key: "partial_blend", label: "Partial blend", data: partial_blend as RouterAnswer },
   { key: "refusal", label: "Honest refusal", data: refusal as RouterAnswer },

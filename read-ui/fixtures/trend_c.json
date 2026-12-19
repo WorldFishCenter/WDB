@@ -1,0 +1,114 @@
+{
+  "question": "How has the average catch per landing changed by year?",
+  "answered": true,
+  "verdict": "GROUNDED",
+  "modes_fired": [
+    "C"
+  ],
+  "modes_grounded": [
+    "C"
+  ],
+  "routes": [
+    {
+      "mode": "C",
+      "reason": "a trend computed from a data table"
+    }
+  ],
+  "claims": [
+    {
+      "mode": "C",
+      "text": "The average catch per landing, by year, in kilograms. year = 2019, n = 112, avg_catch_kg = 4.1; year = 2020, n = 98, avg_catch_kg = 3.6; year = 2021, n = 140, avg_catch_kg = 4.8; year = 2022, n = 151, avg_catch_kg = 5.3; year = 2023, n = 133, avg_catch_kg = 4.9; year = 2024, n = 160, avg_catch_kg = 5.7.",
+      "citations": [
+        {
+          "type": "C",
+          "source_file": "example_landings.csv",
+          "note": "",
+          "sql": "SELECT year(landing_date) AS year, COUNT(*) AS n, ROUND(AVG(catch_kg), 2) AS avg_catch_kg\nFROM t GROUP BY year ORDER BY year",
+          "result": [
+            {
+              "year": 2019,
+              "n": 112,
+              "avg_catch_kg": 4.1
+            },
+            {
+              "year": 2020,
+              "n": 98,
+              "avg_catch_kg": 3.6
+            },
+            {
+              "year": 2021,
+              "n": 140,
+              "avg_catch_kg": 4.8
+            },
+            {
+              "year": 2022,
+              "n": 151,
+              "avg_catch_kg": 5.3
+            },
+            {
+              "year": 2023,
+              "n": 133,
+              "avg_catch_kg": 4.9
+            },
+            {
+              "year": 2024,
+              "n": 160,
+              "avg_catch_kg": 5.7
+            }
+          ],
+          "item": "example-dataset",
+          "title": "Example landings (made-up data)",
+          "grain": "one landing at a site",
+          "assumptions": [
+            "each row is one landing"
+          ]
+        }
+      ]
+    }
+  ],
+  "associations": [],
+  "figures": [
+    {
+      "spec": {
+        "kind": "line",
+        "x": "year",
+        "y": "avg_catch_kg"
+      },
+      "query": "SELECT year(landing_date) AS year, COUNT(*) AS n, ROUND(AVG(catch_kg), 2) AS avg_catch_kg\nFROM t GROUP BY year ORDER BY year",
+      "result": [
+        {
+          "year": 2019,
+          "n": 112,
+          "avg_catch_kg": 4.1
+        },
+        {
+          "year": 2020,
+          "n": 98,
+          "avg_catch_kg": 3.6
+        },
+        {
+          "year": 2021,
+          "n": 140,
+          "avg_catch_kg": 4.8
+        },
+        {
+          "year": 2022,
+          "n": 151,
+          "avg_catch_kg": 5.3
+        },
+        {
+          "year": 2023,
+          "n": 133,
+          "avg_catch_kg": 4.9
+        },
+        {
+          "year": 2024,
+          "n": 160,
+          "avg_catch_kg": 5.7
+        }
+      ]
+    }
+  ],
+  "unanswered": [],
+  "unanswered_detail": []
+}

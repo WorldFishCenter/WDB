@@ -21,6 +21,10 @@ each headed by where it comes from:
 
 - **From the documents** — a written answer; each numbered reference opens the passage it quotes.
 - **Computed from the data** — a figure calculated from a dataset, with the query and the rows behind it.
+  When the rows suit a chart it is drawn under them: a bar chart for one value per place, species or
+  other group (largest first; past ten, the rest are in the table), a line for one value over months
+  or years. Its caption says the main values in words, and the query and every row sit under it.
+  Point at the line, or tab to it and use the arrow keys, to read each month's value.
 - **How it connects** — how projects, datasets, places and people link, each with the item that says so.
   Links marked **Inferred** are leads, not stated facts. "See them as a graph" draws them.
 - **Not in the knowledge base** — anything the brain cannot answer is listed, never made up.

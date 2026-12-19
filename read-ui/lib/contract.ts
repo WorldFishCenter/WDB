@@ -113,7 +113,8 @@ export interface Association {
 
 /** A Mode-C figure — the chart spec ships with its own SQL and the rows it charts. */
 export interface Figure {
-  spec: { kind: string; x: string; y: string; [k: string]: unknown };
+  // kind "bar" (one category, one number; `top` bars drawn) or "line" (a date, month or year, one number)
+  spec: { kind: string; x: string; y: string; top?: number; [k: string]: unknown };
   query: string;
   result: Row[];
 }

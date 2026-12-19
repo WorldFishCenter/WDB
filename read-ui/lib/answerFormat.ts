@@ -4,7 +4,7 @@
  * and never add, drop or reword a claim.
  */
 
-import type { CitationB, Claim, Mode, RouterAnswer } from "./contract";
+import type { CitationB, Claim, Figure, Mode, Row, RouterAnswer } from "./contract";
 import { isCitationA, isCitationB, isCitationC, statedLink } from "./contract";
 import { citeKey } from "./consultFormat";
 
@@ -196,6 +196,63 @@ export function coverage(answer: RouterAnswer): Coverage {
   computed = Math.max(computed, answer.figures.length);
   const passages = writtenAnswer(answer.claims.filter((c) => c.mode === "B")).passages.length;
   return { passages, computed, links, missing: answer.unanswered.length };
+}
+
+export interface ChartPoint {
+  label: string;
+  value: number;
+  at: number; // where a line point sits along x: the year, the date's time, or its place in order
+}
+
+/** A figure's rows as its chart draws them: bars largest first and only the top `spec.top` (the
+ * rest stay in the table), a line in time order. Rows without a number are not drawn. */
+export function chartPoints(figure: Figure): { kind: "bar" | "line"; points: ChartPoint[]; rest: number } {
+  const { x, y, kind, top } = figure.spec;
+  const all = figure.result
+    .map((r) => ({ label: r[x] == null ? "—" : String(r[x]), value: r[y], raw: r[x] }))
+    .filter((p): p is { label: string; value: number; raw: Row[string] } => typeof p.value === "number");
+  if (kind === "line") {
+    const times = all.map((p) => (typeof p.raw === "number" ? p.raw : Date.parse(String(p.raw))));
+    const timed = times.every(Number.isFinite);
+    const points = all
+      .map((p, i) => ({ label: p.label, value: p.value, at: timed ? times[i] : i }))
+      .sort((a, b) => a.at - b.at);
+    return { kind, points, rest: 0 };
+  }
+  const sorted = all.map((p) => ({ label: p.label, value: p.value, at: 0 })).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label)); // the Overview's order
+  const shown = typeof top === "number" ? sorted.slice(0, top) : sorted;
+  return { kind: "bar", points: shown, rest: sorted.length - shown.length };
+}
+
+/** The chart's main values in words, so a reader who cannot see it reads them too. */
+export function chartWords(kind: "bar" | "line", points: ChartPoint[]): string {
+  if (points.length === 0) return "";
+  const v = (p: ChartPoint) => formatNumber(p.value);
+  const high = points.reduce((m, p) => (p.value > m.value ? p : m));
+  if (kind === "bar") {
+    const low = points[points.length - 1];
+    return `${high.label} is highest at ${v(high)}, ${low.label} lowest at ${v(low)}.`;
+  }
+  const [first, last] = [points[0], points[points.length - 1]];
+  const peak = high === first || high === last ? "" : `; highest ${v(high)} in ${high.label}`;
+  return `From ${v(first)} in ${first.label} to ${v(last)} in ${last.label}${peak}.`;
+}
+
+/** Round axis ticks from zero (or below it) past the largest value: steps of 1, 2 or 5 × 10ⁿ. */
+export function niceTicks(values: number[], count = 4): number[] {
+  const lo = Math.min(0, ...values);
+  const hi = Math.max(0, ...values);
+  if (hi === lo) return [lo];
+  const raw = (hi - lo) / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) as number;
+  const ticks: number[] = [];
+  for (let t = Math.floor(lo / step) * step; t < hi + step; t += step) ticks.push(Number(t.toPrecision(12)));
+  return ticks;
+}
+
+export function formatNumber(n: number): string {
+  return Number.isInteger(n) ? n.toLocaleString("en") : n.toLocaleString("en", { maximumFractionDigits: 2 });
 }
 
 export function plural(n: number, one: string, many = `${one}s`): string {
