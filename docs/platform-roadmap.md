@@ -69,6 +69,7 @@ nears completion.
 | T42 | **Add many at once** (owner, 2026-12-18): the Add page takes up to 20 files (chosen or dropped) or links (pasted one per line) in one go, each sent as its own request, three at a time, so one failure never holds up the rest; one list says how each went (added, already in WDB, or not added with the server's reason and a retry that resumes after the steps that went through) and one share choice covers them all. Web app only, no API change | arch §5 | C | T22 | in review | |
 | T43 | **No item stuck being read** (live bug, 2026-12-18): four items stayed in `processing` for good after Anthropic refused describe for lack of credit, the task answered 500 three times and the queue gave up. A call WDB's AI service refuses (a 4xx from Anthropic or Voyage other than 408/409/429) now fails the item with a plain note; any other error is retried by the queue, whose last attempt fails the item too. A failed item offers **Try again** to its owner (item page, Add list); an admin re-queues items left being read for over an hour from Review | arch §5–6 | C | T22 | in review | |
 | T44 | **Delete items** (owner, 2026-12-19): an owner deletes their own item in any state, an admin any item: `gate.apply("delete")` moves it to `deleted` (hidden; the history records who and when), so it leaves answers, search, the Map, lists and review at once. An admin **restores** it from its page (back to the state it was deleted from) or **erases** it for good: the item, its passages, links, merges, every stored version of its files and the things no other item mentions go; a thing another item mentions stays, without the names this item's merges gave it. Delete asks first, naming the item; erase asks twice. Delete on the item page and in **Your items**; Review lists deleted items | arch §6 | C | T22 | in review | [#85](https://github.com/WorldFishCenter/WDB/pull/85) |
+| T45 | **Cheaper Claude calls** (owner, 2026-12-19, after the API credit ran out): every answering job and describe/extract/match send their fixed instructions as a cache breakpoint; a live scorecard judges all answers in one Message Batch (half price); the cost log counts cache writes and reads at their own rates, batch results at half price and the reading of added items (it missed all three), and the scorecard records cache tokens per job. Scorecard: no question lost to caching, refusal recall 15/15, traps 0/38, no errors; answering ~$0.027 a question against ~$0.033, a scorecard run ~$2.40 against $3.40. Numbers on `claude-sonnet-5-5` lost (three numbers questions worse, two exact numbers wrong) and stays on Opus; consult_plan was not tried (no scorecard covers consulting); describe/extract/match on Sonnet estimated, not switched ([results](#cheaper-claude-calls--2026-12-19-t45); trials $2.59) | arch §7, §8 | B | T39 | in review | [#86](https://github.com/WorldFishCenter/WDB/pull/86) |
 
 ---
 
@@ -442,6 +443,37 @@ in the other columns).
 | R must refuse | 15 | 0 | 4/15 | 7/15 | 5/15 | 1/3 | 1/17 | 0.67 | 5/5 | 5/14 | — | — |
 | L non-English | 5 | 0 | 3/5 | 0/5 | 5/5 | 2/5 | 0/2 | 0.25 | 1/1 | 1/1 | — | 0/2 |
 | **All** | 72 | 2 | **34/70** | 32/70 | 53/70 | 92/146 | 2/37 | 0.65 | 6/13 | 6/15 | 7/9 | 6/21 |
+
+### Cheaper Claude calls — 2026-12-19 (T45)
+
+One full live run (`--live --model numbers=claude-sonnet-5-5`, $2.29), then the questions it lost
+rerun with every model at its default ($0.30). Baseline: T39's accepted run (59/72, $3.40). Both runs
+kept refusal recall 15/15, traps 0/38 and no errors. The questions that differed: three numbers questions worse on Sonnet, all three right again
+on Opus with caching; passages questions moving both ways, as between earlier runs on the same models;
+one blended question that lost its expected source when that item was deleted that morning (T44),
+so it fails on any model until the scorecard's sources are updated.
+
+| Change | Measured in the run | Saving | Quality | Kept |
+|---|---|---|---|---|
+| Cache the fixed instructions | route read 63K tokens from the cache (0.9K written), passages 31K, connections 33K; numbers already cached | route $0.36 → $0.12 a run; answering ~$0.033 → ~$0.027 a question (−17%) | no question lost | **yes** |
+| Judge in one Message Batch | 55 answers judged in one batch | judge $1.06 → $0.47 a run | same judge model and prompt | **yes** |
+| Numbers on `claude-sonnet-5-5` | $0.34 → $0.22 a run | ~$0.002 a question | C exact 17/23 against 19/23 | no |
+
+The cache saves only when calls come within five minutes of each other: a scorecard, a reprocess,
+or a busy day. A question asked on its own pays 25% more on its ~900 cached tokens (about $0.001).
+
+Not changed:
+- **describe/extract/match on Sonnet.** The store holds 37 items whose prompts total about 590K
+  characters (≈170K tokens); describe and extract each read the whole item, so a full reprocess reads
+  ≈490K input tokens (≈$2 on Opus) plus thinking and output, which no run has measured: about
+  $6–12 on Opus by the T28 and first-load costs, $3–6.5 on Sonnet, and half of either in a Batch.
+  Sonnet would save ≈$0.08–0.15 per added item; switching needs a full reprocess and the scorecard
+  (§8). Processing is now in the cost log, so the next items added give the real figure.
+- **Batch for reprocess and backfills.** No reprocess job or backfill script exists yet; §8 already
+  sends the full reprocess through the Batch API. A person's own add stays live.
+- **An answer cache.** It would have to be keyed by question, store version and the reader's scope;
+  the store changes with every add, approval and delete, exact repeats are rare, and a question
+  costs ~$0.027. Not worth it now.
 
 ### Cheaper answering models — 2026-12-18 (T39)
 

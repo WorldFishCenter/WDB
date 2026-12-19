@@ -106,25 +106,26 @@ def score(q: dict, backends, judge=None) -> dict:
         values = _result_numbers(ans)
         c_exact = all(_matches(n, values) for n in numbers)
 
-    correct = None
-    if judged is not None:
-        correct = got == q["expect"] and all(judged["must_include"]) and not any(judged["must_not"])
-
-    return {
+    r = {
         "id": q["id"], "group": q["id"][0], "lang": q.get("lang", ""),
         "expect": q["expect"], "got": got, "expect_ok": got == q["expect"],
         "modes_expected": sorted(q["modes"]), "modes_routed": routed,
         "routing_ok": set(routed) == set(q["modes"]),
-        "must_include": None if judged is None else judged["must_include"],
-        "must_not": None if judged is None else judged["must_not"],
-        "judge_reason": None if judged is None else judged["reason"],
-        "correct": correct,
+        "must_include": None, "must_not": None, "judge_reason": None, "correct": None,
         "sources_expected": sorted(expected_src), "sources_cited": sorted(cited),
         "source_recall": len(expected_src & cited) / len(expected_src) if expected_src else None,
         "cite_check": _cite_check(ans), "c_exact": c_exact,
         "unanswered": [u.code.value for u in ans.unanswered],
         "answer": text,
     }
+    return r if judged is None else with_verdict(r, judged)
+
+
+def with_verdict(r: dict, judged: dict) -> dict:
+    """A scored question with the judge's verdict on its checks (``score`` without a judge leaves it out)."""
+    return r | {"must_include": judged["must_include"], "must_not": judged["must_not"],
+                "judge_reason": judged["reason"],
+                "correct": r["expect_ok"] and all(judged["must_include"]) and not any(judged["must_not"])}
 
 
 def _rate(hits: list) -> str:

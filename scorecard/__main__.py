@@ -2,8 +2,9 @@
 
 Both runs read the knowledge base on Atlas (``WDB_MONGODB_URI``) and its files in GCS, and search
 with Voyage. Default: Claude's steps replayed with nothing recorded, and no judge (no Anthropic
-cost; it checks that the run works and how the refusal gates behave). ``--live``: Claude routes,
-answers and judges; the run prints what it spent.
+cost; it checks that the run works and how the refusal gates behave). ``--live``: Claude routes and
+answers each question, then judges every answer in one Message Batch (half price); the run prints
+what it spent.
 
 ``--model passages=claude-sonnet-5-5`` tries a model for one job in this run only: the store's settings
 are not changed, so the deployed app keeps its models.
@@ -21,7 +22,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import load, score, summarize, table
+from . import load, score, summarize, table, with_verdict
 from .judge import JUDGE_MODEL, LiveJudge
 
 # The private knowledge-base folder holding the questions and results (never in git).
@@ -72,12 +73,31 @@ def _store_backends(live: bool, client_factory=None):
     return Backends(store, files, ReplayClaude(), VoyageEmbedder(), VoyageReranker())
 
 
+def _judge(judge, questions: list[dict], results: list[dict], stopped: str | None) -> list[dict]:
+    """The answers that need the judge, judged in one Message Batch; a failed verdict is that question's error."""
+    todo = [i for i, r in enumerate(results) if "error" not in r and r["correct"] is None]
+    if judge is None or not todo or (stopped and not stopped.startswith("budget")):
+        return results
+    print(f"judging {len(todo)} answers in one batch ...", file=sys.stderr)
+    by_id = {q["id"]: q for q in questions}
+    asks = [(by_id[results[i]["id"]]["question"], results[i]["answer"],
+             by_id[results[i]["id"]].get("must_include", []), by_id[results[i]["id"]].get("must_not", []))
+            for i in todo]
+    out = list(results)
+    for i, v in zip(todo, judge.batch(asks)):
+        r = results[i]
+        out[i] = ({"id": r["id"], "group": r["group"], "modes_expected": r["modes_expected"],
+                   "error": f"judge: {type(v).__name__}: {v}"} if isinstance(v, Exception) else with_verdict(r, v))
+    return out
+
+
 def main(argv: list[str] | None = None, backends=None) -> int:
     """``backends`` replaces the Atlas ones (tests pass an in-memory knowledge base)."""
     p = argparse.ArgumentParser(prog="scorecard", description=__doc__.splitlines()[0])
     p.add_argument("--live", action="store_true", help="real modes + judge (calls the Anthropic API)")
     p.add_argument("--questions", type=Path, default=KB_ROOT / ".scorecard" / "questions.toml")
-    p.add_argument("--budget", type=float, help="stop a live run once it has spent this many dollars")
+    p.add_argument("--budget", type=float,
+                   help="stop a live run once answering has spent this many dollars (the judge comes after)")
     p.add_argument("--only", help="comma-separated question ids, for a smaller (cheaper) run")
     p.add_argument("--model", action="append", default=[], metavar="JOB=MODEL",
                    help="try a model for one job in this run only (repeatable)")
@@ -102,7 +122,7 @@ def main(argv: list[str] | None = None, backends=None) -> int:
     results, stopped = [], None
     for i, q in enumerate(questions, 1):
         try:
-            r = score(q, backends, judge)
+            r = score(q, backends)  # judged below, all in one batch
             status = f"{r['got']}{'' if r['expect_ok'] else ' (expected ' + r['expect'] + ')'}"
         except Exception as e:  # one failed question must not lose a paid run
             if _account_error(e):
@@ -119,6 +139,7 @@ def main(argv: list[str] | None = None, backends=None) -> int:
             print(f"STOPPED at {stopped}", file=sys.stderr)
             break
 
+    results = _judge(judge, questions, results, stopped)
     rows = summarize(results) if results else []
     today = dt.date.today().isoformat()
     out_dir = args.questions.parent / "results"
@@ -136,6 +157,9 @@ def main(argv: list[str] | None = None, backends=None) -> int:
         "cost_usd": round(log.total_usd(), 4) if log else 0.0,
         "cost_by_job": {job: round(sum(r.cost_usd for r in rs), 4)
                         for job, rs in log.by_slot().items()} if log else {},
+        "tokens_by_job": {job: {k: sum(getattr(r, k) for r in rs)
+                                for k in ("in_tok", "cache_write", "cache_read", "out_tok")}
+                          for job, rs in log.by_slot().items()} if log else {},
         "summary": rows,
         "results": results,
     }, indent=2, ensure_ascii=False), encoding="utf-8")

@@ -272,7 +272,7 @@ def test_the_live_extractor_asks_for_structured_output():
 
     client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
     assert LiveExtractor(client)("claude-opus-5-5", "sha256:x", "A note.")[0] == {"things": [], "relations": []}
-    assert sent["system"] == SYSTEM
+    assert sent["system"] == [{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}]
     assert sent["output_config"]["format"] == {"type": "json_schema", "schema": SCHEMA}
 
 

@@ -108,7 +108,8 @@ class LiveDescriber:
         resp = self.client.beta.messages.create(
             model=model,
             max_tokens=16000,
-            system=self.system,
+            # The fixed instructions, read from the cache when items come in a row (a reprocess, a backfill).
+            system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
             messages=[{"role": "user", "content": prompt}],
             output_config={"effort": self.effort,
                            "format": {"type": "json_schema", "schema": self.schema}},

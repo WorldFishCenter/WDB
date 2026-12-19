@@ -205,7 +205,46 @@ def test_live_judge_pins_one_flag_per_item_and_keeps_order():
     assert got == {"must_include": [True, False], "must_not": [True], "reason": "r"}
     schema = sent["output_config"]["format"]["schema"]["properties"]
     assert schema["must_include"]["required"] == ["1", "2"] and schema["must_not"]["required"] == ["1"]
-    assert "Invented rule." in sent["system"]
+    assert "Invented rule." in sent["system"][0]["text"]
+
+
+def test_a_live_run_judges_in_one_batch_at_half_price(tmp_path):
+    """Answers first, then one Message Batch; results come in any order, a failed one is that question's error."""
+    import json
+    from types import SimpleNamespace as NS
+
+    import scorecard.__main__ as cli
+    from cost_sim.tracker import CostLog, TrackingClient
+    from scorecard.judge import LiveJudge
+
+    sent = []
+    usage = NS(input_tokens=1000, output_tokens=100, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+
+    def verdict(req):
+        if req["custom_id"] == "0":
+            return NS(type="errored")
+        props = req["params"]["output_config"]["format"]["schema"]["properties"]
+        out = {"must_include": {k: True for k in props["must_include"]["required"]},
+               "must_not": {k: False for k in props["must_not"]["required"]}, "reason": "ok"}
+        return NS(type="succeeded", message=NS(model=req["params"]["model"], stop_reason="end_turn", usage=usage,
+                                               content=[NS(type="text", text=json.dumps(out))]))
+
+    batches = NS(create=lambda requests: sent.append(requests) or NS(id="b1", processing_status="ended"),
+                 results=lambda id: (NS(custom_id=r["custom_id"], result=verdict(r)) for r in reversed(sent[0])))
+    log = CostLog()
+    judge = LiveJudge([], client=TrackingClient(NS(messages=NS(batches=batches)), log, "judge"))
+    path = tmp_path / "questions.toml"
+    path.write_text(TOML)
+    _, questions = cli.load(path)
+    results = [cli.score(q, backends()) for q in questions]
+    out = cli._judge(judge, questions, results, None)
+
+    todo = [r["id"] for r in results if r["correct"] is None]
+    assert len(sent) == 1 and len(sent[0]) == len(todo) == 3      # A01, C01, C02; refusals never sent
+    assert out[0]["id"] == todo[0] and out[0]["error"].startswith("judge:")
+    judged = [r for r in out if r.get("judge_reason") == "ok"]
+    assert [r["id"] for r in judged] == todo[1:] and all(r["correct"] == r["expect_ok"] for r in judged)
+    assert log.total_usd() == pytest.approx(2 * (1000 * 4e-6 + 100 * 20e-6) / 2)  # half price
 
 
 def test_a_second_run_the_same_day_keeps_the_first(tmp_path):

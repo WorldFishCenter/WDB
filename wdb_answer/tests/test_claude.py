@@ -42,6 +42,16 @@ def test_an_early_stop_is_an_error_never_a_partial_answer(stop):
         claude.cited("passages", "q", system="s", messages=[], max_tokens=10)
 
 
+def test_a_jobs_fixed_instructions_are_a_cache_breakpoint_and_a_given_one_is_kept():
+    sent = []
+    claude = LiveClaude(MemoryStore(), lambda job: _client(sent))
+    claude.json("route", "q", system="Route it.", messages=[], schema={}, max_tokens=10)
+    numbers = [{"type": "text", "text": "S and catalog", "cache_control": {"type": "ephemeral"}}]
+    claude.json("numbers", "q", system=numbers, messages=[], schema={}, max_tokens=10)
+    assert sent[0]["system"] == [{"type": "text", "text": "Route it.", "cache_control": {"type": "ephemeral"}}]
+    assert sent[1]["system"] is numbers
+
+
 def test_cited_blocks_keep_only_search_result_citations():
     cite = NS(type="search_result_location", search_result_index=2, cited_text="x")
     other = NS(type="char_location", search_result_index=0, cited_text="y")

@@ -88,6 +88,28 @@ def test_the_live_describer_asks_for_structured_output_with_fallbacks():
     assert sent["output_config"]["format"] == {"type": "json_schema", "schema": SCHEMA}
 
 
+def test_a_tracked_describe_counts_its_cache_reads_and_writes():
+    from cost_sim.tracker import CostLog, TrackingClient
+
+    sent = {}
+
+    def create(**kw):
+        sent.update(kw)
+        return SimpleNamespace(stop_reason="end_turn", model="claude-opus-5-5",
+                               content=[SimpleNamespace(type="text", text='{"kind": "note"}')],
+                               usage=SimpleNamespace(input_tokens=1000, output_tokens=100,
+                                                     cache_creation_input_tokens=2000, cache_read_input_tokens=0))
+
+    log = CostLog()
+    real = SimpleNamespace(messages=None, beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    LiveDescriber(TrackingClient(real, log, "describe"))("claude-opus-5-5", "sha256:x", "A note.")
+    assert sent["system"][-1]["cache_control"] == {"type": "ephemeral"}
+    [r] = log.records
+    assert (r.slot, r.in_tok, r.cache_write) == ("describe", 1000, 2000)
+    # $4/M input, 1.25x for the cache write, $20/M output
+    assert r.cost_usd == pytest.approx((1000 + 2000 * 1.25) * 4e-6 + 100 * 20e-6)
+
+
 @pytest.mark.live
 @pytest.mark.skipif(not os.environ.get("ANTHROPIC_API_KEY"), reason="needs ANTHROPIC_API_KEY")
 def test_live_describe_smoke(store, files, add, embedder, nothing):  # pragma: no cover - network

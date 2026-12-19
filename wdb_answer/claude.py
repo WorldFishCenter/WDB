@@ -58,6 +58,8 @@ class LiveClaude:
 
                 self._default = anthropic.Anthropic()
             client = self._default
+        if isinstance(kw["system"], str):  # the job's fixed instructions: read from the cache when repeated
+            kw["system"] = [{"type": "text", "text": kw["system"], "cache_control": {"type": "ephemeral"}}]
         resp = client.messages.create(model=model(self.store, job), **kw)
         if resp.stop_reason in ("refusal", "max_tokens"):
             raise RuntimeError(f"{job} stopped early ({resp.stop_reason})")

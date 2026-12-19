@@ -1,6 +1,7 @@
 """The judge: does an answer state each expected fact, and does it make any trap claim?
 
-One structured-output call per answered question, pinned to an exact model id so a newer model
+One structured-output call per answered question (a live scorecard sends them all in one Message
+Batch, at half price), pinned to an exact model id so a newer model
 changes the scorecard only when the pin is bumped. The scorecard file's top-level ``rules`` go
 into the instructions, so they apply to every question.
 """
@@ -8,6 +9,7 @@ into the instructions, so they apply to every question.
 from __future__ import annotations
 
 import json
+import time
 
 JUDGE_MODEL = "claude-opus-5-5"
 
@@ -62,20 +64,48 @@ class LiveJudge:
         self.model = model
         self.system = _SYSTEM.format(rules="\n".join(f"- {r}" for r in rules) or "(none)")
 
-    def __call__(self, question: str, answer_text: str, must_include: list[str], must_not: list[str]) -> dict:
+    def _params(self, question: str, answer_text: str, must_include: list[str], must_not: list[str]) -> dict:
         prompt = (f"QUESTION:\n{question}\n\nANSWER:\n{answer_text}\n\n"
                   f"MUST_INCLUDE:\n{_numbered(must_include)}\n\nMUST_NOT:\n{_numbered(must_not)}")
-        resp = self.client.messages.create(
+        return dict(
             model=self.model,
             max_tokens=16000,
-            system=self.system,
+            system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
             messages=[{"role": "user", "content": prompt}],
             output_config={"effort": "medium",
                            "format": {"type": "json_schema", "schema": _schema(len(must_include), len(must_not))}},
         )
+
+    @staticmethod
+    def _read(resp, must_include: list[str], must_not: list[str]) -> dict:
         if resp.stop_reason in ("max_tokens", "refusal"):
             raise RuntimeError(f"judge stopped: {resp.stop_reason}")
         out = json.loads(next(b.text for b in resp.content if b.type == "text"))
         return {"must_include": [out["must_include"][str(i)] for i in range(1, len(must_include) + 1)],
                 "must_not": [out["must_not"][str(i)] for i in range(1, len(must_not) + 1)],
                 "reason": out["reason"]}
+
+    def __call__(self, question: str, answer_text: str, must_include: list[str], must_not: list[str]) -> dict:
+        resp = self.client.messages.create(**self._params(question, answer_text, must_include, must_not))
+        return self._read(resp, must_include, must_not)
+
+    def batch(self, asks: list[tuple[str, str, list[str], list[str]]], poll: float = 20) -> list[dict | Exception]:
+        """Each ``(question, answer_text, must_include, must_not)`` judged in one Message Batch;
+        an ask the batch could not judge comes back as its error."""
+        if not asks:
+            return []
+        b = self.client.messages.batches.create(
+            requests=[{"custom_id": str(i), "params": self._params(*a)} for i, a in enumerate(asks)])
+        while b.processing_status != "ended":
+            time.sleep(poll)
+            b = self.client.messages.batches.retrieve(b.id)
+        out: list = [RuntimeError("judge: no result in the batch")] * len(asks)
+        for r in self.client.messages.batches.results(b.id):
+            i = int(r.custom_id)  # results come in any order
+            try:
+                if r.result.type != "succeeded":
+                    raise RuntimeError(f"judge: {r.result.type} in the batch")
+                out[i] = self._read(r.result.message, asks[i][2], asks[i][3])
+            except Exception as e:
+                out[i] = e
+        return out
