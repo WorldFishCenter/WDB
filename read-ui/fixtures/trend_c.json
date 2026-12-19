@@ -58,6 +58,7 @@
           ],
           "item": "example-dataset",
           "title": "Example landings (made-up data)",
+          "as_of": "",
           "grain": "one landing at a site",
           "assumptions": [
             "each row is one landing"

@@ -48,6 +48,16 @@ class HistoryEntry(BaseModel):
     name: str = ""  # the actor's name when it happened, for display; "" for the system
 
 
+class Version(BaseModel):
+    """An item's earlier content, kept when a new version replaced it; never read for answers."""
+    file: str | None = None
+    text: str | None = None
+    content_hash: str
+    source_date: str | None = None
+    received: str
+    replaced: str
+
+
 class Item(_Record):
     owner: str
     owner_name: str = ""  # for display; ``owner`` (the Clerk user id) is what grants access
@@ -71,9 +81,23 @@ class Item(_Record):
     type: ItemType | None = None
     type_by: str = ""  # who chose it; "" while it is describe's
     supersedes: str | None = None
+    # The content's own date as its source gives it (GitHub's last push, a page's Last-Modified),
+    # when WDB received this version, and the page's ETag for asking it cheaply whether it changed.
+    source_date: str | None = None
+    received: str = ""
+    etag: str = ""
+    versions: list[Version] = []  # earlier content, oldest first (gate.apply's revise and refresh)
+    refresh: dict = {}  # the last freshness check of a link: at, outcome (unchanged, changed, failed), note
     history: list[HistoryEntry] = []
     # How each processing step last ran: content hash, rule version, model, time (architecture §5).
     steps: dict[str, dict] = {}
+
+    @property
+    def as_of(self) -> str:
+        """When the content is from: the source's own date if known (its last change, else the date
+        it states), else when WDB read it. ``YYYY``, ``YYYY-MM`` or ``YYYY-MM-DD``."""
+        read = self.received or (self.history[0].at if self.history else "")
+        return (self.source_date or self.date or read)[:10]
 
 
 class Passage(_Record):
@@ -100,7 +124,7 @@ class Thing(_Record):
 
     def readers(self) -> str | frozenset[str]:
         """Who may read it: the organisation, or the owners of a private thing. Two things merge
-        only when these are the same (T50), so a merge never shows a reader a name they could not read."""
+        only when these are the same (T51), so a merge never shows a reader a name they could not read."""
         return "org" if self.visibility == "org" else frozenset(self.owners)
 
 
@@ -125,7 +149,7 @@ class Link(_Record):
 
 
 class Merge(_Record):
-    """One mention matched to an existing thing on arrival, or an admin's merge of two things (T50):
+    """One mention matched to an existing thing on arrival, or an admin's merge of two things (T51):
     enough to undo it (architecture §5.6)."""
     item: str = ""  # "" for an admin's merge of two things
     thing: str

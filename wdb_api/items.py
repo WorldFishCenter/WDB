@@ -1,7 +1,7 @@
 """Add and review on the new core (architecture §5–6, roadmap T22): add a file, link, note or idea;
 an item's page; the admin queue; the map of what a reader may see (T40); the Library and Search
-everywhere (T46); the Overview's counts (T30); possible duplicates and merging two things (T50).
-Every state change is a
+everywhere (T46); the Overview's counts (T30); new versions, uploaded or found by the weekly check of
+links (T50); possible duplicates and merging two things (T51). Every state change is a
 :func:`wdb_store.gate.apply`; who may open an item is :func:`wdb_store.scope.item_access`.
 Processing goes on the Cloud Tasks queue, which calls ``/tasks/process/{id}`` back; without a queue
 (locally, in tests) it runs after the response.
@@ -24,8 +24,10 @@ from wdb_answer import Backends, live_backends
 from wdb_process import process
 from wdb_process.extract import format_blind
 from wdb_process.receive import Unreadable, receive, receive_link
+from wdb_process.refresh import refresh, version_name
 from wdb_process.things import possible_duplicates, undo_merge
 from wdb_store import gate
+from wdb_store.files import object_path
 from wdb_store.gate import Caller
 from wdb_store.models import Item, ItemType, Link, State, Thing, kind_of
 from wdb_store.store import Store
@@ -33,17 +35,17 @@ from wdb_store.store import Store
 from .auth import Caller as Who, Role, current_user, from_queue
 
 
-def cloud_tasks(queue: str, url: str, account: str) -> Callable[[str], None]:
-    """One Cloud Task per item: POST ``{url}/tasks/process/{id}`` with an identity token for
-    ``account``; Cloud Tasks retries what fails."""
+def cloud_tasks(queue: str, url: str, account: str) -> Callable[..., None]:
+    """One Cloud Task per item: POST ``{url}/tasks/{task}/{id}`` (process, or refresh) with an
+    identity token for ``account``; Cloud Tasks retries what fails."""
     from google.cloud import tasks_v2
 
     client = tasks_v2.CloudTasksClient()
 
-    def enqueue(item_id: str) -> None:
+    def enqueue(item_id: str, task: str = "process") -> None:
         client.create_task(parent=queue, task={
             "http_request": {"http_method": tasks_v2.HttpMethod.POST,
-                             "url": f"{url}/tasks/process/{item_id}",
+                             "url": f"{url}/tasks/{task}/{item_id}",
                              "oidc_token": {"service_account_email": account, "audience": url}},
             "dispatch_deadline": {"seconds": 900}})  # Cloud Run's request timeout
     return enqueue
@@ -117,7 +119,10 @@ router = APIRouter()
 
 
 def _item(item: Item) -> dict:
-    return item.model_dump(mode="json", by_alias=False, exclude={"steps", "content_hash"})
+    # An earlier version's text and hash stay in Atlas: its page lists when each version was read.
+    return item.model_dump(mode="json", by_alias=False, exclude={
+        "steps": True, "content_hash": True, "etag": True,
+        "versions": {"__all__": {"text", "content_hash"}}}) | {"as_of": item.as_of}
 
 
 def _row(item: Item, by: Caller) -> dict:
@@ -156,6 +161,12 @@ def _enqueue(b: Backends, item_id: str, tasks: BackgroundTasks) -> None:
         tasks.add_task(_process, b, item_id)
 
 
+def _origin(origin: str | None) -> None:
+    """A browser uploads only from the web app: its origin is the upload session's CORS."""
+    if origin not in os.environ.get("CLERK_AUTHORIZED_PARTIES", "http://localhost:3000").split(","):
+        raise ValueError("Unknown origin.")
+
+
 class AddBody(BaseModel):
     kind: Literal["file", "link", "note", "idea"]
     share: bool = False
@@ -176,9 +187,7 @@ def add(body: AddBody, b: BackendsDep, by: By, tasks: BackgroundTasks) -> dict:
         if body.kind == "file":
             if not (body.name and body.hash and body.size):
                 raise ValueError("A file needs its name, hash and size.")
-            parties = os.environ.get("CLERK_AUTHORIZED_PARTIES", "http://localhost:3000").split(",")
-            if body.origin not in parties:
-                raise ValueError("Unknown origin.")
+            _origin(body.origin)
             item, new = receive(b.store, by.user, name=body.name, file_hash=body.hash,
                                 share=body.share, owner_name=by.name)
             upload = b.files.upload_url(item.id, body.name, content_type=body.content_type,
@@ -219,6 +228,100 @@ def process_task(item_id: str, b: BackendsDep,
     retries; on the queue's last attempt it fails the item instead."""
     item = _process(b, item_id, last=retries + 1 >= QUEUE_ATTEMPTS)
     return {"state": item.state if item else None}
+
+
+class VersionBody(BaseModel):
+    name: str
+    hash: str  # "sha256:<hex>", computed by the browser
+    size: int
+    content_type: str = ""
+    origin: str | None = None
+
+
+@router.post("/items/{item_id}/versions")
+def new_version(item_id: str, body: VersionBody, b: BackendsDep, by: By) -> dict:
+    """Where the browser uploads a new version of the item's file (T50). Nothing changes until it is
+    uploaded (:func:`version_uploaded`); the same content uploaded before needs no upload."""
+    item = _open(b.store, by, item_id)
+    if not gate.allowed(item, by).revise:
+        raise HTTPException(403, "You cannot upload a new version of this item now.")
+    try:
+        if body.hash == item.content_hash:
+            raise ValueError("That is the version WDB already has.")
+        _origin(body.origin)
+        name = version_name(body.name, body.hash)
+        object_path(item.id, name)  # refuses a name that could reach outside the item's folder
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    upload = None if b.files.exists(item.id, name) else b.files.upload_url(
+        item.id, name, content_type=body.content_type, size=body.size, origin=body.origin)
+    return {"file": name, "upload_url": upload}
+
+
+class UploadedVersion(BaseModel):
+    file: str  # the name new_version gave
+    hash: str
+
+
+@router.post("/items/{item_id}/versions/uploaded")
+def version_uploaded(item_id: str, body: UploadedVersion, b: BackendsDep, by: By, tasks: BackgroundTasks) -> dict:
+    """The new version is uploaded: it becomes current, the one before joins the item's versions, and
+    WDB reads it. Curated links stay; the links WDB found are found again in the new version."""
+    item = _open(b.store, by, item_id)
+    try:
+        path = object_path(item.id, body.file)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    named = body.file.rsplit(".", 1)[0].endswith("." + body.hash.removeprefix("sha256:")[:12])
+    if not named or not b.files.exists(item.id, body.file):
+        raise HTTPException(409, "No new version was uploaded for this item.")
+    try:
+        moved = gate.apply(b.store, item.id, "revise", by=by, content={
+            "file": path, "content_hash": body.hash, "source_date": None, "etag": ""})
+    except gate.GateError as e:
+        raise HTTPException(403 if e.forbidden else 409, str(e)) from e
+    _enqueue(b, item.id, tasks)
+    return {"item": _item(moved)}
+
+
+def _refresh(b: Backends, item_id: str) -> str | None:
+    """Ask one link whether it changed; a changed one is read again."""
+    outcome = refresh(b.store, b.files, item_id)
+    if outcome == "changed":
+        if b.queue:
+            b.queue(item_id)
+        else:
+            _process(b, item_id)
+    return outcome
+
+
+@router.post("/tasks/refresh", dependencies=[Depends(from_queue)])
+def refresh_all(b: BackendsDep, tasks: BackgroundTasks) -> dict:
+    """The weekly check (Cloud Scheduler calls it with the queue's identity, RUNNING.md): one task
+    per item read from a link and still in use."""
+    ids = b.store.linked_items()
+    for item_id in ids:
+        if b.queue:
+            b.queue(item_id, "refresh")
+        else:
+            tasks.add_task(_refresh, b, item_id)
+    return {"queued": len(ids)}
+
+
+@router.post("/tasks/refresh/{item_id}", dependencies=[Depends(from_queue)])
+def refresh_task(item_id: str, b: BackendsDep) -> dict:
+    """The queue's call: check one link. A source that cannot be fetched is recorded, not retried."""
+    return {"outcome": _refresh(b, item_id)}
+
+
+@router.get("/refreshes")
+def refreshes(store: StoreDep, by: By) -> list[dict]:
+    """Admin: the links whose last weekly check found a change or could not reach them, latest first."""
+    if not by.admin:
+        raise HTTPException(403, "Only an admin sees what the weekly check found.")
+    found = [i for i in store.open_items(by.user, True, brief=True)
+             if i.refresh.get("outcome") in ("changed", "failed")]
+    return [_row(i, by) for i in sorted(found, key=lambda i: i.refresh["at"], reverse=True)]
 
 
 @router.post("/requeue")
@@ -590,7 +693,7 @@ def restore_link(item_id: str, link_id: str, store: StoreDep, by: By) -> dict:
 
 @router.get("/duplicates")
 def duplicates(b: BackendsDep, by: By) -> dict:
-    """An admin's list of things and items that may be the same (T50), and the merges of two things
+    """An admin's list of things and items that may be the same (T51), and the merges of two things
     that stand, to undo. Nothing merges by itself."""
     if not by.admin:
         raise HTTPException(403, "Only an admin reviews duplicates.")
@@ -611,7 +714,7 @@ class MergeBody(BaseModel):
 
 @router.post("/things/{thing_id}/merge")
 def merge_things(thing_id: str, body: MergeBody, store: StoreDep, by: By) -> dict:
-    """An admin says two things are one (T50): ``other`` goes and all it had moves to this thing.
+    """An admin says two things are one (T51): ``other`` goes and all it had moves to this thing.
     Undone at ``POST /merges/{id}/undo``."""
     if not by.admin:
         raise HTTPException(403, "Only an admin merges things.")

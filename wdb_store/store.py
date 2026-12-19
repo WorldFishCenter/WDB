@@ -26,7 +26,7 @@ RRF_K = 60  # reciprocal rank fusion's usual constant
 COLLECTIONS = ("items", "passages", "things", "links", "removed_links", "merges", "settings", "conversations")
 RULE_VERSION = 1  # until settings names another
 FOUND = {"basis": {"$in": ["extracted", "inferred"]}}  # links processing found, not curated ones
-LISTED = ("text", "table", "steps")  # the bulk of an item: its page reads them, a list does not
+LISTED = ("text", "table", "steps", "versions")  # the bulk of an item: its page reads them, a list does not
 UNKEPT = "conversations"  # read only by their owner, written at every turn: never kept (Store._memo)
 
 
@@ -230,6 +230,11 @@ class Store:
         query = {"$and": [{"item": item_id}, {"rule_version": self.rule_version()}]}
         return [Link.model_validate(d) for d in self._find("links", query)]
 
+    def linked_items(self) -> list[str]:
+        """The ids of the items read from a link and still in use: what the weekly check asks again."""
+        query = {"$and": [{"state": {"$in": ["private", "pending", "returned", "org"]}}, {"url": {"$nin": [None]}}]}
+        return [d["_id"] for d in self._find("items", query, skip=("text", "table", "steps", "versions", "history"))]
+
     def things_by_ids(self, ids: list[str]) -> list[Thing]:
         return [Thing.model_validate(d) for d in self._find("things", {"_id": {"$in": ids}})]
 
@@ -292,7 +297,7 @@ class Store:
         return [Merge.model_validate(d) for d in self._find("merges", query)]
 
     def merge_things(self, keep_id: str, gone_id: str, by: str) -> Merge:
-        """An admin says two things are one (T50): the other one's links, merges, names, codes and
+        """An admin says two things are one (T51): the other one's links, merges, names, codes and
         readers move to the kept one and it goes, in one transaction, logged for
         :meth:`unmerge_things`. A link between the two is set aside: a thing does not relate to
         itself. ``LookupError`` unless both are there; ``ValueError`` unless the same readers read
@@ -347,7 +352,7 @@ class Store:
             self._update("merges", {"_id": merge.id}, {"$set": {"undone": {"by": by, "at": at}}}, s)
 
     def thing_merges(self) -> list[Merge]:
-        """Admins' merges of two things that stand, newest first (T50)."""
+        """Admins' merges of two things that stand, newest first (T51)."""
         found = self._find("merges", {"$and": [{"method": "admin"}, {"undone": None}]})
         return sorted((Merge.model_validate(d) for d in found), key=lambda m: m.at, reverse=True)
 

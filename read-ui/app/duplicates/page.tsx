@@ -13,7 +13,7 @@ type Tab = "things" | "items" | "merged";
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 /**
- * Admin (T50): things and items that may be one, by name, meaning and wording. Nothing merges by
+ * Admin (T51): things and items that may be one, by name, meaning and wording. Nothing merges by
  * itself: the admin keeps one thing and the other's names, codes and connections move to it, which
  * Merged undoes. Items are never merged: a copy is deleted from its page.
  */

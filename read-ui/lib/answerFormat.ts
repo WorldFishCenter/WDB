@@ -264,6 +264,15 @@ export function fileName(path: string): string {
   return path.split("/").pop() || path;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** An item's "as of" date (`Item.as_of`: YYYY, YYYY-MM or YYYY-MM-DD) at the precision it has. */
+export function asOf(date: string): string {
+  const [y, m, d] = date.split("-");
+  if (!m) return y;
+  return `${d ? `${Number(d)} ` : ""}${MONTHS[Number(m) - 1]} ${y}`;
+}
+
 export const MODE_WORD: Record<Mode, string> = {
   A: "Graph link",
   B: "From documents",

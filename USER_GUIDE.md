@@ -30,7 +30,8 @@ each headed by where it comes from:
   Links marked **Inferred** are leads, not stated facts. "See them as a graph" draws them.
 - **Not in the knowledge base** — anything the brain cannot answer is listed, never made up.
 
-Answers use only what you may see: the organisation's items and your own.
+Answers use only what you may see: the organisation's items and your own. Each source says **as
+of** when its content is from, so you can tell how current the evidence is.
 
 Ask a follow-up in the same conversation ("and in Tanzania?", "who led it?"): WDB reads the earlier
 turns, so "it" and "that project" mean what you meant.
@@ -165,6 +166,18 @@ answers treat it as stated. You can edit or remove it while you can edit the ite
 is in the organisation, an admin can. A connection is about what things are, never a file's shape
 or format.
 
+**As of**, at the top of an item's page, says when its content is from: the source's own date when
+WDB knows it (a repository's last change, a web page's last update, or the date the item states),
+else the day WDB read it. Answers show it beside each source.
+
+**Versions.** A file you upload is a snapshot. When there is a newer one, such as next month's
+dataset, press **Upload a new version** on the item's page and choose the file, while you can edit
+the item (once it is in the organisation, an admin can). WDB reads the new file and it becomes the
+item: answers use only it, and connections people added stay. The item keeps its place (an approved
+item stays in the organisation) and the **Versions** section lists the earlier ones. A link or GitHub
+repository is checked every week instead: WDB asks whether it changed and reads it again only if it
+did, as a new version of the same item. **Versions** says when it was last checked and what WDB found.
+
 A dataset's page says **what one row records**, such as "one catch item of a trip". WDB drafts the
 line; **Confirm** it or **Edit** it while you can edit the item. Answers with numbers count at that
 unit and say it. Write a subject, never the table's shape: "one row per record" or "long format"
@@ -221,7 +234,8 @@ mention stay. WDB asks twice, the second time saying it cannot be undone.
 
 **Admin tools**, at the bottom of the page, lists the items stuck being read (still being read an
 hour after their last change, as when WDB's AI service was down); **Read again** puts them back on
-the queue.
+the queue. **Weekly link check** lists the links and GitHub repositories whose last check found a
+change (WDB read the new version) or could not reach them (the item keeps the version it has).
 
 ## Feedback (admins)
 

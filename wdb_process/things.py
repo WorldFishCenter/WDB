@@ -2,7 +2,7 @@
 against the things already known, then store the item's links.
 
 Matching on arrival reads only what **the item's owner may read**: a thing with the same standard
-code is the same thing, and so is one that already holds the mention's name (T50); otherwise the
+code is the same thing, and so is one that already holds the mention's name (T51); otherwise the
 closest things by meaning are candidates, and Claude decides "same" or "new". Every merge is logged
 with enough to undo it, and a private item's names for an organisation thing wait in the log until
 the item is approved. This is the canonical-entity guard as code.
@@ -206,7 +206,7 @@ def things(store: Store, files, item_id: str, extractor, matcher, embedder: Embe
 def undo_merge(store: Store, embedder: Embedder, merge_id: str, by: str) -> Thing:
     """An admin says a mention is not the thing it was merged into (architecture §5.6): it becomes
     a thing of its own, the names and codes the merge added leave the old thing, and the item's
-    links move to the new one. An admin's merge of two things (T50) puts the other thing back.
+    links move to the new one. An admin's merge of two things (T51) puts the other thing back.
     Returns the thing that is back on its own."""
     merge = store.get_merge(merge_id)
     if merge is None or merge.undone:
@@ -231,7 +231,7 @@ def undo_merge(store: Store, embedder: Embedder, merge_id: str, by: str) -> Thin
     return thing
 
 
-# Possible duplicates (T50), set on the live store 2026-12-19: the twin "Peskas Kenya" things are
+# Possible duplicates (T51), set on the live store 2026-12-19: the twin "Peskas Kenya" things are
 # 0.97 alike in meaning, two first names 0.94, so 0.93 lists a few to dismiss by eye; sibling
 # repositories' READMEs share 0.49 of their wording and templated dataset summaries 0.85.
 ALIKE = 0.93
@@ -257,7 +257,7 @@ def _shared(a: set, b: set) -> float:
 
 
 def possible_duplicates(store: Store, embedder: Embedder) -> dict:
-    """What an admin may want to merge or delete (T50); nothing merges by itself.
+    """What an admin may want to merge or delete (T51); nothing merges by itself.
 
     ``things``: pairs of one category that the same readers read (only those can merge), with a name
     in common (:func:`fold`) or at least :data:`ALIKE` in meaning. Their text is embedded again, with

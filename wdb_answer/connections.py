@@ -131,7 +131,7 @@ def _citation(g: Graph, link: Link) -> CitationA:
     item = g.items[link.item]
     return CitationA(source_file=source_name(item), note=said(link),
                      subject=g.names[link.subject], relation=link.relation, object=g.names[link.object],
-                     confidence=_confidence(link), item=item.id, title=item.title)
+                     confidence=_confidence(link), item=item.id, title=item.title, as_of=item.as_of)
 
 
 def _confidence(link: Link) -> str:

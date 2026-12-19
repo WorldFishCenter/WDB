@@ -132,6 +132,7 @@ def test_numbers_cite_the_query_and_its_rows(kb):
     (claim,) = ans.claims
     assert claim.citations[0].result == [{"n": 2, "avg_catch_kg": 3.0}]
     assert claim.citations[0].item == DATA
+    assert claim.citations[0].as_of == "2025-06"  # when the dataset is from, shown with the citation
 
 
 def test_numbers_aggregate_at_the_datasets_grain_and_say_it(kb):

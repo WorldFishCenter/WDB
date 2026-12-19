@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 
 import {
+  asOf,
   chartPoints,
   chartWords,
   niceTicks,
@@ -195,4 +196,10 @@ test("axis ticks are round steps from zero past the largest value", () => {
   assert.deepEqual(niceTicks([71.98, 31.88]), [0, 20, 40, 60, 80]);
   assert.deepEqual(niceTicks([-3, 9]), [-5, 0, 5, 10]);
   assert.deepEqual(niceTicks([0, 0]), [0]);
+});
+
+test("an as-of date reads at the precision the item has", () => {
+  assert.equal(asOf("2025"), "2025");
+  assert.equal(asOf("2025-06"), "Jun 2025");
+  assert.equal(asOf("2026-03-03"), "3 Mar 2026");
 });
