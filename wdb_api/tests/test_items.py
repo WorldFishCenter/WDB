@@ -493,17 +493,19 @@ def test_a_new_version_of_a_file_replaces_it_for_answers_and_keeps_the_curated_l
     admin.post(f"/items/{item_id}/links", json={"subject": things["Peskas"], "relation": "works in",
                                                 "object": things["Mozambique"], "note": "Its team says so."})
 
+    # Its owner keeps the organisation's copy current; another member cannot.
     body = {"name": "peskas.md", "hash": content_hash(DOC2), "size": len(DOC2), "origin": ORIGIN}
-    assert not ana.get(f"/items/{item_id}").json()["can"]["revise"]  # the organisation's: an admin's to change
-    assert ana.post(f"/items/{item_id}/versions", json=body).status_code == 403
+    assert ana.get(f"/items/{item_id}").json()["can"]["revise"]
+    assert not bea.get(f"/items/{item_id}").json()["can"]["revise"]
     assert bea.post(f"/items/{item_id}/versions", json=body).status_code == 403
-    assert admin.post(f"/items/{item_id}/versions", json=body | {"hash": content_hash(DOC)}).status_code == 400
-    r = admin.post(f"/items/{item_id}/versions", json=body).json()
+    assert ana.post(f"/items/{item_id}/versions", json=body | {"hash": content_hash(DOC)}).status_code == 400
+    r = ana.post(f"/items/{item_id}/versions", json=body).json()
     uploaded = {"file": r["file"], "hash": content_hash(DOC2)}
-    assert admin.post(f"/items/{item_id}/versions/uploaded", json=uploaded).status_code == 409  # not uploaded yet
-    assert admin.post(f"/items/{item_id}/versions/uploaded", json=uploaded | {"file": "../x/" + r["file"]}).status_code == 400
+    assert ana.post(f"/items/{item_id}/versions/uploaded", json=uploaded).status_code == 409  # not uploaded yet
+    assert ana.post(f"/items/{item_id}/versions/uploaded", json=uploaded | {"file": "../x/" + r["file"]}).status_code == 400
     setup.files.put(r["upload_url"], DOC2)
-    assert admin.post(f"/items/{item_id}/versions/uploaded", json=uploaded).json()["item"]["state"] == "processing"
+    assert bea.post(f"/items/{item_id}/versions/uploaded", json=uploaded).status_code == 403
+    assert ana.post(f"/items/{item_id}/versions/uploaded", json=uploaded).json()["item"]["state"] == "processing"
 
     page = bea.get(f"/items/{item_id}").json()  # read at once, there being no queue here
     item = page["item"]
@@ -514,6 +516,11 @@ def test_a_new_version_of_a_file_replaces_it_for_answers_and_keeps_the_curated_l
     named = {page["things"][lk["object"]]["name"] for lk in page["links"] if lk["subject"] == item_id}
     assert named == {"Peskas", "Kenya"}
     assert [lk["note"] for lk in page["links"] if lk["basis"] == "curated"] == ["Its team says so."]
+
+    # No review: an admin sees the new version among what changed.
+    (row,) = admin.get("/refreshes").json()["uploaded"]
+    assert (row["id"], row["uploaded"]["actor"], row["uploaded"]["at"]) == (item_id, "ana", item["received"])
+    assert as_("bea").get("/refreshes").status_code == 403
 
 
 def test_the_weekly_check_queues_one_task_per_link_and_an_admin_sees_what_it_found(as_, setup, monkeypatch):
@@ -539,6 +546,7 @@ def test_the_weekly_check_queues_one_task_per_link_and_an_admin_sees_what_it_fou
     setup.queue = lambda item_id, task="process": queued.append((item_id, task))
     queue = {"authorization": "Bearer queue"}
 
+    assert admin.get("/refreshes").json() == {"last": None, "items": [], "uploaded": []}  # no check has run
     assert ana.post("/tasks/refresh").status_code == 401  # a Clerk session is not the scheduler
     assert ana.post("/tasks/refresh", headers=queue).json() == {"queued": 1}
     assert queued == [(item.id, "refresh")]
@@ -548,5 +556,7 @@ def test_the_weekly_check_queues_one_task_per_link_and_an_admin_sees_what_it_fou
     assert ana.post(f"/tasks/refresh/{item.id}", headers=queue).json() == {"outcome": "changed"}
     assert queued[-1] == (item.id, "process")  # read again on the queue, like anything added
     assert as_("bea").get("/refreshes").status_code == 403
-    (row,) = admin.get("/refreshes").json()
+    found = admin.get("/refreshes").json()
+    (row,) = found["items"]
     assert (row["id"], row["state"], row["refresh"]["outcome"]) == (item.id, "processing", "changed")
+    assert found["last"] == row["refresh"]["at"]

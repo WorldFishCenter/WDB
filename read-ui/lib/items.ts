@@ -232,8 +232,14 @@ export async function uploadVersion(id: string, file: File): Promise<{ item: Ite
   return call(`/items/${id}/versions/uploaded`, { method: "POST", body: { file: name, hash } });
 }
 
-/** Admin: the links whose last weekly check found a change or could not reach them. */
-export const refreshes = () => call<Row[]>("/refreshes");
+/**
+ * Admin: when the weekly check last ran (null before its first run), the links it found changed or
+ * could not reach, and the new versions people uploaded in the last 30 days, with who and when.
+ */
+export const refreshes = () =>
+  call<{ last: string | null; items: Row[]; uploaded: (Row & { uploaded: { at: string; name: string; actor: string } })[] }>(
+    "/refreshes",
+  );
 /** Admin: items waiting for review, deleted ones, or the ones being read. */
 export const reviewQueue = (state: "pending" | "deleted" | "processing" = "pending") => call<Row[]>(`/review?state=${state}`);
 export const itemPage = (id: string) => call<ItemPage>(`/items/${id}`);
