@@ -1,7 +1,7 @@
 """Add and review on the new core (architecture §5–6, roadmap T22): add a file, link, note or idea;
 an item's page; the admin queue; the map of what a reader may see (T40); the Library and Search
-everywhere (T46). Every state change is a :func:`wdb_store.gate.apply`; who may open an item is
-:func:`wdb_store.scope.item_access`.
+everywhere (T46); the Overview's counts (T30). Every state change is a
+:func:`wdb_store.gate.apply`; who may open an item is :func:`wdb_store.scope.item_access`.
 Processing goes on the Cloud Tasks queue, which calls ``/tasks/process/{id}`` back; without a queue
 (locally, in tests) it runs after the response.
 """
@@ -273,8 +273,8 @@ class _Named:
     def names(self, item: Item) -> list[str]:
         return [n for t in self.of.get(item.id, ()) for n in (self.things[t].name, *self.things[t].aliases)]
 
-    def places(self, item: Item) -> list[Thing]:
-        found = [self.things[t] for t in self.of.get(item.id, ()) if self.things[t].category == "place"]
+    def places(self, item: Item, category: str = "place") -> list[Thing]:
+        found = [self.things[t] for t in self.of.get(item.id, ()) if self.things[t].category == category]
         return sorted(found, key=lambda t: t.name.casefold())
 
     def matching(self, items: list[Item], q: str) -> list[Item]:
@@ -282,10 +282,10 @@ class _Named:
         return [i for i in items if _hit(words, i.title, i.summary, *self.names(i))]
 
 
-def _browse(items: list[Item], named: _Named, f: Browse, by: Caller) -> dict:
-    """One page of ``items`` as ``f`` asks, the total that match, and what each filter can take."""
-    # ponytail: filters and sorts the reader's items in memory (Search everywhere too); Atlas Search
-    # with $skip/$limit once there are tens of thousands.
+def _filtered(items: list[Item], named: _Named, f: Browse) -> list[Item]:
+    """The ``items`` that ``f``'s search and filters keep (its order and page aside)."""
+    # ponytail: filters the reader's items in memory (the Library, Search everywhere, the Overview);
+    # Atlas Search with $skip/$limit once there are tens of thousands.
     now = datetime.now(timezone.utc)
 
     def kept(i: Item) -> bool:
@@ -294,7 +294,12 @@ def _browse(items: list[Item], named: _Named, f: Browse, by: Caller) -> dict:
                 and (not f.place or f.place in named.of.get(i.id, ()))
                 and (f.since == "any" or (age > timedelta(days=DAYS[f.since])) == (f.since == "older")))
 
-    found = sorted((i for i in named.matching(items, f.q) if kept(i)), key=_added, reverse=f.sort != "oldest")
+    return [i for i in named.matching(items, f.q) if kept(i)]
+
+
+def _browse(items: list[Item], named: _Named, f: Browse, by: Caller) -> dict:
+    """One page of ``items`` as ``f`` asks, the total that match, and what each filter can take."""
+    found = sorted(_filtered(items, named, f), key=_added, reverse=f.sort != "oldest")
     if f.sort == "connected":  # stable: the newest first among equals
         found.sort(key=lambda i: len(named.of.get(i.id, ())), reverse=True)
     places = Counter((t.id, t.name) for i in items for t in named.places(i))
@@ -345,6 +350,21 @@ def search(b: BackendsDep, by: By, q: str = "", limit: Annotated[int, Query(ge=1
     return {"items": [_row(i, by) for i in items[:limit]], "total_items": len(items),
             "things": [_thing(t) for t in things[:limit]],
             "conversations": [{"id": c.id, "title": c.title, "created": c.created} for c in talks[:limit]]}
+
+
+@router.get("/overview")
+def overview(f: Annotated[Browse, Query()], b: BackendsDep, by: By) -> dict:
+    """What the knowledge base the caller may read holds (T30): the items the Library's filters keep,
+    counted by type, by the places and topics they name, and by the day they were added. Counting
+    only, no model call. Each count is what the Library lists for that filter."""
+    named = _Named(b, by)
+    items = _filtered(b.store.items(by.user, "both"), named, f)
+    named_by = {c: Counter((t.id, t.name) for i in items for t in named.places(i, c)) for c in ("place", "topic")}
+    return {"total": len(items),
+            "types": _counted(Counter((i.type, i.type) for i in items if i.type)),
+            "places": _counted(named_by["place"]),
+            "topics": _counted(named_by["topic"]),
+            "added": _counted(Counter((_added(i)[:10],) * 2 for i in items))}
 
 
 @router.get("/review")
