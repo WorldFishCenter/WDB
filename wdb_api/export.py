@@ -9,8 +9,6 @@ import io
 import re
 from dataclasses import dataclass, field
 
-from docx import Document
-
 from wdb_answer.consult import OPENING
 from wdb_contract import Advice, CitationA, CitationB, Claim, RouterAnswer, Verdict, from_wire, source_line
 from wdb_store.models import Turn
@@ -174,6 +172,8 @@ def text(doc: Doc) -> str:
 
 def docx(doc: Doc) -> bytes:
     """A Word document: the written answer's headings, lists and bold kept; advice in italics."""
+    from docx import Document  # imported here: it is slow, and the API imports this module at every cold start
+
     d = Document()
     d.add_heading(doc.title, 1)
     for kind, x in doc.blocks:

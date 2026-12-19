@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { addFile, byQuote, type FileSteps } from "./items";
+import { addFile, byQuote, call, lastSeen, type FileSteps } from "./items";
 
 test("a retry after a failed upload uploads again without adding the file again", async () => {
   const calls: string[] = [];
@@ -32,4 +32,26 @@ test("links stating one quote share a group, in the order they came; one with no
   const l = (id: string, quote: string) => ({ id, quote });
   const groups = byQuote([l("ke", "Kenya, Mozambique"), l("x", ""), l("mz", "Kenya, Mozambique"), l("y", " ")]);
   assert.deepEqual(groups.map((g) => g.links.map((x) => x.id)), [["ke", "mz"], ["x"], ["y"]]);
+});
+
+test("a read is kept per user to show again, the same reply is the same object, and a change forgets them", async () => {
+  let reply = { n: 1 };
+  globalThis.fetch = (async () => Response.json(reply)) as typeof fetch;
+  const as = (id: string | null) => Object.assign(globalThis, { Clerk: { user: id && { id } } });
+
+  as("ana");
+  const first = await call<{ n: number }>("/library");
+  assert.equal(lastSeen("/library"), first);
+  assert.equal(await call("/library"), first); // unchanged: the same object, so nothing draws again
+  as("bob");
+  assert.equal(lastSeen("/library"), undefined); // never another reader's
+  as(null);
+  await call("/library");
+  assert.equal(lastSeen("/library"), undefined); // nobody signed in: nothing kept
+
+  as("ana");
+  reply = { n: 2 };
+  assert.deepEqual(await call("/library"), { n: 2 });
+  await call("/items/i1/share", { method: "POST", body: {} });
+  assert.equal(lastSeen("/library"), undefined);
 });

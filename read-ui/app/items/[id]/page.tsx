@@ -9,7 +9,7 @@ import { ConsultAbout } from "@/components/consult/ConsultAbout";
 import { TypePicker } from "@/components/items/TypePicker";
 import { Confirm, DELETING } from "@/components/items/Confirm";
 import {
-  addLink, byQuote, editItem, editLink, eraseItem, itemName, itemPage, linkableThings, moveItem, removeLink,
+  addLink, byQuote, editItem, editLink, eraseItem, itemName, itemPage, lastSeen, linkableThings, moveItem, removeLink,
   restoreLink, STATE_LABEL, undoMerge, when, type CuratedInput, type ItemPage, type Link, type Thing,
 } from "@/lib/items";
 import s from "@/components/ingestion/ingest.module.scss";
@@ -20,7 +20,7 @@ import x from "@/components/items/items.module.scss";
 export default function ItemPageView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const [page, setPage] = useState<ItemPage | null>(null);
+  const [page, setPage] = useState<ItemPage | null>(() => lastSeen<ItemPage>(`/items/${id}`) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);

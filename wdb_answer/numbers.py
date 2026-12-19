@@ -10,8 +10,6 @@ import json
 import re
 import tempfile
 
-import duckdb
-
 from wdb_contract import Answer, CitationC, Claim, Figure, Unanswered, UnansweredCode, refusal
 from wdb_store.models import Item, Scope
 from wdb_store.store import Store
@@ -65,6 +63,8 @@ class QueryError(Exception):
 def run(parquet: bytes, sql: str) -> list[dict]:
     """The query's rows (at most :data:`MAX_ROWS`), over the dataset as table ``t``, with file
     access off and the settings locked: only one SELECT runs."""
+    import duckdb  # imported here: it is slow, and the API imports this module at every cold start
+
     con = duckdb.connect()
     try:
         with tempfile.NamedTemporaryFile(suffix=".parquet") as f:

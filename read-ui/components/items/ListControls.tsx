@@ -1,27 +1,34 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { call, lastSeen } from "@/lib/items";
 import { SORT_LABEL, PAGE_SIZE, type Browse, type Listing, type Sort } from "@/lib/search";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "./items.module.scss";
 
 /**
- * One page of a list as `b` asks, loaded a moment after the last change (so typing sends one
- * request), a late reply to an older ask never replacing a newer one. `pending` while the page shown
- * answers an earlier ask; `reload` asks again.
+ * One page of a list as `b` asks (from `path(b)`), loaded at once, then a moment after the last
+ * change (so typing sends one request), a late reply to an older ask never replacing a newer one.
+ * What this tab last had for it shows meanwhile. `pending` while the page shown answers an earlier
+ * ask; `reload` asks again.
  */
-export function useListing(load: (b: Browse) => Promise<Listing>, b: Browse) {
-  const [shown, setShown] = useState<{ b: Browse; listing: Listing } | null>(null);
+export function useListing(path: (b: Browse) => string, b: Browse) {
+  const [shown, setShown] = useState<{ b: Browse; listing: Listing } | null>(() => {
+    const listing = lastSeen<Listing>(path(b));
+    return listing ? { b, listing } : null;
+  });
   const [error, setError] = useState<string | null>(null);
   const [asked, setAsked] = useState(0);
+  const typed = useRef(false);
   useEffect(() => {
     let live = true;
-    const timer = setTimeout(() => load(b).then(
+    const timer = setTimeout(() => call<Listing>(path(b)).then(
       (listing) => { if (live) { setShown({ b, listing }); setError(null); } },
       (e: Error) => { if (live) setError(e.message); },
-    ), 200);
+    ), typed.current ? 200 : 0);
+    typed.current = true;
     return () => { live = false; clearTimeout(timer); };
-  }, [load, b, asked]);
+  }, [path, b, asked]);
   const reload = useCallback(() => setAsked((n) => n + 1), []);
   return { listing: shown?.listing ?? null, pending: shown?.b !== b, error, reload };
 }

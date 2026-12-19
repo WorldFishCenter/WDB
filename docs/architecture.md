@@ -124,7 +124,8 @@ they brought one, and the turns (message, the answer or the questions asked of t
 the reply, the draft brought with it, and the owner's rating of it, T47), whether it is pinned.
 Read only by its owner, but for the turns they rated (§7.1); never evidence, outside every scope.
 
-**`settings`** — the current rule version, model ids per job, and the reprocess history.
+**`settings`** — the current rule version, model ids per job, the reprocess history, and the store's
+version: every write but a conversation's moves it, so the API reuses what it read until then.
 
 Passages, things and links all carry `rule_version`; every query reads the current one. That one
 field is what makes a full reprocess safe to preview and roll back (§8).

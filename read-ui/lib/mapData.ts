@@ -100,7 +100,12 @@ function seeded(seed: number): () => number {
 const byName = (m: Map<string, MapThing>) => (a: string, b: string) =>
   m.get(a)!.name.localeCompare(m.get(b)!.name);
 
+// One analysis per reply: the Map and the Overview share it, and a page shown again reuses it.
+const analysed = new WeakMap<MapData, MapModel>();
+
 export function analyse(data: MapData): MapModel {
+  const kept = analysed.get(data);
+  if (kept) return kept;
   const byId = new Map(data.things.map((t) => [t.id, t]));
   const neighbours = new Map(data.things.map((t) => [t.id, new Set<string>()]));
   const linksOf = new Map(data.things.map((t) => [t.id, [] as MapLink[]]));
@@ -143,7 +148,9 @@ export function analyse(data: MapData): MapModel {
   bridges.sort((a, b) => b.clusters.length - a.clusters.length || byName(byId)(a.thing, b.thing));
 
   const isolated = data.things.filter((t) => !neighbours.get(t.id)!.size).map((t) => t.id).sort(byName(byId));
-  return { byId, neighbours, linksOf, clusterOf, clusters, isolated, bridges };
+  const model = { byId, neighbours, linksOf, clusterOf, clusters, isolated, bridges };
+  analysed.set(data, model);
+  return model;
 }
 
 /** The things within `depth` links of `id`, itself included. */

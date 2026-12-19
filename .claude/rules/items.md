@@ -39,6 +39,14 @@ retired, deleted) matches no scope. Things name their readers in `owners`.
 `Files` has `MemoryFiles` and `GcsFiles` (one object per item, never overwritten). Pass them in.
 They, the embedder and processing's describer, extractor and matcher sit in `wdb_answer.Backends`
 with answering's seams: WDB's one setup, built once (`wdb_api.items.backends`; tests inject theirs).
+An endpoint that only reads or moves items takes the store alone (`wdb_api.items.store`), so a cold
+start builds no model client for it.
+
+The store keeps what it read until the store changes: every write but a conversation's moves its
+version (`Store._version`; on Atlas `settings.store_version`, moved after a transaction commits), and
+a kept read is keyed by its whole query, the reader's scope included. A new write primitive moves the
+version too, or reads go stale; so does a hand edit in Atlas: add 1 to `store_version` after it. Lists read items without `text`, `table` and `steps` (`brief=True`) and
+the links as the ids each item names (`Store.named`): Atlas sends about 90 KB/s to WDB.
 
 ## Processing
 
