@@ -43,7 +43,7 @@ def citation_lines(mode: str, cit, *, indent: str = "      ", quote_len: int = 2
 def source_line(cit) -> str:
     """A citation in one line a reader can check, for an answer copied or exported (T47): its item,
     then the link it states, where in it and the quote, or the query computed."""
-    title = cit.title or cit.source_file
+    title = (cit.title or cit.source_file) + (f" (as of {cit.as_of})" if cit.as_of else "")
     mode = type(cit).__name__[-1]
     if mode == "A":
         note = f" (“{cit.note}”)" if cit.note else ""

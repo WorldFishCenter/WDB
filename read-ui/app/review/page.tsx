@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
 import { TypePicker } from "@/components/items/TypePicker";
-import { editItem, itemName, moveItem, requeueStuck, reviewQueue, when, type ItemType, type Row } from "@/lib/items";
+import { editItem, itemName, moveItem, refreshes, requeueStuck, reviewQueue, when, type ItemType, type Row } from "@/lib/items";
 import { choices, matches, movedAt, NO_FILTERS, SINCE_LABEL, stuck, type Filters, type Since } from "@/lib/review";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
 type Tab = "pending" | "deleted";
-interface Lists { pending: Row[]; deleted: Row[]; reading: Row[] }
+interface Lists { pending: Row[]; deleted: Row[]; reading: Row[]; checked: Row[] }
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The admin queue: items shared with the organisation, oldest first; the deleted ones; admin tools. */
@@ -26,8 +26,8 @@ export default function ReviewPage() {
   const [requeued, setRequeued] = useState<number | null>(null);
 
   const load = () =>
-    Promise.all([reviewQueue(), reviewQueue("deleted"), reviewQueue("processing")]).then(
-      ([pending, deleted, reading]) => setLists({ pending, deleted, reading }),
+    Promise.all([reviewQueue(), reviewQueue("deleted"), reviewQueue("processing"), refreshes()]).then(
+      ([pending, deleted, reading, checked]) => setLists({ pending, deleted, reading, checked }),
       (e: Error) => setError(e.message),
     );
   useEffect(() => {
@@ -133,7 +133,7 @@ export default function ReviewPage() {
             </>
           )}
 
-          <AdminTools reading={lists.reading} busy={busy} requeued={requeued}
+          <AdminTools reading={lists.reading} checked={lists.checked} busy={busy} requeued={requeued}
             onRequeue={() => run(async () => setRequeued((await requeueStuck()).requeued.length))} />
         </>
       )}
@@ -247,8 +247,9 @@ function QueueRow({ row, moved, busy, picked, onPick, onRetype }: {
 }
 
 /** What only an admin needs now and then, apart from the queue. */
-function AdminTools({ reading, busy, requeued, onRequeue }: {
+function AdminTools({ reading, checked, busy, requeued, onRequeue }: {
   reading: Row[];
+  checked: Row[];
   busy: boolean;
   requeued: number | null;
   onRequeue: () => void;
@@ -283,6 +284,32 @@ function AdminTools({ reading, busy, requeued, onRequeue }: {
           <button type="button" className={`${s.btn} ${s.small}`} disabled={busy || late.length === 0} onClick={onRequeue}>
             {late.length > 1 ? `Read ${late.length} again` : "Read again"}
           </button>
+        </div>
+        <div className={x.tool}>
+          <div>
+            <strong>Weekly link check</strong>
+            <p>
+              WDB asks every link and GitHub repository each week whether it changed. A changed one is read again as a new
+              version of the same item; one WDB could not reach keeps the version it has.
+            </p>
+            {checked.length > 0 ? (
+              <ul className={x.toolList}>
+                {checked.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/items/${r.id}`}>{itemName(r)}</Link>{" "}
+                    <span>
+                      {r.refresh.outcome === "changed"
+                        ? r.state === "failed" ? "changed, and its new version could not be read" : "changed: new version"
+                        : `could not be reached${r.refresh.note ? `: ${r.refresh.note}` : ""}`}
+                      {r.refresh.at && <> · <time dateTime={r.refresh.at}>{when(r.refresh.at)}</time></>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={x.toolStatus}>Nothing changed or out of reach at the last check.</p>
+            )}
+          </div>
         </div>
       </div>
     </Section>

@@ -26,7 +26,7 @@ RRF_K = 60  # reciprocal rank fusion's usual constant
 COLLECTIONS = ("items", "passages", "things", "links", "removed_links", "merges", "settings", "conversations")
 RULE_VERSION = 1  # until settings names another
 FOUND = {"basis": {"$in": ["extracted", "inferred"]}}  # links processing found, not curated ones
-LISTED = ("text", "table", "steps")  # the bulk of an item: its page reads them, a list does not
+LISTED = ("text", "table", "steps", "versions")  # the bulk of an item: its page reads them, a list does not
 UNKEPT = "conversations"  # read only by their owner, written at every turn: never kept (Store._memo)
 
 
@@ -223,6 +223,11 @@ class Store:
     def item_links(self, item_id: str) -> list[Link]:
         query = {"$and": [{"item": item_id}, {"rule_version": self.rule_version()}]}
         return [Link.model_validate(d) for d in self._find("links", query)]
+
+    def linked_items(self) -> list[str]:
+        """The ids of the items read from a link and still in use: what the weekly check asks again."""
+        query = {"$and": [{"state": {"$in": ["private", "pending", "returned", "org"]}}, {"url": {"$nin": [None]}}]}
+        return [d["_id"] for d in self._find("items", query, skip=("text", "table", "steps", "versions", "history"))]
 
     def things_by_ids(self, ids: list[str]) -> list[Thing]:
         return [Thing.model_validate(d) for d in self._find("things", {"_id": {"$in": ids}})]

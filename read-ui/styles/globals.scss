@@ -118,6 +118,13 @@ table {
   }
 }
 
+// A cited item's "as of" date, beside its name (SourceLink).
+.wf-asof {
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-muted);
+  white-space: nowrap;
+}
+
 // Visually hidden but read by assistive tech.
 .wf-sr-only {
   position: absolute;

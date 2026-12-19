@@ -179,7 +179,8 @@ def answer(store: Store, files, user: str, scope: Scope, question: str, claude: 
                        f"no rows in {item.title} match the question")
     claim = Claim(text=f"{plan['description']} {_rows_text(rows)}.",
                   citations=(CitationC(source_file=source_name(item), note="", sql=plan["sql"].strip(),
-                                       result=rows, item=item.id, title=item.title, grain=item.grain or "",
+                                       result=rows, item=item.id, title=item.title, as_of=item.as_of,
+                                       grain=item.grain or "",
                                        assumptions=tuple(plan.get("assumptions", []))),),
                   mode="C")
     figure = chart(rows, plan["sql"])

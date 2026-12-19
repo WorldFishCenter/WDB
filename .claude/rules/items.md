@@ -20,9 +20,13 @@ action up in `TRANSITIONS`, checks the actor (`system`, `owner`, `admin`) and th
 returns the item with a history entry appended: the history is the audit log (state, time, actor,
 note). A wrong actor is a 403, a wrong state a 409. Adding a state or move means declaring it there.
 
-What a reader may do with an item (`gate.allowed`: edit, share, review, consult, delete, restore, erase) and whether they may
+What a reader may do with an item (`gate.allowed`: edit, share, review, retry, revise, consult, delete, restore, erase) and whether they may
 remove a link (`gate.can_remove_link`) come from the same tables. The API sends them and the web
 app shows them: never re-derive a permission from a state or role in a handler or a page.
+
+A new version (`revise` by a person, `refresh` by the weekly check) is a move like any other: its
+content goes through `gate.apply(..., content=...)`, which keeps the old content in `versions`, and
+`ready` returns the item to the state it was in before.
 
 `gate.VISIBILITY` says what each state lets readers see, and is copied onto the item's passages and
 links, so a search never has to join back to the item.

@@ -66,7 +66,8 @@ from tables.
 
 ### 4.1 Files (GCS, bucket `wdb-kb`)
 
-- `items/<item_id>/<original file name>` — the original, as uploaded. Never changed.
+- `items/<item_id>/<original file name>` — the original, as uploaded. Never changed. A new version
+  of it (T50, §6) is stored beside it as `<name>.<first 12 hex digits of its hash>.<extension>`.
 - `items/<item_id>/table.parquet` — for a table: a typed copy DuckDB reads fast.
 - `items/<item_id>/text.json` — for a document, note or idea: its text as blocks with their
   locations (page, section), read once (§5 step 2) and used by the later steps.
@@ -88,6 +89,9 @@ and the API streams it or signs a short-lived URL after checking.
 | `owner`, `state`, `visibility` | Who added it; where it is in its life (§6); `private`, `org`, or `hidden` while processing, failed, retired or deleted (set from the state by `gate.apply()`). |
 | `file` / `text` / `url` | The GCS path of the original, the text of a note or idea, or the source link. |
 | `content_hash` | Catches duplicates at upload; keys the processing cache. |
+| `source_date`, `received`, `as_of` | The content's own date as its source gives it (GitHub's last push, a page's Last-Modified), and when WDB received this version. `as_of` (computed, `Item.as_of`) is the source's date if known, else the date the item states, else when WDB read it: shown on the item page and with every citation (T50). |
+| `etag`, `refresh` | A link's ETag, so the weekly check asks it cheaply; the last check: when, and unchanged, changed or failed with why (T50). |
+| `versions` | The earlier content this item held (file or text, hash, source date, when received and replaced), oldest first. Kept for history; never read for answers. |
 | `table` | Datasets only: each column's type, meaning and value domain (what `_dict.md` holds today). |
 | `grain`, `grain_by` | Datasets only: what one row records, as a subject ("one catch item of a trip"), never a shape; who confirmed it, empty while it is the system's draft (T25). |
 | `supersedes` | The item this one replaces, if any. Answers prefer the newer one. |
@@ -180,6 +184,14 @@ safely.
    CLAUDE.md.
 7. **Ready.** The item, its passages and its links become visible to the owner (§6).
 
+**Keeping content current** (T50). Once a week Cloud Scheduler calls `/tasks/refresh` with the
+queue's identity, and one Cloud Task per item read from a link and still in use asks its source
+whether it changed (`wdb_process.refresh`): GitHub's last push, else the page's ETag or
+Last-Modified in a conditional request, else the content hash of what it serves. An unchanged
+source costs no model call. A changed one becomes the item's new version through the gate's
+`refresh` move and is read again from step 2, like anything added. A source WDB cannot reach is
+recorded on the item, which keeps the version it has; Review's admin tools list both.
+
 Processing is triggered through a queue (Cloud Tasks) that calls the API's processing endpoint,
 so a failure that may pass (a timeout, a rate limit) is retried and the upload request returns at
 once. A call WDB's AI service refuses (no credit, a bad key) fails the item at once, and the queue's
@@ -212,6 +224,13 @@ An item's `state`, moved only by `gate.apply()`:
 
 - Uploading is private by default; "share with the organisation" at upload goes straight on to
   `pending` once processed.
+- **New versions** (T50). `revise` (whoever may edit an uploaded file: the owner while private,
+  pending or returned; an admin while pending or in the organisation) and `refresh` (the weekly
+  check of a link, a system move) take a private, pending, returned or organisation item back to
+  `processing` with its new content; the content it replaces joins `versions`. Once read, `ready`
+  returns it to the state it was in, so an organisation item stays the organisation's without a new
+  review, and a failed reading, retried, returns there too. Reading again replaces its passages and
+  the links WDB found, so answers read only the current version; curated links stay.
 - At approval the admin sees the summary and the links the system found, and can remove wrong
   ones (owner decision §9.6), then or at any later time. A removed link waits in `removed_links`,
   so the removal can be undone, until the item is read again or erased. Whoever may edit a dataset confirms or rewrites its grain; a grain
@@ -265,7 +284,7 @@ question → router → connections · passages · numbers → answer contract �
   An empty or unresolvable query is a refusal, never a guessed number.
 - **Answer contract** (`wdb_contract`). Unchanged rules: every claim cites; a gap is stated, typed
   and never back-filled. One change: a citation points to an **item** (id, title, location) instead
-  of a path in the knowledge-base folder.
+  of a path in the knowledge-base folder, with the item's `as_of` date, which the web app shows beside it.
 - **The wire form** (`wdb_contract.wire`). An answer or a reply as the API sends it and a
   conversation keeps it: `to_wire` writes it and `from_wire` reads it back, here and nowhere else.
   Each citation names its `type` (A, B or C) and carries what it states as fields (a link's

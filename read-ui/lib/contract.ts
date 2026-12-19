@@ -63,6 +63,7 @@ export interface CitationA {
   confidence: Confidence; // EXTRACTED (stated) | INFERRED (flagged, not hard fact)
   item?: string; // the item that states it
   title?: string; // that item's title
+  as_of?: string; // when that item's content is from: YYYY, YYYY-MM or YYYY-MM-DD ("" if unknown)
 }
 
 /** Mode B citation — the passage span + verbatim quote. */
@@ -75,6 +76,7 @@ export interface CitationB {
   nodes: string[]; // unused (empty)
   item?: string; // the item the passage is from
   title?: string; // that item's title
+  as_of?: string; // when that item's content is from: YYYY, YYYY-MM or YYYY-MM-DD ("" if unknown)
 }
 
 /** Mode C citation — the exact query and the rows it returned (the computation IS the citation). */
@@ -86,6 +88,7 @@ export interface CitationC {
   result: Row[]; // the result row(s)
   item?: string; // the item queried
   title?: string; // that item's title
+  as_of?: string; // when that item's content is from: YYYY, YYYY-MM or YYYY-MM-DD ("" if unknown)
   grain: string; // what one row of the dataset records ("" if unknown)
   assumptions: string[]; // what the query assumed to answer the question
 }

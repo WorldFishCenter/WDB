@@ -44,6 +44,9 @@ class GcsFiles:
     def read(self, item_id: str, name: str) -> bytes:
         return self.bucket.blob(object_path(item_id, name)).download_as_bytes()
 
+    def exists(self, item_id: str, name: str) -> bool:
+        return self.bucket.blob(object_path(item_id, name)).exists()
+
     def write(self, item_id: str, name: str, data: bytes) -> None:
         """A derived file; rewritten when the item is reprocessed."""
         self.bucket.blob(object_path(item_id, _derived(name))).upload_from_string(data)
@@ -76,6 +79,9 @@ class MemoryFiles:
 
     def read(self, item_id: str, name: str) -> bytes:
         return self.objects[object_path(item_id, name)]
+
+    def exists(self, item_id: str, name: str) -> bool:
+        return object_path(item_id, name) in self.objects
 
     def write(self, item_id: str, name: str, data: bytes) -> None:
         self.objects[object_path(item_id, _derived(name))] = data

@@ -87,7 +87,8 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
                 continue  # the quote check: a span not in its passage is never shown as evidence
             item = items[p.item]
             cites.append(CitationB(source_file=source_name(item), note="", location=_location(p),
-                                   quote=c["cited_text"], nodes=(), item=item.id, title=item.title))
+                                   quote=c["cited_text"], nodes=(), item=item.id, title=item.title,
+                                   as_of=item.as_of))
         pieces.append([block["text"], cites])
     # Untrimmed, so the claims join back into the one text the reader shows.
     claims, lead = [], ""
