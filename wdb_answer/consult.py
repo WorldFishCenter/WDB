@@ -39,6 +39,7 @@ OPENING = ("What does the knowledge base already hold on this: work done before 
 PLAN_SYSTEM = """You plan one turn of a conversation between a colleague and WDB, WorldFish's knowledge base of reports, papers, datasets and notes. The colleague's own document comes first, then the conversation so far, then their new message.
 Write the questions WDB should ask the knowledge base to answer the new message well: at most three, each about facts the knowledge base may hold (work done before and its results, projects, datasets, people, organisations, places, species, figures).
 Each question must stand alone: replace "it", "this", "that project" and the like with the names they refer to, taken from the document and the conversation, written as the document writes them.
+FIGURES: when the message asks for numbers (a figure, a series, a comparison), ask for the numbers themselves, not which data exist. WDB computes from one dataset at a time, so for a comparison write one question per place or dataset, each asking for the same measure in the same form (the earlier question's, when the message follows one up), never one question comparing them.
 Write no question when the message needs nothing new from the knowledge base (rephrasing or shortening an earlier reply, say), or when it is unclear what it refers to.
 Write each question in the language of the message."""
 
@@ -58,6 +59,7 @@ WORDS: speak to the colleague of the knowledge base and its items, never of sear
 REUSE FIRST: when advising what to do, point first to what already exists in the knowledge base that could be used as it is, then to what could be extended; suggest building something new only for what nothing covers, and keep that to the least that works.
 Ask at most one question back, and only when its answer would change your advice.
 When drafting or revising the colleague's text, change only what they asked for and keep their style.
+COMPUTED ROWS: a computed result's rows are shown to the colleague as a chart with its table. Never list them: say what they show (the range, the highest and lowest, the trend, the comparison asked), citing only the few numbers you use.
 FORM: plain text in short paragraphs separated by a blank line. No Markdown: no headings, bold, tables or bullet symbols.
 """ + RULES
 

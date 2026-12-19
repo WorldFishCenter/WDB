@@ -5,6 +5,7 @@ import { isCitationA, isCitationB, type Reply } from "@/lib/contract";
 import type { Turn } from "@/lib/conversations";
 import { cleanQuote } from "@/lib/answerFormat";
 import { markerRuns, numberCitations, paragraphs } from "@/lib/consultFormat";
+import { Chart } from "../answer/ComputedSection";
 import { GapList } from "../answer/Gaps";
 import { SourceLink } from "../SourceLink";
 import a from "../answer/answer.module.scss";
@@ -19,6 +20,7 @@ export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scop
   const { parts, unanswered_detail: gaps } = turn.reply;
   const { refs, nums } = useMemo(() => numberCitations(parts), [parts]);
   const paras = useMemo(() => paragraphs(parts, nums), [parts, nums]);
+  const figures = turn.asked.flatMap((q) => q.figures);
   return (
     <div className={a.row}>
       <div className={a.main}>
@@ -54,6 +56,10 @@ export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scop
         ) : (
           <p className={a.fine}>WDB wrote no reply this time; what the knowledge base does not hold is below.</p>
         )}
+
+        {figures.map((f, i) => (
+          <Chart key={i} figure={f} index={i + 1} />
+        ))}
 
         {gaps.length > 0 && (
           <div className={a.missing}>

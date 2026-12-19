@@ -131,7 +131,7 @@ function Statement({ text }: { text: string }) {
 }
 
 /** A computed figure: its chart, its values in words, and the query and every row under it (§8). */
-function Chart({ figure, index }: { figure: Figure; index: number }) {
+export function Chart({ figure, index }: { figure: Figure; index: number }) {
   const { kind, points, rest } = chartPoints(figure);
   const title = `${sentence(columnWords(figure.spec.y))} by ${columnWords(figure.spec.x)}`;
   const said = chartWords(kind, points);
