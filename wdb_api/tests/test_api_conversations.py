@@ -168,3 +168,17 @@ def test_a_turn_kept_in_the_old_wire_form_comes_back_in_todays(c, kb):
     cite = c.get(f"/conversations/{conv['id']}").json()["turns"][-1]["asked"][0]["claims"][0]["citations"][0]
     assert (cite["type"], cite["subject"], cite["relation"], cite["object"]) == ("A", "WorldFish", "runs", "Peskas")
     assert "locator" not in cite
+
+
+def test_a_long_message_with_no_draft_is_read_as_one_short_ones_stay_questions(c):
+    idea = "We want a risk score for each fishery and a data-driven path to lower it. " * 10
+    conv = _start(c, message=idea)
+    (t,) = conv["turns"]
+    assert conv["document"] == idea.strip() and conv["document_name"].startswith("We want a risk score")
+    assert t["message"] == idea.strip() and t["reply"]["notice"].startswith("Read as")
+    # Later in a conversation with no draft, the same; once it has one, a long message is a message.
+    conv = _start(c, message=ASK)
+    t = _turn(c, conv, message=idea).json()
+    assert t["reply"]["notice"] and c.get(f"/conversations/{conv['id']}").json()["document"] == idea.strip()
+    t = _turn(c, conv, message=idea + " Again.").json()
+    assert t["reply"]["notice"] == ""
