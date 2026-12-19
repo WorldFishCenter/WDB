@@ -73,7 +73,8 @@ write only the `wdb` database, and Atlas accepts connections only from addresses
 access list.
 
 **Cost** — `GET :8000/cost/report` shows each question's model calls and cost since the API
-started (signed in: get a token with `await Clerk.session.getToken()` in the web app's console).
+started, and the reading of added items (describe, extract, match) on lines of their own; cache
+writes and reads are priced at their own rates (signed in: get a token with `await Clerk.session.getToken()` in the web app's console).
 
 ## Deploy
 
@@ -169,7 +170,7 @@ Measures answering on the reference questions in `knowledge_base/.scorecard/ques
 
 ```bash
 uv run --env-file .env python -m scorecard                       # Claude replayed: no Anthropic cost
-uv run --env-file .env python -m scorecard --live --budget 15    # Claude routes, answers, judges
+uv run --env-file .env python -m scorecard --live --budget 15    # Claude routes and answers; one batch judges
 uv run --env-file .env python -m scorecard --live --only A01,B02 # a few questions, for a cheap check
 uv run --env-file .env python -m scorecard --live --model passages=claude-sonnet-5-5  # try a model
 ```
@@ -180,6 +181,8 @@ graded by the judge ([`scorecard/judge.py`](scorecard/judge.py)), source recall,
 and recall, the connections cite-check and exact numbers. Per-question results go to
 `knowledge_base/.scorecard/results/<date>.json` (`-replay` offline; a later run the same day writes
 `<date>-2.json`). `--model job=model` (repeatable) tries a model for one answering job in that run only; the store's
-settings, and so the deployed app, keep theirs. A live run prints what it spent, per job, and stops early if the API rejects the account
-or, with `--budget`, once it has spent that much. Set `WDB_KB` when the knowledge base is not at
+settings, and so the deployed app, keep theirs. A live run answers every question, then judges all the answers in one
+Message Batch (half price; it usually ends within minutes). It prints what it spent, per job, records
+input, cache and output tokens per job, and stops early if the API rejects the account or, with
+`--budget`, once answering has spent that much. Set `WDB_KB` when the knowledge base is not at
 `knowledge_base/` in this checkout.
