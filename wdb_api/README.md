@@ -35,7 +35,9 @@ you may not open are both 404); every state change is `wdb_store.gate.apply`.
 | --- | --- | --- |
 | `POST /items` | anyone | add a `file` (name, hash, size, origin → an upload URL), a `link` (fetched here; public addresses only), a `note` or an `idea`; `share` defaults to false |
 | `POST /items/{id}/uploaded` | owner | the browser finished uploading: process it |
-| `GET /items` | anyone | your own items |
+| `GET /items` | anyone | your own items, in every state you may open them, one page at a time; the same `q`, filters, `sort`, `offset` and `limit` as `/library` |
+| `GET /library` | anyone | every item you may read (`scope_filter`, both scopes): `q` (every word, case and accents aside, in the title, the summary or the names of the things it names), `type`, `place` (a thing's id), `owner`, `since` (`week`, `month`, `older`: when it was added), `sort` (`newest`, `oldest`, `connected`: most things named), `offset`, `limit` (≤ 100); returns the page, the `total` and each filter's choices with counts |
+| `GET /search?q=` | anyone | Search everywhere: the best few items and things you may read and your own conversations (title or your messages), the name itself first; `total_items` counts every item that matches |
 | `GET /items/{id}` | owner, admin, anyone for an organisation item | the item, its links, the things they name (never `owners`), its merges (owner and admin), and what you `can` do |
 | `PATCH /items/{id}` | owner (private, pending, returned), admin (pending, org) | edit title, summary, kind |
 | `POST /items/{id}/share` · `approve` · `return` · `retry` | owner · admin · admin (`note` required) · owner | one gate move; `retry` reads a failed item again |

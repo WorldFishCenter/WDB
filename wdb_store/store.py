@@ -39,7 +39,8 @@ def _now() -> str:
 class Store:
     # ---- the primitives a backend implements ----
     def _insert(self, coll: str, docs: list[dict], session: Any = None) -> None: ...
-    def _find(self, coll: str, query: dict, session: Any = None) -> list[dict]: ...
+    # ``skip``: fields left out of what is returned.
+    def _find(self, coll: str, query: dict, session: Any = None, *, skip: tuple[str, ...] = ()) -> list[dict]: ...
     def _replace(self, coll: str, doc: dict, session: Any = None) -> None: ...  # upsert by _id
     def _update(self, coll: str, query: dict, update: dict, session: Any = None) -> None: ...
     def _delete(self, coll: str, query: dict, session: Any = None) -> None: ...
@@ -362,7 +363,8 @@ class Store:
         query = [scope_filter(user, scope, owner_field=owner_field), match]
         if versioned:
             query.append({"rule_version": self.rule_version()})
-        return [model.model_validate(d) for d in self._find(coll, {"$and": query})]
+        # Without the vectors, as the searches: nothing reads one back, and they are most of a thing's bytes.
+        return [model.model_validate(d) for d in self._find(coll, {"$and": query}, skip=("embedding",))]
 
 
 def _matches(doc: dict, query: dict) -> bool:
@@ -400,8 +402,9 @@ class MemoryStore(Store):
                 raise ValueError(f"Duplicate _id {d['_id']!r} in {coll}")
             self.data[coll][d["_id"]] = copy.deepcopy(d)
 
-    def _find(self, coll, query, session=None):
-        return [copy.deepcopy(d) for d in self.data[coll].values() if _matches(d, query)]
+    def _find(self, coll, query, session=None, *, skip=()):
+        return [{k: copy.deepcopy(v) for k, v in d.items() if k not in skip}
+                for d in self.data[coll].values() if _matches(d, query)]
 
     def _replace(self, coll, doc, session=None):
         self.data[coll][doc["_id"]] = copy.deepcopy(doc)
@@ -539,8 +542,8 @@ class MongoStore(Store):
         if docs:
             self.collections[coll].insert_many(docs, session=session)
 
-    def _find(self, coll, query, session=None):
-        return list(self.collections[coll].find(query, session=session))
+    def _find(self, coll, query, session=None, *, skip=()):
+        return list(self.collections[coll].find(query, {f: 0 for f in skip} or None, session=session))
 
     def _replace(self, coll, doc, session=None):
         self.collections[coll].replace_one({"_id": doc["_id"]}, doc, upsert=True, session=session)

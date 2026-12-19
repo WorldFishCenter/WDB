@@ -1,6 +1,7 @@
 """Add and review on the new core (architecture §5–6, roadmap T22): add a file, link, note or idea;
-an item's page; the admin queue; and the map of what a reader may see (T40). Every state change is
-a :func:`wdb_store.gate.apply`; who may open an item is :func:`wdb_store.scope.item_access`.
+an item's page; the admin queue; the map of what a reader may see (T40); the Library and Search
+everywhere (T46). Every state change is a :func:`wdb_store.gate.apply`; who may open an item is
+:func:`wdb_store.scope.item_access`.
 Processing goes on the Cloud Tasks queue, which calls ``/tasks/process/{id}`` back; without a queue
 (locally, in tests) it runs after the response.
 """
@@ -8,13 +9,15 @@ Processing goes on the Cloud Tasks queue, which calls ``/tasks/process/{id}`` ba
 from __future__ import annotations
 
 import os
+import unicodedata
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
-from pydantic import BaseModel
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 
 from wdb_answer import Backends, live_backends
 from wdb_process import process
@@ -214,11 +217,130 @@ def requeue(b: BackendsDep, by: By, tasks: BackgroundTasks, minutes: int = 60) -
     return {"requeued": stuck}
 
 
+class Browse(BaseModel):
+    """A list's search, filters, order and page: words in the title, summary or the things an
+    item names; its type, a place it names, who added it, when it was added."""
+    q: str = ""
+    type: ItemType | None = None
+    place: str = ""  # a thing's id
+    owner: str = ""
+    since: Literal["any", "week", "month", "older"] = "any"
+    sort: Literal["newest", "oldest", "connected"] = "newest"
+    offset: int = Field(0, ge=0)
+    limit: int = Field(25, ge=1, le=100)
+
+
+DAYS = {"week": 7, "month": 30, "older": 30}  # added within, or (older) before, this many days
+
+
+def _added(item: Item) -> str:
+    return item.history[0].at
+
+
+def _fold(text: str) -> str:
+    """Case and accents aside, as the Map's search: "mocambique" finds "Moçambique"."""
+    plain = (c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return "".join(plain).casefold()
+
+
+def _hit(words: list[str], *texts: str) -> bool:
+    text = _fold(" ".join(texts))
+    return all(w in text for w in words)
+
+
+def _rank(words: list[str], name: str) -> tuple[bool, bool, bool]:
+    """Sorts best first: the name itself, then a name that starts with the words, then one that
+    holds them."""
+    name, said = _fold(name), " ".join(words)
+    return name != said, not name.startswith(said), not _hit(words, name)
+
+
+class _Named:
+    """The things each item names, from the links and things ``by`` may read (the scope filter)."""
+
+    def __init__(self, b: Backends, by: Caller) -> None:
+        self.things = {t.id: t for t in b.store.things(by.user, "both")}
+        self.of: dict[str, set[str]] = {}
+        for lk in b.store.links(by.user, "both"):
+            self.of.setdefault(lk.item, set()).update(
+                e for e in (lk.subject, lk.object) if e in self.things)
+
+    def names(self, item: Item) -> list[str]:
+        return [n for t in self.of.get(item.id, ()) for n in (self.things[t].name, *self.things[t].aliases)]
+
+    def places(self, item: Item) -> list[Thing]:
+        found = [self.things[t] for t in self.of.get(item.id, ()) if self.things[t].category == "place"]
+        return sorted(found, key=lambda t: t.name.casefold())
+
+    def matching(self, items: list[Item], q: str) -> list[Item]:
+        words = _fold(q).split()
+        return [i for i in items if _hit(words, i.title, i.summary, *self.names(i))]
+
+
+def _browse(items: list[Item], named: _Named, f: Browse, by: Caller) -> dict:
+    """One page of ``items`` as ``f`` asks, the total that match, and what each filter can take."""
+    # ponytail: filters and sorts the reader's items in memory (Search everywhere too); Atlas Search
+    # with $skip/$limit once there are tens of thousands.
+    now = datetime.now(timezone.utc)
+
+    def kept(i: Item) -> bool:
+        age = now - datetime.fromisoformat(_added(i))
+        return ((f.type is None or i.type == f.type) and (not f.owner or i.owner == f.owner)
+                and (not f.place or f.place in named.of.get(i.id, ()))
+                and (f.since == "any" or (age > timedelta(days=DAYS[f.since])) == (f.since == "older")))
+
+    found = sorted((i for i in named.matching(items, f.q) if kept(i)), key=_added, reverse=f.sort != "oldest")
+    if f.sort == "connected":  # stable: the newest first among equals
+        found.sort(key=lambda i: len(named.of.get(i.id, ())), reverse=True)
+    places = Counter((t.id, t.name) for i in items for t in named.places(i))
+    return {
+        "items": [_row(i, by) | {"places": [t.name for t in named.places(i)],
+                                 "connections": len(named.of.get(i.id, ()))}
+                  for i in found[f.offset:f.offset + f.limit]],
+        "total": len(found),
+        "facets": {
+            "types": _counted(Counter((i.type, i.type) for i in items if i.type)),
+            "places": _counted(places),
+            "owners": _counted(Counter((i.owner, i.owner_name or i.owner) for i in items)),
+        },
+    }
+
+
+def _counted(counts: Counter) -> list[dict]:
+    return sorted(({"value": v, "label": label, "n": n} for (v, label), n in counts.items()),
+                  key=lambda c: c["label"].casefold())
+
+
+@router.get("/library")
+def library(f: Annotated[Browse, Query()], b: BackendsDep, by: By) -> dict:
+    """Every item the caller may read, the organisation's and their own (the scope filter), one page
+    at a time."""
+    return _browse(b.store.items(by.user, "both"), _Named(b, by), f, by)
+
+
 @router.get("/items")
-def mine(b: BackendsDep, by: By) -> list[dict]:
-    """The caller's own items, newest first."""
-    items = b.store.open_items(by.user, False, owner=by.user)
-    return [_row(i, by) for i in sorted(items, key=lambda i: i.history[0].at, reverse=True)]
+def mine(f: Annotated[Browse, Query()], b: BackendsDep, by: By) -> dict:
+    """The caller's own items, in every state they may open, one page at a time."""
+    return _browse(b.store.open_items(by.user, False, owner=by.user), _Named(b, by), f, by)
+
+
+@router.get("/search")
+def search(b: BackendsDep, by: By, q: str = "", limit: Annotated[int, Query(ge=1, le=20)] = 5) -> dict:
+    """Search everywhere: the items and things the caller may read, and their own conversations;
+    the best few of each, by how well their name matches (:func:`_rank`), then newest or by name."""
+    words = _fold(q).split()
+    if not words:
+        return {"items": [], "total_items": 0, "things": [], "conversations": []}
+    named = _Named(b, by)
+    items = sorted(named.matching(b.store.items(by.user, "both"), q), key=_added, reverse=True)
+    items.sort(key=lambda i: _rank(words, i.title))
+    things = sorted((t for t in named.things.values() if _hit(words, t.name, *t.aliases)),
+                    key=lambda t: (*_rank(words, t.name), t.name.casefold()))
+    talks = [c for c in b.store.conversations(by.user)
+             if _hit(words, c.title, *(t.message for t in c.turns))]
+    return {"items": [_row(i, by) for i in items[:limit]], "total_items": len(items),
+            "things": [_thing(t) for t in things[:limit]],
+            "conversations": [{"id": c.id, "title": c.title, "created": c.created} for c in talks[:limit]]}
 
 
 @router.get("/review")

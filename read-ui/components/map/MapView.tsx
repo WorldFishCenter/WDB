@@ -28,7 +28,7 @@ type Focus = { thing: string } | { cluster: number } | null;
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** The whole knowledge base a reader may see, as clusters of things, with a list of the same data. */
-export function MapView() {
+export function MapView({ thing: asked }: { thing?: string }) {
   const [data, setData] = useState<MapData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<"map" | "list">("map");
@@ -41,6 +41,13 @@ export function MapView() {
   }, []);
   const model = useMemo(() => (data ? analyse(data) : null), [data]);
   const thing = focus && "thing" in focus ? focus.thing : null;
+
+  // Search everywhere opens a thing here: chosen once the map has it, and again when another is asked for.
+  const [opened, setOpened] = useState<string | undefined>();
+  if (asked && asked !== opened && data?.things.some((t) => t.id === asked)) {
+    setOpened(asked);
+    setFocus({ thing: asked });
+  }
 
   if (error) return <div className={m.notice} role="alert">The map could not load: {error}</div>;
   if (!data || !model) return <div className={m.notice}>Drawing the map…</div>;

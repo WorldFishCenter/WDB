@@ -57,6 +57,11 @@
   @media (max-width: 900px) {
     display: inline;
   }
+
+  // On a phone the mark alone, so every link fits beside the search and the account.
+  @media (max-width: 420px) {
+    display: none;
+  }
 }
 
 .nav {
@@ -108,6 +113,57 @@
   align-items: center;
   gap: var(--wf-space-4);
   flex: none;
+}
+
+// Search everywhere: looks like a field, opens the search box; only its glass on small screens.
+.search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wf-space-2);
+  min-width: 13rem;
+  min-height: var(--wf-control-h-sm);
+  padding: 0 var(--wf-space-2) 0 var(--wf-space-3);
+  border: 1px solid var(--wf-rule-input);
+  border-radius: var(--wf-radius-md);
+  background: var(--wf-paper);
+  font-family: var(--wf-font-sans);
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-muted);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    border-color: var(--wf-ink-3);
+    color: var(--wf-ink);
+  }
+
+  @media (max-width: 900px) {
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 var(--wf-space-2);
+  }
+}
+
+.searchText {
+  flex: 1;
+  text-align: left;
+
+  @media (max-width: 900px) {
+    display: none;
+  }
+}
+
+.searchKey {
+  padding: 0 5px;
+  border: 1px solid var(--wf-rule-strong);
+  border-radius: var(--wf-radius-sm);
+  font-family: var(--wf-font-sans);
+  font-size: var(--wf-text-caption);
+  color: var(--wf-ink-muted);
+
+  @media (max-width: 900px) {
+    display: none;
+  }
 }
 
 .statusItem {

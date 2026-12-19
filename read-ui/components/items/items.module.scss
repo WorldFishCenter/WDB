@@ -234,6 +234,32 @@
   width: 100%;
 }
 
+// A list's search box: the widest field of its filter row, as tall as a select beside it.
+.filters .find {
+  flex: 3 1 20rem;
+
+  input {
+    min-height: var(--wf-control-h-sm);
+    padding: 0 var(--wf-space-3);
+  }
+}
+
+// A list whose new page is on its way: the old one stays, faded, until it comes.
+.pending {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+// A list's pages: where this one sits, then back and on.
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--wf-space-3);
+  margin-top: var(--wf-space-5);
+}
+
 .filterCount {
   display: flex;
   align-items: center;
