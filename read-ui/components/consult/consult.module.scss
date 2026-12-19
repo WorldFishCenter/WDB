@@ -2,6 +2,14 @@
 // Rule). The knowledge base speaks in the reading voice with numbered sources; WDB's own advice is
 // set smaller and muted, and each run of it opens with its name.
 
+// What WDB did with the draft, said once above an opening: a dateline of the note, not a control.
+.notice {
+  margin: 0 0 var(--wf-space-3);
+  font-size: var(--wf-text-meta);
+  line-height: 1.5;
+  color: var(--wf-ink-muted);
+}
+
 .advice {
   font-family: var(--wf-font-sans);
   font-size: 0.86em;
@@ -78,4 +86,44 @@
     display: block;
     color: var(--wf-ink-muted);
   }
+}
+
+// Colleagues' related ideas: people's ideas, set in the working voice and never numbered as sources.
+.ideas {
+  margin-top: var(--wf-space-7);
+
+  ul {
+    margin: var(--wf-space-3) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--wf-text-meta);
+    line-height: 1.5;
+  }
+
+  li {
+    padding: var(--wf-space-2) 0;
+    border-top: 1px solid var(--wf-rule);
+    overflow-wrap: anywhere;
+  }
+
+  a {
+    font-weight: 600;
+    color: var(--wf-ink);
+  }
+
+  span {
+    display: block;
+    color: var(--wf-ink-muted);
+  }
+}
+
+.ideasTitle {
+  font-size: var(--wf-text-body);
+  font-weight: 650;
+}
+
+.ideasNote {
+  margin: var(--wf-space-1) 0 0;
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-muted);
 }

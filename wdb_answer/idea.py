@@ -1,35 +1,61 @@
 """What the knowledge base holds around a text (T27, now a consultation's opening, architecture
-§7.1): from the things the text names, read from the links in the caller's scope without a model,
-each point citing its items:
+§7.1): from the things the text names or is about by meaning (:func:`by_meaning`), read from the
+links in the caller's scope without a model, each point citing its items:
 
 * datasets that cover its places and species;
 * people and partners linked to what it names;
+* other initiatives one or two links away from what it names;
 * what the knowledge base does not have: the things it names that no other item mentions, and the
   names it holds no thing for.
 
 An item of kind idea is never evidence (architecture §7), so every idea is left out of every
-section. An empty section is a typed refusal, never filled from another.
+section; colleagues' ideas about the same things are listed apart (:func:`related_ideas`). An empty
+section is a typed refusal, never filled from another.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
 
-from wdb_contract import Answer, Claim, Route, RouterAnswer, Unanswered, UnansweredCode, merge, refusal
+from wdb_contract import Answer, Claim, Idea, Route, RouterAnswer, Unanswered, UnansweredCode, merge, refusal
+from wdb_process.things import thing_text
 from wdb_store.models import Link, Thing
 
 from . import connections, ideas
 from .cite import label
+from .route import CANDIDATES, MATCH_FLOOR
 
 SCOPE = "both"
 MAX_PEOPLE = 15   # ponytail: the most-connected first; page through the rest if people ask for them
 MAX_ITEMS = 3     # items cited per person
+MAX_INITIATIVES = 8
+# ponytail: an item about more initiatives than this (an overview) says nothing about any one of
+# them; a fixed count, measured on one live draft only.
+MAX_HUB = 5
+MAX_IDEAS = 5
+WINDOWS = 8       # pieces of a text searched by meaning: one embedding call, one search each
 
 QUESTIONS = {
     "datasets": "Which datasets cover the places and species it names?",
     "people": "Which people and partners worked on what it names?",
+    "initiatives": "Which other initiatives connect to what it names, and through what?",
     "gaps": "What does the knowledge base not have on it?",
 }
+
+
+def by_meaning(store, user: str, text: str, embedder, reranker) -> list[Thing]:
+    """The things ``text`` is about by meaning, named in it or not: each of :data:`WINDOWS` pieces
+    of it searched against the things in scope, kept when the reranker scores them as the router
+    keeps a name's nearest thing (:data:`MATCH_FLOOR`)."""
+    size = -(-len(text) // WINDOWS) or 1
+    pieces = [text[i:i + size] for i in range(0, len(text), size)]
+    found: dict[str, Thing] = {}
+    for piece, vector in zip(pieces, embedder(pieces, query=True)):
+        near = store.search_things(user, SCOPE, vector, CANDIDATES)
+        for score, t in zip(reranker(piece, [thing_text(c) for c in near]), near):
+            if score >= MATCH_FLOOR:
+                found.setdefault(t.id, t)
+    return list(found.values())
 
 
 def _section(key: str, mode: str, reason: str, fragment: Answer) -> RouterAnswer:
@@ -103,6 +129,52 @@ def _people(g: connections.Graph, links: list[Link], anchors: list[Thing], who: 
                                                for p in ranked for lk in cites[p]])
 
 
+def _step(g: connections.Graph, lk: Link) -> str:
+    if lk.relation == "about":
+        return f"{g.names[lk.subject]} is about {g.names[lk.object]}"
+    return f"{g.names[lk.subject]} {lk.relation} {g.names[lk.object]}"
+
+
+def _initiatives(g: connections.Graph, links: list[Link], anchors: list[Thing], projects: set[str]) -> Answer:
+    """Projects one or two links from what the text names, not named themselves: the
+    connections across initiatives a reader would not find by name. Two links go through one item
+    about both, never through a shared thing (a standard, a country: a shape, not a meaning), and
+    never through an item about more than :data:`MAX_HUB` projects."""
+    q = QUESTIONS["initiatives"]
+    ids = {t.id for t in anchors}
+    if not ids:
+        return refusal(q, "A", UnansweredCode.NO_ENTITY_MATCH, "it names nothing the knowledge base holds")
+    adj: dict[str, list[Link]] = defaultdict(list)
+    for lk in links:
+        adj[lk.subject].append(lk)
+        adj[lk.object].append(lk)
+    other = connections._other
+    paths: dict[str, dict[str, tuple[Link, ...]]] = defaultdict(dict)   # initiative → anchor → shortest path
+    for a in ids:
+        for la in adj[a]:
+            x = other(la, a)
+            if x in projects and x not in ids:
+                paths[x][a] = (la,)
+            if x not in g.items or len({other(lk, x) for lk in adj[x]} & projects) > MAX_HUB:
+                continue
+            for lb in adj[x]:
+                p = other(lb, x)
+                if p in projects and p not in ids:
+                    paths[p].setdefault(a, (la, lb))
+    if not paths:
+        return refusal(q, "A", UnansweredCode.NO_RELATIONSHIP,
+                       "the knowledge base records no other initiative within two links of what it names")
+    ranked = sorted(paths, key=lambda p: (-len(paths[p]), min(map(len, paths[p].values())),
+                                          g.names[p]))[:MAX_INITIATIVES]
+    claims, cited = [], []
+    for p in ranked:
+        lks = list({lk.id: lk for path in paths[p].values() for lk in path}.values())
+        cited += lks
+        claims.append(Claim(text="; ".join(dict.fromkeys(_step(g, lk) for lk in lks)),
+                            citations=tuple(connections._citation(g, lk) for lk in lks), mode="A"))
+    return Answer(claims=claims, associations=[connections._association(g, lk) for lk in cited])
+
+
 def _gaps(links: list[Link], anchors: list[Thing], missing: list[dict]) -> Answer:
     """The things named that only ideas mention, and the names the knowledge base has no thing for."""
     q = QUESTIONS["gaps"]
@@ -120,15 +192,36 @@ def _gaps(links: list[Link], anchors: list[Thing], missing: list[dict]) -> Answe
         for e in missing])
 
 
-def link_sections(store, user: str, anchors: list[Thing], missing: list[dict]) -> list[RouterAnswer]:
-    """Datasets, people and gaps for what a text names, read from the links in the caller's scope
-    without a model; ideas are never evidence."""
+def link_sections(store, user: str, anchors: list[Thing], missing: list[dict],
+                  near: list[Thing] = ()) -> list[RouterAnswer]:
+    """Datasets, people, initiatives and gaps for what a text names, read from the links in the
+    caller's scope without a model; ideas are never evidence. ``near``: the things it is about by
+    meaning without naming them, which widen every section but the gaps."""
+    named, anchors = anchors, list({t.id: t for t in [*anchors, *near]}.values())
     g = connections.load(store, user, SCOPE)
     never = ideas(store, user, SCOPE)
     links = [lk for lk in g.links if lk.item not in never]
     who = {t.id for t in store.things(user, SCOPE, category={"$in": ["person", "organisation"]})}
+    projects = {t.id for t in store.things(user, SCOPE, category="project")}
     return [
         _section("datasets", "A", "links to the places and species it names", _datasets(g, links, anchors)),
         _section("people", "A", "links to the things it names", _people(g, links, anchors, who)),
-        _section("gaps", "A", "the things it names that no other item mentions", _gaps(links, anchors, missing)),
+        _section("initiatives", "A", "projects one or two links from the things it names",
+                 _initiatives(g, links, anchors, projects)),
+        _section("gaps", "A", "the things it names that no other item mentions", _gaps(links, named, missing)),
     ]
+
+
+def related_ideas(store, user: str, anchors: list[Thing], exclude: frozenset[str] = frozenset()) -> list[Idea]:
+    """Colleagues' ideas in scope about the things the text names, those sharing the most first:
+    shown as ideas, never evidence (architecture §7). ``exclude``: the idea being consulted about."""
+    names = {t.id: t.name for t in anchors}
+    g = connections.load(store, user, SCOPE)
+    shares: dict[str, set[str]] = defaultdict(set)
+    for lk in g.links:
+        it = g.items[lk.item]
+        if it.kind == "idea" and it.owner != user and it.id not in exclude:
+            shares[it.id] |= {names[e] for e in (lk.subject, lk.object) if e in names}
+    ranked = sorted((i for i in shares if shares[i]), key=lambda i: (-len(shares[i]), g.items[i].title))
+    return [Idea(item=i, title=g.items[i].title, by=g.items[i].owner_name or "a colleague",
+                 shares=tuple(sorted(shares[i]))) for i in ranked[:MAX_IDEAS]]

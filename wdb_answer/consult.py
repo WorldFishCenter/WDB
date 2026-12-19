@@ -3,8 +3,9 @@ person's own document.
 
     document + earlier turns + message → plan → answer() for each question → compose → Reply
 
-The plan writes up to three standalone questions; each goes through :func:`wdb_answer.answer`
-unchanged, so the router, the modes, the scope filter and the refusal gates are the ones Ask uses.
+The plan writes up to three standalone questions (eight in the opening, where the same call also
+says what the document is: an idea, a proposal and its sections, a paper); each goes through
+:func:`wdb_answer.answer` unchanged, so the router, the modes, the scope filter and the refusal gates are the ones Ask uses.
 The composer writes the reply with the Citations API over those answers' claims, one search result
 per claim. A cited span must be in its claim; the reply's claim then carries that claim's own
 citations. Whatever survives without a citation is :class:`Advice`. The document and the earlier
@@ -24,12 +25,13 @@ from wdb_store.models import Conversation
 from . import Backends, answer
 from .cite import RULES
 from .claude import NoRecording
-from .idea import link_sections
+from .idea import by_meaning, link_sections, related_ideas
 from .passages import _flat, sentences
 from .route import route
 
 SCOPE = "both"
 MAX_ASKS = 3
+MAX_OPENING_ASKS = 8   # the opening covers the whole document: a proposal's sections, an idea's angles
 MAX_DOCUMENT = 200_000   # characters; above it the person is asked to trim the document
 # ponytail: the newest claims only; a long conversation's oldest evidence drops out of the reply's reach.
 MAX_EVIDENCE = 60
@@ -37,15 +39,38 @@ OPENING = ("What does the knowledge base already hold on this: work done before 
            "and what could I build on?")
 
 PLAN_SYSTEM = """You plan one turn of a conversation between a colleague and WDB, WorldFish's knowledge base of reports, papers, datasets and notes. The colleague's own document comes first, then the conversation so far, then their new message.
-Write the questions WDB should ask the knowledge base to answer the new message well: at most three, each about facts the knowledge base may hold (work done before and its results, projects, datasets, people, organisations, places, species, figures).
+Write the questions WDB should ask the knowledge base to answer the new message well: at most {asks}, each about facts the knowledge base may hold (work done before and its results, projects, datasets, people, organisations, places, species, figures).
 Each question must stand alone: replace "it", "this", "that project" and the like with the names they refer to, taken from the document and the conversation, written as the document writes them.
 FIGURES: when the message asks for numbers (a figure, a series, a comparison), ask for the numbers themselves, not which data exist. WDB computes from one dataset at a time, so for a comparison write one question per place or dataset, each asking for the same measure in the same form (the earlier question's, when the message follows one up), never one question comparing them.
+DRAFTING: when the message asks to draft or revise a section of the document, ask what that section needs: earlier work and its results, data, partners and figures on what the section names.
 Write no question when the message needs nothing new from the knowledge base (rephrasing or shortening an earlier reply, say), or when it is unclear what it refers to.
+Give each question the document's section it serves, as the document titles it, or "" when none.
 Write each question in the language of the message."""
 
-PLAN_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["questions"],
-    "properties": {"questions": {"type": "array", "items": {"type": "string"}}},
+READ = """
+This is the turn the document arrives with. First say what it is: "proposal" (a project or funding proposal, in sections), "idea" (an idea or concept note), "paper" (a paper, report or manuscript) or "other". For a proposal, list its sections as the document titles them, in order.
+Unless the message asks for something narrower, write the questions by kind:
+- idea: what was done before that it could build on and what happened; what data exists on what it names; who worked on it;
+- proposal: one question for each section the knowledge base could add to (background, earlier work, sites, methods, data, partners, expected results; not budget or administration), naming the section;
+- paper: the earlier work it should cite or compare with, and the data behind it;
+- other: what the knowledge base holds on what it names."""
+
+_QUESTIONS = {"type": "array", "items": {
+    "type": "object", "additionalProperties": False, "required": ["section", "question"],
+    "properties": {"section": {"type": "string"}, "question": {"type": "string"}}}}
+PLAN_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["questions"],
+               "properties": {"questions": _QUESTIONS}}
+READ_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["kind", "sections", "questions"],
+               "properties": {"kind": {"type": "string", "enum": ["idea", "proposal", "paper", "other"]},
+                              "sections": {"type": "array", "items": {"type": "string"}},
+                              "questions": _QUESTIONS}}
+
+# What the composer is told the document is, in the opening's last message (the system stays one, cached).
+READING = {
+    "idea": "WDB read the document as an idea. Unless the message asks for something narrower, help develop it, in this order: what it could build on (earlier work and what happened), the data that exists, the partners and people who worked on it and the other initiatives it connects to, then what the knowledge base lacks on it; then, as advice, what to add to the idea.",
+    "proposal": "WDB read the document as a proposal with these sections: {sections}. Unless the message asks for something narrower, go through them in order. For each section the knowledge base adds to, give its additions (earlier work and results, data, partners, other initiatives, figures) in sentences that name the section (\"For Methods, ...\"); then, as advice, what the section could add. Name in one advice paragraph the sections the knowledge base adds nothing to.",
+    "paper": "WDB read the document as a paper. Unless the message asks for something narrower, give the earlier work in the knowledge base it should cite or compare with, the data behind it, and what the knowledge base lacks on it.",
+    "other": "",
 }
 
 COMPOSE_SYSTEM = """You are WDB, WorldFish's knowledge base, in a conversation with a colleague about their own document, which comes first. Help them as someone who remembers everything the knowledge base holds and how it connects: what was done before, what it found, who did it, what data exists, and what is missing.
@@ -53,7 +78,7 @@ FACTS: state facts about WorldFish's work (projects, results, places, species, d
 ADVICE: you may add your own advice: suggestions, how to use or build on what exists, what to read next, caveats about what the knowledge base lacks, questions back. Put it in paragraphs that begin with "Advice:"; they are shown marked as WDB's advice. Outside those paragraphs write only cited facts: an uncited sentence there is removed before the colleague sees it. Never put a fact about WorldFish's work in advice: refer to a cited fact ("the trial above") without restating it.
 SEARCH RESULTS: they are what WDB itself found when it asked the knowledge base for this message. The colleague does not see them and cannot search: never ask them to search or to send results. When there are none, the knowledge base holds nothing on what was asked: say so once, plainly, then advise.
 CONTEXT: the colleague's document and your earlier replies tell you what they mean. They are never evidence: do not present them as sources.
-DRAFTING: when asked to draft text (a "previous work" paragraph, say), write it in the document's style and cite every factual sentence.
+DRAFTING: when asked to draft text (a "previous work" paragraph, a section, say), write it in the document's style and cite every factual sentence. Sentences that carry the colleague's own plans or words from their document are not knowledge-base facts: put them in paragraphs that begin "Advice:", where cited sentences may sit beside them.
 When it is unclear what the colleague refers to, ask which one they mean.
 WORDS: speak to the colleague of the knowledge base and its items, never of searches, results, graphs, nodes or edges.
 REUSE FIRST: when advising what to do, point first to what already exists in the knowledge base that could be used as it is, then to what could be extended; suggest building something new only for what nothing covers, and keep that to the least that works.
@@ -80,9 +105,11 @@ def plan_messages(document: str, history: list[dict], message: str) -> list[dict
     return [{"role": "user", "content": [_document(document), {"type": "text", "text": text}]}]
 
 
-def compose_messages(document: str, history: list[dict], message: str, docs: list[dict]) -> list[dict]:
+def compose_messages(document: str, history: list[dict], message: str, docs: list[dict],
+                     reading: str = "") -> list[dict]:
     """``docs`` [{title, text}], one per claim, as search results in the last message only; earlier
-    turns as the conversation they were, after the document."""
+    turns as the conversation they were, after the document. ``reading``: what the opening found the
+    document to be, and how to go through it."""
     results = [{"type": "search_result", "source": f"claim-{i}", "title": d["title"],
                 "content": [{"type": "text", "text": d["text"]}], "citations": {"enabled": True}}
                for i, d in enumerate(docs)]
@@ -92,6 +119,8 @@ def compose_messages(document: str, history: list[dict], message: str, docs: lis
                      {"role": "assistant", "content": h["reply"] or "(no reply)"}]
     if not results:
         message = f"(WDB asked the knowledge base and it returned nothing for this message.)\n\n{message}"
+    if reading:
+        message = f"<reading>\n{reading}\n</reading>\n\n{message}"
     messages.append({"role": "user", "content": [*results, {"type": "text", "text": message}]})
     messages[0]["content"].insert(0, _document(document))
     return messages
@@ -124,28 +153,44 @@ def _reply_text(reply: dict) -> str:
 
 # ---- a turn ----
 
+def notice(kind: str, sections: list[str], checked: set[str]) -> str:
+    """What WDB did with the document, said atop the opening: never a fact about WorldFish's work."""
+    if kind == "proposal" and sections:
+        n, k = len(sections), len(checked & set(sections))
+        return f"Read as a proposal: {k if k == n else f'{k} of {n}'} section{'s' if n != 1 else ''} checked"
+    return {"idea": "Read as an idea: checked what to build on, data, partners and gaps",
+            "proposal": "Read as a proposal", "paper": "Read as a paper: checked earlier work and data",
+            }.get(kind, "Read as a document: checked what the knowledge base holds on it")
+
+
 def turn(c: Conversation, message: str, user: str, b: Backends, *,
-         extra: list[RouterAnswer] = ()) -> Reply:
+         extra: list[RouterAnswer] = (), first: bool = False) -> Reply:
     """Reply to ``message`` in ``c``, from what ``user`` may read. ``extra``: answers already in hand
-    (the opening's link sections), treated as asked."""
+    (the opening's link sections), treated as asked. ``first``: the opening, whose plan also says
+    what the document is."""
     history = [{"message": t.message, "reply": _reply_text(t.reply)} for t in c.turns]
     exclude = frozenset({c.item} if c.item else ())  # its own item; answer() leaves out every idea
+    cap = MAX_OPENING_ASKS if first else MAX_ASKS
     try:
-        questions = b.claude.json("consult_plan", message, system=PLAN_SYSTEM, schema=PLAN_SCHEMA, max_tokens=4000,
-                                  effort="low", messages=plan_messages(c.document, history, message))["questions"]
+        plan = b.claude.json("consult_plan", message, system=PLAN_SYSTEM.format(asks=cap) + (READ if first else ""),
+                             schema=READ_SCHEMA if first else PLAN_SCHEMA, max_tokens=4000, effort="low",
+                             messages=plan_messages(c.document, history, message))
     except NoRecording:  # offline with nothing recorded: it asks nothing
-        questions = []
-    questions = [q for q in questions if q.strip()][:MAX_ASKS]
+        plan = {"questions": []}
+    planned = [q for q in plan["questions"] if q["question"].strip()][:cap]
+    kind, sections = plan.get("kind", "other"), plan.get("sections", [])
     # The questions are independent: asked side by side, a turn takes as long as its slowest one.
-    with ThreadPoolExecutor(max_workers=MAX_ASKS) as pool:
-        asked = [*extra, *pool.map(lambda q: answer(q, user, SCOPE, b, exclude=exclude), questions)]
+    with ThreadPoolExecutor(max_workers=cap) as pool:
+        asked = [*extra, *pool.map(lambda q: answer(q["question"], user, SCOPE, b, exclude=exclude), planned)]
 
     earlier = [cl for t in c.turns for a in t.asked for cl in from_wire(a).claims]
     evidence = (earlier + [cl for a in asked for cl in a.claims])[-MAX_EVIDENCE:]
     docs = [{"title": _title(cl), "text": _support(cl)} for cl in evidence]
     try:
         blocks = b.claude.cited("consult_compose", message, system=COMPOSE_SYSTEM, max_tokens=16000, effort="medium",
-                                messages=compose_messages(c.document, history, message, docs))
+                                messages=compose_messages(c.document, history, message, docs,
+                                                          READING[kind].format(sections="; ".join(sections))
+                                                          if first else ""))
     except NoRecording:  # offline with nothing recorded: no reply, only its gaps
         blocks = []
 
@@ -170,7 +215,8 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
         else:
             parts.append(Advice(text))
     gaps = list({(u.part, u.code): u for a in asked for u in a.unanswered}.values())
-    return Reply(parts=parts, unanswered=gaps, asked=asked)
+    return Reply(parts=parts, unanswered=gaps, asked=asked,
+                 notice=notice(kind, sections, {q["section"] for q in planned}) if first else "")
 
 
 _BREAK = re.compile(r"(\n[ \t]*\n\s*)")
@@ -199,9 +245,17 @@ def paragraphs(pieces: list[list]) -> list[tuple[str, list, bool]]:
 
 def opening(c: Conversation, user: str, b: Backends, message: str = OPENING) -> Reply:
     """The turn a document arrives with: what the knowledge base holds on it. The things it names are
-    matched like a question's; T27's link sections are read from them; then a turn on the person's
-    message, or :data:`OPENING` when they brought the document without one."""
-    routed = route(b.store, user, SCOPE, c.document, b.claude, b.embedder, b.reranker)
-    return turn(c, message, user, b,
-                extra=link_sections(b.store, user, routed.things, routed.missing))
+    matched like a question's, and the things it is about by meaning are found beside them; T27's link
+    sections are read from both; then a turn on the person's message, or :data:`OPENING` when they
+    brought the document without one, whose plan says what the document is. Colleagues' ideas about
+    the same things are listed with the reply, never as evidence."""
+    with ThreadPoolExecutor(max_workers=1) as pool:  # the two searches are independent: side by side
+        routing = pool.submit(route, b.store, user, SCOPE, c.document, b.claude, b.embedder, b.reranker)
+        near = by_meaning(b.store, user, c.document, b.embedder, b.reranker)
+        routed = routing.result()
+    reply = turn(c, message, user, b, first=True,
+                 extra=link_sections(b.store, user, routed.things, routed.missing, near))
+    exclude = frozenset({c.item} if c.item else ())
+    reply.ideas = related_ideas(b.store, user, list({t.id: t for t in [*routed.things, *near]}.values()), exclude)
+    return reply
 

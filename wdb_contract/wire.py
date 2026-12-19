@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import asdict
 
-from .contract import (Advice, Citation, CitationA, CitationB, CitationC, Claim, Figure, Reply, Route,
+from .contract import (Advice, Citation, CitationA, CitationB, CitationC, Claim, Figure, Idea, Reply, Route,
                        RouterAnswer, Unanswered, UnansweredCode, Verdict)
 
 _TYPES = {"A": CitationA, "B": CitationB, "C": CitationC}
@@ -23,7 +23,9 @@ def to_wire(x: RouterAnswer | Reply) -> dict:
         return {"parts": [{"type": "advice", "text": p.text} if isinstance(p, Advice)
                           else {"type": "claim", **_claim(p)} for p in x.parts],
                 "unanswered": [u.text for u in x.unanswered],
-                "unanswered_detail": [_unanswered(u) for u in x.unanswered]}
+                "unanswered_detail": [_unanswered(u) for u in x.unanswered],
+                "notice": x.notice,
+                "ideas": [asdict(i) | {"shares": list(i.shares)} for i in x.ideas]}
     return {
         "question": x.question,
         "answered": x.answered,
@@ -46,7 +48,8 @@ def from_wire(d: dict) -> RouterAnswer | Reply:
                   for u in d.get("unanswered_detail", [])]
     if "parts" in d:
         return Reply(parts=[Advice(p["text"]) if p["type"] == "advice" else _claim_from(p) for p in d["parts"]],
-                     unanswered=unanswered)
+                     unanswered=unanswered, notice=d.get("notice", ""),
+                     ideas=[Idea(**i | {"shares": tuple(i["shares"])}) for i in d.get("ideas", [])])
     return RouterAnswer(question=d.get("question", ""),
                         routes=[Route(**r) for r in d.get("routes", [])],
                         claims=[_claim_from(c) for c in d.get("claims", [])],
