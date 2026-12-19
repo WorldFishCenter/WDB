@@ -198,13 +198,15 @@ def test_a_returned_item_read_again_stays_returned(store):
     assert gate.apply(store, item_id, "ready", by=None).state is S.RETURNED
 
 
-def test_only_whoever_may_edit_an_uploaded_file_uploads_a_new_version(store):
+def test_its_owner_or_an_admin_uploads_a_new_version_of_a_file_never_another_member(store):
     item_id = _in_org(store)
     item = store.get_item(item_id)
-    assert not gate.allowed(item, OWNER).revise and gate.allowed(item, ADMIN).revise
+    assert gate.allowed(item, OWNER).revise and gate.allowed(item, ADMIN).revise  # a dataset's owner keeps it current
+    assert not gate.allowed(item, Caller("member_2")).revise
     with pytest.raises(GateError) as e:
-        gate.apply(store, item_id, "revise", by=OWNER, content=NEW)  # an organisation item: an admin's
+        gate.apply(store, item_id, "revise", by=Caller("member_2"), content=NEW)
     assert e.value.forbidden
+    assert gate.apply(store, item_id, "revise", by=OWNER, content=NEW).state is S.PROCESSING
     link = _item(store, url="https://e.org", text="x")
     gate.apply(store, link, "ready", by=None)
     assert not gate.allowed(store.get_item(link), OWNER).revise  # a link's versions are fetched

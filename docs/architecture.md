@@ -224,13 +224,15 @@ An item's `state`, moved only by `gate.apply()`:
 
 - Uploading is private by default; "share with the organisation" at upload goes straight on to
   `pending` once processed.
-- **New versions** (T50). `revise` (whoever may edit an uploaded file: the owner while private,
-  pending or returned; an admin while pending or in the organisation) and `refresh` (the weekly
+- **New versions** (T50). `revise` (an uploaded file's owner while it is private, pending, returned
+  or in the organisation; an admin while pending or in the organisation) and `refresh` (the weekly
   check of a link, a system move) take a private, pending, returned or organisation item back to
   `processing` with its new content; the content it replaces joins `versions`. Once read, `ready`
   returns it to the state it was in, so an organisation item stays the organisation's without a new
-  review, and a failed reading, retried, returns there too. Reading again replaces its passages and
-  the links WDB found, so answers read only the current version; curated links stay.
+  review (owner decision, 2026-12-19: an owner keeps their dataset current as the weekly check
+  keeps a link; Review's admin tools list each upload of the last 30 days), and a failed reading,
+  retried, returns there too. Reading again replaces its passages and the links WDB found, so
+  answers read only the current version; curated links stay.
 - At approval the admin sees the summary and the links the system found, and can remove wrong
   ones (owner decision §9.6), then or at any later time. A removed link waits in `removed_links`,
   so the removal can be undone, until the item is read again or erased. Whoever may edit a dataset confirms or rewrites its grain; a grain

@@ -10,7 +10,7 @@ import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
 type Tab = "pending" | "deleted";
-interface Lists { pending: Row[]; deleted: Row[]; reading: Row[]; checked: { last: string | null; items: Row[] } }
+interface Lists { pending: Row[]; deleted: Row[]; reading: Row[]; checked: Awaited<ReturnType<typeof refreshes>> }
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The admin queue: items shared with the organisation, oldest first; the deleted ones; admin tools. */
@@ -312,6 +312,29 @@ function AdminTools({ reading, checked, busy, requeued, onRequeue }: {
                 ? "No check has run yet."
                 : `Last check ${when(checked.last)}${checked.items.length ? "." : ": nothing changed or out of reach."}`}
             </p>
+          </div>
+        </div>
+        <div className={x.tool}>
+          <div>
+            <strong>New versions uploaded</strong>
+            <p>
+              An item’s owner, or an admin, can upload a new version of its file. It replaces the old one in answers at
+              once, with no review; each one from the last 30 days is listed here.
+            </p>
+            {checked.uploaded.length > 0 ? (
+              <ul className={x.toolList}>
+                {checked.uploaded.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/items/${r.id}`}>{itemName(r)}</Link>{" "}
+                    <span>
+                      by {r.uploaded.name || r.uploaded.actor} · <time dateTime={r.uploaded.at}>{when(r.uploaded.at)}</time>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={x.toolStatus}>None in the last 30 days.</p>
+            )}
           </div>
         </div>
       </div>

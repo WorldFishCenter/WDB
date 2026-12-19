@@ -171,10 +171,10 @@ WDB knows it (a repository's last change, a web page's last update, or the date 
 else the day WDB read it. Answers show it beside each source.
 
 **Versions.** A file you upload is a snapshot. When there is a newer one, such as next month's
-dataset, press **Upload a new version** on the item's page and choose the file, while you can edit
-the item (once it is in the organisation, an admin can). WDB reads the new file and it becomes the
-item: answers use only it, and connections people added stay. The item keeps its place (an approved
-item stays in the organisation) and the **Versions** section lists the earlier ones. A link or GitHub
+dataset, press **Upload a new version** on your item's page and choose the file (an admin can too,
+once it is shared). WDB reads the new file and it becomes the item: answers use only it, and
+connections people added stay. The item keeps its place: an approved item stays in the organisation
+with no new review, and admins see that you uploaded it. The **Versions** section lists the earlier ones. A link or GitHub
 repository is checked every week instead: WDB asks whether it changed and reads it again only if it
 did, as a new version of the same item. **Versions** says when it was last checked and what WDB found.
 
@@ -236,6 +236,8 @@ mention stay. WDB asks twice, the second time saying it cannot be undone.
 hour after their last change, as when WDB's AI service was down); **Read again** puts them back on
 the queue. **Weekly link check** lists the links and GitHub repositories whose last check found a
 change (WDB read the new version) or could not reach them (the item keeps the version it has).
+**New versions uploaded** lists the files people replaced in the last 30 days, by whom and when:
+a new version needs no review, so open one to check it.
 
 ## Feedback (admins)
 
