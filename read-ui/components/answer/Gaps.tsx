@@ -1,11 +1,11 @@
 import Link from "next/link";
-import type { RouterAnswer, UnansweredDetail } from "@/lib/contract";
+import type { RouterAnswer, UnansweredCode, UnansweredDetail } from "@/lib/contract";
 import { fileName } from "@/lib/answerFormat";
 import { Icon } from "../Icon";
 import s from "./answer.module.scss";
 
 /** One unanswered part, as the API typed it (or its plain string when no detail came back). */
-type Gap = Pick<UnansweredDetail, "part" | "detail" | "text" | "candidates">;
+type Gap = Pick<UnansweredDetail, "part" | "detail" | "text" | "candidates"> & { code?: UnansweredCode };
 
 function gapsOf(answer: RouterAnswer): Gap[] {
   const details = answer.unanswered_detail ?? [];
@@ -68,17 +68,23 @@ export function Refusal({ answer, scope = "" }: { answer: RouterAnswer; scope?: 
   const gaps = gapsOf(answer);
   const candidates = [...new Set(gaps.flatMap((g) => g.candidates))];
   const disambiguate = candidates.length > 0;
+  // The data is there; computing from it failed. Not a gap in the knowledge base.
+  const failed = gaps.length > 0 && gaps.every((g) => g.code === "EXECUTION_FAILED");
 
   const title = negative
     ? "Checked: the knowledge graph records no such connection"
     : disambiguate
       ? "This question could mean more than one dataset"
-      : "The knowledge base doesn’t cover this";
+      : failed
+        ? "WDB could not compute this"
+        : "The knowledge base doesn’t cover this";
   const lead = negative
     ? "The graph was searched for a direct link and for any path of two steps or fewer. There is none, so the answer is no. This is a checked result, not missing coverage."
     : disambiguate
       ? "Nothing was computed, because the question matches several tables. Ask again and name the country or dataset you mean."
-      : "No document, dataset or recorded link answers it, so WDB returns nothing rather than inventing an answer.";
+      : failed
+        ? "A dataset holds this, but the query WDB wrote for it failed twice, so nothing is shown rather than a guessed number. Asking another way, or naming the measure you want, usually helps."
+        : "No document, dataset or recorded link answers it, so WDB returns nothing rather than inventing an answer.";
 
   return (
     <section className={`${s.row} ${s.refusal}`} aria-labelledby={`${scope}refusal-title`}>
@@ -123,6 +129,8 @@ export function Refusal({ answer, scope = "" }: { answer: RouterAnswer; scope?: 
               </>
             ) : disambiguate ? (
               "Each of these tables could hold the answer. Ask again with the country or dataset named, and WDB can compute it."
+            ) : failed ? (
+              "Nothing is missing from the knowledge base here: the dataset is in it."
             ) : (
               <>
                 If this should be covered, the material may not be in the knowledge base yet:{" "}

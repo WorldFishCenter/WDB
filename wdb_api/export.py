@@ -90,13 +90,26 @@ def _answer(doc: Doc, answer: RouterAnswer) -> None:
         doc.blocks.append(("p", [(_refusal(answer), False)]))
     if by["C"]:
         doc.blocks.append(("h", "Computed from the data"))
-        doc.blocks.extend(("p", [(c.text + _marks([doc.number(x) for x in c.citations]), False)]) for c in by["C"])
+        for c in by["C"]:
+            doc.blocks.append(("p", [(c.text + _marks([doc.number(x) for x in c.citations]), False)]))
+            rows = [r for x in c.citations if len(x.result) > 1 for r in x.result]
+            doc.blocks.extend(("li", ", ".join(f"{k.replace('_', ' ')} {_cell(k, v)}" for k, v in r.items())) for r in rows)
     if by["B"]:
         doc.blocks.append(("h", "From the documents"))
         doc.blocks.append(("p", [(_written(doc, by["B"]), False)]))
     if by["A"]:
         doc.blocks.append(("h", "How it connects"))
         doc.blocks.extend(("li", c.text + _marks([doc.number(x) for x in c.citations])) for c in by["A"])
+
+
+_LABEL = re.compile(r"(^|_)(year|month|quarter|week|date|day|code|id)(_|$)", re.I)  # read-ui formatCell's rule
+
+
+def _cell(column: str, v) -> str:
+    """A result value as the answer page shows it: amounts grouped, periods and codes as written."""
+    if v is None:
+        return "—"
+    return f"{v:,}" if isinstance(v, (int, float)) and not isinstance(v, bool) and not _LABEL.search(column) else str(v)
 
 
 def _refusal(answer: RouterAnswer) -> str:

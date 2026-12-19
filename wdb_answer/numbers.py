@@ -7,6 +7,7 @@ the resolver proof found mandatory (``proof_c/RESOLVER_FINDINGS.md``)."""
 from __future__ import annotations
 
 import json
+import logging
 import re
 import tempfile
 
@@ -16,6 +17,7 @@ from wdb_store.store import Store
 
 from .cite import RULES, source_name
 from .claude import Claude, NoRecording
+log = logging.getLogger(__name__)
 MAX_ROWS = 50
 TOP = 10  # bars a chart draws; every row stays in the table under it
 
@@ -61,8 +63,8 @@ class QueryError(Exception):
 
 
 def run(parquet: bytes, sql: str) -> list[dict]:
-    """The query's rows (at most :data:`MAX_ROWS`), over the dataset as table ``t``, with file
-    access off and the settings locked: only one SELECT runs."""
+    """The query's rows, over the dataset as table ``t``, with file access off and the settings
+    locked: only one SELECT runs. More than :data:`MAX_ROWS` rows is an error, never a cut result."""
     import duckdb  # imported here: it is slow, and the API imports this module at every cold start
 
     con = duckdb.connect()
@@ -79,7 +81,11 @@ def run(parquet: bytes, sql: str) -> list[dict]:
                 raise QueryError("only one SELECT statement may run")
             rel = con.execute(sql)
             names = [c[0] for c in rel.description]
-            return [dict(zip(names, map(_plain, row))) for row in rel.fetchmany(MAX_ROWS)]
+            rows = rel.fetchmany(MAX_ROWS + 1)
+            if len(rows) > MAX_ROWS:
+                raise QueryError(f"it returned more than {MAX_ROWS} rows: group more coarsely, "
+                                 f"or keep the largest {MAX_ROWS} with ORDER BY … LIMIT {MAX_ROWS} and say so")
+            return [dict(zip(names, map(_plain, row))) for row in rows]
         except duckdb.Error as e:
             raise QueryError(str(e)) from e
     finally:
@@ -116,8 +122,9 @@ def _period(name: str, values: list) -> bool:
 def chart(rows: list[dict], sql: str) -> Figure | None:
     """A chart of the query's own rows when their shape suits one, decided in code with no model
     call: one category and one number make bars (drawn largest first, the top :data:`TOP`); a
-    date, month or year and one number make a line; one row or any other shape makes none. Counts
-    (``n``, ``n_trips``) are the rows behind the number, charted only when there is no other. The
+    date, month or year and one number make a line; one row or any other shape makes none. With
+    several numbers the query's first is charted. Counts (``n``, ``n_trips``) are the rows behind
+    the number, charted only when there is no other. The
     figure carries the SQL and the rows unchanged, so it always matches the table under it (§8)."""
     if len(rows) < 2:
         return None
@@ -127,7 +134,7 @@ def chart(rows: list[dict], sql: str) -> Figure | None:
     labels = [c for c in cols if c not in periods and c not in numbers]
     counts = [c for c in numbers if c == "n" or c.startswith("n_")]  # the rows behind a value
     ys = [c for c in numbers if c not in counts] or [c for c in counts if c != "n"] or counts
-    if len(ys) != 1:
+    if not ys:
         return None
     if len(periods) == 1 and not labels:
         return Figure(spec={"kind": "line", "x": periods[0], "y": ys[0]}, query=sql.strip(), result=rows)
@@ -137,7 +144,7 @@ def chart(rows: list[dict], sql: str) -> Figure | None:
 
 
 def _rows_text(rows: list[dict]) -> str:
-    return "; ".join(", ".join(f"{k} = {v}" for k, v in r.items()) for r in rows)
+    return ", ".join(f"{k} = {v}" for k, v in rows[0].items())
 
 
 def answer(store: Store, files, user: str, scope: Scope, question: str, claude: Claude,
@@ -172,12 +179,16 @@ def answer(store: Store, files, user: str, scope: Scope, question: str, claude: 
         except QueryError as e:
             error = str(e)
     else:
-        return refusal(question, "C", UnansweredCode.EXECUTION_FAILED, f"the query failed: {error}")
+        log.warning("numbers query failed on %s: %s", item.id, error)
+        return refusal(question, "C", UnansweredCode.EXECUTION_FAILED,
+                       f"{item.title} holds this, but WDB could not compute it from that dataset")
 
     if not rows or all(r.get("n") == 0 for r in rows):
         return refusal(question, "C", UnansweredCode.EMPTY_RESULT,
                        f"no rows in {item.title} match the question")
-    claim = Claim(text=f"{plan['description']} {_rows_text(rows)}.",
+    # Several rows are a table, not a sentence: they stay in the citation for the reader to see.
+    text = f"{plan['description']} {_rows_text(rows)}." if len(rows) == 1 else plan["description"]
+    claim = Claim(text=text,
                   citations=(CitationC(source_file=source_name(item), note="", sql=plan["sql"].strip(),
                                        result=rows, item=item.id, title=item.title, as_of=item.as_of,
                                        grain=item.grain or "",

@@ -9,7 +9,7 @@ import pytest
 from docx import Document
 
 from wdb_api import export
-from wdb_contract import Advice, CitationA, CitationB, Claim, Reply, RouterAnswer, to_wire
+from wdb_contract import Advice, CitationA, CitationB, CitationC, Claim, Reply, RouterAnswer, to_wire
 from wdb_store.models import Turn
 
 from .test_api_conversations import ASK, DOCUMENT, _backends
@@ -127,6 +127,14 @@ def test_a_written_answer_reads_as_one_text_numbered_once():
     doc = export.document(Turn(message="Q", asked=[to_wire(answer)]))
     assert export.text(doc) == ("Q\n\nFrom the documents\n\nCatch rose. [1] Then it fell [2, 1]\n- one more [2]\n\n"
                                 "Sources\n[1] A, page 1. “First.”\n[2] B, page 4. “Second.”\n")
+
+
+def test_a_computed_answer_of_several_rows_lists_them_as_a_reader_reads_them():
+    rows = [{"year": 2001, "total_catch_kg": 12345.6}, {"year": 2002, "total_catch_kg": 23456.75}]
+    cite = CitationC("k.parquet", "", "SELECT 1", rows, item="k", title="Landings")
+    answer = RouterAnswer(question="Q", claims=[Claim("Catch by year.", (cite,), "C")])
+    assert export.text(export.document(Turn(message="Q", asked=[to_wire(answer)]))).split("\n")[6:8] == [
+        "- year 2001, total catch kg 12,345.6", "- year 2002, total catch kg 23,456.75"]
 
 
 def test_a_reply_numbers_each_source_once_and_advice_alone_lists_none():

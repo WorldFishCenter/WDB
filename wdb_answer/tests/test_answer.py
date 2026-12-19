@@ -158,6 +158,7 @@ def test_a_charted_answer_makes_the_same_claude_calls_and_charts_the_cited_rows(
         calls[q] = (answer(q, "ana", "org", b), [job for job, _, _ in b.claude.calls])
     (plain, plain_jobs), (charted, charted_jobs) = calls[one], calls[many]
     assert plain.figures == [] and plain_jobs == charted_jobs == ["route", "numbers"]
+    assert "avg_catch_kg = 3.0" in plain.claims[0].text and "=" not in charted.claims[0].text  # rows stay a table
     (fig,) = charted.figures
     cite = charted.claims[0].citations[0]
     assert fig.spec == {"kind": "bar", "x": "site", "y": "avg_catch_kg", "top": 10}
@@ -176,7 +177,11 @@ def test_a_charted_answer_makes_the_same_claude_calls_and_charts_the_cited_rows(
     ([{"site": "Beira", "n_trips": 2, "n": 5}, {"site": "Pemba", "n_trips": 1, "n": 2}],
      {"kind": "bar", "x": "site", "y": "n_trips", "top": 10}),
     ([{"n": 3, "avg_kg": 2.5}], None),                                                   # one row
-    ([{"site": "Beira", "avg_kg": 2.5, "max_kg": 4}, {"site": "Pemba", "avg_kg": 9, "max_kg": 9}], None),  # two numbers
+    ([{"site": "Beira", "avg_kg": 2.5, "max_kg": 4}, {"site": "Pemba", "avg_kg": 9, "max_kg": 9}],
+     {"kind": "bar", "x": "site", "y": "avg_kg", "top": 10}),                         # two numbers: the first
+    ([{"year": 2001, "n": 12, "total_catch_kg": 340.5, "avg_catch_per_trip_kg": 28.4},
+      {"year": 2002, "n": 15, "total_catch_kg": 410.0, "avg_catch_per_trip_kg": 27.3}],
+     {"kind": "line", "x": "year", "y": "total_catch_kg"}),
     ([{"site": "Beira", "gear": "net", "avg_kg": 2}, {"site": "Pemba", "gear": "line", "avg_kg": 9}], None),  # two categories
     ([{"site": "Beira", "year": 2021, "avg_kg": 2}, {"site": "Pemba", "year": 2021, "avg_kg": 9}], None),  # a series per site
     ([{"site": "Beira", "avg_kg": None}, {"site": "Pemba", "avg_kg": 9}], None),          # a missing number
@@ -289,3 +294,9 @@ def test_an_idea_is_never_evidence_when_asked(kb):
     assert IDEA not in {c.item for cl in ans.claims for c in cl.citations}
     assert offered and all(IDEA_QUOTE not in d["text"] for d in offered)
     assert all("Kenya" not in (e["source"], e["target"]) for e in ans.associations)
+
+
+def test_a_result_past_the_row_cap_is_an_error_never_cut():
+    assert len(run(parquet(), "SELECT * FROM range(50)")) == 50
+    with pytest.raises(QueryError):
+        run(parquet(), "SELECT * FROM range(51)")

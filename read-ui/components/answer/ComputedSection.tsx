@@ -6,7 +6,9 @@ import { isCitationC } from "@/lib/contract";
 import {
   chartPoints,
   chartWords,
+  columnWords,
   fileName,
+  formatCell,
   formatNumber,
   groupDigits,
   headlineNumber,
@@ -27,7 +29,7 @@ export function ComputedSection({ claims, figures }: { claims: Claim[]; figures:
   return (
     <>
       {claims.map((claim, i) => (
-        <ComputedClaim key={i} claim={claim} />
+        <ComputedClaim key={i} claim={claim} charted={figures.length > 0} />
       ))}
       {figures.map((figure, i) => (
         <div className={s.row} key={`f${i}`}>
@@ -40,10 +42,11 @@ export function ComputedSection({ claims, figures }: { claims: Claim[]; figures:
   );
 }
 
-function ComputedClaim({ claim }: { claim: Claim }) {
+function ComputedClaim({ claim, charted }: { claim: Claim; charted: boolean }) {
   const statement = claim.text.trim();
-  const headline = headlineNumber(statement);
   const cites = claim.citations.filter(isCitationC);
+  // Several rows hold no single value to set as the figure.
+  const headline = cites.some((c) => c.result.length > 1) ? null : headlineNumber(statement);
   const assumptions = cites.flatMap((c) => c.assumptions);
 
   return (
@@ -55,6 +58,10 @@ function ComputedClaim({ claim }: { claim: Claim }) {
             <Statement text={statement} />
           </figcaption>
         </figure>
+        {!charted &&
+          cites
+            .filter((c) => c.result.length > 1)
+            .map((c, i) => <RowsTable key={i} rows={c.result} max={c.result.length} />)}
         {cites.filter((c) => c.grain).map((c, i) => (
           <p className={s.metaLine} key={i}>One row of {c.title || fileName(c.source_file)} is {c.grain}.</p>
         ))}
@@ -76,8 +83,12 @@ function ComputedClaim({ claim }: { claim: Claim }) {
               <div key={i} className={s.revealBody}>
                 <span className={s.smallHead}>The query</span>
                 <pre className={s.sql}>{c.sql}</pre>
-                <span className={s.smallHead}>The rows it returned</span>
-                <RowsTable rows={c.result} />
+                {(charted || c.result.length <= 1) && (
+                  <>
+                    <span className={s.smallHead}>The rows it returned</span>
+                    <RowsTable rows={c.result} />
+                  </>
+                )}
               </div>
             ))}
           </div>
@@ -122,7 +133,7 @@ function Statement({ text }: { text: string }) {
 /** A computed figure: its chart, its values in words, and the query and every row under it (§8). */
 function Chart({ figure, index }: { figure: Figure; index: number }) {
   const { kind, points, rest } = chartPoints(figure);
-  const title = `${sentence(words(figure.spec.y))} by ${words(figure.spec.x)}`;
+  const title = `${sentence(columnWords(figure.spec.y))} by ${columnWords(figure.spec.x)}`;
   const said = chartWords(kind, points);
 
   return (
@@ -245,7 +256,7 @@ export function RowsTable({ rows, max = 25 }: { rows: Row[]; max?: number }) {
             <tr>
               {cols.map((c) => (
                 <th key={c} className={typeof rows[0][c] === "number" ? s.numCell : undefined}>
-                  {c}
+                  {columnWords(c)}
                 </th>
               ))}
             </tr>
@@ -255,7 +266,7 @@ export function RowsTable({ rows, max = 25 }: { rows: Row[]; max?: number }) {
               <tr key={i}>
                 {cols.map((c) => (
                   <td key={c} className={typeof r[c] === "number" ? s.numCell : undefined}>
-                    {r[c] === null || r[c] === undefined ? "—" : String(r[c])}
+                    {formatCell(c, r[c])}
                   </td>
                 ))}
               </tr>
@@ -266,10 +277,6 @@ export function RowsTable({ rows, max = 25 }: { rows: Row[]; max?: number }) {
       {rows.length > max && <p className={s.fine}>Showing {max} of {rows.length} rows.</p>}
     </>
   );
-}
-
-function words(key: string): string {
-  return key.replace(/_/g, " ");
 }
 
 function sentence(text: string): string {

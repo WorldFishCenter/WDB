@@ -9,6 +9,8 @@ import {
   niceTicks,
   citedNumbers,
   cleanQuote,
+  columnWords,
+  formatCell,
   groupDigits,
   headlineNumber,
   marginEntries,
@@ -202,4 +204,14 @@ test("an as-of date reads at the precision the item has", () => {
   assert.equal(asOf("2025"), "2025");
   assert.equal(asOf("2025-06"), "Jun 2025");
   assert.equal(asOf("2026-03-03"), "3 Mar 2026");
+});
+
+test("formatCell groups amounts but not periods or codes", () => {
+  assert.deepEqual(
+    [["total_catch_kg", 23456.75], ["n", 1234], ["year", 2001], ["gaul_2_code", 51234], ["site", "Beira"], ["avg_kg", null]].map(
+      ([c, v]) => formatCell(c as string, v as number | string | null),
+    ),
+    ["23,456.75", "1,234", "2001", "51234", "Beira", "—"],
+  );
+  assert.equal(columnWords("avg_catch_per_trip_kg"), "avg catch per trip kg");
 });

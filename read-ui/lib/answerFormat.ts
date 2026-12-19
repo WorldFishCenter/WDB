@@ -256,6 +256,20 @@ export function formatNumber(n: number): string {
   return Number.isInteger(n) ? n.toLocaleString("en") : n.toLocaleString("en", { maximumFractionDigits: 2 });
 }
 
+/** A result cell as a reader expects it: numbers grouped (24,916.75), except in a column naming a
+ *  period or a code, where 1995 and 1012 are labels, not amounts. */
+export function formatCell(column: string, value: Row[string]): string {
+  if (value === null || value === undefined) return "—";
+  // ponytail: the column's name decides; a label column named otherwise (e.g. "site_no") gets grouped
+  const label = /(^|_)(year|month|quarter|week|date|day|code|id)(_|$)/i.test(column);
+  return typeof value === "number" && !label ? formatNumber(value) : String(value);
+}
+
+/** A result column's name in words: avg_catch_per_trip_kg → avg catch per trip kg. */
+export function columnWords(column: string): string {
+  return column.replace(/_+/g, " ").trim();
+}
+
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 }
