@@ -77,6 +77,21 @@ links (**Two links out** reaches one step further) and to read its links with th
 items that mention it; **Ask about this** starts a conversation about it. **List** shows the same
 things as tables, cluster by cluster, for reading or with a screen reader.
 
+## Overview
+
+**Overview** counts what the knowledge base holds, from the items you may see (the organisation's
+and your own): how many items of each **type**, how many name each **country or place** and each
+**topic**, and **when they were added** (by week, or by month or year over a longer span). Each
+chart says its largest value in words above it; **Show as a table** lists every value. **Type** and
+**Added** above the charts narrow every count at once. Choose a bar to open what it counts: a type
+or a place opens the **Library** with that filter (and yours) already set, so it lists exactly that
+many items; a topic opens on the **Map**.
+
+**Where it is thin** lists, folded until you open them, the topics and places that rest on one or
+two items, the Map's clusters that do, and the things linked to no other thing: where more would
+help. The last two come from the Map, across everything you may see. Counting costs nothing: no
+model is asked.
+
 ## Add
 
 On the **Add** page, add any of:

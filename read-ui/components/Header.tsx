@@ -20,6 +20,7 @@ const NAV = [
   { href: "/", label: "Ask" },
   { href: "/library", label: "Library" },
   { href: "/map", label: "Map" },
+  { href: "/overview", label: "Overview" },
   { href: "/add", label: "Add" },
   { href: "/review", label: "Review", adminOnly: true },
   { href: "/feedback", label: "Feedback", adminOnly: true },

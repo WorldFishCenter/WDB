@@ -1,5 +1,7 @@
-"""The Library, Your items and Search everywhere: offline, on the in-memory store, signed in as
-real users. Nobody ever finds another user's private item, thing or conversation."""
+"""The Library, Your items, Search everywhere and the Overview: offline, on the in-memory store, signed in as
+real users. Nobody ever finds, or has counted, another user's private item, thing or conversation."""
+
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -26,9 +28,11 @@ def _thing(category, name, codes=()):
 
 TEXTS = {  # text → (type, title, summary, things)
     REPORT: ("report", "Monitoring report", "Landings at five sites.",
-             [_thing("project", "Peskas"), _thing("place", "Mozambique", ["iso3166:MZ"])]),
+             [_thing("project", "Peskas"), _thing("place", "Mozambique", ["iso3166:MZ"]),
+              _thing("topic", "Landings")]),
     CATCH: ("note", "Catch notes", "Peskas catch by gear.", [_thing("place", "Kenya", ["iso3166:KE"])]),
-    SECRET: ("note", "Zanzibar secret", "Peskas budget lines.", [_thing("place", "Zanzibar")]),
+    SECRET: ("note", "Zanzibar secret", "Peskas budget lines.",
+             [_thing("place", "Zanzibar"), _thing("topic", "Plan")]),
 }
 
 
@@ -117,7 +121,7 @@ def test_the_library_filters_sorts_and_pages_on_the_server(kb):
 
     assert _ids(ana.get("/library?sort=oldest").json()) == [ids[REPORT], ids[CATCH]]
     connected = ana.get("/library?sort=connected").json()["items"]
-    assert [(i["id"], i["connections"]) for i in connected] == [(ids[REPORT], 2), (ids[CATCH], 1)]
+    assert [(i["id"], i["connections"]) for i in connected] == [(ids[REPORT], 3), (ids[CATCH], 1)]
     assert connected[0]["places"] == ["Mozambique"]
 
     page = ana.get("/library?limit=1&offset=1").json()
@@ -154,10 +158,35 @@ def test_search_everywhere_finds_items_things_and_the_readers_own_conversations(
     assert ana.get("/search?q=").json()["items"] == []
 
 
+def test_the_overview_counts_only_what_the_reader_may_see(kb):
+    ana, bea, ids = kb
+    pairs = lambda counts: [(c["label"], c["n"]) for c in counts]  # noqa: E731
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    mine = ana.get("/overview").json()
+    assert mine["total"] == 2
+    assert pairs(mine["types"]) == [("note", 1), ("report", 1)]
+    assert pairs(mine["places"]) == [("Kenya", 1), ("Mozambique", 1)]
+    assert pairs(mine["topics"]) == [("Landings", 1)]
+    assert pairs(mine["added"]) == [("2020-01-02", 1), (today, 1)]
+    # Bea's private note counts nowhere for Ana: not its type, its place, its topic nor its day.
+    assert "Zanzibar" not in str(mine) and "Plan" not in str(mine) and ids[SECRET] not in str(mine)
+    theirs = bea.get("/overview").json()
+    assert theirs["total"] == 2 and pairs(theirs["topics"]) == [("Landings", 1), ("Plan", 1)]
+    assert "Kenya" not in str(theirs)  # nor Ana's private note for Bea
+
+    # The Library's filters, so a bar's count is what the Library then lists.
+    old = ana.get("/overview?since=older").json()
+    assert (old["total"], pairs(old["types"]), pairs(old["added"])) == (1, [("report", 1)], [("2020-01-02", 1)])
+    assert ana.get("/overview?type=idea").json() == {"total": 0, "types": [], "places": [], "topics": [], "added": []}
+    for c in mine["places"] + mine["topics"]:
+        assert ana.get(f"/library?place={c['value']}").json()["total"] == c["n"]
+    assert ana.get("/overview?type=nonsense").status_code == 422
+
+
 def test_search_and_the_library_need_a_signed_in_reader(kb, as_):
     c = as_("ana")
     c.headers.pop("Authorization")
-    for path in ("/library", "/search?q=x", "/items"):
+    for path in ("/library", "/search?q=x", "/items", "/overview"):
         assert c.get(path).status_code == 401
 
 

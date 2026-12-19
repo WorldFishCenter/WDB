@@ -43,6 +43,7 @@ you may not open are both 404); every state change is `wdb_store.gate.apply`.
 | `POST /items/{id}/uploaded` | owner | the browser finished uploading: process it |
 | `GET /items` | anyone | your own items, in every state you may open them, one page at a time; the same `q`, filters, `sort`, `offset` and `limit` as `/library` |
 | `GET /library` | anyone | every item you may read (`scope_filter`, both scopes): `q` (every word, case and accents aside, in the title, the summary or the names of the things it names), `type`, `place` (a thing's id), `owner`, `since` (`week`, `month`, `older`: when it was added), `sort` (`newest`, `oldest`, `connected`: most things named), `offset`, `limit` (≤ 100); returns the page, the `total` and each filter's choices with counts |
+| `GET /overview` | anyone | the Overview (T30): the items `/library` would list for the same `q` and filters, counted by `type`, by the `places` and `topics` they name (a thing's id, name and count) and by the day `added`; counting only, no model call |
 | `GET /search?q=` | anyone | Search everywhere: the best few items and things you may read and your own conversations (title or your messages), the name itself first; `total_items` counts every item that matches |
 | `GET /items/{id}` | owner, admin, anyone for an organisation item | the item, its links, the things they name (never `owners`), its merges (owner and admin), and what you `can` do |
 | `PATCH /items/{id}` | owner (private, pending, returned), admin (pending, org) | edit title, summary, kind |

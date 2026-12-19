@@ -13,8 +13,8 @@ import x from "./items.module.scss";
 const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
 
 /** Every item the reader may see, the organisation's and their own: searched, filtered and sorted by the server. */
-export function Library({ q }: { q: string }) {
-  const [b, setB] = useState<Browse>({ ...BROWSE, q });
+export function Library({ start }: { start: Partial<Browse> }) {
+  const [b, setB] = useState<Browse>({ ...BROWSE, ...start });
   const { listing, pending, error } = useListing(library, b);
   const top = useRef<HTMLDivElement>(null);
   const set = (f: Partial<Browse>) => setB({ ...b, offset: 0, ...f });
