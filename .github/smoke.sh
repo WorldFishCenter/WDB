@@ -10,9 +10,10 @@ curl -fsS -m 30 --retry 5 --retry-all-errors "$api/health" | grep -q '"status": 
   || { echo "FAIL /health is not ok"; exit 1; }
 echo "ok   /health"
 
-# The paths the web app sends through its /api/core proxy, read from its call(...) sites; ids become x.
+# The paths the web app sends through its /api/core proxy, read from its call(...) sites; an id (its
+# own segment, `/${id}`) becomes x, and any other `${...}` is a query string, dropped (`/overview${params(f)}`).
 paths=$(grep -rhoE 'call(<[^(]*>)?\(["`]/[^"`?]*' read-ui/lib read-ui/app read-ui/components \
-  | sed -E 's/.*["`]//; s/\$\{[^}]*\}/x/g' | sort -u)
+  | sed -E 's/.*["`]//; s#/\$\{[^}]*\}#/x#g; s/\$\{.*//' | sort -u)
 [ -n "$paths" ] || { echo "FAIL found no API calls in read-ui"; exit 1; }
 
 failed=0
