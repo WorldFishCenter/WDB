@@ -47,6 +47,7 @@ class CitationA:
     confidence: str        # EXTRACTED | INFERRED (§7: prefer EXTRACTED, flag INFERRED)
     item: str = ""         # the item that states it
     title: str = ""        # that item's title
+    as_of: str = ""        # when that item's content is from (Item.as_of)
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ class CitationB:
     nodes: tuple[str, ...]    # unused (empty)
     item: str = ""            # the item the passage is from
     title: str = ""           # that item's title
+    as_of: str = ""           # when that item's content is from (Item.as_of)
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,7 @@ class CitationC:
     result: list[dict]      # the result row(s)
     item: str = ""          # the dataset item queried
     title: str = ""         # that item's title
+    as_of: str = ""         # when that item's content is from (Item.as_of)
     grain: str = ""         # what one row of the dataset records (T25)
     assumptions: tuple[str, ...] = ()  # what the query assumed to answer the question
 

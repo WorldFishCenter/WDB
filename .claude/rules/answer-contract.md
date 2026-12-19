@@ -20,7 +20,7 @@ Spec: [docs/architecture.md](../../docs/architecture.md) §7. Declaration:
    stated refusal instead (the cite-check's C1 passes vacuously on an empty cited list).
 2. **A citation is a different artifact per mode**, keyed off `claim.mode`: `CitationA` is the link
    triple plus its EXTRACTED/INFERRED tag, `CitationB` the passage location + verbatim quote,
-   `CitationC` the SQL plus its result rows. Each names its `item` and that item's `title`;
+   `CitationC` the SQL plus its result rows. Each names its `item`, that item's `title` and its `as_of` date;
    `source_file` is the original file's name. Keep the three shapes distinct; render them through
    `wdb_contract.render`, which follows each citation's type. A consultation's claim (`Reply`,
    architecture §7.1) may cite several modes; its `mode` then lists them ("BC"). Uncited words in a

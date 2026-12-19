@@ -84,7 +84,8 @@ GCP project `worldfish-ai-services`, region `europe-west1` (with Atlas and the `
 |---|---|
 | API | Cloud Run `wdb-api`, image from [Dockerfile](Dockerfile) in Artifact Registry `wdb`; runs as service account `wdb-api`; public, but every endpoint except `/health` checks Clerk |
 | Secrets | Secret Manager `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `WDB_MONGODB_URI` and, optional, `GITHUB_TOKEN`, read by `wdb-api` only |
-| Queue | Cloud Tasks `wdb-process` (3 attempts: `QUEUE_ATTEMPTS` in `wdb_api/items.py` must match) calls `POST /tasks/process/{id}` with a Google identity token for `wdb-api`; set by `WDB_TASKS_QUEUE`, `WDB_TASKS_URL` (the service URL), `WDB_TASKS_SA` |
+| Queue | Cloud Tasks `wdb-process` (3 attempts: `QUEUE_ATTEMPTS` in `wdb_api/items.py` must match) calls `POST /tasks/process/{id}` (and `/tasks/refresh/{id}`, the weekly check of one link) with a Google identity token for `wdb-api`; set by `WDB_TASKS_QUEUE`, `WDB_TASKS_URL` (the service URL), `WDB_TASKS_SA` |
+| Weekly check | Once switched on ([below](#the-weekly-check-of-links)), Cloud Scheduler job `wdb-refresh` calls `POST /tasks/refresh` with the same identity token, Mondays 03:00 UTC: one task per link on `wdb-process` |
 | Atlas access | all egress leaves through Cloud NAT `wdb-nat` (router `wdb-router`) from the static IP `wdb-egress`, the only address on Atlas's access list for Cloud Run |
 | Sign-in | Clerk application `WDB`, production instance on `wdb.worldfish.digital` as a secondary application, since another app holds the root domain (Frontend API `clerk.wdb.worldfish.digital`; DNS: the five CNAMEs Clerk lists under Domains), set up like development (invitation-only, email code, the session-token claims above); the API's `CLERK_JWKS_URL` points at it and `CLERK_AUTHORIZED_PARTIES` is `https://wdb.worldfish.digital` |
 | Web app | Vercel project `wdb` (team `worldfish`, root `read-ui/`) at `https://wdb.worldfish.digital`, its functions in `cdg1` (Paris, [read-ui/vercel.json](read-ui/vercel.json)) next to the API; `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` (Clerk's production instance) and `WDB_API_URL` in its production environment settings; DNS: `wdb` CNAME to the value Vercel shows under Domains |
@@ -142,6 +143,38 @@ gcloud secrets add-iam-policy-binding GITHUB_TOKEN --project $P \
   --member serviceAccount:wdb-api@$P.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor
 gcloud run services update wdb-api --project $P --region europe-west1 --update-secrets GITHUB_TOKEN=GITHUB_TOKEN:latest
 ```
+
+### The weekly check of links
+
+WDB reads a link or GitHub repository when it is added. The weekly check asks each one whether it
+changed and reads again only those that did, as a new version of the same item (architecture §5). Before
+switching it on, or to see what a week would cost, ask every source without changing anything:
+
+```bash
+uv run --env-file .env python -m wdb_process.refresh   # each changed or unreachable link, and the cost of reading the changed ones
+```
+
+Asking costs nothing (one request to the source, a few to GitHub when a repository was pushed);
+each changed item costs what adding it did (describe, extract, match). Without `GITHUB_TOKEN`
+([below](#deploy)), GitHub answers 60 requests an hour from WDB's one address, enough for about a
+dozen repositories that changed: set it before there are more. Switch the check on, once, by an
+owner of the project (the scheduler's first 3 jobs per billing account are free, then $0.10 a month
+each):
+
+```bash
+P=worldfish-ai-services; R=europe-west1; SA=wdb-api@$P.iam.gserviceaccount.com
+URL=$(gcloud run services describe wdb-api --project $P --region $R --format 'value(status.url)')
+gcloud services enable cloudscheduler.googleapis.com --project $P
+# The audience must be the service URL alone: the API checks it as it does the queue's (WDB_TASKS_URL).
+gcloud scheduler jobs create http wdb-refresh --project $P --location $R \
+  --schedule "0 3 * * 1" --time-zone UTC --http-method POST --uri "$URL/tasks/refresh" \
+  --oidc-service-account-email $SA --oidc-token-audience "$URL"
+gcloud scheduler jobs run wdb-refresh --project $P --location $R      # check now
+gcloud scheduler jobs pause wdb-refresh --project $P --location $R    # stop; resume to start again
+```
+
+What each check found is on the item's page (Versions) and, for changes and unreachable links, in
+Review's admin tools.
 
 ## Tests
 

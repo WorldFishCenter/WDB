@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Literal
 
-from .models import HistoryEntry, Item, Link, State, Visibility
+from .models import HistoryEntry, Item, Link, State, Version, Visibility
 
 if TYPE_CHECKING:
     from .store import Store
@@ -37,8 +37,11 @@ class Transition:
     to_state: State | None  # None: back to the state before the last move
 
 
+READ = frozenset({S.PRIVATE, S.PENDING, S.RETURNED, S.ORG})  # an item read and still in use
+
 TRANSITIONS = {t.action: t for t in (
-    # "ready" goes to PENDING instead when the owner chose to share at upload.
+    # "ready" goes to PENDING instead when the owner chose to share at upload, and a new version
+    # back to the state the item was in (:func:`_before`).
     Transition("ready", "system", frozenset({S.PROCESSING}), S.PRIVATE),
     Transition("fail", "system", frozenset({S.PROCESSING}), S.FAILED),
     Transition("retry", "owner", frozenset({S.FAILED}), S.PROCESSING),
@@ -49,7 +52,12 @@ TRANSITIONS = {t.action: t for t in (
     Transition("retire", "admin", frozenset({S.ORG}), S.RETIRED),
     Transition("delete", "owner or admin", frozenset(S) - {S.DELETED}, S.DELETED),
     Transition("restore", "admin", frozenset({S.DELETED}), None),
+    # A new version of the content, read again: uploaded by whoever may edit the item, or found by
+    # the weekly check of its link (wdb_process.refresh).
+    Transition("revise", "owner or admin", READ, S.PROCESSING),
+    Transition("refresh", "system", READ, S.PROCESSING),
 )}
+NOTES = {"revise": "A new version was uploaded.", "refresh": "Its source changed: WDB reads the new version."}
 
 # What each state lets readers see; copied onto the item's passages and links.
 VISIBILITY: dict[State, Visibility] = {
@@ -70,16 +78,18 @@ def _now() -> str:
 
 def receive(owner: str, *, share: bool = False, owner_name: str = "", **fields) -> Item:
     """A new item, in PROCESSING, with its first history entry."""
-    return Item(owner=owner, owner_name=owner_name, share=share, **fields,
-                history=[HistoryEntry(state=S.PROCESSING, at=_now(), actor=owner, name=owner_name)])
+    now = _now()
+    return Item(owner=owner, owner_name=owner_name, share=share, received=now, **fields,
+                history=[HistoryEntry(state=S.PROCESSING, at=now, actor=owner, name=owner_name)])
 
 
 def apply(store: Store, item_id: str, action: str, *, by: Caller | None,
-          note: str | None = None) -> Item:
+          note: str | None = None, content: dict | None = None) -> Item:
     """**The only** way an item changes state: check the actor and state, move, record, cascade.
 
     ``by`` is None for a system move (processing) and the caller otherwise. The store saves the
-    item and copies its visibility onto its passages and links in one transaction.
+    item and copies its visibility onto its passages and links in one transaction. ``content`` is a
+    new version's (revise, refresh): it becomes current and the one it replaces joins ``versions``.
     """
     t = TRANSITIONS.get(action)
     if t is None:
@@ -95,14 +105,27 @@ def apply(store: Store, item_id: str, action: str, *, by: Caller | None,
                         f"{sorted(s.value for s in t.from_states)}).")
     if action == "return" and not note:
         raise GateError("Returning an item needs a reason.")
+    if action == "revise" and not revisable(item, by):
+        raise GateError("Only whoever may edit an uploaded file uploads a new version of it.", forbidden=True)
+    if (action in NOTES) != (content is not None):
+        raise GateError(f"{action!r} takes a new version's content." if action in NOTES
+                        else f"{action!r} does not change the content.")
 
-    to = (S.PENDING if action == "ready" and item.share
+    now = _now()
+    to = ((_before(item) or (S.PENDING if item.share else S.PRIVATE)) if action == "ready"
           else item.history[-2].state if t.to_state is None else t.to_state)
+    if content is not None:
+        old = Version(file=item.file, text=item.text, content_hash=item.content_hash,
+                      source_date=item.source_date, received=item.received or item.history[0].at, replaced=now)
+        # A table's profile belongs to the version it was read from; the read step makes the new one's.
+        content = {"table": None, **content, "received": now, "versions": [*item.versions, old]}
+        note = note or NOTES[action]
     moved = item.model_copy(update={
+        **(content or {}),
         "state": to,
         "visibility": VISIBILITY[to],
         "history": [*item.history,
-                    HistoryEntry(state=to, at=_now(), actor=by.user if by else "system", note=note,
+                    HistoryEntry(state=to, at=now, actor=by.user if by else "system", note=note,
                                  name=by.name if by else "")],
     })
     # ponytail: last write wins if two moves of one item race; compare-and-set on state if that bites.
@@ -117,6 +140,18 @@ EDITABLE = {"owner": frozenset({S.PRIVATE, S.PENDING, S.RETURNED}), "admin": fro
 def can_edit(item: Item, by: Caller) -> bool:
     return ((by.user == item.owner and item.state in EDITABLE["owner"])
             or (by.admin and item.state in EDITABLE["admin"]))
+
+
+def revisable(item: Item, by: Caller | None) -> bool:
+    """A new version is uploaded for a file someone uploaded (a link's is fetched by the weekly
+    check), by whoever may edit the item now."""
+    return by is not None and bool(item.file) and not item.url and can_edit(item, by)
+
+
+def _before(item: Item) -> State | None:
+    """The state the item was in before it was last read: where a new version goes back once read.
+    None for an item read for the first time."""
+    return next((h.state for h in reversed(item.history) if h.state not in (S.PROCESSING, S.FAILED, S.DELETED)), None)
 
 
 def _actor(t: Transition, item: Item, by: Caller | None) -> bool:
@@ -135,6 +170,7 @@ class Allowed:
     share: bool
     review: bool   # approve or return
     retry: bool    # read a failed item again
+    revise: bool   # upload a new version of its file
     consult: bool  # bring it to a conversation: an idea WDB has read, that the reader may open as themselves
     delete: bool
     restore: bool  # undo a deletion
@@ -148,6 +184,7 @@ def allowed(item: Item, by: Caller) -> Allowed:
 
     seen = VISIBILITY[item.state]
     return Allowed(edit=can_edit(item, by), share=may("share"), review=may("approve"), retry=may("retry"),
+                   revise=may("revise") and revisable(item, by),
                    consult=item.kind == "idea" and (seen == "org" or (seen == "private" and by.user == item.owner)),
                    delete=may("delete"), restore=may("restore"), erase=by.admin and item.state is S.DELETED)
 

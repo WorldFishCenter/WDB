@@ -164,3 +164,62 @@ def test_only_the_owner_or_an_admin_deletes(store):
         gate.apply(store, item_id, "delete", by=Caller("someone_else"))
     assert e.value.forbidden
     assert gate.apply(store, item_id, "delete", by=ADMIN).history[-1].actor == "admin_1"
+
+
+# ---- new versions (T50) ----
+
+NEW = {"file": "items/" + "a" * 32 + "/report.3f9a1c2b7d4e.pdf", "content_hash": "sha256:new"}
+
+
+def _in_org(store, **fields):
+    item_id = _item(store, file="items/" + "a" * 32 + "/report.pdf", content_hash="sha256:old", **fields)
+    for action, by in (("ready", None), ("share", OWNER), ("approve", ADMIN)):
+        gate.apply(store, item_id, action, by=by)
+    return item_id
+
+
+def test_a_new_version_is_read_again_and_goes_back_where_the_item_was(store):
+    item_id = _in_org(store)
+    item = gate.apply(store, item_id, "revise", by=ADMIN, content=NEW)
+    assert (item.state, item.visibility, item.file, item.content_hash) == (S.PROCESSING, "hidden", NEW["file"], "sha256:new")
+    assert [(v.file, v.content_hash) for v in item.versions] == [("items/" + "a" * 32 + "/report.pdf", "sha256:old")]
+    assert item.history[-1].note == gate.NOTES["revise"] and store.get_item(item_id) == item
+    # Its reading fails, its owner tries again: once read, it is the organisation's again.
+    gate.apply(store, item_id, "fail", by=None, note="timeout")
+    gate.apply(store, item_id, "retry", by=OWNER)
+    assert gate.apply(store, item_id, "ready", by=None).state is S.ORG
+
+
+def test_a_returned_item_read_again_stays_returned(store):
+    item_id = _item(store, file="items/" + "a" * 32 + "/r.pdf", content_hash="sha256:old")
+    for action, by, note in (("ready", None, None), ("share", OWNER, None), ("return", ADMIN, "add the year")):
+        gate.apply(store, item_id, action, by=by, note=note)
+    gate.apply(store, item_id, "revise", by=OWNER, content=NEW)
+    assert gate.apply(store, item_id, "ready", by=None).state is S.RETURNED
+
+
+def test_only_whoever_may_edit_an_uploaded_file_uploads_a_new_version(store):
+    item_id = _in_org(store)
+    item = store.get_item(item_id)
+    assert not gate.allowed(item, OWNER).revise and gate.allowed(item, ADMIN).revise
+    with pytest.raises(GateError) as e:
+        gate.apply(store, item_id, "revise", by=OWNER, content=NEW)  # an organisation item: an admin's
+    assert e.value.forbidden
+    link = _item(store, url="https://e.org", text="x")
+    gate.apply(store, link, "ready", by=None)
+    assert not gate.allowed(store.get_item(link), OWNER).revise  # a link's versions are fetched
+    with pytest.raises(GateError):
+        gate.apply(store, link, "refresh", by=OWNER, content=NEW)  # the weekly check's move
+    with pytest.raises(GateError):
+        gate.apply(store, item_id, "revise", by=ADMIN)  # a new version needs its content
+    with pytest.raises(GateError):
+        gate.apply(store, item_id, "retire", by=ADMIN, content=NEW)
+
+
+def test_the_weekly_check_asks_only_links_still_in_use(store):
+    page, upload, gone = (_item(store, url="https://e.org/a", text="a"), _item(store, text="b"),
+                          _item(store, url="https://e.org/c", text="c"))
+    for item_id in (page, upload, gone):
+        gate.apply(store, item_id, "ready", by=None)
+    gate.apply(store, gone, "delete", by=OWNER)
+    assert store.linked_items() == [page]

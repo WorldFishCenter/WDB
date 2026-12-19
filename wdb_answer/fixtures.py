@@ -51,7 +51,7 @@ def memory_kb():
                                           else State.PRIVATE, visibility=visibility, **kw))])
 
     item(DOC, title="Peskas overview", kind="document", file="items/doc/peskas.pdf")
-    item(DATA, title="Mozambique catch", kind="dataset", file="items/data/catch.csv", table=TABLE)
+    item(DATA, title="Mozambique catch", kind="dataset", file="items/data/catch.csv", table=TABLE, date="2025-06")
     item(BOBS, owner="bob", visibility="private", title="Bob's notes", kind="note", text="x")
     files.write(DATA, "table.parquet", parquet())
     store.add_things([

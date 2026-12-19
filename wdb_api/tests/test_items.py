@@ -78,7 +78,7 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     note = ana.get(f"/items/{r['item']['id']}").json()
     assert (note["item"]["state"], note["item"]["kind"]) == ("private", "note")
     assert {t["name"] for t in note["things"].values()} == {"Peskas", "Mozambique"}
-    assert note["can"] == {"edit": True, "share": True, "review": False, "retry": False,
+    assert note["can"] == {"edit": True, "share": True, "review": False, "retry": False, "revise": False,
                            "consult": False, "delete": True, "restore": False, "erase": False}
 
     # Nobody else opens it, or finds it in their list; adding it again finds it.
@@ -134,7 +134,7 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     assert seen.status_code == 404  # the note itself is still ana's alone
     org = bea.get(f"/items/{idea_id}").json()
     assert org["item"]["title"] == "Counting fishers" and org["merges"] == []
-    assert org["can"] == {"edit": False, "share": False, "review": False, "retry": False,
+    assert org["can"] == {"edit": False, "share": False, "review": False, "retry": False, "revise": False,
                           "consult": True, "delete": False, "restore": False, "erase": False}
     for t in ana.get(f"/items/{note['item']['id']}").json()["things"].values():
         assert "owners" not in t and "embedding" not in t
@@ -339,25 +339,31 @@ def test_a_link_into_a_private_network_or_not_on_the_web_is_refused(url, reason)
         fetch(url)
 
 
+def served(ctype: str, body: bytes, **headers):
+    """A fake fetcher serving one response, whatever is asked."""
+    return lambda url, ask=None: ({"content-type": ctype, **headers}, body)
+
+
 def test_a_page_becomes_text_and_a_pdf_link_a_file():
-    page = ("text/html; charset=utf-8", b"<html><head><style>p{}</style><script>x()</script></head>"
-            b"<body><h1>Peskas</h1><p>Catches in <b>Mozambique</b> rose.<br>Effort fell.</p></body></html>")
-    assert fetch("https://e.org/x", get=lambda url: page) == {
-        "text": "Peskas\nCatches in Mozambique rose.\nEffort fell."}
-    pdf = ("application/pdf", b"%PDF")
-    assert fetch("https://e.org/files/Annual%20report.pdf", get=lambda url: pdf) == {
-        "name": "Annual report.pdf", "data": b"%PDF"}
-    assert fetch("https://e.org/download?id=3", get=lambda url: pdf)["name"] == "link.pdf"
+    page = served("text/html; charset=utf-8", b"<html><head><style>p{}</style><script>x()</script></head>"
+                  b"<body><h1>Peskas</h1><p>Catches in <b>Mozambique</b> rose.<br>Effort fell.</p></body></html>",
+                  **{"last-modified": "Tue, 03 Mar 2026 10:00:00 GMT", "etag": '"v1"'})
+    assert fetch("https://e.org/x", get=page) == {
+        "text": "Peskas\nCatches in Mozambique rose.\nEffort fell.", "date": "2026-03-03T10:00:00Z", "etag": '"v1"'}
+    pdf = served("application/pdf", b"%PDF")
+    assert fetch("https://e.org/files/Annual%20report.pdf", get=pdf) == {
+        "name": "Annual report.pdf", "data": b"%PDF", "date": None, "etag": ""}
+    assert fetch("https://e.org/download?id=3", get=pdf)["name"] == "link.pdf"
     with pytest.raises(Unreadable, match="image/png"):
-        fetch("https://e.org/a.png", get=lambda url: ("image/png", b""))
+        fetch("https://e.org/a.png", get=served("image/png", b""))
 
 
 def test_a_linked_file_is_stored_as_the_items_original():
     store, files = MemoryStore(), MemoryFiles()
     item, new = receive_link(store, files, "ana", "https://e.org/catches.csv",
-                             get=lambda url: ("text/csv", CSV))
+                             get=served("text/csv", CSV))
     assert new and item.url == "https://e.org/catches.csv" and files.read(item.id, "catches.csv") == CSV
-    again, new = receive_link(store, files, "ana", "https://mirror.org/c.csv", get=lambda url: ("text/csv", CSV))
+    again, new = receive_link(store, files, "ana", "https://mirror.org/c.csv", get=served("text/csv", CSV))
     assert (again.id, new) == (item.id, False)
 
 
@@ -461,3 +467,86 @@ def test_an_item_deleted_while_waiting_to_be_read_is_not_read_and_erase_takes_it
     admin.delete(f"/items/{item_id}")
     assert [p for p in setup.files.objects if item_id in p] == []
     assert _process(setup, item_id) is None  # a queued call for an erased item does nothing
+
+
+# ---- new versions and the weekly check (T50) ----
+
+DOC = b"# Peskas\n\nPeskas monitors catch in Mozambique."
+DOC2 = b"# Peskas\n\nPeskas monitors catch in Kenya."
+
+
+def test_a_new_version_of_a_file_replaces_it_for_answers_and_keeps_the_curated_links(as_, setup):
+    ana, bea, admin = as_("ana"), as_("bea"), as_("root", admin=True)
+    for data, place, code in ((DOC, "Mozambique", "iso3166:MZ"), (DOC2, "Kenya", "iso3166:KE")):
+        setup.describer.recorded[content_hash(data)] = _desc("report", "Peskas")
+        setup.extractor.recorded[content_hash(data)] = {
+            "things": [_thing("project", "Peskas", "Peskas monitors"), _thing("place", place, place, [code])],
+            "relations": []}
+    r = ana.post("/items", json={"kind": "file", "name": "peskas.md", "hash": content_hash(DOC), "size": len(DOC),
+                                 "origin": ORIGIN}).json()
+    item_id = r["item"]["id"]
+    setup.files.put(r["upload_url"], DOC)
+    ana.post(f"/items/{item_id}/uploaded")
+    ana.post(f"/items/{item_id}/share", json={})
+    admin.post(f"/items/{item_id}/approve", json={})
+    things = {t["name"]: t["id"] for t in ana.get(f"/items/{item_id}").json()["things"].values()}
+    admin.post(f"/items/{item_id}/links", json={"subject": things["Peskas"], "relation": "works in",
+                                                "object": things["Mozambique"], "note": "Its team says so."})
+
+    body = {"name": "peskas.md", "hash": content_hash(DOC2), "size": len(DOC2), "origin": ORIGIN}
+    assert not ana.get(f"/items/{item_id}").json()["can"]["revise"]  # the organisation's: an admin's to change
+    assert ana.post(f"/items/{item_id}/versions", json=body).status_code == 403
+    assert bea.post(f"/items/{item_id}/versions", json=body).status_code == 403
+    assert admin.post(f"/items/{item_id}/versions", json=body | {"hash": content_hash(DOC)}).status_code == 400
+    r = admin.post(f"/items/{item_id}/versions", json=body).json()
+    uploaded = {"file": r["file"], "hash": content_hash(DOC2)}
+    assert admin.post(f"/items/{item_id}/versions/uploaded", json=uploaded).status_code == 409  # not uploaded yet
+    assert admin.post(f"/items/{item_id}/versions/uploaded", json=uploaded | {"file": "../x/" + r["file"]}).status_code == 400
+    setup.files.put(r["upload_url"], DOC2)
+    assert admin.post(f"/items/{item_id}/versions/uploaded", json=uploaded).json()["item"]["state"] == "processing"
+
+    page = bea.get(f"/items/{item_id}").json()  # read at once, there being no queue here
+    item = page["item"]
+    assert (item["state"], item["file"].rsplit("/", 1)[1]) == ("org", r["file"])
+    (old,) = item["versions"]  # sent without its text or hash
+    assert set(old) == {"file", "source_date", "received", "replaced"} and old["file"].endswith("/peskas.md")
+    assert item["as_of"] == item["received"][:10]  # no date of its own: when WDB read it
+    named = {page["things"][lk["object"]]["name"] for lk in page["links"] if lk["subject"] == item_id}
+    assert named == {"Peskas", "Kenya"}
+    assert [lk["note"] for lk in page["links"] if lk["basis"] == "curated"] == ["Its team says so."]
+
+
+def test_the_weekly_check_queues_one_task_per_link_and_an_admin_sees_what_it_found(as_, setup, monkeypatch):
+    from google.oauth2 import id_token
+
+    from wdb_api.items import _process
+    from wdb_process import refresh as refresh_module
+
+    monkeypatch.setenv("WDB_TASKS_URL", "https://wdb-api.example")
+    monkeypatch.setenv("WDB_TASKS_SA", "wdb-api@p.iam.gserviceaccount.com")
+
+    def verify(token, request, audience):
+        if token != "queue":
+            raise ValueError("bad token")
+        return {"email": "wdb-api@p.iam.gserviceaccount.com", "email_verified": True}
+
+    monkeypatch.setattr(id_token, "verify_oauth2_token", verify)
+    ana, admin = as_("ana"), as_("root", admin=True)
+    ana.post("/items", json={"kind": "note", "text": NOTE})  # not a link: never asked
+    item, _ = receive_link(setup.store, setup.files, "ana", "https://e.org/c.csv", get=served("text/csv", CSV))
+    _process(setup, item.id)
+    queued = []
+    setup.queue = lambda item_id, task="process": queued.append((item_id, task))
+    queue = {"authorization": "Bearer queue"}
+
+    assert ana.post("/tasks/refresh").status_code == 401  # a Clerk session is not the scheduler
+    assert ana.post("/tasks/refresh", headers=queue).json() == {"queued": 1}
+    assert queued == [(item.id, "refresh")]
+
+    monkeypatch.setattr(refresh_module, "_get", served("text/csv", CSV + b"C,3\n"))
+    assert ana.post(f"/tasks/refresh/{item.id}").status_code == 401
+    assert ana.post(f"/tasks/refresh/{item.id}", headers=queue).json() == {"outcome": "changed"}
+    assert queued[-1] == (item.id, "process")  # read again on the queue, like anything added
+    assert as_("bea").get("/refreshes").status_code == 403
+    (row,) = admin.get("/refreshes").json()
+    assert (row["id"], row["state"], row["refresh"]["outcome"]) == (item.id, "processing", "changed")

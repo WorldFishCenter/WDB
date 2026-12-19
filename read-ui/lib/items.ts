@@ -42,7 +42,21 @@ export interface Item {
   // type_by is who chose it ("" while it is WDB's).
   type: ItemType | null;
   type_by: string;
+  // When the content is from (the source's date, else when WDB read it), and when WDB received it.
+  as_of: string;
+  source_date: string | null;
+  received: string;
+  versions: Version[]; // earlier content, oldest first (an item page only; lists leave them out)
+  refresh: { at?: string; outcome?: "unchanged" | "changed" | "failed"; note?: string }; // a link's last weekly check
   history: HistoryEntry[];
+}
+
+/** An item's earlier content, replaced by a new version: kept, never used for answers. */
+export interface Version {
+  file: string | null;
+  source_date: string | null;
+  received: string;
+  replaced: string;
 }
 
 /** What the reader may do with the item now, as the gate decides it (`wdb_store.gate.allowed`). */
@@ -51,6 +65,7 @@ export interface Can {
   share: boolean;
   review: boolean;
   retry: boolean; // read a failed item again
+  revise: boolean; // upload a new version of its file
   consult: boolean;
   delete: boolean;
   restore: boolean; // undo a deletion (admin)
@@ -200,6 +215,25 @@ export async function addFile(file: File, share: boolean, steps: FileSteps = {})
   return { item, new: steps.added.new };
 }
 
+/**
+ * Upload a new version of an item's file: it becomes current once uploaded and WDB reads it again.
+ * The same file uploaded before (an interrupted try) is not sent twice.
+ */
+export async function uploadVersion(id: string, file: File): Promise<{ item: Item }> {
+  const hash = await sha256(file);
+  const { file: name, upload_url } = await call<{ file: string; upload_url: string | null }>(`/items/${id}/versions`, {
+    method: "POST",
+    body: { name: file.name, hash, size: file.size, content_type: file.type, origin: window.location.origin },
+  });
+  if (upload_url) {
+    const put = await fetch(upload_url, { method: "PUT", body: file });
+    if (!put.ok) throw new Error(`The upload failed (${put.status}). Try again.`);
+  }
+  return call(`/items/${id}/versions/uploaded`, { method: "POST", body: { file: name, hash } });
+}
+
+/** Admin: the links whose last weekly check found a change or could not reach them. */
+export const refreshes = () => call<Row[]>("/refreshes");
 /** Admin: items waiting for review, deleted ones, or the ones being read. */
 export const reviewQueue = (state: "pending" | "deleted" | "processing" = "pending") => call<Row[]>(`/review?state=${state}`);
 export const itemPage = (id: string) => call<ItemPage>(`/items/${id}`);

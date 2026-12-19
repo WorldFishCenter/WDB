@@ -4,13 +4,14 @@ import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
-import { cleanQuote } from "@/lib/answerFormat";
+import { asOf, cleanQuote } from "@/lib/answerFormat";
 import { ConsultAbout } from "@/components/consult/ConsultAbout";
 import { TypePicker } from "@/components/items/TypePicker";
 import { Confirm, DELETING } from "@/components/items/Confirm";
 import {
   addLink, byQuote, editItem, editLink, eraseItem, itemName, itemPage, lastSeen, linkableThings, moveItem, removeLink,
-  restoreLink, STATE_LABEL, undoMerge, when, type CuratedInput, type ItemPage, type Link, type Thing,
+  restoreLink, STATE_LABEL, undoMerge, uploadVersion, when, type CuratedInput, type Item, type ItemPage, type Link,
+  type Thing,
 } from "@/lib/items";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
@@ -30,6 +31,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   const [announce, setAnnounce] = useState("");
   const [confirm, setConfirm] = useState<"delete" | "erase" | "erase-final" | null>(null);
   const [removed, setRemoved] = useState<Removed | null>(null); // the last link taken off, to undo
+  const picker = useRef<HTMLInputElement>(null); // the new version's file
 
   const load = useCallback(() => itemPage(id).then(setPage, (e: Error) => setError(e.message)), [id]);
   useEffect(() => {
@@ -87,6 +89,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
             onSave={(type) => act(() => editItem(id, { type }))} />
           <span className={x.tag}>{STATE_LABEL[item.state]}</span>
           <span>added {when(item.history[0].at)}</span>
+          {item.as_of && <span>as of {asOf(item.as_of)}</span>}
           {item.url && (
             <span className={x.from}>
               from <a href={item.url}>{item.url}</a>
@@ -115,6 +118,18 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
             onClick={() => act(() => moveItem(id, "share"))}>
             Share with the organisation
           </button>
+        )}
+        {can.revise && (
+          <>
+            <button type="button" className={s.btn} disabled={busy} onClick={() => picker.current?.click()}>
+              Upload a new version
+            </button>
+            <input ref={picker} type="file" hidden onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) act(() => uploadVersion(id, file));
+            }} />
+          </>
         )}
         {can.retry && (
           <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy}
@@ -329,6 +344,8 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
         </Section>
       )}
 
+      {(item.versions.length > 0 || item.url || can.revise) && <Versions item={item} revise={can.revise} />}
+
       <Section id="history" title="History">
         <ul className={s.history}>
           {item.history.map((h, i) => (
@@ -343,6 +360,48 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
         </ul>
       </Section>
     </Page>
+  );
+}
+
+const CHECKED: Record<string, string> = {
+  unchanged: "unchanged",
+  changed: "it had changed, so WDB read the new version",
+  failed: "WDB could not reach it",
+};
+
+/** What the item's content is now, the versions it replaced, and how a link is kept current. */
+function Versions({ item, revise }: { item: Item; revise: boolean }) {
+  const read = item.received || item.history[0].at;
+  const check = item.refresh;
+  return (
+    <Section id="versions" title="Versions"
+      hint={item.url
+        ? "WDB asks the link each week whether it changed, and reads it again only if it did."
+        : revise && "A new version replaces the file in answers. Earlier versions stay listed here, and connections people added stay."}>
+      <ul className={s.history}>
+        <li>
+          <time dateTime={read}>{when(read)}</time>
+          <span>
+            This version · as of {asOf(item.as_of)}
+            {check.at && (
+              <span className={s.historyNote}>
+                Last checked {when(check.at)}: {CHECKED[check.outcome ?? ""] ?? check.outcome}
+                {check.outcome === "failed" && check.note ? ` (${check.note})` : "."}
+              </span>
+            )}
+          </span>
+        </li>
+        {[...item.versions].reverse().map((v) => (
+          <li key={v.received}>
+            <time dateTime={v.received}>{when(v.received)}</time>
+            <span>
+              Earlier version{v.source_date ? ` · as of ${asOf(v.source_date.slice(0, 10))}` : ""}
+              <span className={s.historyNote}>Replaced {when(v.replaced)}; no longer used in answers.</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 

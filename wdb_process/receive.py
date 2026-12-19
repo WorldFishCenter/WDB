@@ -11,6 +11,8 @@ import re
 import socket
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
+from email.utils import format_datetime, parsedate_to_datetime
 from html.parser import HTMLParser
 from urllib.parse import quote, unquote, urlsplit
 from uuid import uuid4
@@ -36,7 +38,7 @@ def content_hash(data: bytes) -> str:
 
 def receive(store: Store, owner: str, *, name: str | None = None, file_hash: str | None = None,
             text: str | None = None, share: bool = False, kind: str | None = None,
-            url: str | None = None, owner_name: str = "") -> tuple[Item, bool]:
+            url: str | None = None, owner_name: str = "", **source) -> tuple[Item, bool]:
     """A file (its ``name`` and the ``file_hash`` the browser computed before uploading) or a
     ``text`` written in the app, with the ``kind`` its writer chose (note or idea) and the ``url``
     it came from, if any. Returns ``(item, True)`` for a new item, or ``(existing, False)`` when
@@ -53,8 +55,8 @@ def receive(store: Store, owner: str, *, name: str | None = None, file_hash: str
         if item.visibility == "org" or (item.owner == owner and item.state not in (State.RETIRED, State.DELETED)):
             return item, False
     item_id = uuid4().hex
-    item = gate.receive(owner, share=share, owner_name=owner_name, id=item_id, content_hash=h,
-                        text=text, kind=kind, url=url, file=object_path(item_id, name) if name else None)
+    item = gate.receive(owner, share=share, owner_name=owner_name, id=item_id, content_hash=h, text=text,
+                        kind=kind, url=url, file=object_path(item_id, name) if name else None, **source)
     store.add_item(item)
     return item, True
 
@@ -92,9 +94,10 @@ class _CheckRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def _get(url: str, headers: dict[str, str] | None = None) -> tuple[str, bytes]:
-    """``(content type, body)``. ponytail: the host is checked when resolved, not pinned for the
-    connection, so DNS rebinding can slip past; pin the address if links come from untrusted users."""
+def _get(url: str, headers: dict[str, str] | None = None) -> tuple[dict[str, str], bytes]:
+    """``(response headers, lower-cased; body)``. ponytail: the host is checked when resolved, not
+    pinned for the connection, so DNS rebinding can slip past; pin the address if links come from
+    untrusted users."""
     _public(url)
     opener = urllib.request.build_opener(_CheckRedirects)
     req = urllib.request.Request(url, headers={"User-Agent": "WDB-link-fetcher"})
@@ -104,13 +107,13 @@ def _get(url: str, headers: dict[str, str] | None = None) -> tuple[str, bytes]:
     try:
         with opener.open(req, timeout=20) as resp:
             data = resp.read(MAX_LINK_BYTES + 1)
-            ctype = resp.headers.get("Content-Type", "")
+            got = {k.lower(): v for k, v in resp.headers.items()}
     except urllib.error.URLError as e:
         raise Unreadable(f"WDB could not fetch that link: {getattr(e, 'reason', e)}.",
                          getattr(e, "code", None)) from e
     if len(data) > MAX_LINK_BYTES:
         raise Unreadable("That link serves more than 32 MB.")
-    return ctype, data
+    return got, data
 
 
 class _Text(HTMLParser):
@@ -165,10 +168,15 @@ def _markdown_text(md: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", md).strip()
 
 
-def _github(owner: str, repo: str, get) -> str:
+def _iso(t: datetime) -> str:
+    return t.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _github(owner: str, repo: str, get, pushed: str | None = None) -> dict | None:
     """What a GitHub repository is for, through GitHub's API: its description, topics, website,
-    README and small docs/ Markdown files, never its code. ``GITHUB_TOKEN``, when set, reaches
-    private repositories."""
+    README and small docs/ Markdown files, never its code, as ``{"text", "date"}`` (its last push).
+    None, after one request, when its last push is still ``pushed``. ``GITHUB_TOKEN``, when set,
+    reaches private repositories."""
     token = os.environ.get("GITHUB_TOKEN")
 
     def api(path: str, raw: bool = False):
@@ -194,6 +202,8 @@ def _github(owner: str, repo: str, get) -> str:
         return data.decode("utf-8", errors="replace") if raw else json.loads(data)
 
     meta = api("")
+    if pushed and meta.get("pushed_at") == pushed:
+        return None
     about = [meta["full_name"], meta.get("description") or ""]
     if meta.get("topics"):
         about.append("Topics: " + ", ".join(meta["topics"]))
@@ -211,20 +221,40 @@ def _github(owner: str, repo: str, get) -> str:
             parts.append(f"{f['path']}\n\n{_markdown_text(md)}")
     if len(parts) == 1 and not meta.get("description"):
         raise Unreadable(f"{owner}/{repo} has no description or README for WDB to read.")
-    return "\n\n".join(p for p in parts if p)
+    return {"text": "\n\n".join(p for p in parts if p), "date": meta.get("pushed_at")}
 
 
-def fetch(url: str, get=_get) -> dict:
-    """A link's content: ``{"name", "data"}`` for a file WDB reads, or ``{"text"}`` for a page. A
-    GitHub repository is read through GitHub's API (:func:`_github`), not as a web page."""
+def fetch(url: str, get=_get, known: Item | None = None) -> dict | None:
+    """A link's content: ``{"name", "data"}`` for a file WDB reads, or ``{"text"}`` for a page,
+    with the source's own ``date`` and ``etag`` when it gives them. A GitHub repository is read
+    through GitHub's API (:func:`_github`), not as a web page.
+
+    ``known`` is the item WDB already read from this link: None when the source says it has not
+    changed since (the same last push, or HTTP 304 to a conditional request), at the cost of one
+    request."""
     if repo := github_repo(url):
-        return {"text": _github(*repo, get)}
-    ctype, data = get(url)
-    mime, _, params = ctype.partition(";")
+        return _github(*repo, get, known and known.source_date)
+    ask = {}
+    if known and known.etag:
+        ask["If-None-Match"] = known.etag
+    if known and known.source_date:
+        ask["If-Modified-Since"] = format_datetime(datetime.fromisoformat(known.source_date), usegmt=True)
+    try:
+        headers, data = get(url, ask)
+    except Unreadable as e:
+        if known and e.status == 304:
+            return None
+        raise
+    try:
+        date = _iso(parsedate_to_datetime(headers["last-modified"]))
+    except (KeyError, TypeError, ValueError):
+        date = None
+    source = {"date": date, "etag": headers.get("etag", "")}
+    mime, _, params = headers.get("content-type", "").partition(";")
     mime = mime.strip().lower()
     if suffix := LINK_FILES.get(mime):
         last = re.sub(r"[^\w.\- ]", "_", unquote(urlsplit(url).path.rsplit("/", 1)[-1]))
-        return {"name": last if last.lower().endswith(suffix) else f"link{suffix}", "data": data}
+        return {"name": last if last.lower().endswith(suffix) else f"link{suffix}", "data": data, **source}
     if mime not in ("text/html", "application/xhtml+xml", "text/plain"):
         raise Unreadable(f"WDB cannot add links to {mime or 'this kind of content'} yet.")
     charset = re.search(r"charset=([\w-]+)", params)
@@ -236,7 +266,7 @@ def fetch(url: str, get=_get) -> dict:
     text = "\n".join(line.strip() for line in text.splitlines() if line.strip())
     if not text:
         raise Unreadable("No text found at that link.")
-    return {"text": text}
+    return {"text": text, **source}
 
 
 def receive_link(store: Store, files, owner: str, url: str, *, share: bool = False,
@@ -244,10 +274,11 @@ def receive_link(store: Store, files, owner: str, url: str, *, share: bool = Fal
     """Fetch a link and receive what it serves: a file is stored as the item's original, a page as
     its text. The duplicate check runs on the content, as for anything else."""
     got = fetch(url, get)
+    source = {"source_date": got.get("date"), "etag": got.get("etag") or ""}
     if "text" in got:
-        return receive(store, owner, text=got["text"], url=url, share=share, owner_name=owner_name)
+        return receive(store, owner, text=got["text"], url=url, share=share, owner_name=owner_name, **source)
     item, new = receive(store, owner, name=got["name"], file_hash=content_hash(got["data"]), url=url,
-                        share=share, owner_name=owner_name)
+                        share=share, owner_name=owner_name, **source)
     if new:
         files.save(item.id, got["name"], got["data"])
     return item, new
