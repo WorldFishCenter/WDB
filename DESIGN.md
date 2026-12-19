@@ -321,7 +321,7 @@ WorldFish's own logo is never redrawn or set beside it as part of the lockup.
 
 The web app serves its own copies from `read-ui/app/` (`favicon.ico` 16/32/48, `icon.svg`,
 `apple-icon.png`, `opengraph-image.png`), and draws the mark inline with `BrandMark` so it takes the
-text colour: Ink in the top bar, Rule input (#aab2bb) above the sentence of an empty list.
+text colour: Ink in the top bar. An empty list says what will appear there in words, with no mark.
 
 **Don't** put the mark in a coloured tile other than Ink, add a gradient, shadow or glow, stretch it,
 or use it as a bullet or decoration inside answers.

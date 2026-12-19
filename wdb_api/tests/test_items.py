@@ -284,6 +284,7 @@ def test_an_admin_requeues_items_left_being_read(as_, setup, monkeypatch):
     fresh = ana.post("/items", json={"kind": "idea", "text": IDEA}).json()["item"]["id"]
     assert queued == [stuck, fresh]
 
+    assert [i["id"] for i in admin.get("/review?state=processing").json()] == [stuck, fresh]
     assert ana.post("/requeue").status_code == 403
     assert admin.post("/requeue").json() == {"requeued": [stuck]}
     assert queued == [stuck, fresh, stuck]

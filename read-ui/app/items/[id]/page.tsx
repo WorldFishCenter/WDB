@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useId, useState } from "react";
-import { Header } from "@/components/Header";
+import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
 import { cleanQuote } from "@/lib/answerFormat";
 import { ConsultAbout } from "@/components/consult/ConsultAbout";
 import { TypePicker } from "@/components/items/TypePicker";
@@ -60,21 +60,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   }
 
   if (!page) {
-    return (
-      <>
-        <Header />
-        <main className={`${s.page} ${x.narrow}`}>
-          {error ? (
-            <div className={`${s.notice} ${s.noticeDanger}`} role="alert">
-              <strong>This item cannot be opened</strong>
-              <p>{error}</p>
-            </div>
-          ) : (
-            <p className={s.columnEmpty}>Loading…</p>
-          )}
-        </main>
-      </>
-    );
+    return <Page>{error ? <Problem title="This item cannot be opened">{error}</Problem> : <Loading />}</Page>;
   }
 
   const { item, links, things, merges, can } = page;
@@ -84,9 +70,8 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   const relations = links.filter((l) => l.subject !== item.id);
 
   return (
-    <>
-      <Header />
-      <main className={`${s.page} ${x.narrow}`}>
+    <Page
+      above={
         <div className={x.facts}>
           <TypePicker item={item} canEdit={can.edit} busy={busy}
             onSave={(type) => act(() => editItem(id, { type }))} />
@@ -98,250 +83,237 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
             </span>
           )}
         </div>
+      }
+      title={editing ? undefined : itemName(item)}
+      lead={editing ? undefined : item.summary}
+    >
+      {editing && (
+        <EditForm page={page} busy={busy} onCancel={() => setEditing(false)}
+          onSave={(fields) => act(async () => { await editItem(id, fields); setEditing(false); })} />
+      )}
 
-        {editing ? (
-          <EditForm page={page} busy={busy} onCancel={() => setEditing(false)}
-            onSave={(fields) => act(async () => { await editItem(id, fields); setEditing(false); })} />
-        ) : (
-          <>
-            <h1 className={s.title}>{itemName(item)}</h1>
-            {item.summary && <p className={s.lead}>{item.summary}</p>}
-          </>
+      <StateNotice state={item.state} note={last.note} summarised={!!item.summary} stale={stale} />
+      <p className="wf-sr-only" role="status">{announce}</p>
+      {error && <div className={x.after}><Problem title="That didn’t go through">{error}</Problem></div>}
+
+      <div className={x.actions}>
+        {can.edit && !editing && (
+          <button type="button" className={s.btn} onClick={() => setEditing(true)}>Edit</button>
         )}
-
-        <StateNotice state={item.state} note={last.note} summarised={!!item.summary} stale={stale} />
-        <p className="wf-sr-only" role="status">{announce}</p>
-        {error && (
-          <div className={`${s.notice} ${s.noticeDanger} ${s.noticeAfter}`} role="alert">
-            <strong>That didn’t go through</strong>
-            <p>{error}</p>
-          </div>
+        {can.share && (
+          <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy}
+            onClick={() => act(() => moveItem(id, "share"))}>
+            Share with the organisation
+          </button>
         )}
-
-        <div className={x.actions}>
-          {can.edit && !editing && (
-            <button type="button" className={s.btn} onClick={() => setEditing(true)}>Edit</button>
-          )}
-          {can.share && (
-            <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy}
-              onClick={() => act(() => moveItem(id, "share"))}>
-              Share with the organisation
-            </button>
-          )}
-          {can.retry && (
-            <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy}
-              onClick={() => act(() => moveItem(id, "retry"))}>
-              Try again
-            </button>
-          )}
-          {can.restore && (
-            <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy}
-              onClick={() => act(() => moveItem(id, "restore"))}>
-              Restore
-            </button>
-          )}
-          {can.delete && (
-            <button type="button" className={`${s.btn} ${s.danger}`} disabled={busy} onClick={() => setConfirm("delete")}>
-              Delete
-            </button>
-          )}
-          {can.erase && (
-            <button type="button" className={`${s.btn} ${s.danger}`} disabled={busy} onClick={() => setConfirm("erase")}>
-              Erase for good
-            </button>
-          )}
-        </div>
-
-        {confirm === "delete" && (
-          <Confirm key="delete" title={`Delete “${itemName(item)}”?`} action="Delete" busy={busy}
-            onCancel={() => setConfirm(null)}
-            onConfirm={() => act(async () => { await moveItem(id, "delete"); setConfirm(null); },
-              // Its owner can no longer open it; an admin stays, to restore or erase it.
-              () => itemPage(id).then(setPage, () => router.push("/add")))}>
-            {DELETING}
-          </Confirm>
+        {can.retry && (
+          <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy}
+            onClick={() => act(() => moveItem(id, "retry"))}>
+            Try again
+          </button>
         )}
-        {confirm === "erase" && (
-          <Confirm key="erase" title={`Erase “${itemName(item)}” for good?`} action="Continue" busy={busy}
-            onCancel={() => setConfirm(null)} onConfirm={() => setConfirm("erase-final")}>
-            WDB removes the item, its file, its passages and connections, and the things no other item mentions.
-            Things other items mention stay.
-          </Confirm>
+        {can.restore && (
+          <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy}
+            onClick={() => act(() => moveItem(id, "restore"))}>
+            Restore
+          </button>
         )}
-        {confirm === "erase-final" && (
-          <Confirm key="erase-final" title="This cannot be undone" action="Erase for good" busy={busy}
-            onCancel={() => setConfirm(null)}
-            onConfirm={() => act(() => eraseItem(id), async () => router.push("/review"))}>
-            Once erased, “{itemName(item)}” cannot be restored by anyone.
-          </Confirm>
+        {can.delete && (
+          <button type="button" className={`${s.btn} ${s.danger}`} disabled={busy} onClick={() => setConfirm("delete")}>
+            Delete
+          </button>
         )}
+        {can.erase && (
+          <button type="button" className={`${s.btn} ${s.danger}`} disabled={busy} onClick={() => setConfirm("erase")}>
+            Erase for good
+          </button>
+        )}
+      </div>
 
-        {can.review && <Review busy={busy} act={act} id={id} />}
+      {confirm === "delete" && (
+        <Confirm key="delete" title={`Delete “${itemName(item)}”?`} action="Delete" busy={busy}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => act(async () => { await moveItem(id, "delete"); setConfirm(null); },
+            // Its owner can no longer open it; an admin stays, to restore or erase it.
+            () => itemPage(id).then(setPage, () => router.push("/add")))}>
+          {DELETING}
+        </Confirm>
+      )}
+      {confirm === "erase" && (
+        <Confirm key="erase" title={`Erase “${itemName(item)}” for good?`} action="Continue" busy={busy}
+          onCancel={() => setConfirm(null)} onConfirm={() => setConfirm("erase-final")}>
+          WDB removes the item, its file, its passages and connections, and the things no other item mentions.
+          Things other items mention stay.
+        </Confirm>
+      )}
+      {confirm === "erase-final" && (
+        <Confirm key="erase-final" title="This cannot be undone" action="Erase for good" busy={busy}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => act(() => eraseItem(id), async () => router.push("/review"))}>
+          Once erased, “{itemName(item)}” cannot be restored by anyone.
+        </Confirm>
+      )}
 
-        {item.table && !processing && (item.grain || can.edit) && (
-          <section className={x.section} aria-labelledby="grain">
-            <h2 id="grain">What one row records</h2>
-            {grain !== null ? (
-              <div>
-                <label className={s.label} htmlFor="grain-line">
-                  One row is
-                  <span className={s.labelHint}>
-                    A real-world subject, such as “one catch item of a trip”. Never the table’s shape.
-                  </span>
-                </label>
-                <input id="grain-line" className={`${s.field} ${s.fieldSans}`} value={grain}
-                  onChange={(e) => setGrain(e.target.value)} />
-                <div className={x.actions}>
-                  <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy || !grain.trim()}
-                    onClick={() => act(async () => { await editItem(id, { grain }); setGrain(null); })}>
-                    Save
-                  </button>
-                  <button type="button" className={s.btn} onClick={() => setGrain(null)}>Cancel</button>
-                </div>
+      {can.review && <Review busy={busy} act={act} id={id} />}
+
+      {item.table && !processing && (item.grain || can.edit) && (
+        <Section id="grain" title="What one row records">
+          {grain !== null ? (
+            <div>
+              <label className={s.label} htmlFor="grain-line">
+                One row is
+                <span className={s.labelHint}>
+                  A real-world subject, such as “one catch item of a trip”. Never the table’s shape.
+                </span>
+              </label>
+              <input id="grain-line" className={`${s.field} ${s.fieldSans}`} value={grain}
+                onChange={(e) => setGrain(e.target.value)} />
+              <div className={x.actions}>
+                <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy || !grain.trim()}
+                  onClick={() => act(async () => { await editItem(id, { grain }); setGrain(null); })}>
+                  Save
+                </button>
+                <button type="button" className={s.btn} onClick={() => setGrain(null)}>Cancel</button>
               </div>
-            ) : (
-              <ul className={x.rows}>
-                <li>
-                  <span className={x.grow}>
-                    {item.grain ? <>One row is <b>{item.grain}</b></> : "WDB has not said yet."}
-                  </span>
-                  {item.grain && (
-                    <span className={x.tag}>{item.grain_by ? `confirmed by ${item.grain_by}` : "drafted by WDB"}</span>
-                  )}
-                  {can.edit && item.grain && !item.grain_by && (
-                    <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
-                      onClick={() => act(() => editItem(id, { grain: item.grain }))}>
-                      Confirm
-                    </button>
-                  )}
-                  {can.edit && (
-                    <button type="button" className={`${s.btn} ${s.small}`} onClick={() => setGrain(item.grain ?? "")}>
-                      {item.grain ? "Edit" : "Write it"}
-                    </button>
-                  )}
-                </li>
-              </ul>
-            )}
-          </section>
-        )}
-
-        {!processing && (
-          <section className={x.section} aria-labelledby="about">
-            <h2 id="about">What it is about</h2>
-            {about.length === 0 ? (
-              <p className={s.columnEmpty}>WDB found nothing specific it is about.</p>
-            ) : (
-              <ul className={x.rows}>
-                {about.map((l) => (
-                  <li key={l.id}>
-                    <span className={x.grow}>
-                      <b>{name(l.object)}</b> <span className={x.meta}>{things[l.object]?.category}</span>
-                      {l.quote && <q className={x.quote}>{cleanQuote(l.quote)}</q>}
-                    </span>
-                    {l.can_remove && (
-                      <RemoveLink busy={busy} what={name(l.object)} onRemove={() => act(() => removeLink(id, l.id))} />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {(relations.length > 0 || can.edit) && (
-              <div className={x.section}>
-                <h2>Connections</h2>
-                {relations.length > 0 && (
-                  <ul className={x.rows}>
-                    {relations.map((l) => (
-                      <li key={l.id}>
-                        <span className={x.grow}>
-                          <b>{name(l.subject)}</b> {l.relation} <b>{name(l.object)}</b>
-                          {l.basis === "curated" ? (
-                            <span className={x.quote}>{l.note}</span>
-                          ) : (
-                            l.quote && <q className={x.quote}>{cleanQuote(l.quote)}</q>
-                          )}
-                        </span>
-                        {/* A stated link is the norm and goes untagged; the tag marks the exceptions. */}
-                        {l.basis !== "extracted" && (
-                          <span className={`${x.tag} ${l.basis === "inferred" ? x.inferred : ""}`}>
-                            {l.basis === "curated" ? `added by ${l.author_name} · ${when(l.at)}` : "concluded"}
-                          </span>
-                        )}
-                        {l.basis === "curated" && can.edit && (
-                          <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
-                            onClick={() => setLinkForm(l)}>
-                            Edit
-                          </button>
-                        )}
-                        {l.can_remove && (
-                          <RemoveLink busy={busy} what={`${name(l.subject)} ${l.relation} ${name(l.object)}`}
-                            onRemove={() => act(() => removeLink(id, l.id))} />
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {can.edit && (linkForm ? (
-                  <LinkForm key={linkForm === "new" ? "new" : linkForm.id} itemId={id} things={things}
-                    link={linkForm === "new" ? null : linkForm} busy={busy} onCancel={() => setLinkForm(null)}
-                    onSave={(v) => act(async () => {
-                      await (linkForm === "new" ? addLink(id, v) : editLink(id, linkForm.id, v));
-                      setLinkForm(null);
-                    })} />
-                ) : (
-                  <div className={x.actions}>
-                    <button type="button" className={s.btn} onClick={() => setLinkForm("new")}>
-                      Add a connection
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
-        {can.consult && (
-          <ConsultAbout id={id} />
-        )}
-
-        {can.review && merges.length > 0 && (
-          <section className={x.section} aria-labelledby="merges">
-            <h2 id="merges">Matched to things already known</h2>
+            </div>
+          ) : (
             <ul className={x.rows}>
-              {merges.map((m) => (
-                <li key={m.id}>
-                  <span className={x.grow}>
-                    “{m.mention.name}” is <b>{name(m.thing)}</b>
-                    <span className={x.meta}>
-                      {" "}· {m.method === "code" ? "same standard code" : "judged the same by Claude"}
-                    </span>
-                  </span>
+              <li>
+                <span className={x.grow}>
+                  {item.grain ? <>One row is <b>{item.grain}</b></> : "WDB has not said yet."}
+                </span>
+                {item.grain && (
+                  <span className={x.tag}>{item.grain_by ? `confirmed by ${item.grain_by}` : "drafted by WDB"}</span>
+                )}
+                {can.edit && item.grain && !item.grain_by && (
                   <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
-                    onClick={() => act(() => undoMerge(m.id))}>
-                    Not the same: undo
+                    onClick={() => act(() => editItem(id, { grain: item.grain }))}>
+                    Confirm
                   </button>
+                )}
+                {can.edit && (
+                  <button type="button" className={`${s.btn} ${s.small}`} onClick={() => setGrain(item.grain ?? "")}>
+                    {item.grain ? "Edit" : "Write it"}
+                  </button>
+                )}
+              </li>
+            </ul>
+          )}
+        </Section>
+      )}
+
+      {!processing && (
+        <Section id="about" title="What it is about">
+          {about.length === 0 ? (
+            <Empty title="Nothing specific">WDB found no person, place, project or other thing this item is about.</Empty>
+          ) : (
+            <ul className={x.rows}>
+              {about.map((l) => (
+                <li key={l.id}>
+                  <span className={x.grow}>
+                    <b>{name(l.object)}</b> <span className={x.meta}>{things[l.object]?.category}</span>
+                    {l.quote && <q className={x.quote}>{cleanQuote(l.quote)}</q>}
+                  </span>
+                  {l.can_remove && (
+                    <RemoveLink busy={busy} what={name(l.object)} onRemove={() => act(() => removeLink(id, l.id))} />
+                  )}
                 </li>
               ))}
             </ul>
-          </section>
-        )}
+          )}
+        </Section>
+      )}
 
-        <section className={x.section} aria-labelledby="history">
-          <h2 id="history">History</h2>
-          <ul className={s.history}>
-            {item.history.map((h, i) => (
-              <li key={i}>
-                <time dateTime={h.at}>{when(h.at)}</time>
-                <span>
-                  {STATE_LABEL[h.state]} · {h.name || (h.actor === "system" ? "WDB" : h.actor)}
-                  {h.note && <span className={s.historyNote}>{h.note}</span>}
+      {!processing && (relations.length > 0 || can.edit) && (
+        <Section id="connections" title="Connections">
+          {relations.length > 0 && (
+            <ul className={x.rows}>
+              {relations.map((l) => (
+                <li key={l.id}>
+                  <span className={x.grow}>
+                    <b>{name(l.subject)}</b> {l.relation} <b>{name(l.object)}</b>
+                    {l.basis === "curated" ? (
+                      <span className={x.quote}>{l.note}</span>
+                    ) : (
+                      l.quote && <q className={x.quote}>{cleanQuote(l.quote)}</q>
+                    )}
+                  </span>
+                  {/* A stated link is the norm and goes untagged; the tag marks the exceptions. */}
+                  {l.basis !== "extracted" && (
+                    <span className={`${x.tag} ${l.basis === "inferred" ? x.inferred : ""}`}>
+                      {l.basis === "curated" ? `added by ${l.author_name} · ${when(l.at)}` : "concluded"}
+                    </span>
+                  )}
+                  {l.basis === "curated" && can.edit && (
+                    <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
+                      onClick={() => setLinkForm(l)}>
+                      Edit
+                    </button>
+                  )}
+                  {l.can_remove && (
+                    <RemoveLink busy={busy} what={`${name(l.subject)} ${l.relation} ${name(l.object)}`}
+                      onRemove={() => act(() => removeLink(id, l.id))} />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {can.edit && (linkForm ? (
+            <LinkForm key={linkForm === "new" ? "new" : linkForm.id} itemId={id} things={things}
+              link={linkForm === "new" ? null : linkForm} busy={busy} onCancel={() => setLinkForm(null)}
+              onSave={(v) => act(async () => {
+                await (linkForm === "new" ? addLink(id, v) : editLink(id, linkForm.id, v));
+                setLinkForm(null);
+              })} />
+          ) : (
+            <div className={x.actions}>
+              <button type="button" className={s.btn} onClick={() => setLinkForm("new")}>
+                Add a connection
+              </button>
+            </div>
+          ))}
+        </Section>
+      )}
+
+      {can.consult && (
+        <ConsultAbout id={id} />
+      )}
+
+      {can.review && merges.length > 0 && (
+        <Section id="merges" title="Matched to things already known">
+          <ul className={x.rows}>
+            {merges.map((m) => (
+              <li key={m.id}>
+                <span className={x.grow}>
+                  “{m.mention.name}” is <b>{name(m.thing)}</b>
+                  <span className={x.meta}>
+                    {" "}· {m.method === "code" ? "same standard code" : "judged the same by Claude"}
+                  </span>
                 </span>
+                <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
+                  onClick={() => act(() => undoMerge(m.id))}>
+                  Not the same: undo
+                </button>
               </li>
             ))}
           </ul>
-        </section>
-      </main>
-    </>
+        </Section>
+      )}
+
+      <Section id="history" title="History">
+        <ul className={s.history}>
+          {item.history.map((h, i) => (
+            <li key={i}>
+              <time dateTime={h.at}>{when(h.at)}</time>
+              <span>
+                {STATE_LABEL[h.state]} · {h.name || (h.actor === "system" ? "WDB" : h.actor)}
+                {h.note && <span className={s.historyNote}>{h.note}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </Page>
   );
 }
 

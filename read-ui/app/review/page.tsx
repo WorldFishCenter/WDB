@@ -1,117 +1,290 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Header } from "@/components/Header";
-import { BrandMark } from "@/components/BrandMark";
+import { useEffect, useRef, useState } from "react";
+import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
 import { TypePicker } from "@/components/items/TypePicker";
-import { editItem, itemName, requeueStuck, reviewQueue, when, type ItemType, type Row } from "@/lib/items";
+import { editItem, itemName, moveItem, requeueStuck, reviewQueue, when, type ItemType, type Row } from "@/lib/items";
+import { choices, matches, movedAt, NO_FILTERS, SINCE_LABEL, stuck, type Filters, type Since } from "@/lib/review";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
-/** The admin queue: items shared with the organisation, oldest first; then the deleted ones. */
+type Tab = "pending" | "deleted";
+interface Lists { pending: Row[]; deleted: Row[]; reading: Row[] }
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The admin queue: items shared with the organisation, oldest first; the deleted ones; admin tools. */
 export default function ReviewPage() {
-  const [items, setItems] = useState<Row[] | null>(null);
-  const [deleted, setDeleted] = useState<Row[]>([]);
+  const [lists, setLists] = useState<Lists | null>(null);
+  const [tab, setTab] = useState<Tab>("pending");
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState("");
+  const [failed, setFailed] = useState<{ name: string; error: string }[]>([]);
   const [requeued, setRequeued] = useState<number | null>(null);
 
+  const load = () =>
+    Promise.all([reviewQueue(), reviewQueue("deleted"), reviewQueue("processing")]).then(
+      ([pending, deleted, reading]) => setLists({ pending, deleted, reading }),
+      (e: Error) => setError(e.message),
+    );
   useEffect(() => {
-    reviewQueue().then(setItems, (e: Error) => setError(e.message));
-    reviewQueue("deleted").then(setDeleted, (e: Error) => setError(e.message));
+    load();
   }, []);
 
-  async function retype(id: string, type: ItemType) {
+  async function run(work: () => Promise<unknown>) {
     setBusy(true);
     setError(null);
     try {
-      await editItem(id, { type });
-      setItems(await reviewQueue());
+      await work();
+      await load();
     } catch (e) {
       setError((e as Error).message);
     }
     setBusy(false);
   }
 
-  async function requeue() {
-    setBusy(true);
-    setError(null);
-    try {
-      const { requeued } = await requeueStuck();
-      setRequeued(requeued.length);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setBusy(false);
-  }
+  const shown = lists?.pending.filter((r) => matches(r, filters)) ?? [];
+  const chosen = shown.filter((r) => picked.has(r.id));
+
+  /** Each item is its own approval (one gate move, kept in its history); one that fails stays selected. */
+  const approve = () =>
+    run(async () => {
+      const results = await Promise.allSettled(chosen.map((r) => moveItem(r.id, "approve")));
+      const bad = chosen.flatMap((r, i) => {
+        const res = results[i];
+        return res.status === "rejected" ? [{ id: r.id, name: itemName(r), error: (res.reason as Error).message }] : [];
+      });
+      setFailed(bad);
+      setPicked(new Set(bad.map((b) => b.id)));
+      const ok = chosen.length - bad.length;
+      setOutcome(ok ? `${plural(ok, "item")} approved: everyone in the organisation can now see ${ok === 1 ? "it" : "them"}.` : "");
+    });
+
+  const toggle = (id: string) =>
+    setPicked((p) => {
+      const next = new Set(p);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   return (
-    <>
-      <Header />
-      <main className={`${s.page} ${x.narrow}`}>
-        <h1 className={s.title}>Review</h1>
-        <p className={s.lead}>Items shared with the organisation. Check each one, then approve or return it.</p>
-        {error && (
-          <div className={`${s.notice} ${s.noticeDanger} ${s.noticeAfter}`} role="alert">
-            <strong>{items === null ? "The queue cannot be loaded" : "That didn’t go through"}</strong>
-            <p>{error}</p>
+    <Page
+      title="Review"
+      lead="What people share with the organisation waits here until an admin approves it. Approve several at once, or open one to return it with a reason."
+    >
+      {error && <Problem title={lists ? "That didn’t go through" : "The queue cannot be loaded"}>{error}</Problem>}
+
+      {!lists ? (
+        !error && <Loading />
+      ) : (
+        <>
+          <div className={x.choice} role="group" aria-label="Which items">
+            <button type="button" aria-pressed={tab === "pending"} onClick={() => setTab("pending")}>
+              To review <span className={x.count}>{lists.pending.length}</span>
+            </button>
+            <button type="button" aria-pressed={tab === "deleted"} onClick={() => setTab("deleted")}>
+              Deleted <span className={x.count}>{lists.deleted.length}</span>
+            </button>
           </div>
-        )}
-        <section className={x.section}>
-          {items === null ? (
-            !error && <p className={s.columnEmpty}>Loading…</p>
-          ) : items.length === 0 ? (
-            <p className={s.columnEmpty}>
-              <BrandMark size={28} className={s.emptyMark} />
-              Nothing to review. Items people share with the organisation appear here.
-            </p>
+
+          {tab === "pending" ? (
+            lists.pending.length === 0 ? (
+              <Empty title="Nothing to review">
+                When someone shares an item with the organisation, it waits here until an admin approves it.
+              </Empty>
+            ) : (
+              <>
+                <FilterBar rows={lists.pending} filters={filters} onChange={setFilters} shown={shown.length} />
+                <p role="status" className={x.outcome}>{outcome}</p>
+                {failed.length > 0 && (
+                  <Problem title={`${plural(failed.length, "item")} could not be approved`}>
+                    {failed.map((f) => `${f.name}: ${f.error}`).join(" ")} {failed.length === 1 ? "It is" : "They are"} still selected.
+                  </Problem>
+                )}
+                {shown.length === 0 ? (
+                  <Empty title="No item matches these filters"
+                    action={<button type="button" className={s.btn} onClick={() => setFilters(NO_FILTERS)}>Clear filters</button>} />
+                ) : (
+                  <>
+                    <SelectBar shown={shown} chosen={chosen} busy={busy}
+                      onAll={(on) => setPicked(new Set(on ? shown.map((r) => r.id) : []))} onApprove={approve} />
+                    <ul className={x.queue} aria-label="Items to review">
+                      {shown.map((r) => (
+                        <QueueRow key={r.id} row={r} moved="shared" busy={busy}
+                          picked={picked.has(r.id)} onPick={() => toggle(r.id)}
+                          onRetype={(type) => run(() => editItem(r.id, { type }))} />
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </>
+            )
+          ) : lists.deleted.length === 0 ? (
+            <Empty title="Nothing deleted">Deleted items wait here until an admin restores them or erases them for good.</Empty>
           ) : (
-            <ul className={`${x.rows} ${x.items}`}>
-              {items.map((i) => (
-                <li key={i.id}>
-                  <span className={x.grow}>
-                    <Link href={`/items/${i.id}`}>{itemName(i)}</Link>
-                  </span>
-                  <TypePicker item={i} canEdit={i.can.edit} busy={busy} onSave={(t) => retype(i.id, t)} />
-                  <span className={x.meta}>by {i.owner_name || i.owner}</span>
-                  <span className={x.meta}>shared {when(i.history[i.history.length - 1].at)}</span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <p className={x.listHint}>Out of answers and every list. Open one to restore it or erase it for good.</p>
+              <ul className={x.queue} aria-label="Deleted items">
+                {lists.deleted.map((r) => <QueueRow key={r.id} row={r} moved="deleted" busy={busy} />)}
+              </ul>
+            </>
           )}
-        </section>
-        {deleted.length > 0 && (
-          <section className={x.section} aria-labelledby="deleted">
-            <h2 id="deleted">Deleted</h2>
-            <p className={s.labelHint}>Out of answers and every list. Open one to restore it or erase it for good.</p>
-            <ul className={`${x.rows} ${x.items}`}>
-              {deleted.map((i) => {
-                const gone = i.history[i.history.length - 1];
-                return (
-                  <li key={i.id}>
-                    <span className={x.grow}>
-                      <Link href={`/items/${i.id}`}>{itemName(i)}</Link>
-                    </span>
-                    <span className={x.meta}>by {i.owner_name || i.owner}</span>
-                    <span className={x.meta}>deleted {when(gone.at)} by {gone.name || gone.actor}</span>
+
+          <AdminTools reading={lists.reading} busy={busy} requeued={requeued}
+            onRequeue={() => run(async () => setRequeued((await requeueStuck()).requeued.length))} />
+        </>
+      )}
+    </Page>
+  );
+}
+
+function FilterBar({ rows, filters, onChange, shown }: {
+  rows: Row[];
+  filters: Filters;
+  onChange: (f: Filters) => void;
+  shown: number;
+}) {
+  const set = (f: Partial<Filters>) => onChange({ ...filters, ...f });
+  const types = choices(rows, (r) => r.type ?? "", (r) => r.type ?? "");
+  const people = choices(rows, (r) => r.owner, (r) => r.owner_name || r.owner);
+  return (
+    <div className={x.filters} role="group" aria-label="Filter the items to review">
+      <label>
+        Type
+        <select className={x.filterSelect} value={filters.type} onChange={(e) => set({ type: e.target.value as ItemType | "" })}>
+          <option value="">All types</option>
+          {types.map((t) => <option key={t.value} value={t.value}>{t.label} ({t.n})</option>)}
+        </select>
+      </label>
+      <label>
+        Shared by
+        <select className={x.filterSelect} value={filters.who} onChange={(e) => set({ who: e.target.value })}>
+          <option value="">Anyone</option>
+          {people.map((p) => <option key={p.value} value={p.value}>{p.label} ({p.n})</option>)}
+        </select>
+      </label>
+      <label>
+        Shared
+        <select className={x.filterSelect} value={filters.since} onChange={(e) => set({ since: e.target.value as Since })}>
+          {(Object.keys(SINCE_LABEL) as Since[]).map((k) => <option key={k} value={k}>{SINCE_LABEL[k]}</option>)}
+        </select>
+      </label>
+      {(filters.type || filters.who || filters.since !== "any") && (
+        <p className={x.filterCount}>
+          {shown} of {rows.length} shown
+          <button type="button" className={s.textBtn} onClick={() => onChange(NO_FILTERS)}>Clear filters</button>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function SelectBar({ shown, chosen, busy, onAll, onApprove }: {
+  shown: Row[];
+  chosen: Row[];
+  busy: boolean;
+  onAll: (on: boolean) => void;
+  onApprove: () => void;
+}) {
+  const all = useRef<HTMLInputElement>(null);
+  const some = chosen.length > 0 && chosen.length < shown.length;
+  useEffect(() => {
+    if (all.current) all.current.indeterminate = some;
+  }, [some]);
+  return (
+    <div className={x.selectBar}>
+      <label className={x.pick}>
+        <input ref={all} type="checkbox" checked={chosen.length === shown.length}
+          onChange={(e) => onAll(e.target.checked)} />
+        {chosen.length ? `${chosen.length} selected` : `Select all ${shown.length}`}
+      </label>
+      <button type="button" className={`${s.btn} ${s.primary}`} disabled={!chosen.length || busy} onClick={onApprove}>
+        {busy && chosen.length ? "Approving…" : chosen.length ? `Approve ${plural(chosen.length, "item")}` : "Approve"}
+      </button>
+    </div>
+  );
+}
+
+/** One item in the queue: its name, a preview of what WDB made of it, who and when; picked to approve. */
+function QueueRow({ row, moved, busy, picked, onPick, onRetype }: {
+  row: Row;
+  moved: "shared" | "deleted";
+  busy: boolean;
+  picked?: boolean;
+  onPick?: () => void;
+  onRetype?: (type: ItemType) => void;
+}) {
+  const name = itemName(row);
+  const last = row.history[row.history.length - 1];
+  return (
+    <li className={picked ? x.picked : undefined}>
+      {onPick && (
+        <label className={x.pick}>
+          <input type="checkbox" checked={picked} onChange={onPick} aria-label={`Select ${name}`} />
+        </label>
+      )}
+      <div className={x.queueBody}>
+        <Link href={`/items/${row.id}`} className={x.queueName}>{name}</Link>
+        {row.summary && <p className={x.preview}>{row.summary}</p>}
+        <p className={x.queueMeta}>
+          <span>by {row.owner_name || row.owner}</span>
+          <span>
+            {moved} <time dateTime={last.at}>{when(last.at)}</time>
+            {moved === "deleted" && ` by ${last.name || last.actor}`}
+          </span>
+        </p>
+      </div>
+      {onRetype ? (
+        <TypePicker item={row} canEdit={row.can.edit} busy={busy} onSave={onRetype} />
+      ) : (
+        <span className={x.typeText}>{row.type}</span>
+      )}
+    </li>
+  );
+}
+
+/** What only an admin needs now and then, apart from the queue. */
+function AdminTools({ reading, busy, requeued, onRequeue }: {
+  reading: Row[];
+  busy: boolean;
+  requeued: number | null;
+  onRequeue: () => void;
+}) {
+  const late = stuck(reading);
+  return (
+    <Section id="admin-tools" title="Admin tools">
+      <div className={x.tools}>
+        <div className={x.tool}>
+          <div>
+            <strong>Items stuck being read</strong>
+            <p>
+              An item still being read after an hour is stuck, as when WDB’s AI service was down. Reading it again starts
+              over.
+            </p>
+            {late.length > 0 ? (
+              <ul className={x.toolList}>
+                {late.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/items/${r.id}`}>{itemName(r)}</Link>{" "}
+                    <span>since {new Date(movedAt(r)).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
                   </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-        <section className={x.section}>
-          <button type="button" className={s.btn} disabled={busy} onClick={requeue}>
-            Read again items stuck being read
+                ))}
+              </ul>
+            ) : null}
+            <p role="status" className={x.toolStatus}>
+              {requeued !== null
+                ? requeued === 0 ? "No item was stuck." : `${plural(requeued, "item is", "items are")} being read again.`
+                : late.length === 0 ? "None right now." : ""}
+            </p>
+          </div>
+          <button type="button" className={`${s.btn} ${s.small}`} disabled={busy || late.length === 0} onClick={onRequeue}>
+            {late.length > 1 ? `Read ${late.length} again` : "Read again"}
           </button>
-          <p className={s.labelHint} role="status">
-            {requeued === null
-              ? "For items left being read for over an hour, as when WDB’s AI service was down."
-              : requeued === 0 ? "No item was stuck." : `${requeued} ${requeued === 1 ? "item is" : "items are"} being read again.`}
-          </p>
-        </section>
-      </main>
-    </>
+        </div>
+      </div>
+    </Section>
   );
 }

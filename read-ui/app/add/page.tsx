@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Header } from "@/components/Header";
-import { BrandMark } from "@/components/BrandMark";
+import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
 import { Icon } from "@/components/Icon";
 import { TypePicker } from "@/components/items/TypePicker";
 import { Confirm, DELETING } from "@/components/items/Confirm";
@@ -143,223 +142,207 @@ export default function AddPage() {
   }
 
   return (
-    <>
-      <Header />
-      <main className={`${s.page} ${x.narrow}`}>
-        <h1 className={s.title}>Add to the brain</h1>
-        <p className={s.lead}>A report, a dataset, a link, a note or an idea. WDB summarises and connects it.</p>
-
-        <div className={s.formGroup}>
-          <div className={x.choice} role="group" aria-label="What are you adding?">
-            {CHOICES.map((c) => (
-              <button key={c.kind} type="button" aria-pressed={kind === c.kind} onClick={() => setKind(c.kind)}>
-                {c.label}
-              </button>
-            ))}
-          </div>
-
-          {kind === "file" && (
-            <>
-              <input
-                ref={input}
-                type="file"
-                accept={FILE_TYPES.join(",")}
-                multiple
-                hidden
-                onChange={(e) => {
-                  pick(Array.from(e.target.files ?? []));
-                  e.target.value = ""; // so choosing the same file again still counts
-                }}
-              />
-              <button
-                type="button"
-                className={s.drop}
-                onClick={() => input.current?.click()}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  pick(Array.from(e.dataTransfer.files));
-                }}
-              >
-                <Icon name="upload" size={26} />
-                <span className={s.dropTitle}>Choose files, or drop them here</span>
-                <span className={s.dropHint}>
-                  PDF, Word (.docx), Markdown, or one table (.csv, .xlsx) each; up to {MAX_BATCH} at a time
-                </span>
-              </button>
-            </>
-          )}
-
-          {kind === "link" && (
-            <>
-              <label className={s.label} htmlFor="add-url">
-                Links
-                <span className={s.labelHint}>
-                  One per line, up to {MAX_BATCH} at a time. A public web page, or a PDF, Word file or table on the web.
-                </span>
-              </label>
-              <textarea
-                id="add-url"
-                className={`${s.field} ${s.fieldSans}`}
-                rows={4}
-                placeholder="https://"
-                value={links}
-                onChange={(e) => setLinks(e.target.value)}
-              />
-            </>
-          )}
-
-          {(kind === "file" || kind === "link") && (
-            <>
-              <p role="status" className={s.labelHint}>{leftOut}</p>
-              {entries.length > 0 && (
-                <ul className={`${x.rows} ${x.batch}`} aria-label="Files and links you are adding">
-                  {entries.map((e) => (
-                    <li key={e.key}>
-                      <span className={x.grow}>
-                        {"id" in e.status ? <Link href={`/items/${e.status.id}`}>{e.name}</Link> : <b>{e.name}</b>}
-                        {e.status.state === "failed" && <span className={s.labelHint}>{e.status.error}</span>}
-                      </span>
-                      <span
-                        className={`${x.meta} ${e.status.state === "failed" ? s.statusBack : done(e) ? s.statusDone : ""}`}
-                      >
-                        {e.status.state === "adding" && <span className={s.spinner} aria-hidden="true" />}{" "}
-                        {STATUS_LABEL[e.status.state]}
-                      </span>
-                      {e.status.state === "failed" && (
-                        <button type="button" className={`${s.btn} ${s.small}`} aria-label={`Retry ${e.name}`} onClick={() => send([e])}>
-                          Retry
-                        </button>
-                      )}
-                      {(e.status.state === "waiting" || e.status.state === "failed") && (
-                        <button
-                          type="button"
-                          className={s.textBtn}
-                          aria-label={`Remove ${e.name}`}
-                          onClick={() => {
-                            setEntries((es) => es.filter((o) => o.key !== e.key));
-                            progress.current?.focus(); // the button goes with its row
-                          }}
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-
-          {(kind === "note" || kind === "idea") && (
-            <>
-              <label className={s.label} htmlFor="add-text">
-                {kind === "note" ? "Your note" : "Your idea"}
-                <span className={s.labelHint}>
-                  {kind === "note"
-                    ? "Something you observed, heard or summarised."
-                    : "A proposal or a question worth pursuing. An idea is never used as evidence for a fact."}
-                </span>
-              </label>
-              <textarea
-                id="add-text"
-                className={s.field}
-                rows={8}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-              />
-            </>
-          )}
-
-          <label className={x.check}>
-            <input type="checkbox" checked={share} disabled={running} onChange={(e) => setShare(e.target.checked)} />
-            <span>
-              Share with the organisation
-              <span className={s.labelHint}>
-                {kind === "file" || kind === "link"
-                  ? "For every file and link added here. An admin reviews each before everyone can see it. Unshared, only you and the admins can."
-                  : "An admin reviews it before everyone can see it. Unshared, only you and the admins can."}
-              </span>
-            </span>
-          </label>
-
-          {error && (
-            <div className={`${s.notice} ${s.noticeDanger} ${s.noticeAfter}`} role="alert">
-              <strong>That didn’t go through</strong>
-              <p>{error}</p>
-            </div>
-          )}
-
-          <div className={x.actions}>
-            <button type="button" className={`${s.btn} ${s.primary}`} onClick={add} disabled={!ready || busy || running}>
-              {label}
+    <Page title="Add to the brain" lead="A report, a dataset, a link, a note or an idea. WDB summarises and connects it.">
+      <div>
+        <div className={x.choice} role="group" aria-label="What are you adding?">
+          {CHOICES.map((c) => (
+            <button key={c.kind} type="button" aria-pressed={kind === c.kind} onClick={() => setKind(c.kind)}>
+              {c.label}
             </button>
-            {!running && entries.some(done) && (
-              <button type="button" className={s.textBtn} onClick={() => setEntries((es) => es.filter((e) => !done(e)))}>
-                Clear what was added
-              </button>
-            )}
-            <p ref={progress} tabIndex={-1} role="status" className={x.meta}>
-              {summary(entries.map((e) => e.status))}
-            </p>
-          </div>
+          ))}
         </div>
 
-        <section className={x.section} aria-labelledby="yours">
-          <h2 id="yours">Your items</h2>
-          {listError && (
-            <div className={`${s.notice} ${s.noticeDanger}`} role="alert">
-              <strong>{items === null ? "Your items cannot be loaded" : "That didn’t go through"}</strong>
-              <p>{listError}</p>
-            </div>
+        {kind === "file" && (
+          <>
+            <input
+              ref={input}
+              type="file"
+              accept={FILE_TYPES.join(",")}
+              multiple
+              hidden
+              onChange={(e) => {
+                pick(Array.from(e.target.files ?? []));
+                e.target.value = ""; // so choosing the same file again still counts
+              }}
+            />
+            <button
+              type="button"
+              className={s.drop}
+              onClick={() => input.current?.click()}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                pick(Array.from(e.dataTransfer.files));
+              }}
+            >
+              <Icon name="upload" size={26} />
+              <span className={s.dropTitle}>Choose files, or drop them here</span>
+              <span className={s.dropHint}>
+                PDF, Word (.docx), Markdown, or one table (.csv, .xlsx) each; up to {MAX_BATCH} at a time
+              </span>
+            </button>
+          </>
+        )}
+
+        {kind === "link" && (
+          <>
+            <label className={s.label} htmlFor="add-url">
+              Links
+              <span className={s.labelHint}>
+                One per line, up to {MAX_BATCH} at a time. A public web page, or a PDF, Word file or table on the web.
+              </span>
+            </label>
+            <textarea
+              id="add-url"
+              className={`${s.field} ${s.fieldSans}`}
+              rows={4}
+              placeholder="https://"
+              value={links}
+              onChange={(e) => setLinks(e.target.value)}
+            />
+          </>
+        )}
+
+        {(kind === "file" || kind === "link") && (
+          <>
+            <p role="status" className={s.labelHint}>{leftOut}</p>
+            {entries.length > 0 && (
+              <ul className={`${x.rows} ${x.batch}`} aria-label="Files and links you are adding">
+                {entries.map((e) => (
+                  <li key={e.key}>
+                    <span className={x.grow}>
+                      {"id" in e.status ? <Link href={`/items/${e.status.id}`}>{e.name}</Link> : <b>{e.name}</b>}
+                      {e.status.state === "failed" && <span className={s.labelHint}>{e.status.error}</span>}
+                    </span>
+                    <span
+                      className={`${x.meta} ${e.status.state === "failed" ? s.statusBack : done(e) ? s.statusDone : ""}`}
+                    >
+                      {e.status.state === "adding" && <span className={s.spinner} aria-hidden="true" />}{" "}
+                      {STATUS_LABEL[e.status.state]}
+                    </span>
+                    {e.status.state === "failed" && (
+                      <button type="button" className={`${s.btn} ${s.small}`} aria-label={`Retry ${e.name}`} onClick={() => send([e])}>
+                        Retry
+                      </button>
+                    )}
+                    {(e.status.state === "waiting" || e.status.state === "failed") && (
+                      <button
+                        type="button"
+                        className={s.textBtn}
+                        aria-label={`Remove ${e.name}`}
+                        onClick={() => {
+                          setEntries((es) => es.filter((o) => o.key !== e.key));
+                          progress.current?.focus(); // the button goes with its row
+                        }}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+
+        {(kind === "note" || kind === "idea") && (
+          <>
+            <label className={s.label} htmlFor="add-text">
+              {kind === "note" ? "Your note" : "Your idea"}
+              <span className={s.labelHint}>
+                {kind === "note"
+                  ? "Something you observed, heard or summarised."
+                  : "A proposal or a question worth pursuing. An idea is never used as evidence for a fact."}
+              </span>
+            </label>
+            <textarea
+              id="add-text"
+              className={s.field}
+              rows={8}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </>
+        )}
+
+        <label className={x.check}>
+          <input type="checkbox" checked={share} disabled={running} onChange={(e) => setShare(e.target.checked)} />
+          <span>
+            Share with the organisation
+            <span className={s.labelHint}>
+              {kind === "file" || kind === "link"
+                ? "For every file and link added here. An admin reviews each before everyone can see it. Unshared, only you and the admins can."
+                : "An admin reviews it before everyone can see it. Unshared, only you and the admins can."}
+            </span>
+          </span>
+        </label>
+
+        {error && <div className={x.after}><Problem title="That didn’t go through">{error}</Problem></div>}
+
+        <div className={x.actions}>
+          <button type="button" className={`${s.btn} ${s.primary}`} onClick={add} disabled={!ready || busy || running}>
+            {label}
+          </button>
+          {!running && entries.some(done) && (
+            <button type="button" className={s.textBtn} onClick={() => setEntries((es) => es.filter((e) => !done(e)))}>
+              Clear what was added
+            </button>
           )}
-          {reading && (
-            <p className={s.labelHint}>
-              {stale ? "The list could not refresh: reload the page to see the latest." : "This list updates by itself while WDB reads."}
-            </p>
-          )}
-          {items === null ? (
-            !listError && <p className={s.columnEmpty}>Loading…</p>
-          ) : items.length === 0 ? (
-            <p className={s.columnEmpty}>
-              <BrandMark size={28} className={s.emptyMark} />
-              Nothing yet. What you add appears here.
-            </p>
-          ) : (
-            <ul className={`${x.rows} ${x.items}`}>
-              {items.map((i) => (
-                <li key={i.id}>
-                  <span className={x.grow}>
-                    <Link href={`/items/${i.id}`}>{itemName(i)}</Link>
-                  </span>
-                  <TypePicker item={i} canEdit={i.can.edit} busy={busy} onSave={(t) => retype(i.id, t)} />
-                  <span className={x.tag}>{STATE_LABEL[i.state]}</span>
-                  {i.can.retry && (
-                    <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
-                      aria-label={`Try ${itemName(i)} again`} onClick={() => change(() => moveItem(i.id, "retry"))}>
-                      Try again
-                    </button>
-                  )}
-                  <span className={x.meta}>{when(i.history[0].at)}</span>
-                  {i.can.delete && (
-                    <button type="button" className={x.remove} disabled={busy}
-                      aria-label={`Delete ${itemName(i)}`} onClick={() => setDeleting(i.id)}>
-                      Delete
-                    </button>
-                  )}
-                  {deleting === i.id && (
-                    <Confirm className={x.rowConfirm} title={`Delete “${itemName(i)}”?`} action="Delete" busy={busy}
-                      onCancel={() => setDeleting(null)}
-                      onConfirm={() => change(async () => { await moveItem(i.id, "delete"); setDeleting(null); })}>
-                      {DELETING}
-                    </Confirm>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </main>
-    </>
+          <p ref={progress} tabIndex={-1} role="status" className={x.meta}>
+            {summary(entries.map((e) => e.status))}
+          </p>
+        </div>
+      </div>
+
+      <Section id="yours" title="Your items">
+        {listError && (
+          <Problem title={items === null ? "Your items cannot be loaded" : "That didn’t go through"}>{listError}</Problem>
+        )}
+        {reading && (
+          <p className={s.labelHint}>
+            {stale ? "The list could not refresh: reload the page to see the latest." : "This list updates by itself while WDB reads."}
+          </p>
+        )}
+        {items === null ? (
+          !listError && <Loading />
+        ) : items.length === 0 ? (
+          <Empty title="Nothing added yet">
+            What you add appears here, with what WDB made of it. Only you and the admins see it until you share it.
+          </Empty>
+        ) : (
+          <ul className={`${x.rows} ${x.items}`}>
+            {items.map((i) => (
+              <li key={i.id}>
+                <span className={x.grow}>
+                  <Link href={`/items/${i.id}`}>{itemName(i)}</Link>
+                </span>
+                <TypePicker item={i} canEdit={i.can.edit} busy={busy} onSave={(t) => retype(i.id, t)} />
+                <span className={x.tag}>{STATE_LABEL[i.state]}</span>
+                {i.can.retry && (
+                  <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
+                    aria-label={`Try ${itemName(i)} again`} onClick={() => change(() => moveItem(i.id, "retry"))}>
+                    Try again
+                  </button>
+                )}
+                <span className={x.meta}>{when(i.history[0].at)}</span>
+                {i.can.delete && (
+                  <button type="button" className={x.remove} disabled={busy}
+                    aria-label={`Delete ${itemName(i)}`} onClick={() => setDeleting(i.id)}>
+                    Delete
+                  </button>
+                )}
+                {deleting === i.id && (
+                  <Confirm className={x.rowConfirm} title={`Delete “${itemName(i)}”?`} action="Delete" busy={busy}
+                    onCancel={() => setDeleting(null)}
+                    onConfirm={() => change(async () => { await moveItem(i.id, "delete"); setDeleting(null); })}>
+                    {DELETING}
+                  </Confirm>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </Page>
   );
 }
