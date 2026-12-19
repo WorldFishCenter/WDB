@@ -249,8 +249,10 @@ def opening(c: Conversation, user: str, b: Backends, message: str = OPENING) -> 
     sections are read from both; then a turn on the person's message, or :data:`OPENING` when they
     brought the document without one, whose plan says what the document is. Colleagues' ideas about
     the same things are listed with the reply, never as evidence."""
-    routed = route(b.store, user, SCOPE, c.document, b.claude, b.embedder, b.reranker)
-    near = by_meaning(b.store, user, c.document, b.embedder, b.reranker)
+    with ThreadPoolExecutor(max_workers=1) as pool:  # the two searches are independent: side by side
+        routing = pool.submit(route, b.store, user, SCOPE, c.document, b.claude, b.embedder, b.reranker)
+        near = by_meaning(b.store, user, c.document, b.embedder, b.reranker)
+        routed = routing.result()
     reply = turn(c, message, user, b, first=True,
                  extra=link_sections(b.store, user, routed.things, routed.missing, near))
     exclude = frozenset({c.item} if c.item else ())

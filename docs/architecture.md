@@ -369,7 +369,7 @@ document + earlier turns + message
   purpose. Its length is capped; above the cap the person is asked to trim it.
 - **Opening.** The turn a document arrives with starts with what the knowledge base already holds
   on it. The things it names are matched like a question's (the router above), and the things it
-  is about by meaning are found beside them (T52): the document cut into eight pieces, one
+  is about by meaning are found beside them, the two searches side by side (T52): the document cut into eight pieces, one
   embedding call, each piece's nearest things kept when the reranker scores them above the
   router's floor. T27's sections are then read from the links without a model: datasets about its
   places and species, people and partners linked to what it names, other initiatives one or two
@@ -428,7 +428,8 @@ document + earlier turns + message
   their document sit in advice paragraphs beside them, so they are shown, marked, and never cited. **Copy** gives the text with numbered sources (item title, location, quote) that a
   reader can check; **Markdown** and **Word** download the same (T47). One module writes all three
   from the kept turn (`wdb_api.export`): sources numbered once in reading order and listed at the
-  end, advice labelled, and no draft among them, since a draft is never cited.
+  end, advice labelled, and no draft among them, since a draft is never cited; an opening's notice
+  comes first and its colleagues' ideas are listed after the reply, never numbered as sources.
 - **Contract.** `wdb_contract` gains `Advice` (text only) and `Reply`, which holds the ordered
   parts (`Claim | Advice`), the `unanswered` from the asks, and the asks themselves, each a
   `RouterAnswer`, shown as "what WDB asked the knowledge base"; an opening's reply also carries its
