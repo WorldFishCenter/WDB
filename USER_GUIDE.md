@@ -5,7 +5,8 @@
 The Digital Brain (WDB) is a web app. You sign in with your email (you need an invitation: ask an
 admin), then **ask** questions and talk through your own work in one conversation window, browse
 every item in the **library**, see the knowledge base on a **map**, **add** what you know, and, if
-you are an admin, **review** what others share. **Search** from any page. Nothing needs installing.
+you are an admin, **review** what others share. **Search** from any page. **About** explains how WDB
+reads items and answers, who sees what, how it is checked and its limits. Nothing needs installing.
 
 ## Ask
 
@@ -229,6 +230,13 @@ and **For the scorecard**. Each shows the rating, the reader's reason and messag
 answer** (open it to read). It never shows the rest of the conversation or who rated it. Tick **Add
 to the scorecard** on an answer worth testing WDB against; it is a flag only. Write the question
 into the scorecard in the knowledge base yourself: scorecard questions never go in the code.
+
+## About
+
+**About**, last in the top bar, explains in plain words how WDB works: what it promises, how an
+item is read, the three ways it answers and when it refuses, consulting your own draft, who sees
+what, review, the Library and Map, its quality checks and its limits, then the words on screen, a
+glossary and whom to contact. **On this page** jumps to each part.
 
 ## Something wrong?
 
