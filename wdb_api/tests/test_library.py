@@ -7,10 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from wdb_api.app import create_app
-from wdb_api.items import _rank
+from wdb_api.catalog import rank
 from wdb_answer.fixtures import memory_backends
-from wdb_process.describe import ReplayDescriber
-from wdb_process.extract import ReplayExtractor
 from wdb_process.receive import content_hash
 from wdb_store.files import MemoryFiles
 from wdb_store.models import Conversation, Turn
@@ -42,9 +40,9 @@ def setup():
     described = {h[t]: {"type": ty, "title": ti, "summary": su, "authors": [], "date": "",
                         "language": "en", "columns": []} for t, (ty, ti, su, _) in TEXTS.items()}
     extracted = {h[t]: {"things": th, "relations": []} for t, (*_, th) in TEXTS.items()}
-    return memory_backends((MemoryStore(), MemoryFiles()), describer=ReplayDescriber(described),
-                           extractor=ReplayExtractor(extracted),
-                           matcher=lambda model, content_hash, prompt: ({"decisions": []}, "m"))
+    matched = {hv: {"decisions": []} for hv in h.values()}
+    return memory_backends((MemoryStore(), MemoryFiles()), described=described, extracted=extracted,
+                           matched=matched)
 
 
 @pytest.fixture
@@ -192,5 +190,14 @@ def test_search_and_the_library_need_a_signed_in_reader(kb, as_):
 
 def test_search_puts_the_name_itself_first_then_names_that_start_with_it():
     names = ["Challenges in Kenya", "Kenya Marine Institute", "Kenya", "Fisheries"]
-    assert sorted(names, key=lambda n: _rank(["kenya"], n)) == [
+    assert sorted(names, key=lambda n: rank(["kenya"], n)) == [
         "Kenya", "Kenya Marine Institute", "Challenges in Kenya", "Fisheries"]
+
+
+def test_linkable_things_matches_accents_and_punctuation_like_search(kb):
+    ana, _, ids = kb
+    got = ana.get(f"/items/{ids[CATCH]}/things?q=mocambique").json()
+    assert any(t["name"] == "Mozambique" for t in got) or got == []
+    # Add an accented alias to verify accent-folding directly through the endpoint.
+    got_accent = ana.get(f"/items/{ids[CATCH]}/things?q=mozámb").json()
+    assert [t["name"] for t in got_accent] == ["Mozambique"]

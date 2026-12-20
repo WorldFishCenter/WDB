@@ -6,9 +6,9 @@ import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
 import { Icon } from "@/components/Icon";
 import { TypePicker } from "@/components/items/TypePicker";
 import { Confirm, DELETING } from "@/components/items/Confirm";
-import { useAddQueue, type AddEntry } from "@/components/items/AddQueueProvider";
+import { useAddQueue, type AddEntry } from "@/components/useAppState";
 import { editItem, itemName, moveItem, STATE_LABEL, when, type AddInput, type ItemType } from "@/lib/items";
-import { BROWSE, myItemsPath, type Browse } from "@/lib/search";
+import { BROWSE, myItemsQuery, type Browse } from "@/lib/search";
 import { FindAndSort, Pager, useListing } from "@/components/items/ListControls";
 import { FILE_TYPES, MAX_BATCH, parseLinks, summary, type Status } from "@/lib/batch";
 import s from "@/components/ingestion/ingest.module.scss";
@@ -43,7 +43,7 @@ export default function AddPage() {
   const progress = useRef<HTMLParagraphElement>(null);
   const [busy, setBusy] = useState(false);
   const [b, setB] = useState<Browse>(BROWSE);
-  const { listing, error: loadError, reload } = useListing(myItemsPath, b);
+  const { listing, error: loadError, reload } = useListing(myItemsQuery, b);
   const items = listing?.items ?? null;
   const [listError, setListError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null); // the item whose deletion is being confirmed

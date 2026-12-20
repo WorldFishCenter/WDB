@@ -12,7 +12,8 @@ from wdb_store import gate
 from wdb_store.models import Item, State
 from wdb_store.store import Store
 
-from .describe import DescribeError, Describer, describe
+from .claude import Claude
+from .describe import DescribeError, describe
 from .embed import Embedder
 from .extract import ExtractError
 from .passages import passages
@@ -40,8 +41,8 @@ def refused(e: Exception) -> str | None:
     return f"WDB's AI service refused to read it (error {status}). Ask an admin."
 
 
-def process(store: Store, files, item_id: str, describer: Describer, embedder: Embedder,
-            extractor: Describer, matcher: Describer, *, last: bool = False) -> Item | None:
+def process(store: Store, files, item_id: str, claude: Claude, embedder: Embedder,
+            *, last: bool = False) -> Item | None:
     """Read, describe, passages, things and links; then the item is ready for its owner. A file
     that cannot be read, described or extracted, or a call WDB's AI service refuses, moves the item
     to ``failed`` with the reason. Any other error (a timeout, say) is raised so the queue retries,
@@ -51,9 +52,9 @@ def process(store: Store, files, item_id: str, describer: Describer, embedder: E
         return item
     try:
         read(store, files, item_id)
-        describe(store, files, item_id, describer)
+        describe(store, files, item_id, claude)
         passages(store, files, item_id, embedder)
-        item = things(store, files, item_id, extractor, matcher, embedder)
+        item = things(store, files, item_id, claude, embedder)
     except (Unreadable, DescribeError, ExtractError) as e:
         return gate.apply(store, item_id, "fail", by=None, note=str(e))
     except Exception as e:

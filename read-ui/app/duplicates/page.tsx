@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Empty, Loading, Page, Problem } from "@/components/page/Page";
-import {
-  duplicates, itemName, lastSeen, mergeThings, STATE_LABEL, undoMerge, when, type Duplicates, type Item, type Thing,
-} from "@/lib/items";
+import { duplicates, duplicatesQuery, mergeThings, undoMerge, type Duplicates } from "@/lib/admin";
+import { itemName, STATE_LABEL, when, type Item, type Thing } from "@/lib/items";
 import { getTasksSnapshot, runBackgroundTask, subscribeTasks } from "@/lib/tasksStore";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
@@ -19,7 +18,7 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
  * Merged undoes. Items are never merged: a copy is deleted from its page.
  */
 export default function DuplicatesPage() {
-  const [found, setFound] = useState<Duplicates | null>(() => lastSeen<Duplicates>("/duplicates") ?? null);
+  const [found, setFound] = useState<Duplicates | null>(() => duplicatesQuery().peek() ?? null);
   const [tab, setTab] = useState<Tab>("things");
   const [localBusy, setLocalBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

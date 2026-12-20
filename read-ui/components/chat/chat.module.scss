@@ -261,12 +261,47 @@ p.sideRow {
   }
 }
 
+// Contextual sub-bar used on the start/loading views only when the sidebar is collapsed into a drawer.
+.barDrawerOnly {
+  display: none;
+
+  @media (max-width: $drawer) {
+    display: flex;
+    height: 44px;
+  }
+}
+
+// Quiet borderless sidebar toggle inside the contextual sub-bar, matching the top bar's nav links.
 .drawerBtn {
   display: none;
 
   @media (max-width: $drawer) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    margin-left: -8px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--wf-radius-md);
+    background: none;
+    font-size: var(--wf-text-meta);
+    font-weight: 500;
+    color: var(--wf-ink-muted);
+    cursor: pointer;
     flex: none;
-    @include ui.btn($small: true);
+    white-space: nowrap;
+    transition: color 0.15s ease, background 0.15s ease;
+
+    &:hover {
+      color: var(--wf-ink);
+      background: var(--wf-ground);
+    }
+
+    &[aria-expanded="true"] {
+      color: var(--wf-ink);
+      background: var(--wf-track);
+    }
   }
 
   @media (max-width: 640px) {
@@ -276,6 +311,19 @@ p.sideRow {
       height: 1px;
       overflow: hidden;
       clip-path: inset(50%);
+    }
+  }
+}
+
+// On the start/loading sub-bar there is no title competing for width, so keep the label visible on phones.
+.drawerBtnLabeled {
+  @media (max-width: 640px) {
+    span {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
     }
   }
 }

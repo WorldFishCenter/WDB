@@ -17,11 +17,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from wdb_contract import Route, RouterAnswer, merge
+from wdb_process.claude import Claude, LiveClaude
 from wdb_store.models import Scope
 from wdb_store.store import Store
 
 from . import connections, numbers, passages
-from .claude import Claude, LiveClaude
 from .route import route
 
 REASONS = {"A": "connections", "B": "passages", "C": "numbers"}
@@ -33,14 +33,10 @@ class Backends:
     setup, for answering and for adding items."""
     store: Store
     files: Any
-    claude: Claude    # every answering job's Claude call (wdb_answer.claude)
+    claude: Claude    # every processing and answering job's Claude call (wdb_process.claude)
     embedder: Any     # wdb_process.embed.Embedder: answering and processing share it
     reranker: Any     # wdb_process.embed.Reranker
-    # Processing an added item (wdb_process.process); answering never reads these.
-    describer: Any = None   # wdb_process.describe.Describer
-    extractor: Any = None   # the same Protocol (wdb_process.extract)
-    matcher: Any = None     # the same Protocol (wdb_process.things)
-    # Deployed: puts a task for an item on Cloud Tasks, "process" or "refresh" (wdb_api.items).
+    # Deployed: puts a task for an item on Cloud Tasks, "process" or "refresh" (wdb_api.wiring).
     queue: Callable[..., None] | None = None
 
 
@@ -48,15 +44,10 @@ def live_backends(store: Store, files, client_factory: Callable[[str], Any] | No
                   cost_log: Any = None) -> Backends:
     """Claude for answering and processing (``client_factory(job)`` may wrap each job's client, e.g.
     to track cost); Voyage for embedding and reranking."""
-    from wdb_process.describe import LiveDescriber
     from wdb_process.embed import VoyageEmbedder, VoyageReranker
-    from wdb_process.extract import LiveExtractor
-    from wdb_process.things import LiveMatcher
 
-    client = client_factory or (lambda job: None)
     return Backends(store, files, LiveClaude(store, client_factory),
-                    VoyageEmbedder(cost_log=cost_log), VoyageReranker(cost_log=cost_log),
-                    LiveDescriber(client("describe")), LiveExtractor(client("extract")), LiveMatcher(client("match")))
+                    VoyageEmbedder(cost_log=cost_log), VoyageReranker(cost_log=cost_log))
 
 
 def ideas(store: Store, user: str, scope: Scope) -> frozenset[str]:

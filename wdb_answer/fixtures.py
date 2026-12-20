@@ -5,12 +5,12 @@ import tempfile
 
 import duckdb
 
+from wdb_process.claude import ReplayClaude
 from wdb_store.files import MemoryFiles
 from wdb_store.models import Item, Link, Passage, State, Thing
 from wdb_store.store import MemoryStore, _doc
 
 from . import Backends
-from .claude import ReplayClaude
 
 TABLE = [{"name": "site", "type": "VARCHAR", "meaning": "landing site",
           "domain": {"kind": "categorical", "values": ["Beira", "Pemba"]}},
@@ -71,16 +71,18 @@ def memory_kb():
 
 
 def memory_backends(kb, routes=None, reasoned=None, written=None, plans=None, score=0.9,
-                    asks=None, replies=None, kinds=None, **processing) -> Backends:
-    """``processing``: the describer, extractor and matcher, for tests that add items."""
+                    asks=None, replies=None, kinds=None, described=None, extracted=None,
+                    matched=None, queue=None) -> Backends:
+    """``described``/``extracted``/``matched``: recorded processing answers keyed by content hash."""
     store, files = kb
     flat = Flat(score)
     recorded = {"route": routes, "connections": reasoned, "passages": written, "numbers": plans,
+                "describe": described, "extract": extracted, "match": matched,
                 # a plan: its questions, or the whole plan (an opening's kind and sections)
                 "consult_plan": {m: q if isinstance(q, dict) else {"questions": [{"section": "", "question": x}
                                                                                  for x in q]}
                                  for m, q in (asks or {}).items()},
                 "consult_compose": replies,
                 "consult_kind": {m: {"kind": k} for m, k in (kinds or {}).items()}}
-    return Backends(store, files, ReplayClaude({j: r for j, r in recorded.items() if r}), flat, flat.rerank,
-                    **processing)
+    return Backends(store, files, ReplayClaude({j: r for j, r in recorded.items() if r}, store=store),
+                    flat, flat.rerank, queue=queue)

@@ -10,126 +10,37 @@ Processing goes on the Cloud Tasks queue, which calls ``/tasks/process/{id}`` ba
 from __future__ import annotations
 
 import logging
-import os
-import threading
-import unicodedata
-from collections import Counter
-from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from wdb_answer import Backends, live_backends
+from wdb_answer import Backends
 from wdb_process import process
+from wdb_process.duplicates import cached_duplicates, claim_refresh, peek_counts, release_refresh
 from wdb_process.extract import format_blind
 from wdb_process.receive import Unreadable, receive, receive_link
-from wdb_process.refresh import refresh, version_name
-from wdb_process.things import possible_duplicates, undo_merge
+from wdb_process.refresh import display_name, is_version_name, refresh, version_name
+from wdb_process.things import undo_merge
 from wdb_store import gate
 from wdb_store.files import object_path
 from wdb_store.gate import Caller
 from wdb_store.models import Item, ItemType, Link, State, Thing, kind_of
 from wdb_store.store import Store
 
-from .auth import Caller as Who, Role, current_user, from_queue
-
-
-def cloud_tasks(queue: str, url: str, account: str) -> Callable[..., None]:
-    """One Cloud Task per item: POST ``{url}/tasks/{task}/{id}`` (process, or refresh) with an
-    identity token for ``account``; Cloud Tasks retries what fails."""
-    from google.cloud import tasks_v2
-
-    client = tasks_v2.CloudTasksClient()
-
-    def enqueue(item_id: str, task: str = "process") -> None:
-        client.create_task(parent=queue, task={
-            "http_request": {"http_method": tasks_v2.HttpMethod.POST,
-                             "url": f"{url}/tasks/{task}/{item_id}",
-                             "oidc_token": {"service_account_email": account, "audience": url}},
-            "dispatch_deadline": {"seconds": 900}})  # Cloud Run's request timeout
-    return enqueue
-
-
-def backends_from_env(cost_log, store: Store | None = None) -> Backends | None:
-    """Atlas from ``WDB_MONGODB_URI`` and GCS. Live models when both API keys are set, each answering
-    job's Claude calls counted in ``cost_log``; else processing replays with nothing recorded, so
-    every item fails honestly, and answering stays off (``app._live_env``). None without Atlas."""
-    uri = os.environ.get("WDB_MONGODB_URI")
-    if not uri:
-        return None
-    from wdb_store.files import GcsFiles
-    from wdb_store.store import MongoStore
-
-    store, files = store or MongoStore(uri), GcsFiles()
-    if os.environ.get("ANTHROPIC_API_KEY") and os.environ.get("VOYAGE_API_KEY"):
-        import anthropic
-
-        from cost_sim.tracker import TrackingClient
-
-        real = anthropic.Anthropic()
-        b = live_backends(store, files, lambda job: TrackingClient(real, cost_log, job), cost_log=cost_log)
-    else:
-        from wdb_answer.claude import ReplayClaude
-        from wdb_process.describe import ReplayDescriber
-        from wdb_process.embed import ReplayEmbedder, ReplayReranker
-        from wdb_process.extract import ReplayExtractor
-        from wdb_process.things import ReplayMatcher
-
-        b = Backends(store, files, ReplayClaude(), ReplayEmbedder({}), ReplayReranker({}),
-                     ReplayDescriber({}), ReplayExtractor({}), ReplayMatcher({}))
-    if queue := os.environ.get("WDB_TASKS_QUEUE"):
-        b.queue = cloud_tasks(queue, os.environ["WDB_TASKS_URL"], os.environ["WDB_TASKS_SA"])
-    return b
-
-
-def backends(request: Request) -> Backends:
-    """WDB's one setup, built on first use (tests inject theirs at startup)."""
-    state = request.app.state
-    if state.backends is None:
-        state.backends = backends_from_env(state.cost_log, getattr(state, "store", None))
-    if state.backends is None:
-        raise HTTPException(503, "WDB needs Atlas: set WDB_MONGODB_URI.")
-    return state.backends
-
-
-def store(request: Request) -> Store:
-    """The store alone, for a request that only reads or moves items: a cold start builds no model
-    client for it (:func:`backends` builds them on the first request that needs one)."""
-    state = request.app.state
-    if state.backends is not None:
-        return state.backends.store
-    if getattr(state, "store", None) is None:
-        if not (uri := os.environ.get("WDB_MONGODB_URI")):
-            raise HTTPException(503, "WDB needs Atlas: set WDB_MONGODB_URI.")
-        from wdb_store.store import MongoStore
-
-        state.store = MongoStore(uri)
-    return state.store
-
-
-def files(request: Request):
-    """The originals alone, as :func:`store` the store."""
-    state = request.app.state
-    if state.backends is not None:
-        return state.backends.files
-    if getattr(state, "files", None) is None:
-        from wdb_store.files import GcsFiles
-
-        state.files = GcsFiles()
-    return state.files
+from . import catalog
+from .auth import Caller as Who, Role, authorized_origins, current_user, from_queue
+from .catalog import Browse
+from .wiring import BackendsDep, FilesDep, StoreDep, backends
 
 
 def _caller(who: Annotated[Who, Depends(current_user)]) -> Caller:
     return Caller(who.id, admin=who.role == Role.CURATOR, name=who.name)
 
 
-BackendsDep = Annotated[Backends, Depends(backends)]
-StoreDep = Annotated[Store, Depends(store)]
-FilesDep = Annotated[Any, Depends(files)]
 By = Annotated[Caller, Depends(_caller)]
 router = APIRouter()
 
@@ -167,7 +78,7 @@ def _open(store: Store, by: Caller, item_id: str) -> Item:
 
 def _process(b: Backends, item_id: str, last: bool = True) -> Item | None:
     """Without a queue nothing retries, so every try is the last."""
-    return process(b.store, b.files, item_id, b.describer, b.embedder, b.extractor, b.matcher, last=last)
+    return process(b.store, b.files, item_id, b.claude, b.embedder, last=last)
 
 
 def _enqueue(b: Backends, item_id: str, tasks: BackgroundTasks) -> None:
@@ -179,7 +90,7 @@ def _enqueue(b: Backends, item_id: str, tasks: BackgroundTasks) -> None:
 
 def _origin(origin: str | None) -> None:
     """A browser uploads only from the web app: its origin is the upload session's CORS."""
-    if origin not in os.environ.get("CLERK_AUTHORIZED_PARTIES", "http://localhost:3000").split(","):
+    if origin not in authorized_origins():
         raise ValueError("Unknown origin.")
 
 
@@ -288,8 +199,7 @@ def version_uploaded(item_id: str, body: UploadedVersion, b: BackendsDep, by: By
         path = object_path(item.id, body.file)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
-    named = body.file.rsplit(".", 1)[0].endswith("." + body.hash.removeprefix("sha256:")[:12])
-    if not named or not b.files.exists(item.id, body.file):
+    if not is_version_name(body.file, body.hash) or not b.files.exists(item.id, body.file):
         raise HTTPException(409, "No new version was uploaded for this item.")
     try:
         moved = gate.apply(b.store, item.id, "revise", by=by, content={
@@ -367,151 +277,43 @@ def requeue(b: BackendsDep, by: By, tasks: BackgroundTasks, minutes: int = 60) -
     return {"requeued": stuck}
 
 
-class Browse(BaseModel):
-    """A list's search, filters, order and page: words in the title, summary or the things an
-    item names; its type, a place it names, who added it, when it was added."""
-    q: str = ""
-    type: ItemType | None = None
-    place: str = ""  # a thing's id
-    owner: str = ""
-    since: Literal["any", "week", "month", "older"] = "any"
-    sort: Literal["newest", "oldest", "connected"] = "newest"
-    offset: int = Field(0, ge=0)
-    limit: int = Field(25, ge=1, le=100)
-
-
-DAYS = {"week": 7, "month": 30, "older": 30}  # added within, or (older) before, this many days
-
-
-def _added(item: Item) -> str:
-    return item.history[0].at
-
-
-def _fold(text: str) -> str:
-    """Case and accents aside, as the Map's search: "mocambique" finds "Moçambique"."""
-    plain = (c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
-    return "".join(plain).casefold()
-
-
-def _hit(words: list[str], *texts: str) -> bool:
-    text = _fold(" ".join(texts))
-    return all(w in text for w in words)
-
-
-def matches(q: str, *texts: str) -> bool:
-    """Every word of ``q`` is in the texts, case and accents aside; an empty ``q`` keeps everything."""
-    return _hit(_fold(q).split(), *texts)
-
-
-def _rank(words: list[str], name: str) -> tuple[bool, bool, bool]:
-    """Sorts best first: the name itself, then a name that starts with the words, then one that
-    holds them."""
-    name, said = _fold(name), " ".join(words)
-    return name != said, not name.startswith(said), not _hit(words, name)
-
-
-class _Named:
-    """The things each item names, from the links and things ``by`` may read (the scope filter)."""
-
-    def __init__(self, store: Store, by: Caller) -> None:
-        self.things = {t.id: t for t in store.things(by.user, "both", brief=True)}
-        self.of = {i: ends & self.things.keys() for i, ends in store.named(by.user, "both").items()}
-
-    def names(self, item: Item) -> list[str]:
-        return [n for t in self.of.get(item.id, ()) for n in (self.things[t].name, *self.things[t].aliases)]
-
-    def places(self, item: Item, category: str = "place") -> list[Thing]:
-        found = [self.things[t] for t in self.of.get(item.id, ()) if self.things[t].category == category]
-        return sorted(found, key=lambda t: t.name.casefold())
-
-    def matching(self, items: list[Item], q: str) -> list[Item]:
-        words = _fold(q).split()
-        return [i for i in items if _hit(words, i.title, i.summary, *self.names(i))]
-
-
-def _filtered(items: list[Item], named: _Named, f: Browse) -> list[Item]:
-    """The ``items`` that ``f``'s search and filters keep (its order and page aside)."""
-    # ponytail: filters the reader's items in memory (the Library, Search everywhere, the Overview);
-    # Atlas Search with $skip/$limit once there are tens of thousands.
-    now = datetime.now(timezone.utc)
-
-    def kept(i: Item) -> bool:
-        age = now - datetime.fromisoformat(_added(i))
-        return ((f.type is None or i.type == f.type) and (not f.owner or i.owner == f.owner)
-                and (not f.place or f.place in named.of.get(i.id, ()))
-                and (f.since == "any" or (age > timedelta(days=DAYS[f.since])) == (f.since == "older")))
-
-    return [i for i in named.matching(items, f.q) if kept(i)]
-
-
-def _browse(items: list[Item], named: _Named, f: Browse, by: Caller) -> dict:
-    """One page of ``items`` as ``f`` asks, the total that match, and what each filter can take."""
-    found = sorted(_filtered(items, named, f), key=_added, reverse=f.sort != "oldest")
-    if f.sort == "connected":  # stable: the newest first among equals
-        found.sort(key=lambda i: len(named.of.get(i.id, ())), reverse=True)
-    places = Counter((t.id, t.name) for i in items for t in named.places(i))
+def _browse_json(page: catalog.BrowsePage, by: Caller) -> dict:
     return {
-        "items": [_row(i, by) | {"places": [t.name for t in named.places(i)],
-                                 "connections": len(named.of.get(i.id, ()))}
-                  for i in found[f.offset:f.offset + f.limit]],
-        "total": len(found),
-        "facets": {
-            "types": _counted(Counter((i.type, i.type) for i in items if i.type)),
-            "places": _counted(places),
-            "owners": _counted(Counter((i.owner, i.owner_name or i.owner) for i in items)),
-        },
+        "items": [_row(e.item, by) | {"places": e.places, "connections": e.connections} for e in page.entries],
+        "total": page.total,
+        "facets": page.facets,
     }
-
-
-def _counted(counts: Counter) -> list[dict]:
-    return sorted(({"value": v, "label": label, "n": n} for (v, label), n in counts.items()),
-                  key=lambda c: c["label"].casefold())
 
 
 @router.get("/library")
 def library(f: Annotated[Browse, Query()], store: StoreDep, by: By) -> dict:
     """Every item the caller may read, the organisation's and their own (the scope filter), one page
     at a time."""
-    return _browse(store.items(by.user, "both", brief=True), _Named(store, by), f, by)
+    return _browse_json(catalog.browse_library(store, by, f), by)
 
 
 @router.get("/items")
 def mine(f: Annotated[Browse, Query()], store: StoreDep, by: By) -> dict:
     """The caller's own items, in every state they may open, one page at a time."""
-    return _browse(store.open_items(by.user, False, brief=True, owner=by.user), _Named(store, by), f, by)
+    return _browse_json(catalog.browse_mine(store, by, f), by)
 
 
 @router.get("/search")
 def search(store: StoreDep, by: By, q: str = "", limit: Annotated[int, Query(ge=1, le=20)] = 5) -> dict:
-    """Search everywhere: the items and things the caller may read, and their own conversations;
-    the best few of each, by how well their name matches (:func:`_rank`), then newest or by name."""
-    words = _fold(q).split()
-    if not words:
-        return {"items": [], "total_items": 0, "things": [], "conversations": []}
-    named = _Named(store, by)
-    items = sorted(named.matching(store.items(by.user, "both", brief=True), q), key=_added, reverse=True)
-    items.sort(key=lambda i: _rank(words, i.title))
-    things = sorted((t for t in named.things.values() if _hit(words, t.name, *t.aliases)),
-                    key=lambda t: (*_rank(words, t.name), t.name.casefold()))
-    talks = [c for c in store.conversations(by.user) if matches(q, c.title, *(t.message for t in c.turns))]
-    return {"items": [_row(i, by) for i in items[:limit]], "total_items": len(items),
-            "things": [_thing(t) for t in things[:limit]],
-            "conversations": [{"id": c.id, "title": c.title, "created": c.created} for c in talks[:limit]]}
+    """Search everywhere: the items and things the caller may read, and their own conversations."""
+    found = catalog.search_everywhere(store, by, q, limit=limit)
+    return {
+        "items": [_row(i, by) for i in found.items],
+        "total_items": found.total_items,
+        "things": [_thing(t) for t in found.things],
+        "conversations": [{"id": c.id, "title": c.title, "created": c.created} for c in found.conversations],
+    }
 
 
 @router.get("/overview")
 def overview(f: Annotated[Browse, Query()], store: StoreDep, by: By) -> dict:
-    """What the knowledge base the caller may read holds (T30): the items the Library's filters keep,
-    counted by type, by the places and topics they name, and by the day they were added. Counting
-    only, no model call. Each count is what the Library lists for that filter."""
-    named = _Named(store, by)
-    items = _filtered(store.items(by.user, "both", brief=True), named, f)
-    named_by = {c: Counter((t.id, t.name) for i in items for t in named.places(i, c)) for c in ("place", "topic")}
-    return {"total": len(items),
-            "types": _counted(Counter((i.type, i.type) for i in items if i.type)),
-            "places": _counted(named_by["place"]),
-            "topics": _counted(named_by["topic"]),
-            "added": _counted(Counter((_added(i)[:10],) * 2 for i in items))}
+    """What the knowledge base the caller may read holds (T30)."""
+    return catalog.overview(store, by, f)
 
 
 @router.get("/review")
@@ -547,19 +349,12 @@ def page(item_id: str, store: StoreDep, by: By) -> dict:
 def graph(store: StoreDep, by: By) -> dict:
     """The map (T40): every thing and link the caller may read, each thing with the items that
     mention it (an item's "about" links, and the links it states between things), ideas included."""
-    things = {t.id: t for t in store.things(by.user, "both")}
-    items = {i.id: i for i in store.items(by.user, "both", brief=True)}
-    mentions: dict[str, set[str]] = {t: set() for t in things}
-    for item, ends in store.named(by.user, "both").items():
-        for end in ends & things.keys() if item in items else ():
-            mentions[end].add(item)
-    # Only the links between two things are read whole: an "about" link adds nothing ``named`` does not.
-    links = [_link(lk) | {"item": lk.item} for lk in store.links(by.user, "both", relation={"$nin": ["about"]})
-             if lk.item in items and {lk.subject, lk.object} <= things.keys()]
-    cited = set().union(*mentions.values())
-    return {"things": [_thing(t) | {"items": sorted(mentions[t.id])} for t in things.values()],
-            "links": links,
-            "items": {i: {"title": items[i].title, "kind": items[i].kind} for i in sorted(cited)}}
+    data = catalog.graph_data(store, by)
+    return {
+        "things": [_thing(t) | {"items": item_ids} for t, item_ids in data.things],
+        "links": [_link(lk) | {"item": lk.item} for lk in data.links],
+        "items": {i: {"title": item.title, "kind": item.kind} for i, item in data.items.items()},
+    }
 
 
 @router.get("/items/{item_id}/original")
@@ -572,8 +367,7 @@ def original(item_id: str, store: StoreDep, files: FilesDep, by: By) -> Redirect
     if item.url:
         return RedirectResponse(item.url)
     name = item.file.rsplit("/", 1)[-1]
-    # A new version is stored as ``report.<hash>.pdf`` (refresh.version_name): saved as ``report.pdf``.
-    shown = name.replace("." + item.content_hash.removeprefix("sha256:")[:12], "", 1)
+    shown = display_name(name, item.content_hash)
     return RedirectResponse(files.download_url(item.id, name, filename=shown))
 
 
@@ -617,15 +411,7 @@ def linkable(item_id: str, store: StoreDep, by: By, q: str = "") -> list[dict]:
     """Things a curated link on this item may join, whose name or other names hold ``q``; with no
     ``q``, the things the item already links."""
     item = _editable(store, by, item_id)
-    things = store.linkable(item)
-    if q.strip():
-        q = q.strip().casefold()
-        # ponytail: a scan of the things in scope; a text index if there are tens of thousands.
-        found = [t for t in things if any(q in n.casefold() for n in (t.name, *t.aliases))]
-    else:
-        ends = {e for lk in store.item_links(item.id) for e in (lk.subject, lk.object)}
-        found = [t for t in things if t.id in ends]
-    return [_thing(t) for t in sorted(found, key=lambda t: t.name.casefold())[:20]]
+    return [_thing(t) for t in catalog.linkable_things(store, item, q=q)]
 
 
 class CuratedBody(BaseModel):
@@ -643,9 +429,10 @@ def _curated(store: Store, by: Caller, item: Item, body: CuratedBody, **fields) 
         raise HTTPException(400, "A connection joins two different things.")
     if why := format_blind(relation, relation=True):
         raise HTTPException(400, f"Not a connection WDB keeps: {why}.")
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     return Link(rule_version=store.rule_version(), subject=body.subject, relation=relation,
                 object=body.object, note=note, basis="curated", model="", author=by.user,
-                author_name=by.name, at=gate._now(), **fields)
+                author_name=by.name, at=now, **fields)
 
 
 @router.post("/items/{item_id}/links")
@@ -735,38 +522,15 @@ def restore_link(item_id: str, link_id: str, store: StoreDep, by: By) -> dict:
     return {"restored": link_id}
 
 
-_DUP_LOCK = threading.Lock()
-_DUP_INFLIGHT: set[tuple[int, Any, int]] = set()
-
-
-def _cached_duplicates(b: Backends) -> dict:
-    """Return cached duplicate pairs for the current (store_version, rule_version), recomputing once
-    when the store has moved since the last scan."""
-    v, rv = b.store.store_version(), b.store.rule_version()
-    cached = b.store.get_cache("duplicates")
-    if cached and cached.get("store_version") == v and cached.get("rule_version") == rv:
-        return cached
-    found = possible_duplicates(b.store, b.embedder, files=b.files)
-    snap = {
-        "store_version": v,
-        "rule_version": rv,
-        "things": [p | {"a": _thing(p["a"]), "b": _thing(p["b"])} for p in found["things"]],
-        "items": [p | {"a": _item(p["a"]), "b": _item(p["b"])} for p in found["items"]],
-    }
-    b.store.set_cache("duplicates", snap)
-    return snap
-
-
-def _refresh_duplicates_bg(request: Request, key: tuple[int, Any, int]) -> None:
+def _refresh_duplicates_bg(request: Request, store: Store, key: tuple) -> None:
     """Recompute the duplicates cache in the background; never raises into the ASGI server."""
     try:
         b = backends(request)
-        _cached_duplicates(b)
+        cached_duplicates(b.store, b.embedder, files=b.files)
     except Exception:
         logging.getLogger("wdb_api.items").warning("background duplicate scan failed", exc_info=True)
     finally:
-        with _DUP_LOCK:
-            _DUP_INFLIGHT.discard(key)
+        release_refresh(store, key)
 
 
 @router.get("/admin/counts")
@@ -777,18 +541,11 @@ def admin_counts(request: Request, store: StoreDep, by: By, tasks: BackgroundTas
     if not by.admin:
         raise HTTPException(403, "Only an admin sees review and duplicate counts.")
     review_n = len(store.open_items(by.user, True, brief=True, state=State.PENDING.value))
-    v, rv = store.store_version(), store.rule_version()
-    cached = store.get_cache("duplicates")
-    fresh = bool(cached and cached.get("store_version") == v and cached.get("rule_version") == rv)
-    dup_n = (len(cached["things"]) + len(cached["items"])) if cached else None
+    dup_n, fresh, key = peek_counts(store)
     if not fresh:
         can_run = request.app.state.backends is not None or request.app.state.backend_mode == "live"
-        key = (id(store), v, rv)
-        if can_run:
-            with _DUP_LOCK:
-                if key not in _DUP_INFLIGHT:
-                    _DUP_INFLIGHT.add(key)
-                    tasks.add_task(_refresh_duplicates_bg, request, key)
+        if can_run and claim_refresh(store, key):
+            tasks.add_task(_refresh_duplicates_bg, request, store, key)
     return {"review": review_n, "duplicates": dup_n, "duplicates_stale": not fresh}
 
 
@@ -798,11 +555,12 @@ def duplicates(b: BackendsDep, by: By) -> dict:
     that stand, to undo. Nothing merges by itself."""
     if not by.admin:
         raise HTTPException(403, "Only an admin reviews duplicates.")
-    found, merged = _cached_duplicates(b), b.store.thing_merges()
+    found = cached_duplicates(b.store, b.embedder, files=b.files)
+    merged = b.store.thing_merges()
     kept = {t.id: t for t in b.store.things_by_ids([m.thing for m in merged])}
     return {
-        "things": found["things"],
-        "items": found["items"],
+        "things": [p | {"a": _thing(p["a"]), "b": _thing(p["b"])} for p in found["things"]],
+        "items": [p | {"a": _item(p["a"]), "b": _item(p["b"])} for p in found["items"]],
         "merged": [{"id": m.id, "kept": _thing(kept[m.thing]) if m.thing in kept else None,
                     "gone": {k: m.mention[k] for k in ("name", "category")}, "at": m.at}
                    for m in merged],

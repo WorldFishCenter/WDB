@@ -22,6 +22,7 @@ export type IconName =
   | "attach" // bring a draft into a conversation
   | "lock" //   private to its owner
   | "menu" //   open the conversations drawer
+  | "sidebar" // toggle the conversations sidebar drawer
   | "close" //  remove, dismiss
   | "up" //     a helpful answer
   | "down" //   an unhelpful answer
@@ -98,6 +99,12 @@ const PATHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" />,
+  sidebar: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M9.5 4.5v15" />
+    </>
+  ),
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   up: (
     <>

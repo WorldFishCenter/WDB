@@ -6,10 +6,10 @@ import { AnswerView } from "@/components/AnswerView";
 import { Icon } from "@/components/Icon";
 import { ReplyView } from "@/components/consult/ReplyView";
 import { conversationCost, costDetail, formatCost, isReply, OPENING, type Conversation, type Draft, type Turn } from "@/lib/conversations";
-import { call, when, type Item } from "@/lib/items";
+import { itemPage, when } from "@/lib/items";
 import a from "@/components/answer/answer.module.scss";
 import s from "@/components/ingestion/ingest.module.scss";
-import { NEW, useChat, type Pending } from "./ChatProvider";
+import { NEW, useChat, type Pending } from "@/components/useAppState";
 import { Composer } from "./Composer";
 import { Intro } from "./Intro";
 import { TurnTools } from "./TurnTools";
@@ -59,7 +59,7 @@ export function Thread({ id }: { id: string | null }) {
     window.history.replaceState(null, "", "/");
     if (q) send(null, { message: q, draft: null });
     else if (item)
-      call<{ item: Item }>(`/items/${item}`).then(
+      itemPage(item).then(
         (r) => setAbout({ kind: "item", id: item, title: r.item.title || "Untitled" }),
         (e: Error) => setAboutError(e.message),
       );
@@ -84,24 +84,34 @@ export function Thread({ id }: { id: string | null }) {
     if (asking) reveal(waiting.current, true);
   }, [asking]);
 
+  const drawerButton = (alwaysLabel = false) => (
+    <button
+      type="button"
+      className={`${c.drawerBtn} ${alwaysLabel ? c.drawerBtnLabeled : ""}`}
+      onClick={() => chat.setDrawer(!chat.drawer)}
+      aria-label={chat.drawer ? "Close conversations" : "Your conversations"}
+      aria-expanded={chat.drawer}
+    >
+      <Icon name="sidebar" size={16} />
+      <span>Conversations</span>
+    </button>
+  );
+
   if (!cid && !pending) {
     return (
-      <Intro
-        onSend={(m) => send(null, m)}
-        onOpenDrawer={() => chat.setDrawer(true)}
-        about={about}
-        aboutError={aboutError}
-      />
+      <div className={c.thread}>
+        <div className={`${c.bar} ${c.barDrawerOnly}`}>
+          {drawerButton(true)}
+        </div>
+        <Intro onSend={(m) => send(null, m)} about={about} aboutError={aboutError} />
+      </div>
     );
   }
   if (id && !conv) {
     return (
       <div className={c.thread}>
-        <div className={c.bar}>
-          <button type="button" className={c.drawerBtn} onClick={() => chat.setDrawer(true)}>
-            <Icon name="menu" size={16} />
-            <span>Conversations</span>
-          </button>
+        <div className={`${c.bar} ${c.barDrawerOnly}`}>
+          {drawerButton(true)}
         </div>
         <div className={c.sheet}>
           {failed ? (
@@ -137,10 +147,7 @@ export function Thread({ id }: { id: string | null }) {
       }}
     >
       <div className={c.bar}>
-        <button type="button" className={c.drawerBtn} onClick={() => chat.setDrawer(true)}>
-          <Icon name="menu" size={16} />
-          <span>Conversations</span>
-        </button>
+        {drawerButton(false)}
         {conv && renaming !== null ? (
           <form
             className={c.barRename}

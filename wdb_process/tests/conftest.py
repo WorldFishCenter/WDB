@@ -37,13 +37,3 @@ class _SameVector:
 @pytest.fixture
 def embedder():
     return _SameVector()
-
-
-def _nothing(model, content_hash, prompt):
-    """An extraction that finds no things: for tests of the earlier steps."""
-    return {"things": [], "relations": []}, model
-
-
-@pytest.fixture
-def nothing():
-    return _nothing

@@ -6,9 +6,9 @@ from types import SimpleNamespace as NS
 import pytest
 
 from wdb_answer import answer
-from wdb_answer.claude import LiveClaude
 from wdb_answer.fixtures import memory_backends, memory_kb
 from wdb_contract import UnansweredCode
+from wdb_process.claude import LiveClaude
 from wdb_store.store import MemoryStore
 
 
@@ -26,7 +26,7 @@ def test_a_changed_model_setting_takes_effect_at_the_next_call():
     store, sent, jobs = MemoryStore(), [], []
     claude = LiveClaude(store, lambda job: jobs.append(job) or _client(sent))
     ask = dict(system="s", messages=[{"role": "user", "content": "q"}], schema={}, max_tokens=10)
-    assert claude.json("connections", "q", **ask) == {"ok": True}
+    assert claude.json("connections", "q", **ask).data == {"ok": True}
     store.set_setting("models", {"connections": "claude-opus-5-5"})
     claude.json("connections", "q", **ask)
     claude.json("route", "q", **ask)

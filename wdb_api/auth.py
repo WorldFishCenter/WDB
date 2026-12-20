@@ -35,6 +35,11 @@ def _jwks() -> jwt.PyJWKClient:
     return jwt.PyJWKClient(os.environ["CLERK_JWKS_URL"])
 
 
+def authorized_origins() -> list[str]:
+    """Allowed web-app origins for Clerk session tokens and browser upload sessions."""
+    return os.environ.get("CLERK_AUTHORIZED_PARTIES", "http://localhost:3000").split(",")
+
+
 def current_user(authorization: Annotated[str | None, Header()] = None) -> Caller:
     """Return the caller's Clerk user id, gate role and name; 401 when the token is missing or invalid."""
     scheme, _, token = (authorization or "").partition(" ")
@@ -48,8 +53,7 @@ def current_user(authorization: Annotated[str | None, Header()] = None) -> Calle
         raise HTTPException(401, f"Invalid session token: {exc}") from exc
 
     # Clerk sets azp to the origin the token was minted for; reject other origins.
-    parties = os.environ.get("CLERK_AUTHORIZED_PARTIES", "http://localhost:3000").split(",")
-    if "azp" in claims and claims["azp"] not in parties:
+    if "azp" in claims and claims["azp"] not in authorized_origins():
         raise HTTPException(401, "Session token was issued for another site.")
 
     # Only "admin" may curate; "member" or a missing role contributes.

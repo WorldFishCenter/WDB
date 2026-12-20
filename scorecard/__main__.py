@@ -41,7 +41,7 @@ JOBS = ("route", "connections", "passages", "numbers")
 
 
 def _models(store) -> dict:
-    from wdb_answer.claude import model
+    from wdb_process.claude import model
 
     return {job: model(store, job) for job in JOBS}
 
@@ -62,7 +62,7 @@ def _try_models(store, pairs: list[str]) -> None:
 def _store_backends(live: bool, client_factory=None):
     """The knowledge base on Atlas and GCS; Claude live, or replayed with nothing recorded."""
     from wdb_answer import Backends, live_backends
-    from wdb_answer.claude import ReplayClaude
+    from wdb_process.claude import ReplayClaude
     from wdb_process.embed import VoyageEmbedder, VoyageReranker
     from wdb_store.files import GcsFiles
     from wdb_store.store import MongoStore

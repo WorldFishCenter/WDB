@@ -6,7 +6,7 @@ import { Empty, Loading, Page, Problem } from "@/components/page/Page";
 import { Icon } from "@/components/Icon";
 import { itemName, originalHref, STATE_LABEL, when, type ItemType } from "@/lib/items";
 import { SINCE_LABEL, type Since } from "@/lib/review";
-import { BROWSE, libraryPath, type Browse, type Choice, type Listed } from "@/lib/search";
+import { BROWSE, libraryQuery, type Browse, type Choice, type Listed } from "@/lib/search";
 import { FindAndSort, Pager, useListing } from "./ListControls";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "./items.module.scss";
@@ -16,7 +16,7 @@ const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
 /** Every item the reader may see, the organisation's and their own: searched, filtered and sorted by the server. */
 export function Library({ start }: { start: Partial<Browse> }) {
   const [b, setB] = useState<Browse>({ ...BROWSE, ...start });
-  const { listing, pending, error } = useListing(libraryPath, b);
+  const { listing, pending, error } = useListing(libraryQuery, b);
   const top = useRef<HTMLDivElement>(null);
   const set = (f: Partial<Browse>) => setB({ ...b, offset: 0, ...f });
   const filtered = b.q.trim() || b.type || b.place || b.owner || b.since !== "any";

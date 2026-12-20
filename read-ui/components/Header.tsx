@@ -4,26 +4,20 @@ import Link from "next/link";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import type { AdminCounts } from "@/lib/items";
-import { dismissTask, getTasksSnapshot, subscribeTasks, type BackgroundTask } from "@/lib/tasksStore";
+import { getAddSnapshot, subscribeAdd } from "@/lib/addStore";
+import type { AdminCounts } from "@/lib/admin";
+import { activeAddCount, activeChatCount, selectActivity, type Health } from "@/lib/appRuntime";
+import { getChatSnapshot, subscribeChat } from "@/lib/chatStore";
+import { getTasksSnapshot, subscribeTasks } from "@/lib/tasksStore";
 import { APP_VERSION, formatVersion } from "@/lib/version";
 import { BrandMark } from "./BrandMark";
-import { useChatOptional } from "./chat/ChatProvider";
-import { useHeaderStatusOptional } from "./HeaderStatusProvider";
 import { Icon } from "./Icon";
-import { useAddQueueOptional } from "./items/AddQueueProvider";
 import { SearchPalette } from "./search/SearchPalette";
 import { ThemeMenu } from "./ThemeMenu";
+import { useHeaderStatus } from "./useAppState";
 import styles from "./header.module.scss";
 
-export interface Health {
-  ok: boolean;
-  target: string;
-  version?: string;
-  web_version?: string;
-  backend?: "live" | "replay";
-  reranker_loaded?: boolean;
-}
+export type { Health };
 
 const NAV = [
   { href: "/", label: "Ask" },
@@ -47,21 +41,21 @@ const ABOUT = { href: "/about", label: "About" };
  */
 export function Header({ health, status }: { health?: Health | null; status?: React.ReactNode }) {
   const pathname = usePathname();
-  const headerStatus = useHeaderStatusOptional();
+  const headerStatus = useHeaderStatus();
   const { user } = useUser();
   const admin = user?.publicMetadata?.role === "admin";
   const [searching, setSearching] = useState(false);
   const mac = useSyncExternalStore(() => () => {}, () => /Mac|iPhone|iPad/.test(navigator.userAgent), () => false);
-  const chat = useChatOptional();
-  const addQueue = useAddQueueOptional();
+  const chat = useSyncExternalStore(subscribeChat, getChatSnapshot, getChatSnapshot);
+  const add = useSyncExternalStore(subscribeAdd, getAddSnapshot, getAddSnapshot);
   const tasks = useSyncExternalStore(subscribeTasks, getTasksSnapshot, getTasksSnapshot);
-  const chatActive = chat?.activeCount ?? 0;
-  const addActive = addQueue?.activeCount ?? 0;
-  const counts = health !== undefined ? null : (headerStatus?.adminCounts ?? null);
-  const currentHealth = health !== undefined ? health : (headerStatus?.health ?? null);
+  const chatActive = activeChatCount(chat);
+  const addActive = activeAddCount(add);
+  const counts = health !== undefined || !admin ? null : headerStatus.adminCounts;
+  const currentHealth = health !== undefined ? health : headerStatus.health;
   const version = formatVersion(APP_VERSION, currentHealth?.version);
 
-  const activity = pickActivity(pathname, chat, addQueue, tasks);
+  const activity = selectActivity(pathname, chat, add, tasks);
 
   // Cmd+K or Ctrl+K opens Search everywhere from any page, and closes it again.
   useEffect(() => {
@@ -235,97 +229,6 @@ function ApiStatus({ health }: { health?: Health | null }) {
         title="Replay mode: the service answers only questions it has recorded answers for."
       />
     );
-  return null;
-}
-
-interface ActivityPill {
-  href: string;
-  label: string;
-  title?: string;
-  running: boolean;
-  tone: "normal" | "error";
-  onDismiss?: () => void;
-}
-
-/** One quiet header indicator for work running, finished, or failed on another page. */
-function pickActivity(
-  pathname: string,
-  chat: ReturnType<typeof useChatOptional>,
-  addQueue: ReturnType<typeof useAddQueueOptional>,
-  tasks: Record<string, BackgroundTask>,
-): ActivityPill | null {
-  if (chat?.activeTarget && !chat.activeTarget.error && pathname !== chat.activeTarget.href) {
-    return {
-      href: chat.activeTarget.href,
-      label: chat.activeCount > 1 ? `Answering (${chat.activeCount})…` : "Answering…",
-      title: "Return to the conversation being answered",
-      running: true,
-      tone: "normal",
-    };
-  }
-  if (addQueue && addQueue.activeCount > 0 && pathname !== "/add") {
-    return {
-      href: "/add",
-      label: addQueue.activeCount > 1 ? `Adding (${addQueue.activeCount})…` : "Adding…",
-      title: "Return to your uploads",
-      running: true,
-      tone: "normal",
-    };
-  }
-  const list = Object.values(tasks);
-  const running = list.find((t) => t.state === "running" && t.href !== pathname);
-  if (running) {
-    return { href: running.href, label: running.label, running: true, tone: "normal" };
-  }
-  if (chat?.ready && pathname !== `/c/${chat.ready.id}`) {
-    return {
-      href: `/c/${chat.ready.id}`,
-      label: "Answer ready",
-      title: chat.ready.title,
-      running: false,
-      tone: "normal",
-      onDismiss: chat.dismissReady,
-    };
-  }
-  if (addQueue?.lastCreated && pathname !== `/items/${addQueue.lastCreated.id}`) {
-    return {
-      href: `/items/${addQueue.lastCreated.id}`,
-      label: "Item added",
-      title: addQueue.lastCreated.title,
-      running: false,
-      tone: "normal",
-      onDismiss: addQueue.dismissLastCreated,
-    };
-  }
-  const done = list.find((t) => t.state === "done" && t.href !== pathname);
-  if (done) {
-    return {
-      href: done.href,
-      label: done.label,
-      running: false,
-      tone: "normal",
-      onDismiss: () => dismissTask(done.key),
-    };
-  }
-  if (chat?.activeTarget?.error && pathname !== chat.activeTarget.href) {
-    return {
-      href: chat.activeTarget.href,
-      label: chat.activeTarget.label,
-      running: false,
-      tone: "error",
-    };
-  }
-  const failed = list.find((t) => t.state === "error" && t.href !== pathname);
-  if (failed) {
-    return {
-      href: failed.href,
-      label: failed.label,
-      title: failed.detail,
-      running: false,
-      tone: "error",
-      onDismiss: () => dismissTask(failed.key),
-    };
-  }
   return null;
 }
 

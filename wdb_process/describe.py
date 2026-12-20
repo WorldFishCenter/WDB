@@ -2,8 +2,8 @@
 authors, date, language and, for a table, what each column means and what one row records (its
 grain). Replaces the companion notes.
 
-The model id comes from the store's settings (``models`` → ``describe``). :class:`LiveDescriber`
-calls the API; :class:`ReplayDescriber` returns recorded answers keyed by content hash, for tests.
+The model id comes from the store's settings (``models`` → ``describe``) via
+:mod:`wdb_process.claude`.
 """
 
 from __future__ import annotations
@@ -13,15 +13,16 @@ import io
 import json
 import tempfile
 from pathlib import Path
-from typing import Protocol, get_args
+from typing import get_args
 
 from wdb_store.models import Item, ItemType, kind_of
 from wdb_store.store import Store
 
+from .claude import Claude, ClaudeStopped, NoRecording, model
+from .extract import format_blind
 from .read import is_done, record, stamp
 from .receive import github_repo
 
-DEFAULT_MODEL = "claude-opus-5-5"
 # ponytail: a longer text is cut here (~100k tokens) and Claude is told so; describe from parts
 # if very long documents get poor summaries.
 MAX_CHARS = 400_000
@@ -86,55 +87,6 @@ class DescribeError(Exception):
     """The call returned no usable description; the message is the reason its owner sees."""
 
 
-class Describer(Protocol):
-    def __call__(self, model: str, content_hash: str, prompt: str) -> tuple[dict, str]:
-        """The description, and the id of the model that wrote it."""
-
-
-class LiveDescriber:
-    """One structured-output Claude call; extract and match reuse it with their own prompt."""
-    system, schema, error = SYSTEM, SCHEMA, DescribeError
-
-    def __init__(self, client=None, effort: str = "medium") -> None:
-        if client is None:
-            import anthropic  # imported lazily so the offline path needs no credentials
-
-            client = anthropic.Anthropic()
-        self.client, self.effort = client, effort
-
-    def __call__(self, model: str, content_hash: str, prompt: str) -> tuple[dict, str]:
-        resp = self.client.beta.messages.create(
-            model=model,
-            max_tokens=16000,
-            # The fixed instructions, read from the cache when items come in a row (a reprocess, a backfill).
-            system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
-            messages=[{"role": "user", "content": prompt}],
-            output_config={"effort": self.effort,
-                           "format": {"type": "json_schema", "schema": self.schema}},
-            # On a refusal the API reruns the request on a fallback model; resp.model says which.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
-        if resp.stop_reason in ("refusal", "max_tokens"):
-            raise self.error(f"The call stopped early ({resp.stop_reason}).")
-        text = next(b.text for b in resp.content if b.type == "text")
-        return json.loads(text), resp.model
-
-
-class ReplayDescriber:
-    """Recorded descriptions keyed by content hash; ``calls`` lists the hashes asked for."""
-    error, what = DescribeError, "description"
-
-    def __init__(self, recorded: dict[str, dict]) -> None:
-        self.recorded, self.calls = recorded, []
-
-    def __call__(self, model: str, content_hash: str, prompt: str) -> tuple[dict, str]:
-        self.calls.append(content_hash)
-        if content_hash not in self.recorded:
-            raise self.error(f"No recorded {self.what} for this content (offline replay).")
-        return self.recorded[content_hash], model
-
-
 def _location(loc: dict) -> str:
     return ", ".join(f"{k} {v}" for k, v in loc.items())
 
@@ -174,8 +126,6 @@ def build_prompt(files, item: Item) -> str:
 def grain_line(text: str | None) -> str | None:
     """A grain line fit to keep: stripped, and None when empty or when it names a shape or format
     (the format-blind rule: grain is a subject, not a shape)."""
-    from .extract import format_blind  # extract builds on this module
-
     text = (text or "").strip()
     return text if text and not format_blind(text, relation=False) else None
 
@@ -192,17 +142,22 @@ def item_type(item: Item, described: str | None) -> str | None:
     return described or None
 
 
-def describe(store: Store, files, item_id: str, describer: Describer) -> Item:
+def describe(store: Store, files, item_id: str, claude: Claude) -> Item:
     """Describe an item once per content, rule version and model; needs the read step first."""
     item = store.get_item(item_id)
-    model = store.get_setting("models", {}).get("describe", DEFAULT_MODEL)
-    want = stamp(store, item, model)
+    want = stamp(store, item, model(store, "describe"))
     if is_done(item, "describe", want):
         return item
     if not is_done(item, "read", stamp(store, item, None)):
         raise RuntimeError(f"Item {item_id} has not been read under the current rule version.")
 
-    result, served_by = describer(model, item.content_hash, build_prompt(files, item))
+    try:
+        reply = claude.json("describe", item.content_hash, system=SYSTEM,
+                            messages=[{"role": "user", "content": build_prompt(files, item)}],
+                            schema=SCHEMA, max_tokens=16000, effort="medium", fallback=True)
+    except (ClaudeStopped, NoRecording) as exc:
+        raise DescribeError(str(exc)) from None
+    result, served_by = reply.data, reply.model
     fields = {k: result[k] for k in ("title", "summary", "authors")}
     if t := item_type(item, result.get("type")):
         fields |= {"type": t, "kind": kind_of(t)}

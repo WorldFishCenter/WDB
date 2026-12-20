@@ -51,12 +51,12 @@ prose, so rewording a message breaks no test.
 
 ## Seams
 
-Every Claude call in answering goes through `wdb_answer.claude`: one `Claude` Protocol with two
-methods, `json` (structured output) and `cited` (text blocks with their search-result citations), and
+Every Claude call in processing and answering goes through `wdb_process.claude`: one `Claude` Protocol with two
+methods, `json` (structured output returning `JsonReply(data, model)`, with optional `fallback=True` for processing) and `cited` (text blocks with their search-result citations), and
 two adapters. `LiveClaude` reads the model from the store's settings by job name on every call (so a
 changed setting needs no restart); `ReplayClaude` returns recordings by job and key, raises
 `NoRecording` for anything unrecorded, and keeps `calls` so a test reads what was sent. A job's name
-is its settings key, its cost line and its recordings: `route`, `connections`, `passages`, `numbers`,
-`consult_plan`, `consult_compose`. A mode keeps its prompt, builds its messages, reads the result and
+is its settings key, its cost line and its recordings: `describe`, `extract`, `match`, `route`, `connections`, `passages`, `numbers`,
+`consult_kind`, `consult_plan`, `consult_compose`. A mode keeps its prompt, builds its messages, reads the result and
 takes its own offline path on `NoRecording`; it never builds a client. `Embedder` and `Reranker` are
 Protocols with a Voyage and a fixed adapter. All of them sit in `wdb_answer.Backends`, passed in.

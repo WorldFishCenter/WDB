@@ -4,6 +4,8 @@
  * and surface status/errors across the app.
  */
 
+import { getCurrentPath } from "./navigation";
+
 export interface BackgroundTask {
   key: string;
   label: string;
@@ -71,7 +73,7 @@ export async function runBackgroundTask<T>(
   emit();
   try {
     const result = await work();
-    const onPage = typeof window !== "undefined" && window.location.pathname === href;
+    const onPage = getCurrentPath() === href;
     if (onPage || !doneLabel) {
       const next = { ...tasks };
       delete next[key];
@@ -83,7 +85,7 @@ export async function runBackgroundTask<T>(
     return result;
   } catch (e) {
     const detail = e instanceof Error ? e.message : String(e);
-    const onPage = typeof window !== "undefined" && window.location.pathname === href;
+    const onPage = getCurrentPath() === href;
     if (onPage) {
       const next = { ...tasks };
       delete next[key];

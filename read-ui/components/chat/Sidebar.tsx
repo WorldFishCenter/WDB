@@ -7,7 +7,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { Icon } from "@/components/Icon";
 import { groups, listConversations, type ConversationSummary } from "@/lib/conversations";
 import s from "@/components/ingestion/ingest.module.scss";
-import { NEW, useChat } from "./ChatProvider";
+import { NEW, useChat } from "@/components/useAppState";
 import c from "./chat.module.scss";
 
 /** The reader's conversations that hold every word of `q`, asked a moment after the last key. */

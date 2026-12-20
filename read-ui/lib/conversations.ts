@@ -5,7 +5,7 @@
  */
 
 import type { Reply, RouterAnswer } from "./contract";
-import { BASE, call } from "./items";
+import { cachedQuery, call, callBlob } from "./coreClient";
 
 /** The owner's rating of one turn (T47): the one part of a conversation an admin then reads. */
 export interface Feedback {
@@ -99,29 +99,34 @@ async function body({ message, draft }: Message): Promise<Record<string, string>
 
 /** Start a conversation; it comes back with its first reply. */
 export const startConversation = async (m: Message) =>
-  call<Conversation>("/conversations", { method: "POST", body: await body(m) });
+  call<Conversation>("/conversations", { method: "POST", body: await body(m), invalidates: ["conversations"] });
 export const addTurn = async (id: string, m: Message) =>
-  call<Turn>(`/conversations/${id}/turns`, { method: "POST", body: await body(m) });
+  call<Turn>(`/conversations/${id}/turns`, { method: "POST", body: await body(m), invalidates: ["conversations"] });
 /** The reader's conversations, pinned first; `q` keeps those whose title or messages hold every word. */
-export const listConversations = (q = "") =>
-  call<ConversationSummary[]>(`/conversations${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`);
-export const getConversation = (id: string) => call<Conversation>(`/conversations/${id}`);
-export const deleteConversation = (id: string) => call(`/conversations/${id}`, { method: "DELETE" });
+export const conversationsQuery = (q = "") =>
+  cachedQuery<ConversationSummary[]>(`/conversations${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`, "conversations");
+export const listConversations = (q = "") => conversationsQuery(q).fetch();
+export const conversationQuery = (id: string) => cachedQuery<Conversation>(`/conversations/${id}`, "conversations");
+export const getConversation = (id: string) => conversationQuery(id).fetch();
+export const deleteConversation = (id: string) =>
+  call(`/conversations/${id}`, { method: "DELETE", invalidates: ["conversations", "admin"] });
 export const editConversation = (id: string, fields: { title?: string; pinned?: boolean }) =>
-  call<Conversation>(`/conversations/${id}`, { method: "PATCH", body: fields });
+  call<Conversation>(`/conversations/${id}`, { method: "PATCH", body: fields, invalidates: ["conversations"] });
 
 const turnPath = (id: string, n: number) => `/conversations/${id}/turns/${n}`;
 export const rateTurn = (id: string, n: number, rating: Feedback["rating"], reason: string) =>
-  call<Turn>(`${turnPath(id, n)}/feedback`, { method: "POST", body: { rating, reason } });
-export const unrateTurn = (id: string, n: number) => call<Turn>(`${turnPath(id, n)}/feedback`, { method: "DELETE" });
+  call<Turn>(`${turnPath(id, n)}/feedback`, {
+    method: "POST",
+    body: { rating, reason },
+    invalidates: ["conversations", "admin"],
+  });
+export const unrateTurn = (id: string, n: number) =>
+  call<Turn>(`${turnPath(id, n)}/feedback`, { method: "DELETE", invalidates: ["conversations", "admin"] });
 
 export type Format = "text" | "markdown" | "docx";
 /** One answer or reply with its numbered sources, as the server writes it (`wdb_api.export`). */
-export async function exportTurn(id: string, n: number, format: Format): Promise<Blob> {
-  const res = await fetch(`${BASE}${turnPath(id, n)}/export?format=${format}`, { cache: "no-store" });
-  if (!res.ok) throw new Error((await res.json().catch(() => null))?.detail ?? `Request failed (${res.status}).`);
-  return res.blob();
-}
+export const exportTurn = (id: string, n: number, format: Format): Promise<Blob> =>
+  callBlob(`${turnPath(id, n)}/export?format=${format}`);
 
 /** A file name from the entry's heading: its first words, safe on every system. */
 export function downloadName(heading: string, format: "markdown" | "docx"): string {
@@ -180,11 +185,3 @@ export function costDetail(cost: TurnCost): string {
   }
   return parts.join(" · ");
 }
-
-// ---- admin: the rated turns (T47) ----
-
-/** A rated turn as an admin reads it: the turn alone, without its conversation, owner or draft. */
-export type Rated = Omit<Turn, "brought" | "feedback"> & { conversation: string; turn: number; feedback: Feedback };
-export const ratedTurns = () => call<Rated[]>("/feedback");
-export const flagTurn = (r: Rated, scorecard: boolean) =>
-  call<{ scorecard: boolean }>(`/feedback/${r.conversation}/${r.turn}`, { method: "PATCH", body: { scorecard } });

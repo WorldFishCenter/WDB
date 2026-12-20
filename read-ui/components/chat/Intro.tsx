@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Icon } from "@/components/Icon";
 import type { Draft, Message } from "@/lib/conversations";
 import a from "@/components/answer/answer.module.scss";
 import { Composer } from "./Composer";
@@ -29,23 +28,15 @@ const EXAMPLES: { question: string; kind: string }[] = [
 /** A new conversation: what WDB is, the composer, and questions to start from. */
 export function Intro({
   onSend,
-  onOpenDrawer,
   about,
   aboutError,
 }: {
   onSend: (m: Message) => void;
-  onOpenDrawer: () => void;
   about: Draft | null;
   aboutError: string | null;
 }) {
   return (
     <div className={styles.intro}>
-      <div className={styles.introBar}>
-        <button type="button" className={styles.conversationsBtn} onClick={onOpenDrawer}>
-          <Icon name="menu" size={16} />
-          <span>Conversations</span>
-        </button>
-      </div>
       <div className={a.row}>
         <div className={a.main}>
           <h1 className={styles.introTitle}>Ask WorldFish’s knowledge base</h1>

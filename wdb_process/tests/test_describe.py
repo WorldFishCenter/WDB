@@ -4,7 +4,8 @@ from types import SimpleNamespace
 import pytest
 
 from wdb_process import process
-from wdb_process.describe import DEFAULT_MODEL, SCHEMA, LiveDescriber, ReplayDescriber, build_prompt
+from wdb_process.claude import DEFAULT_MODEL, LiveClaude, ReplayClaude
+from wdb_process.describe import SCHEMA, build_prompt
 from wdb_process.read import read
 from wdb_process.receive import content_hash
 
@@ -20,13 +21,19 @@ TABLE = {"type": "dataset", "title": "Catch by site", "summary": "Catch weight a
                      {"name": "catch_kg", "meaning": "Catch weight in kg."}]}
 
 
+def _claude(store, described, extracted=None):
+    empty = {h: {"things": [], "relations": []} for h in described}
+    return ReplayClaude({"describe": described, "extract": extracted if extracted is not None else empty},
+                        store=store)
+
+
 @pytest.fixture
-def replay():
-    return ReplayDescriber({content_hash(MD): DOC, content_hash(CSV): TABLE})
+def replay(store):
+    return _claude(store, {content_hash(MD): DOC, content_hash(CSV): TABLE})
 
 
-def test_a_document_is_described_and_records_how(store, files, add, replay, embedder, nothing):
-    item = process(store, files, add("ana", "survey.md", MD).id, replay, embedder, nothing, nothing)
+def test_a_document_is_described_and_records_how(store, files, add, replay, embedder):
+    item = process(store, files, add("ana", "survey.md", MD).id, replay, embedder)
     assert (item.kind, item.title, item.authors, item.date, item.language) == (
         "document", "Mangrove survey, Inhambane", ["A. Nhantumbo"], "2023", "en")
     assert item.summary.startswith("A survey of mangrove cover")
@@ -36,8 +43,8 @@ def test_a_document_is_described_and_records_how(store, files, add, replay, embe
     assert item.state.value == "private"  # ready once passages, things and links are in
 
 
-def test_a_table_gets_its_column_meanings(store, files, add, replay, embedder, nothing):
-    item = process(store, files, add("ana", "catch.csv", CSV).id, replay, embedder, nothing, nothing)
+def test_a_table_gets_its_column_meanings(store, files, add, replay, embedder):
+    item = process(store, files, add("ana", "catch.csv", CSV).id, replay, embedder)
     assert item.kind == "dataset" and item.date is None
     assert [(c["name"], c["meaning"]) for c in item.table] == [("site", "Landing site."),
                                                                ("catch_kg", "Catch weight in kg.")]
@@ -52,28 +59,28 @@ def test_claude_reads_locations_or_the_profile_and_rows(store, files, add):
     assert '"name": "catch_kg"' in prompt and "Beira,3.5" in prompt
 
 
-def test_describing_again_calls_claude_only_when_rules_or_model_change(store, files, add, replay, embedder, nothing):
+def test_describing_again_calls_claude_only_when_rules_or_model_change(store, files, add, replay, embedder):
     item = add("ana", "survey.md", MD)
-    process(store, files, item.id, replay, embedder, nothing, nothing)
-    process(store, files, item.id, replay, embedder, nothing, nothing)
-    assert len(replay.calls) == 1
+    process(store, files, item.id, replay, embedder)
+    process(store, files, item.id, replay, embedder)
+    assert sum(1 for j, _, _ in replay.calls if j == "describe") == 1
 
     store.set_setting("models", {"describe": "claude-sonnet-5-5"})
-    assert process(store, files, item.id, replay, embedder, nothing, nothing).steps["describe"]["model"] == "claude-sonnet-5-5"
+    assert process(store, files, item.id, replay, embedder).steps["describe"]["model"] == "claude-sonnet-5-5"
     store.set_setting("rule_version", 2)
-    process(store, files, item.id, replay, embedder, nothing, nothing)
-    assert len(replay.calls) == 3
+    process(store, files, item.id, replay, embedder)
+    assert sum(1 for j, _, _ in replay.calls if j == "describe") == 3
 
 
-def test_an_unreadable_or_undescribed_item_fails_with_its_reason(store, files, add, replay, embedder, nothing):
-    bad = process(store, files, add("ana", "pivot.csv", b"site,2021,2022\nBeira,1,2\n").id, replay, embedder, nothing, nothing)
+def test_an_unreadable_or_undescribed_item_fails_with_its_reason(store, files, add, replay, embedder):
+    bad = process(store, files, add("ana", "pivot.csv", b"site,2021,2022\nBeira,1,2\n").id, replay, embedder)
     assert bad.state.value == "failed" and "pivot table" in bad.history[-1].note
 
-    other = process(store, files, add("ana", "other.md", b"# Other\n\nA text nobody recorded.").id, replay, embedder, nothing, nothing)
-    assert other.state.value == "failed" and "No recorded description" in other.history[-1].note
+    other = process(store, files, add("ana", "other.md", b"# Other\n\nA text nobody recorded.").id, replay, embedder)
+    assert other.state.value == "failed" and "nothing recorded" in other.history[-1].note
 
 
-def test_the_live_describer_asks_for_structured_output_with_fallbacks():
+def test_the_live_claude_describe_asks_for_structured_output_with_fallbacks(store):
     sent = {}
 
     def create(**kw):
@@ -82,38 +89,43 @@ def test_the_live_describer_asks_for_structured_output_with_fallbacks():
                                content=[SimpleNamespace(type="text", text='{"kind": "note"}')])
 
     client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
-    result, served_by = LiveDescriber(client)("claude-opus-5-5", "sha256:x", "A note.")
-    assert result == {"kind": "note"} and served_by == "claude-opus-5-5"
+    reply = LiveClaude(store, lambda job: client).json(
+        "describe", "sha256:x", system="s", messages=[{"role": "user", "content": "A note."}],
+        schema=SCHEMA, max_tokens=16000, effort="medium", fallback=True)
+    assert reply.data == {"kind": "note"} and reply.model == "claude-opus-5-5"
     assert sent["model"] == "claude-opus-5-5" and sent["fallbacks"] == "default"
     assert sent["output_config"]["format"] == {"type": "json_schema", "schema": SCHEMA}
 
 
-def test_a_tracked_describe_counts_its_cache_reads_and_writes():
+def test_a_tracked_describe_counts_its_cache_reads_writes_and_fallback_model(store):
     from cost_sim.tracker import CostLog, TrackingClient
 
     sent = {}
 
     def create(**kw):
         sent.update(kw)
-        return SimpleNamespace(stop_reason="end_turn", model="claude-opus-5-5",
+        return SimpleNamespace(stop_reason="end_turn", model="claude-sonnet-5-5",
                                content=[SimpleNamespace(type="text", text='{"kind": "note"}')],
                                usage=SimpleNamespace(input_tokens=1000, output_tokens=100,
                                                      cache_creation_input_tokens=2000, cache_read_input_tokens=0))
 
     log = CostLog()
     real = SimpleNamespace(messages=None, beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
-    LiveDescriber(TrackingClient(real, log, "describe"))("claude-opus-5-5", "sha256:x", "A note.")
+    reply = LiveClaude(store, lambda job: TrackingClient(real, log, job)).json(
+        "describe", "sha256:x", system="s", messages=[{"role": "user", "content": "A note."}],
+        schema=SCHEMA, max_tokens=16000, effort="medium", fallback=True)
     assert sent["system"][-1]["cache_control"] == {"type": "ephemeral"}
+    assert reply.model == "claude-sonnet-5-5"
     [r] = log.records
-    assert (r.slot, r.in_tok, r.cache_write) == ("describe", 1000, 2000)
-    # $4/M input, 1.25x for the cache write, $20/M output
-    assert r.cost_usd == pytest.approx((1000 + 2000 * 1.25) * 4e-6 + 100 * 20e-6)
+    assert (r.slot, r.model, r.in_tok, r.cache_write) == ("describe", "claude-sonnet-5-5", 1000, 2000)
+    # Sonnet 5.5 fallback rates ($2/M input, 1.25x cache write, $10/M output), not requested Opus rates.
+    assert r.cost_usd == pytest.approx((1000 + 2000 * 1.25) * 2e-6 + 100 * 10e-6)
 
 
 @pytest.mark.live
 @pytest.mark.skipif(not os.environ.get("ANTHROPIC_API_KEY"), reason="needs ANTHROPIC_API_KEY")
-def test_live_describe_smoke(store, files, add, embedder, nothing):  # pragma: no cover - network
-    item = process(store, files, add("ana", "survey.md", MD).id, LiveDescriber(), embedder, nothing, nothing)
+def test_live_describe_smoke(store, files, add, embedder):  # pragma: no cover - network
+    item = process(store, files, add("ana", "survey.md", MD).id, LiveClaude(store), embedder)
     assert item.title and item.summary and item.language == "en"
 
 
@@ -130,54 +142,56 @@ def test_a_table_with_time_zone_timestamps_can_be_described(store, files, add):
     ("long format, one site per row", None),
     ("", None),
 ])
-def test_a_tables_grain_is_drafted_as_a_subject_never_a_shape(store, files, add, embedder, nothing, grain, kept):
-    replay = ReplayDescriber({content_hash(CSV): TABLE | {"grain": grain}})
-    item = process(store, files, add("ana", "catch.csv", CSV).id, replay, embedder, nothing, nothing)
+def test_a_tables_grain_is_drafted_as_a_subject_never_a_shape(store, files, add, embedder, grain, kept):
+    replay = _claude(store, {content_hash(CSV): TABLE | {"grain": grain}})
+    item = process(store, files, add("ana", "catch.csv", CSV).id, replay, embedder)
     assert (item.grain, item.grain_by) == (kept, "")
 
 
-def test_a_document_has_no_grain_and_a_confirmed_grain_survives_a_new_description(store, files, add, embedder, nothing):
-    replay = ReplayDescriber({content_hash(MD): DOC | {"grain": "one survey"},
-                              content_hash(CSV): TABLE | {"grain": "one landing"}})
-    assert process(store, files, add("ana", "survey.md", MD).id, replay, embedder, nothing, nothing).grain is None
+def test_a_document_has_no_grain_and_a_confirmed_grain_survives_a_new_description(store, files, add, embedder):
+    replay = _claude(store, {content_hash(MD): DOC | {"grain": "one survey"},
+                             content_hash(CSV): TABLE | {"grain": "one landing"}})
+    assert process(store, files, add("ana", "survey.md", MD).id, replay, embedder).grain is None
 
     table = add("ana", "catch.csv", CSV)
-    process(store, files, table.id, replay, embedder, nothing, nothing)
+    process(store, files, table.id, replay, embedder)
     store.update_item(table.id, {"grain": "one catch of one boat", "grain_by": "Ana"})
     store.set_setting("rule_version", 2)
-    again = process(store, files, table.id, replay, embedder, nothing, nothing)
-    assert (again.grain, again.grain_by) == ("one catch of one boat", "Ana") and len(replay.calls) == 3
+    again = process(store, files, table.id, replay, embedder)
+    assert (again.grain, again.grain_by) == ("one catch of one boat", "Ana")
+    assert sum(1 for j, _, _ in replay.calls if j == "describe") == 3
 
 
-def test_describe_picks_the_type_kind_follows_it_and_a_chosen_type_survives(store, files, add, embedder, nothing):
-    replay = ReplayDescriber({content_hash(MD): DOC | {"type": "scientific paper"}})
-    item = process(store, files, add("ana", "survey.md", MD).id, replay, embedder, nothing, nothing)
+def test_describe_picks_the_type_kind_follows_it_and_a_chosen_type_survives(store, files, add, embedder):
+    replay = _claude(store, {content_hash(MD): DOC | {"type": "scientific paper"}})
+    item = process(store, files, add("ana", "survey.md", MD).id, replay, embedder)
     assert (item.type, item.type_by, item.kind) == ("scientific paper", "", "document")
 
     store.update_item(item.id, {"type": "idea", "type_by": "Ana", "kind": "idea"})
     store.set_setting("rule_version", 2)
-    again = process(store, files, item.id, replay, embedder, nothing, nothing)
-    assert (again.type, again.type_by, again.kind) == ("idea", "Ana", "idea") and len(replay.calls) == 2
+    again = process(store, files, item.id, replay, embedder)
+    assert (again.type, again.type_by, again.kind) == ("idea", "Ana", "idea")
+    assert sum(1 for j, _, _ in replay.calls if j == "describe") == 2
 
 
-def test_a_page_about_a_project_is_a_project_and_reads_as_a_document(store, files, add, embedder, nothing):
-    replay = ReplayDescriber({content_hash(MD): DOC | {"type": "project"}})
-    item = process(store, files, add("ana", "survey.md", MD).id, replay, embedder, nothing, nothing)
+def test_a_page_about_a_project_is_a_project_and_reads_as_a_document(store, files, add, embedder):
+    replay = _claude(store, {content_hash(MD): DOC | {"type": "project"}})
+    item = process(store, files, add("ana", "survey.md", MD).id, replay, embedder)
     assert (item.type, item.kind) == ("project", "document")
 
 
-def test_a_note_is_what_its_writer_said_and_a_github_repository_is_a_code_repository(store, files, embedder, nothing):
+def test_a_note_is_what_its_writer_said_and_a_github_repository_is_a_code_repository(store, files, embedder):
     from wdb_process.receive import receive
 
     page, note = "Peskas: small-scale fisheries data pipelines.", "Catch fell at Beira this week."
-    replay = ReplayDescriber({content_hash(t.encode()): DOC | {"type": "report"} for t in (page, note)})
+    replay = _claude(store, {content_hash(t.encode()): DOC | {"type": "report"} for t in (page, note)})
     repo, _ = receive(store, "ana", text=page, url="https://github.com/WorldFishCenter/peskas.coasts")
     written, _ = receive(store, "ana", text=note, kind="note")
 
     assert ", from https://github.com/WorldFishCenter/peskas.coasts." in build_prompt(files, read(store, files, repo.id))
-    repo = process(store, files, repo.id, replay, embedder, nothing, nothing)
+    repo = process(store, files, repo.id, replay, embedder)
     assert (repo.type, repo.kind) == ("code repository", "document")
-    written = process(store, files, written.id, replay, embedder, nothing, nothing)
+    written = process(store, files, written.id, replay, embedder)
     assert (written.type, written.kind) == ("note", "note")
 
 
@@ -190,9 +204,10 @@ def _status(cls, code, message):
 
 
 def _raising(error):
-    def describer(model, content_hash, prompt):
-        raise error
-    return describer
+    class RaisingClaude:
+        def json(self, *args, **kwargs):
+            raise error
+    return RaisingClaude()
 
 
 def _refusals():
@@ -224,19 +239,19 @@ def _passing():
 
 
 @pytest.mark.parametrize("error,says", _refusals())
-def test_a_refusal_a_retry_cannot_fix_fails_the_item_with_a_plain_note(store, files, add, embedder, nothing,
+def test_a_refusal_a_retry_cannot_fix_fails_the_item_with_a_plain_note(store, files, add, embedder,
                                                                         error, says):
-    item = process(store, files, add("ana", "survey.md", MD).id, _raising(error), embedder, nothing, nothing)
+    item = process(store, files, add("ana", "survey.md", MD).id, _raising(error), embedder)
     assert item.state.value == "failed" and says in item.history[-1].note
     assert store.get_item(item.id).state.value == "failed"
 
 
 @pytest.mark.parametrize("error", _passing())
 def test_a_passing_error_is_raised_for_the_queue_until_the_last_try_fails_the_item(store, files, add, embedder,
-                                                                                    nothing, error):
+                                                                                    error):
     item_id = add("ana", "survey.md", MD).id
     with pytest.raises(type(error)):
-        process(store, files, item_id, _raising(error), embedder, nothing, nothing)
+        process(store, files, item_id, _raising(error), embedder)
     assert store.get_item(item_id).state.value == "processing"
-    item = process(store, files, item_id, _raising(error), embedder, nothing, nothing, last=True)
+    item = process(store, files, item_id, _raising(error), embedder, last=True)
     assert item.state.value == "failed" and "after several tries" in item.history[-1].note

@@ -13,7 +13,7 @@ from wdb_store.models import Passage, Scope, Thing
 from wdb_store.store import Store
 
 from .cite import RULES, label, source_name
-from .claude import Claude, NoRecording
+from wdb_process.claude import Claude, NoRecording
 TOP_K = 8
 # The best passage's rerank-2.5 score below which retrieval is too thin to answer: on the scorecard
 # (2026-12-16) every must-refuse question's best passage scored at most 0.64 and every passage

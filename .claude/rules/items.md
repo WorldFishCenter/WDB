@@ -3,7 +3,11 @@ paths:
   - "wdb_store/**"
   - "wdb_process/**"
   - "wdb_api/items.py"
+  - "wdb_api/catalog.py"
+  - "wdb_api/wiring.py"
+  - "read-ui/lib/coreClient.ts"
   - "read-ui/lib/items.ts"
+  - "read-ui/lib/admin.ts"
   - "read-ui/app/add/**"
   - "read-ui/app/items/**"
   - "read-ui/app/review/**"
@@ -42,9 +46,9 @@ retired, deleted) matches no scope. Things name their readers in `owners`.
 
 `Store` has `MemoryStore` (unit tests) and `MongoStore` (Atlas; integration tests on Atlas Local);
 `Files` has `MemoryFiles` and `GcsFiles` (one object per item, never overwritten). Pass them in.
-They, the embedder and processing's describer, extractor and matcher sit in `wdb_answer.Backends`
-with answering's seams: WDB's one setup, built once (`wdb_api.items.backends`; tests inject theirs).
-An endpoint that only reads or moves items takes the store alone (`wdb_api.items.store`), so a cold
+They, the embedder and the unified `Claude` seam (`wdb_process.claude`) sit in `wdb_answer.Backends`:
+WDB's one setup, built once (`wdb_api.wiring.backends`; tests inject theirs).
+An endpoint that only reads or moves items takes the store alone (`wdb_api.wiring.store`), so a cold
 start builds no model client for it.
 
 The store keeps what it read until the store changes: every write but a conversation's moves its
@@ -59,7 +63,7 @@ the links as the ids each item names (`Store.named`): Atlas sends about 90 KB/s 
 or `fail`; a failure states what to fix (an untidy table says how). A call WDB's AI service refuses
 (`wdb_process.refused`: a 4xx other than 408/409/429) fails the item too; any other error is raised
 for the queue to retry, until `process(..., last=True)` on its last attempt fails it. Claude calls go through the
-`Describer` Protocol (describe, extract and match each have a Live and a Replay adapter), Voyage
+unified `Claude` Protocol (`wdb_process.claude`: `LiveClaude` with `fallback=True` and `ReplayClaude`), Voyage
 through `Embedder`. Every stored link keeps its quote, basis (`extracted`/`inferred`), model and
 rule version; a curated link (T24, `Store.put_curated_link`) keeps its note, author and date instead,
 joins only things every reader of its item may read (`Store.linkable`; the store raises `ValueError`

@@ -1,91 +1,175 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { getAddSnapshot, resetAddStore, submitAddText } from "./addStore";
 import {
-  activeChatTarget,
-  getChatSnapshot,
-  NEW,
-  onChatPathChange,
-  resetChatStore,
-  sendMessage,
-  setChatNavigator,
-} from "./chatStore";
-import { setCurrentUserId } from "./items";
-import { getTasksSnapshot, onTasksPathChange, resetTasksStore, runBackgroundTask } from "./tasksStore";
+  hasInFlightWork,
+  onPathChange,
+  onUserChange,
+  resetRuntimeForTests,
+  selectActivity,
+} from "./appRuntime";
+import { activeChatTarget, getChatSnapshot, NEW, resetChatStore, sendMessage } from "./chatStore";
+import { setTransport } from "./coreClient";
+import { setNavigationAdapter } from "./navigation";
+import { getTasksSnapshot, resetTasksStore, runBackgroundTask } from "./tasksStore";
+
+function installMemoryNav(startPath = "/") {
+  let path = startPath;
+  const navs: { href: string; replace: boolean }[] = [];
+  setNavigationAdapter({
+    getPath: () => path,
+    navigate: (href, replace = false) => {
+      navs.push({ href, replace });
+      path = href;
+    },
+  });
+  return {
+    get path() {
+      return path;
+    },
+    setPath(next: string) {
+      path = next;
+      onPathChange(next);
+    },
+    navs,
+  };
+}
 
 test("chatStore keeps in-flight question across page switch and sets Answer ready when finishing off-page", async () => {
-  setCurrentUserId("ana");
+  resetRuntimeForTests();
+  onUserChange("ana");
   resetChatStore();
-  let navs: string[] = [];
-  setChatNavigator((href) => navs.push(href));
+  const nav = installMemoryNav("/");
 
   let resolvePost!: () => void;
   const gate = new Promise<void>((r) => {
     resolvePost = r;
   });
-  Object.assign(globalThis, { window: { location: { pathname: "/" } } });
-  globalThis.fetch = (async (url: string, init?: { method?: string }) => {
-    if (url === "/api/core/conversations" && init?.method === "POST") {
-      await gate;
-      return Response.json({
-        id: "c1",
-        title: "Kenya projects",
-        document: "",
-        document_name: "",
-        item: null,
-        turns: [{ message: "What projects?", asked: [], reply: {}, brought: null, at: "2026-12-20T00:00:00Z", feedback: null }],
-        created: "2026-12-20T00:00:00Z",
-        pinned: false,
-      });
-    }
-    return Response.json([]);
-  }) as typeof fetch;
+  setTransport({
+    fetch: (async (url: string, init?: { method?: string }) => {
+      if (url === "/api/core/conversations" && init?.method === "POST") {
+        await gate;
+        return Response.json({
+          id: "c1",
+          title: "Kenya projects",
+          document: "",
+          document_name: "",
+          item: null,
+          turns: [{ message: "What projects?", asked: [], reply: {}, brought: null, at: "2026-12-20T00:00:00Z", feedback: null }],
+          created: "2026-12-20T00:00:00Z",
+          pinned: false,
+        });
+      }
+      return Response.json([]);
+    }) as typeof fetch,
+  });
 
-  const p = sendMessage(null, { message: "What projects?", draft: null });
-  assert.ok(getChatSnapshot().pending[NEW]);
-  assert.deepEqual(activeChatTarget(getChatSnapshot().pending), { href: "/", label: "Answering…", error: false });
+  try {
+    const p = sendMessage(null, { message: "What projects?", draft: null });
+    assert.ok(getChatSnapshot().pending[NEW]);
+    assert.deepEqual(activeChatTarget(getChatSnapshot().pending), { href: "/", label: "Answering…", error: false });
 
-  // User switches to /library while the request is still in flight.
-  (globalThis.window as { location: { pathname: string } }).location.pathname = "/library";
-  onChatPathChange("/library");
-  assert.ok(getChatSnapshot().pending[NEW]);
+    // User switches to /library while the request is still in flight.
+    nav.setPath("/library");
+    assert.ok(getChatSnapshot().pending[NEW]);
+    assert.equal(selectActivity("/library", getChatSnapshot(), getAddSnapshot(), getTasksSnapshot())?.label, "Answering…");
 
-  // Response arrives while user is on /library: no surprise redirect, sets ready notice instead.
-  resolvePost();
-  await p;
-  assert.deepEqual(navs, []);
-  assert.equal(getChatSnapshot().pending[NEW], undefined);
-  assert.deepEqual(getChatSnapshot().ready, { id: "c1", title: "Kenya projects" });
-  assert.equal(getChatSnapshot().cache["c1"]?.id, "c1");
+    // Response arrives while user is on /library: no surprise redirect, sets ready notice instead.
+    resolvePost();
+    await p;
+    assert.deepEqual(nav.navs, []);
+    assert.equal(getChatSnapshot().pending[NEW], undefined);
+    assert.deepEqual(getChatSnapshot().ready, { id: "c1", title: "Kenya projects" });
+    assert.equal(getChatSnapshot().cache["c1"]?.id, "c1");
+    assert.equal(selectActivity("/library", getChatSnapshot(), getAddSnapshot(), getTasksSnapshot())?.label, "Answer ready");
 
-  // Visiting /c/c1 clears the ready notice automatically.
-  onChatPathChange("/c/c1");
-  assert.equal(getChatSnapshot().ready, null);
+    // Visiting /c/c1 clears the ready notice automatically.
+    nav.setPath("/c/c1");
+    assert.equal(getChatSnapshot().ready, null);
+  } finally {
+    setTransport(null);
+    setNavigationAdapter(null);
+  }
 });
 
-test("tasksStore tracks background operations across pages and clears done notice on revisit", async () => {
+test("tasksStore tracks background operations, guards beforeunload, and clears done notice on revisit", async () => {
+  resetRuntimeForTests();
   resetTasksStore();
+  resetAddStore();
+  const nav = installMemoryNav("/review");
+
   let finish!: () => void;
   const gate = new Promise<void>((r) => {
     finish = r;
   });
-  Object.assign(globalThis, { window: { location: { pathname: "/review" } } });
 
-  const p = runBackgroundTask("review", "Approving 2 items…", "/review", () => gate, "Review updated");
-  assert.equal(getTasksSnapshot()["review"]?.state, "running");
+  try {
+    const p = runBackgroundTask("review", "Approving 2 items…", "/review", () => gate, "Review updated");
+    assert.equal(getTasksSnapshot()["review"]?.state, "running");
+    assert.equal(hasInFlightWork(getAddSnapshot(), getTasksSnapshot()), true);
 
-  // Switch away while approving; finishes off-page -> stays visible as done.
-  (globalThis.window as { location: { pathname: string } }).location.pathname = "/library";
-  finish();
-  await p;
-  assert.deepEqual(getTasksSnapshot()["review"], {
-    key: "review",
-    label: "Review updated",
-    href: "/review",
-    state: "done",
+    // Switch away while approving; shows running pill, then done pill once finished off-page.
+    nav.setPath("/library");
+    assert.equal(
+      selectActivity("/library", getChatSnapshot(), getAddSnapshot(), getTasksSnapshot())?.label,
+      "Approving 2 items…",
+    );
+    finish();
+    await p;
+    assert.equal(hasInFlightWork(getAddSnapshot(), getTasksSnapshot()), false);
+    assert.deepEqual(getTasksSnapshot()["review"], {
+      key: "review",
+      label: "Review updated",
+      href: "/review",
+      state: "done",
+    });
+    assert.equal(
+      selectActivity("/library", getChatSnapshot(), getAddSnapshot(), getTasksSnapshot())?.label,
+      "Review updated",
+    );
+
+    // Returning to /review clears the done pill.
+    nav.setPath("/review");
+    assert.equal(getTasksSnapshot()["review"], undefined);
+  } finally {
+    setNavigationAdapter(null);
+  }
+});
+
+test("addStore navigates when finishing on /add, surfaces Item added when off-page, and resets on user switch", async () => {
+  resetRuntimeForTests();
+  onUserChange("ana");
+  resetAddStore();
+  resetChatStore();
+  resetTasksStore();
+  const nav = installMemoryNav("/add");
+
+  setTransport({
+    fetch: (async () => Response.json({ item: { id: "i9", title: "Field note" }, new: true })) as typeof fetch,
   });
 
-  // Returning to /review clears the done pill.
-  onTasksPathChange("/review");
-  assert.equal(getTasksSnapshot()["review"], undefined);
+  try {
+    // Finishing on /add navigates straight to the created item.
+    assert.equal(await submitAddText("note", "Catch rose in Beira."), true);
+    assert.deepEqual(nav.navs, [{ href: "/items/i9", replace: false }]);
+    assert.equal(getAddSnapshot().lastCreated, null);
+
+    // Finishing after navigating away keeps an off-page "Item added" notice instead of hijacking navigation.
+    nav.setPath("/library");
+    assert.equal(await submitAddText("idea", "Check Mozambique landings."), true);
+    assert.deepEqual(getAddSnapshot().lastCreated, { id: "i9", title: "Field note" });
+    assert.equal(
+      selectActivity("/library", getChatSnapshot(), getAddSnapshot(), getTasksSnapshot())?.label,
+      "Item added",
+    );
+
+    // Switching user clears every module-level store at once.
+    onUserChange("bea");
+    assert.equal(getAddSnapshot().lastCreated, null);
+    assert.equal(selectActivity("/library", getChatSnapshot(), getAddSnapshot(), getTasksSnapshot()), null);
+  } finally {
+    setTransport(null);
+    setNavigationAdapter(null);
+  }
 });

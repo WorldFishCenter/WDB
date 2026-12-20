@@ -3,7 +3,8 @@
  * server searches, filters, sorts and pages, and only ever over what the reader may see.
  */
 
-import { call, type ItemType, type Row, type Thing } from "./items";
+import { cachedQuery, call } from "./coreClient";
+import type { ItemType, Row, Thing } from "./items";
 import type { Since } from "./review";
 
 export type Sort = "newest" | "oldest" | "connected";
@@ -45,11 +46,11 @@ export function query(b: Partial<Browse>): string {
   return p.toString();
 }
 
-export const libraryPath = (b: Partial<Browse>) => `/library?${query(b)}`;
-export const library = (b: Partial<Browse>) => call<Listing>(libraryPath(b));
+export const libraryQuery = (b: Partial<Browse>) => cachedQuery<Listing>(`/library?${query(b)}`, "items");
+export const library = (b: Partial<Browse>) => libraryQuery(b).fetch();
 /** The reader's own items, in every state they may open. */
-export const myItemsPath = (b: Partial<Browse> = {}) => `/items?${query(b)}`;
-export const myItems = (b: Partial<Browse> = {}) => call<Listing>(myItemsPath(b));
+export const myItemsQuery = (b: Partial<Browse> = {}) => cachedQuery<Listing>(`/items?${query(b)}`, "items");
+export const myItems = (b: Partial<Browse> = {}) => myItemsQuery(b).fetch();
 
 export interface Found {
   items: Row[];
@@ -57,7 +58,7 @@ export interface Found {
   things: Thing[];
   conversations: { id: string; title: string; created: string }[];
 }
-export const searchAll = (q: string) => call<Found>(`/search?q=${encodeURIComponent(q)}`);
+export const searchAll = (q: string) => call<Found>(`/search?q=${encodeURIComponent(q)}`, { tag: "items" });
 
 export type Group = "Items" | "Things" | "Conversations";
 

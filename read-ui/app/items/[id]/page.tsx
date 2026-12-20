@@ -8,9 +8,10 @@ import { asOf, cleanQuote } from "@/lib/answerFormat";
 import { ConsultAbout } from "@/components/consult/ConsultAbout";
 import { TypePicker } from "@/components/items/TypePicker";
 import { Confirm, DELETING } from "@/components/items/Confirm";
+import { eraseItem, undoMerge } from "@/lib/admin";
 import {
-  addLink, byQuote, editItem, editLink, eraseItem, itemName, itemPage, lastSeen, linkableThings, moveItem, originalHref, removeLink,
-  restoreLink, STATE_LABEL, undoMerge, uploadVersion, when, type CuratedInput, type Item, type ItemPage, type Link,
+  addLink, byQuote, editItem, editLink, itemName, itemPage, itemPageQuery, linkableThings, moveItem, originalHref,
+  removeLink, restoreLink, STATE_LABEL, uploadVersion, when, type CuratedInput, type Item, type ItemPage, type Link,
   type Thing,
 } from "@/lib/items";
 import { getTasksSnapshot, runBackgroundTask, subscribeTasks } from "@/lib/tasksStore";
@@ -22,7 +23,7 @@ import x from "@/components/items/items.module.scss";
 export default function ItemPageView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const [page, setPage] = useState<ItemPage | null>(() => lastSeen<ItemPage>(`/items/${id}`) ?? null);
+  const [page, setPage] = useState<ItemPage | null>(() => itemPageQuery(id).peek() ?? null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [localBusy, setLocalBusy] = useState(false);

@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
-import { call, lastSeen, TYPES, type ItemType } from "@/lib/items";
-import { analyse, count, type MapData, type MapModel } from "@/lib/mapData";
-import { FILTERS, overview, params, ranked, thin, timeline, type Counts, type Filters, type Period } from "@/lib/overview";
+import { TYPES, type ItemType } from "@/lib/items";
+import { analyse, count, graphQuery, type MapModel } from "@/lib/mapData";
+import { FILTERS, overview, overviewQuery, params, ranked, thin, timeline, type Counts, type Filters, type Period } from "@/lib/overview";
 import { SINCE_LABEL, type Since } from "@/lib/review";
 import type { Choice } from "@/lib/search";
 import s from "@/components/ingestion/ingest.module.scss";
@@ -24,12 +24,12 @@ const onMap = (id: string) => `/map?thing=${encodeURIComponent(id)}`;
 export function Overview() {
   const [f, setF] = useState<Filters>(FILTERS);
   const [shown, setShown] = useState<{ f: Filters; counts: Counts } | null>(() => {
-    const counts = lastSeen<Counts>(`/overview${params(FILTERS)}`);
+    const counts = overviewQuery(FILTERS).peek();
     return counts ? { f, counts } : null;
   });
   const [error, setError] = useState<string | null>(null);
   const [map, setMap] = useState<MapModel | null>(() => {
-    const data = lastSeen<MapData>("/graph");
+    const data = graphQuery().peek();
     return data ? analyse(data) : null;
   });
   const [mapError, setMapError] = useState<string | null>(null);
@@ -43,7 +43,7 @@ export function Overview() {
     return () => { live = false; };
   }, [f]);
   useEffect(() => {
-    call<MapData>("/graph").then((d) => setMap(analyse(d)), (e: Error) => setMapError(e.message));
+    graphQuery().fetch().then((d) => setMap(analyse(d)), (e: Error) => setMapError(e.message));
   }, []);
 
   const counts = shown?.counts ?? null;

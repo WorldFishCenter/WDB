@@ -18,7 +18,7 @@ from wdb_store.models import Item, Scope
 from wdb_store.store import Store
 
 from .cite import RULES, source_name
-from .claude import Claude, NoRecording
+from wdb_process.claude import Claude, NoRecording
 log = logging.getLogger(__name__)
 MAX_ROWS = 50
 TOP = 10  # bars a chart draws; every row stays in the table under it
@@ -190,7 +190,7 @@ def answer(store: Store, files, user: str, scope: Scope, question: str, claude: 
         ask = question if error is None else f"{question}\n\nYour last query failed: {error}\nFix it."
         try:
             plan = claude.json("numbers", question, system=system, messages=[{"role": "user", "content": ask}],
-                               schema=SCHEMA, max_tokens=16000, effort="medium")
+                               schema=SCHEMA, max_tokens=16000, effort="medium").data
         except NoRecording:  # offline with nothing recorded
             plan = {"outcome": "cannot_answer", "reason": "no recorded plan (offline replay)"}
         if plan["outcome"] == "ambiguous":

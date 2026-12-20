@@ -10,7 +10,7 @@ from wdb_process.things import thing_text
 from wdb_store.models import Scope, Thing
 from wdb_store.store import Store
 
-from .claude import Claude, NoRecording
+from wdb_process.claude import Claude, NoRecording
 
 # The reranker's score a name with no exact match needs against its nearest thing. ponytail: an
 # uncalibrated midpoint; measure it on the router's names from a live scorecard run.
@@ -97,7 +97,7 @@ def route(store: Store, user: str, scope: Scope, question: str, claude: Claude, 
           reranker) -> Routed:
     try:
         out = claude.json("route", question, system=SYSTEM, messages=[{"role": "user", "content": question}],
-                          schema=SCHEMA, max_tokens=8000, effort="low")
+                          schema=SCHEMA, max_tokens=8000, effort="low").data
     except NoRecording:  # offline with nothing recorded: every mode, naming nothing
         out = {"modes": ["A", "B", "C"], "entities": []}
     routed = match(store, user, scope, out["entities"], embedder, reranker)

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { call, lastSeen } from "@/lib/items";
+import type { Query } from "@/lib/coreClient";
 import { SORT_LABEL, PAGE_SIZE, type Browse, type Listing, type Sort } from "@/lib/search";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "./items.module.scss";
@@ -12,9 +12,9 @@ import x from "./items.module.scss";
  * What this tab last had for it shows meanwhile. `pending` while the page shown answers an earlier
  * ask; `reload` asks again.
  */
-export function useListing(path: (b: Browse) => string, b: Browse) {
+export function useListing(queryFor: (b: Browse) => Query<Listing>, b: Browse) {
   const [shown, setShown] = useState<{ b: Browse; listing: Listing } | null>(() => {
-    const listing = lastSeen<Listing>(path(b));
+    const listing = queryFor(b).peek();
     return listing ? { b, listing } : null;
   });
   const [error, setError] = useState<string | null>(null);
@@ -22,13 +22,13 @@ export function useListing(path: (b: Browse) => string, b: Browse) {
   const typed = useRef(false);
   useEffect(() => {
     let live = true;
-    const timer = setTimeout(() => call<Listing>(path(b)).then(
+    const timer = setTimeout(() => queryFor(b).fetch().then(
       (listing) => { if (live) { setShown({ b, listing }); setError(null); } },
       (e: Error) => { if (live) setError(e.message); },
     ), typed.current ? 200 : 0);
     typed.current = true;
     return () => { live = false; clearTimeout(timer); };
-  }, [path, b, asked]);
+  }, [queryFor, b, asked]);
   const reload = useCallback(() => setAsked((n) => n + 1), []);
   return { listing: shown?.listing ?? null, pending: shown?.b !== b, error, reload };
 }

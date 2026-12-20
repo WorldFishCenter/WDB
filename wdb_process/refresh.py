@@ -34,6 +34,17 @@ def version_name(name: str, h: str) -> str:
     return f"{p.stem}.{h.removeprefix('sha256:')[:12]}{p.suffix}"
 
 
+def is_version_name(name: str, h: str) -> bool:
+    """True when ``name`` carries the content-hash suffix produced by :func:`version_name`."""
+    return name.rsplit(".", 1)[0].endswith("." + h.removeprefix("sha256:")[:12])
+
+
+def display_name(name: str, h: str) -> str:
+    """Strip the version hash suffix from a stored file name so downloads save under the original
+    name (``report.3f9a1c2b7d4e.pdf`` → ``report.pdf``)."""
+    return name.replace("." + h.removeprefix("sha256:")[:12], "", 1)
+
+
 def check(item: Item, get=None) -> dict | None:
     """What the item's link serves now, if it changed since WDB read it (``fetch``'s dict, with its
     ``hash``); None when it did not. Raises :class:`Unreadable` when the link cannot be fetched."""

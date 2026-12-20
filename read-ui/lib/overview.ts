@@ -3,7 +3,8 @@
  * makes of it. Counting only: nothing here, nor on the server, calls a model.
  */
 
-import { call, type ItemType } from "./items";
+import { cachedQuery } from "./coreClient";
+import type { ItemType } from "./items";
 import { THIN } from "./mapData";
 import type { Since } from "./review";
 import type { Choice } from "./search";
@@ -31,7 +32,8 @@ export function params(f: Partial<Filters> & { place?: string }): string {
   return s ? `?${s}` : "";
 }
 
-export const overview = (f: Filters) => call<Counts>(`/overview${params(f)}`);
+export const overviewQuery = (f: Filters) => cachedQuery<Counts>(`/overview${params(f)}`, "items");
+export const overview = (f: Filters) => overviewQuery(f).fetch();
 
 /** Largest first, then by name: a ranked bar chart's order. */
 export const ranked = (c: Choice[]) => [...c].sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));

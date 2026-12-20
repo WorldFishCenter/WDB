@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import cytoscape, { type Core, type ElementDefinition } from "cytoscape";
-import { call, lastSeen } from "@/lib/items";
 import { cleanQuote } from "@/lib/answerFormat";
 import {
-  analyse, CATEGORIES, count, neighbourhood, search, type Category, type MapData, type MapLink,
+  analyse, CATEGORIES, count, graphQuery, neighbourhood, search, type Category, type MapData, type MapLink,
   type MapModel,
 } from "@/lib/mapData";
 import { Icon } from "../Icon";
@@ -29,7 +28,7 @@ const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").ma
 
 /** The whole knowledge base a reader may see, as clusters of things, with a list of the same data. */
 export function MapView({ thing: asked }: { thing?: string }) {
-  const [data, setData] = useState<MapData | null>(() => lastSeen<MapData>("/graph") ?? null);
+  const [data, setData] = useState<MapData | null>(() => graphQuery().peek() ?? null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<"map" | "list">("map");
   const [focus, setFocus] = useState<Focus>(null);
@@ -37,7 +36,7 @@ export function MapView({ thing: asked }: { thing?: string }) {
   const [hidden, setHidden] = useState<Set<Category>>(new Set());
 
   useEffect(() => {
-    call<MapData>("/graph").then(setData, (e: Error) => setError(e.message));
+    graphQuery().fetch().then(setData, (e: Error) => setError(e.message));
   }, []);
   const model = useMemo(() => (data ? analyse(data) : null), [data]);
   const thing = focus && "thing" in focus ? focus.thing : null;

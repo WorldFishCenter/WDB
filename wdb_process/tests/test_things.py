@@ -4,10 +4,11 @@ from types import SimpleNamespace
 import pytest
 
 from wdb_process import process
-from wdb_process.describe import ReplayDescriber
-from wdb_process.extract import SCHEMA, SYSTEM, LiveExtractor, ReplayExtractor, format_blind, quoted
+from wdb_process.claude import JsonReply, LiveClaude, ReplayClaude
+from wdb_process.extract import SCHEMA, SYSTEM, format_blind, quoted
 from wdb_process.receive import content_hash
-from wdb_process.things import connection_checks, possible_duplicates
+from wdb_process.duplicates import possible_duplicates
+from wdb_process.things import connection_checks
 from wdb_store import gate
 from wdb_store.gate import Caller
 from wdb_store.models import Link, Thing
@@ -71,15 +72,29 @@ class Matcher:
         return {"decisions": decisions}, "claude-match"
 
 
+class _StepClaude(ReplayClaude):
+    """ReplayClaude whose ``match`` job delegates to a :class:`Matcher`."""
+
+    def __init__(self, recorded, store, matcher):
+        super().__init__(recorded, store=store)
+        self._matcher = matcher
+
+    def json(self, job, key, **sent):
+        if job == "match":
+            self.calls.append((job, key, sent))
+            data, served = self._matcher("claude-match", key, sent["messages"][0]["content"])
+            return JsonReply(data=data, model=served)
+        return super().json(job, key, **sent)
+
+
 @pytest.fixture
 def run(store, files, add, embedder):
     """``run(owner, name, data, extraction, matcher) -> item``, processed end to end."""
-    def run(owner, name, data, extraction, matcher=None, extractor=None):
+    def run(owner, name, data, extraction, matcher=None, extracted=None):
         h = content_hash(data)
-        describer = ReplayDescriber({h: _desc(name)})
-        extractor = extractor or ReplayExtractor({h: extraction})
-        return process(store, files, add(owner, name, data).id, describer, embedder, extractor,
-                       matcher or Matcher())
+        ext = extracted if extracted is not None else {h: extraction}
+        claude = _StepClaude({"describe": {h: _desc(name)}, "extract": ext}, store, matcher or Matcher())
+        return process(store, files, add(owner, name, data).id, claude, embedder)
     return run
 
 
@@ -265,22 +280,24 @@ def test_a_private_items_names_reach_an_organisation_thing_only_once_it_is_appro
     assert all(m.applied for m in store.merges(ana.id))
 
 
-def test_things_run_once_per_content_rule_version_and_model_and_replace_their_links(store, files, run, embedder):
-    extractor = ReplayExtractor({content_hash(MD): EXTRACT_MD})
-    item = run("ana", "peskas.md", MD, None, extractor=extractor)
-    describer = ReplayDescriber({content_hash(MD): _desc("peskas.md")})
-    process(store, files, item.id, describer, embedder, extractor, Matcher())
-    assert len(extractor.calls) == 1
+def test_things_run_once_per_content_rule_version_and_model_and_replace_their_links(store, files, add, embedder):
+    h = content_hash(MD)
+    claude = _StepClaude({"describe": {h: _desc("peskas.md")}, "extract": {h: EXTRACT_MD}},
+                         store, Matcher({"Peskas": "Peskas"}))
+    item = process(store, files, add("ana", "peskas.md", MD).id, claude, embedder)
+    process(store, files, item.id, claude, embedder)
+    assert sum(1 for j, _, _ in claude.calls if j == "extract") == 1
 
     store.set_setting("models", {"extract": "claude-sonnet-5-5"})
-    again = process(store, files, item.id, describer, embedder, extractor, Matcher({"Peskas": "Peskas"}))
-    assert len(extractor.calls) == 2 and again.steps["things"]["model"] == "claude-sonnet-5-5"
+    again = process(store, files, item.id, claude, embedder)
+    assert sum(1 for j, _, _ in claude.calls if j == "extract") == 2
+    assert again.steps["things"]["model"] == "claude-sonnet-5-5"
     assert len(_links(store, item)) == 4 and len(store.all_things()) == 3  # matched to themselves
 
 
 def test_an_item_whose_extraction_fails_fails_with_its_reason(run):
-    item = run("ana", "peskas.md", MD, None, extractor=ReplayExtractor({}))
-    assert item.state.value == "failed" and "No recorded extraction" in item.history[-1].note
+    item = run("ana", "peskas.md", MD, None, extracted={})
+    assert item.state.value == "failed" and "nothing recorded" in item.history[-1].note
 
 
 @pytest.mark.parametrize("relation, refused", [
@@ -336,7 +353,7 @@ def test_connection_checks_count_shared_codes_connections_and_shape_links(store)
                                         "shape_links": 2}
 
 
-def test_the_live_extractor_asks_for_structured_output():
+def test_the_live_extractor_asks_for_structured_output(store):
     sent = {}
 
     def create(**kw):
@@ -345,18 +362,22 @@ def test_the_live_extractor_asks_for_structured_output():
                                content=[SimpleNamespace(type="text", text='{"things": [], "relations": []}')])
 
     client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
-    assert LiveExtractor(client)("claude-opus-5-5", "sha256:x", "A note.")[0] == {"things": [], "relations": []}
+    reply = LiveClaude(store, lambda job: client).json(
+        "extract", "sha256:x", system=SYSTEM, messages=[{"role": "user", "content": "A note."}],
+        schema=SCHEMA, max_tokens=16000, effort="medium", fallback=True)
+    assert reply.data == {"things": [], "relations": []}
     assert sent["system"] == [{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}]
     assert sent["output_config"]["format"] == {"type": "json_schema", "schema": SCHEMA}
 
 
 def test_a_datasets_grain_names_a_subject_extraction_may_connect_on(store, files, add):
+    from wdb_process.describe import build_prompt
     from wdb_process.extract import check, prompt
     from wdb_process.read import read
 
     item = read(store, files, add("ana", "catch.csv", b"trip_id,species,catch_kg\n1,Tuna,3.5\n").id)
     store.update_item(item.id, {"grain": "one catch item of a fishing trip"})
-    source = prompt(files, store.get_item(item.id))
+    source = prompt(store.get_item(item.id), build_prompt(files, store.get_item(item.id)))
     assert "One row is: one catch item of a fishing trip" in source
 
     def topic(name, quote):
@@ -378,7 +399,7 @@ def test_a_tool_an_item_only_uses_is_a_topic_not_a_project():
 
 
 def test_possible_duplicates_caches_thing_vectors_incrementally(store, files):
-    from wdb_process.things import possible_duplicates
+    from wdb_process.duplicates import possible_duplicates
 
     t1 = Thing(rule_version=1, category="project", name="Peskas Kenya", visibility="org", owners=["ana"])
     t2 = Thing(rule_version=1, category="project", name="peskas.kenya", visibility="org", owners=["ana"])

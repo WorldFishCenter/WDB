@@ -13,9 +13,6 @@ import unicodedata
 
 from wdb_store.models import Item
 
-from .describe import LiveDescriber, ReplayDescriber, build_prompt
-
-DEFAULT_MODEL = "claude-opus-5-5"
 CATEGORIES = ("person", "organisation", "place", "project", "publication", "dataset", "species",
               "topic")
 # scheme → how its values are written, so the same code is always the same string.
@@ -103,14 +100,6 @@ class ExtractError(Exception):
     """The call returned no usable extraction; the message is the reason its owner sees."""
 
 
-class LiveExtractor(LiveDescriber):
-    system, schema, error = SYSTEM, SCHEMA, ExtractError
-
-
-class ReplayExtractor(ReplayDescriber):
-    error, what = ExtractError, "extraction"
-
-
 # ---- the format-blind rule, as code ----
 
 _SIMILAR = re.compile(r"\bsimilar|\bresembl|\brelated\b|\brelates\b|\bsemantic", re.I)
@@ -161,9 +150,9 @@ def _code(code: str) -> str | None:
     return f"{scheme}:{SCHEMES[scheme](value)}" if scheme in SCHEMES and value else None
 
 
-def prompt(files, item: Item) -> str:
+def prompt(item: Item, body: str) -> str:
     grain = f"\nOne row is: {item.grain}" if item.grain else ""
-    return f"Title: {item.title}\nSummary: {item.summary}{grain}\n\n{build_prompt(files, item)}"
+    return f"Title: {item.title}\nSummary: {item.summary}{grain}\n\n{body}"
 
 
 def check(found: dict, source: str) -> tuple[list[dict], list[dict], dict]:

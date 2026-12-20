@@ -6,6 +6,8 @@
 
 import {
   addTurn,
+  conversationQuery,
+  conversationsQuery,
   deleteConversation,
   editConversation,
   getConversation,
@@ -16,7 +18,7 @@ import {
   type Message,
   type Turn,
 } from "./conversations";
-import { lastSeen } from "./items";
+import { getCurrentPath, navigateTo } from "./navigation";
 
 /** The key of a conversation that does not exist yet: its first message is on its way. */
 export const NEW = "new";
@@ -50,11 +52,10 @@ export interface ChatState {
 type Listener = () => void;
 const listeners = new Set<Listener>();
 let loadedList = false;
-let navigatorFn: ((href: string, replace?: boolean) => void) | null = null;
 
 function initialState(): ChatState {
   return {
-    list: lastSeen<ConversationSummary[]>("/conversations") ?? null,
+    list: conversationsQuery().peek() ?? null,
     listError: null,
     cache: {},
     pending: {},
@@ -80,10 +81,6 @@ export function subscribeChat(listener: Listener): () => void {
 
 export function getChatSnapshot(): ChatState {
   return state;
-}
-
-export function setChatNavigator(fn: ((href: string, replace?: boolean) => void) | null) {
-  navigatorFn = fn;
 }
 
 export function resetChatStore() {
@@ -138,7 +135,7 @@ export function ensureConversationsLoaded() {
 }
 
 export async function loadConversation(id: string): Promise<void> {
-  const seen = lastSeen<Conversation>(`/conversations/${id}`);
+  const seen = conversationQuery(id).peek();
   if (seen) {
     setState((s) => ({ ...s, cache: { ...s.cache, [id]: seen } }));
   }
@@ -182,7 +179,7 @@ export async function sendMessage(id: string | null, m: Message): Promise<void> 
       finishedTitle = c.title || m.message;
     }
 
-    const currentPath = typeof window !== "undefined" ? window.location.pathname : "";
+    const currentPath = getCurrentPath();
     if (started && currentPath === "/") {
       // The start page shows the new conversation until the address follows; no flash of the start page.
       setState((s) => ({
@@ -190,7 +187,7 @@ export async function sendMessage(id: string | null, m: Message): Promise<void> 
         announce: "WDB replied.",
         pending: { ...s.pending, [NEW]: { input: m, error: null, done: started!.id } },
       }));
-      navigatorFn?.(`/c/${started.id}`, true);
+      navigateTo(`/c/${started.id}`, true);
     } else {
       const onTarget = currentPath === `/c/${finishedId}`;
       setState((s) => {
@@ -228,7 +225,7 @@ export async function removeConversation(id: string): Promise<void> {
       ready: s.ready?.id === id ? null : s.ready,
     };
   });
-  navigatorFn?.("/", false);
+  navigateTo("/", false);
 }
 
 export async function editConversationFields(

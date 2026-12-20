@@ -6,8 +6,7 @@ import json
 import pytest
 
 from wdb_process import process
-from wdb_process.describe import ReplayDescriber
-from wdb_process.extract import ReplayExtractor
+from wdb_process.claude import ReplayClaude
 from wdb_process.receive import Unreadable, content_hash, receive_link
 from wdb_process.refresh import refresh
 from wdb_store import gate
@@ -42,20 +41,20 @@ class Site:
 
 @pytest.fixture
 def run(store, files, embedder):
-    """Process an item with recorded descriptions and extractions; ``run.describer.calls`` counts
-    the model calls."""
+    """Process an item with recorded descriptions and extractions; ``run.describe_calls()`` counts
+    describe model calls."""
     described = {content_hash(t.encode()): {"type": "project", "title": "Peskas", "summary": t, "authors": [],
                                             "date": "", "language": "en", "columns": []} for t in (OLD, NEW)}
     extracted = {content_hash(OLD.encode()): {"things": [_thing("project", "Peskas"),
                                                          _thing("place", "Mozambique", ["iso3166:MZ"])], "relations": []},
                  content_hash(NEW.encode()): {"things": [_thing("project", "Peskas"),
                                                          _thing("place", "Kenya", ["iso3166:KE"])], "relations": []}}
-    describer = ReplayDescriber(described)
+    matched = {h: {"decisions": []} for h in described}
+    claude = ReplayClaude({"describe": described, "extract": extracted, "match": matched}, store=store)
 
     def run(item_id):
-        return process(store, files, item_id, describer, embedder, ReplayExtractor(extracted),
-                       lambda model, h, prompt: ({"decisions": []}, model))
-    run.describer = describer
+        return process(store, files, item_id, claude, embedder)
+    run.describe_calls = lambda: [c for c in claude.calls if c[0] == "describe"]
     return run
 
 
@@ -82,7 +81,7 @@ def test_an_unchanged_source_is_asked_cheaply_and_costs_nothing(store, files, ru
     assert refresh(store, files, item_id, get=site) == "unchanged"
     item = store.get_item(item_id)
     assert (item.state, item.etag, item.refresh["outcome"], item.versions) == (State.ORG, '"2"', "unchanged", [])
-    assert len(run.describer.calls) == 1
+    assert len(run.describe_calls()) == 1
 
 
 def test_a_changed_source_becomes_a_new_version_of_the_same_item(store, files, run, org):
@@ -101,7 +100,7 @@ def test_a_changed_source_becomes_a_new_version_of_the_same_item(store, files, r
     assert [lk.note for lk in store.item_links(item_id) if lk.basis == "curated"] == ["Its team says so."]
     texts = [p.text for p in store.passages("bea", "org", item=item_id)]  # what answers read
     assert texts and all("Kenya" in t and "Mozambique" not in t for t in texts)
-    assert len(run.describer.calls) == 2
+    assert len(run.describe_calls()) == 2
 
 
 def test_a_source_that_cannot_be_reached_is_recorded_and_the_item_stays(store, files, org):

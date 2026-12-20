@@ -3,7 +3,9 @@
  */
 
 import { admit, MAX_BATCH, readable, sendAll, type Status } from "./batch";
-import { addFile, addItem, itemName, sha256, type AddInput, type FileSteps, type Item } from "./items";
+import { sha256 } from "./coreClient";
+import { addFile, addItem, itemName, type AddInput, type FileSteps, type Item } from "./items";
+import { getCurrentPath, navigateTo } from "./navigation";
 
 export type AddChoice = AddInput["kind"];
 
@@ -30,7 +32,6 @@ export interface AddState {
 
 const isDone = (e: AddEntry) => e.status.state === "added" || e.status.state === "duplicate";
 const listeners = new Set<() => void>();
-let navigatorFn: ((href: string) => void) | null = null;
 
 function initialState(): AddState {
   return {
@@ -63,10 +64,6 @@ export function subscribeAdd(listener: () => void): () => void {
 
 export function getAddSnapshot(): AddState {
   return state;
-}
-
-export function setAddNavigator(fn: ((href: string) => void) | null) {
-  navigatorFn = fn;
 }
 
 export function resetAddStore() {
@@ -156,7 +153,7 @@ export async function submitAddText(kind: "note" | "idea", text: string): Promis
   setState((s) => ({ ...s, submitting: true, submitError: null }));
   try {
     const { item } = await addItem({ kind, share: state.share, text });
-    const onAdd = typeof window !== "undefined" && window.location.pathname === "/add";
+    const onAdd = getCurrentPath() === "/add";
     setState((s) => ({
       ...s,
       submitting: false,
@@ -165,7 +162,7 @@ export async function submitAddText(kind: "note" | "idea", text: string): Promis
       lastCreated: onAdd ? null : { id: item.id, title: itemName(item) },
     }));
     if (onAdd) {
-      navigatorFn?.(`/items/${item.id}`);
+      navigateTo(`/items/${item.id}`);
     }
     return true;
   } catch (e) {

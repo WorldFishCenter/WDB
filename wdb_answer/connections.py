@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from .citecheck import cite_check, triple
-from .claude import Claude, NoRecording
+from wdb_process.claude import Claude, NoRecording
 from .reasoner import RESPONSE_SCHEMA, SYSTEM_PROMPT, build_user_prompt
 from wdb_contract import Answer, CitationA, Claim, UnansweredCode, refusal
 from wdb_store.models import Item, Link, Scope, Thing
@@ -178,7 +178,7 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
     try:
         prompt = build_user_prompt(serialize(question, g, anchors, sid, shown, triples))
         out = as_ids(claude.json("connections", question, system=SYSTEM_PROMPT, schema=RESPONSE_SCHEMA,
-                                 messages=[{"role": "user", "content": prompt}], max_tokens=16000), shown, sid)
+                                 messages=[{"role": "user", "content": prompt}], max_tokens=16000).data, shown, sid)
     except NoRecording:
         return _listing(question, g, links, "reasoning unavailable offline")
     verdict = cite_check(list(edges.values()), False, out)

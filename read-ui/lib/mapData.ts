@@ -7,6 +7,10 @@
 
 import { UndirectedGraph } from "graphology";
 import louvain from "graphology-communities-louvain";
+import { cachedQuery } from "./coreClient";
+
+export const graphQuery = () => cachedQuery<MapData>("/graph", "items");
+export const fetchGraph = () => graphQuery().fetch();
 
 export type Category =
   | "person"

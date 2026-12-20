@@ -19,13 +19,18 @@ import json
 import re
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
+from dataclasses import dataclass
+from typing import Literal
 
-from wdb_contract import Advice, CitationA, CitationB, Claim, Reply, RouterAnswer, from_wire
-from wdb_store.models import Conversation
+from wdb_contract import Advice, CitationA, CitationB, Claim, Reply, RouterAnswer, from_wire, to_wire
+from wdb_process.claude import NoRecording
+from wdb_process.read import read_document
+from wdb_process.receive import Unreadable
+from wdb_store import gate
+from wdb_store.models import Conversation, Turn
 
 from . import Backends, answer, connections
 from .cite import RULES
-from .claude import NoRecording
 from .idea import by_meaning, link_sections, related_ideas
 from .passages import _flat, sentences
 from .route import route
@@ -100,7 +105,7 @@ def is_draft(message: str, b: Backends) -> bool:
     small call, so answering a question never changes."""
     try:
         return b.claude.json("consult_kind", message, system=KIND_SYSTEM, schema=KIND_SCHEMA, max_tokens=1000,
-                             effort="low", messages=[{"role": "user", "content": message}])["kind"] == "draft"
+                             effort="low", messages=[{"role": "user", "content": message}]).data["kind"] == "draft"
     except NoRecording:  # offline with nothing recorded: a question, as before
         return False
 
@@ -194,7 +199,7 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
     try:
         plan = b.claude.json("consult_plan", message, system=PLAN_SYSTEM.format(asks=cap) + (READ if first else ""),
                              schema=READ_SCHEMA if first else PLAN_SCHEMA, max_tokens=4000, effort="low",
-                             messages=plan_messages(c.document, history, message))
+                             messages=plan_messages(c.document, history, message)).data
     except NoRecording:  # offline with nothing recorded: it asks nothing
         plan = {"questions": []}
     planned = [q for q in plan["questions"] if q["question"].strip()][:cap]
@@ -283,4 +288,87 @@ def opening(c: Conversation, user: str, b: Backends, message: str = OPENING) -> 
     reply.ideas = related_ideas(b.store, user, list({t.id: t for t in [*routed.things, *near]}.values()),
                                 exclude, graph=graph)
     return reply
+
+
+# ---- draft intake and conversation turn dispatch (architecture §7.1) ----
+
+DraftErrorKind = Literal["invalid", "not_found", "conflict", "too_large"]
+
+
+class DraftError(Exception):
+    """Why a draft or message could not be accepted for a conversation turn."""
+
+    def __init__(self, kind: DraftErrorKind, message: str) -> None:
+        super().__init__(message)
+        self.kind = kind
+
+
+@dataclass(frozen=True)
+class Draft:
+    text: str
+    name: str
+    item_id: str | None = None
+
+
+def draft_name(text: str) -> str:
+    first = text.splitlines()[0]
+    return first if len(first) <= 60 else first[:60].rsplit(" ", 1)[0] + "…"
+
+
+def resolve_draft(user: str, b: Backends, *, text: str | None = None, file_name: str | None = None,
+                  file_bytes: bytes | None = None, item_id: str | None = None) -> Draft | None:
+    """Resolve at most one draft source (pasted text, uploaded document bytes, or a consultable
+    idea item) into a bounded :class:`Draft`."""
+    given = sum(x is not None for x in (text, file_bytes, item_id))
+    if given > 1:
+        raise DraftError("invalid", "Bring one draft at a time: a text, a file or an idea.")
+    if not given:
+        return None
+    if item_id is not None:
+        found = b.store.open_items(user, False, _id=item_id)  # no admin opening: admin=False
+        if not found:
+            raise DraftError("not_found", "No such item.")
+        item = found[0]
+        if not gate.allowed(item, gate.Caller(user)).consult:
+            raise DraftError("conflict", "Only an idea WDB has finished reading can be consulted about.")
+        raw, name, resolved_item = item.text or item.summary, item.title, item.id
+    elif file_bytes is not None:
+        try:
+            raw = "\n\n".join(blk["text"] for blk in read_document(file_name or "", file_bytes))
+        except Unreadable as exc:
+            raise DraftError("invalid", str(exc)) from None
+        name, resolved_item = file_name or "", None
+    else:
+        raw, name, resolved_item = text or "", "", None
+    cleaned = raw.strip()
+    if not cleaned:
+        raise DraftError("invalid", "The draft is empty.")
+    if len(cleaned) > MAX_DOCUMENT:
+        raise DraftError("too_large", f"The draft is longer than {MAX_DOCUMENT:,} characters: "
+                                      "bring the part you want to talk about.")
+    return Draft(text=cleaned, name=name or draft_name(cleaned), item_id=resolved_item)
+
+
+def _turn(message: str, reply: Reply, brought: str | None = None) -> Turn:
+    return Turn(message=message, asked=[to_wire(a) for a in reply.asked],
+                reply=to_wire(reply), brought=brought)
+
+
+def dispatch(c: Conversation, message: str, draft: Draft | None, user: str, b: Backends) -> Turn:
+    """Pick the tools for a turn and return the completed :class:`Turn` (mutating ``c.document``,
+    ``c.document_name``, and ``c.item`` when a draft attaches)."""
+    if draft and c.document:
+        raise DraftError("conflict", "This conversation already has a draft: start a new one for another.")
+    message = message.strip()
+    if not message and not draft:
+        raise DraftError("invalid", "Write a message or bring a draft.")
+    if not draft and not c.document and len(message) <= MAX_DOCUMENT and is_draft(message, b):
+        draft = Draft(text=message, name=draft_name(message))
+    if draft:
+        c.document, c.document_name, c.item = draft.text, draft.name, draft.item_id
+        message = message or OPENING
+        return _turn(message, opening(c, user, b, message), brought=c.document_name)
+    if not c.document and not c.turns:
+        return Turn(message=message, asked=[to_wire(answer(message, user, "both", b))])
+    return _turn(message, turn(c, message, user, b))
 

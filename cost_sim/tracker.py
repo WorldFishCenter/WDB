@@ -92,7 +92,10 @@ class _TrackingMessages:
 
     def create(self, *args: Any, **kwargs: Any) -> Any:
         resp = self._real.create(*args, **kwargs)
-        self._log.usage(self._slot, kwargs.get("model", args[0] if args else "unknown"), resp.usage)
+        resp_model = getattr(resp, "model", None)
+        served = (resp_model if isinstance(resp_model, str) and resp_model
+                  else kwargs.get("model", args[0] if args else "unknown"))
+        self._log.usage(self._slot, served, resp.usage)
         return resp
 
     @property

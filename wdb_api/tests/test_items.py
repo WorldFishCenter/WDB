@@ -9,8 +9,6 @@ from fastapi.testclient import TestClient
 
 from wdb_api.app import create_app
 from wdb_answer.fixtures import memory_backends
-from wdb_process.describe import ReplayDescriber
-from wdb_process.extract import ReplayExtractor
 from wdb_process.receive import Unreadable, content_hash, fetch, receive_link
 from wdb_store.files import MemoryFiles
 from wdb_store.models import Merge, Thing
@@ -42,16 +40,13 @@ EXTRACTIONS = {
 }
 
 
-def _never_same(model, content_hash, prompt):
-    return {"decisions": []}, "claude-match"
-
-
 @pytest.fixture
 def setup():
     # Describe calls an idea a note: the writer's choice must win.
     described = {h: _desc() for h in EXTRACTIONS} | {content_hash(CSV): _desc("dataset", "catches")}
-    return memory_backends((MemoryStore(), MemoryFiles()), describer=ReplayDescriber(described),
-                           extractor=ReplayExtractor(EXTRACTIONS), matcher=_never_same)
+    matched = {h: {"decisions": []} for h in EXTRACTIONS}
+    return memory_backends((MemoryStore(), MemoryFiles()), described=described,
+                           extracted=EXTRACTIONS, matched=matched)
 
 
 @pytest.fixture
@@ -257,13 +252,14 @@ def test_the_queues_last_attempt_fails_the_item_and_its_owner_tries_again(as_, s
     setup.queue = queued.append
     ana, bea = as_("ana"), as_("bea")
     item_id = ana.post("/items", json={"kind": "note", "text": NOTE}).json()["item"]["id"]
-    task, describer = f"/tasks/process/{item_id}", setup.describer
+    task, claude = f"/tasks/process/{item_id}", setup.claude
 
-    def overloaded(model, content_hash, prompt):
-        response = httpx.Response(529, request=httpx.Request("POST", "https://api.anthropic.com"))
-        raise anthropic.InternalServerError("overloaded", response=response, body=None)
+    class Overloaded:
+        def json(self, *args, **kwargs):
+            response = httpx.Response(529, request=httpx.Request("POST", "https://api.anthropic.com"))
+            raise anthropic.InternalServerError("overloaded", response=response, body=None)
 
-    setup.describer = overloaded
+    setup.claude = Overloaded()
     for retries in ("0", "1"):  # an error that may pass answers 500: Cloud Tasks retries
         with pytest.raises(anthropic.InternalServerError):
             ana.post(task, headers={"authorization": "Bearer q", "X-CloudTasks-TaskRetryCount": retries})
@@ -275,7 +271,7 @@ def test_the_queues_last_attempt_fails_the_item_and_its_owner_tries_again(as_, s
     assert bea.post(f"/items/{item_id}/retry", json={}).status_code == 404
     assert ana.post(f"/items/{item_id}/retry", json={}).json()["item"]["state"] == "processing"
     assert queued == [item_id, item_id]
-    setup.describer = describer
+    setup.claude = claude
     r = ana.post(task, headers={"authorization": "Bearer q"})
     assert r.json() == {"state": "private"}
     assert ana.post(f"/items/{item_id}/retry", json={}).status_code == 409
@@ -511,10 +507,12 @@ DOC2 = b"# Peskas\n\nPeskas monitors catch in Kenya."
 def test_a_new_version_of_a_file_replaces_it_for_answers_and_keeps_the_curated_links(as_, setup):
     ana, bea, admin = as_("ana"), as_("bea"), as_("root", admin=True)
     for data, place, code in ((DOC, "Mozambique", "iso3166:MZ"), (DOC2, "Kenya", "iso3166:KE")):
-        setup.describer.recorded[content_hash(data)] = _desc("report", "Peskas")
-        setup.extractor.recorded[content_hash(data)] = {
+        h = content_hash(data)
+        setup.claude.recorded.setdefault("describe", {})[h] = _desc("report", "Peskas")
+        setup.claude.recorded.setdefault("extract", {})[h] = {
             "things": [_thing("project", "Peskas", "Peskas monitors"), _thing("place", place, place, [code])],
             "relations": []}
+        setup.claude.recorded.setdefault("match", {})[h] = {"decisions": []}
     r = ana.post("/items", json={"kind": "file", "name": "peskas.md", "hash": content_hash(DOC), "size": len(DOC),
                                  "origin": ORIGIN}).json()
     item_id = r["item"]["id"]
@@ -623,8 +621,10 @@ def test_an_original_is_downloaded_by_who_may_see_it_and_never_from_a_private_it
     assert download(bea, item_id) == saved
 
     # A new version is saved under the name it was uploaded with, not the name WDB stores it under.
-    setup.describer.recorded[content_hash(DOC)] = _desc("report", "Peskas")
-    setup.extractor.recorded[content_hash(DOC)] = {"things": [], "relations": []}
+    h = content_hash(DOC)
+    setup.claude.recorded.setdefault("describe", {})[h] = _desc("report", "Peskas")
+    setup.claude.recorded.setdefault("extract", {})[h] = {"things": [], "relations": []}
+    setup.claude.recorded.setdefault("match", {})[h] = {"decisions": []}
     v = ana.post(f"/items/{item_id}/versions", json={"name": "peskas.md", "hash": content_hash(DOC),
                                                      "size": len(DOC), "origin": ORIGIN}).json()
     setup.files.put(v["upload_url"], DOC)
