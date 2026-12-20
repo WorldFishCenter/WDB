@@ -141,6 +141,14 @@ export const originalHref = (item: Pick<Item, "id" | "url">) => item.url || `${B
 const kept = new Map<string, { text: string; body: unknown }>();
 const inflight = new Map<string, Promise<unknown>>();
 const mutationListeners = new Set<() => void>();
+let currentUserId: string | null | undefined = undefined;
+export const setCurrentUserId = (id: string | null) => {
+  if (currentUserId !== undefined && currentUserId !== id) {
+    kept.clear();
+    inflight.clear();
+  }
+  currentUserId = id;
+};
 export const onMutation = (fn: () => void) => {
   mutationListeners.add(fn);
   return () => {
@@ -148,7 +156,10 @@ export const onMutation = (fn: () => void) => {
   };
 };
 const keyOf = (path: string) => {
-  const user = (globalThis as { Clerk?: { user?: { id: string } | null } }).Clerk?.user?.id;
+  const user =
+    currentUserId !== undefined
+      ? currentUserId
+      : (globalThis as { Clerk?: { user?: { id: string } | null } }).Clerk?.user?.id;
   return user && `${user} ${path}`;
 };
 export const lastSeen = <T>(path: string): T | undefined => {

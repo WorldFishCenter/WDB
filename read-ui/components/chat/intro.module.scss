@@ -1,6 +1,10 @@
 // A new conversation: the start page inside the window. It reuses the answer sheet's row grid
 // (components/answer/answer.module.scss) so the margin lines up with a conversation's.
 
+@use "../../styles/controls" as ui;
+
+$drawer: 1400px;
+
 .intro {
   --col: 680px;
   --margin: 300px;
@@ -9,9 +13,27 @@
   margin: 0 auto;
   padding: var(--wf-space-9) 0 var(--wf-space-11); // the page head's spacing (tokens.scss, PAGE)
 
-  @media (max-width: 640px) {
-    padding: var(--wf-space-7) 0 var(--wf-space-10);
+  @media (max-width: $drawer) {
+    padding-top: var(--wf-space-5);
   }
+
+  @media (max-width: 640px) {
+    padding: var(--wf-space-4) 0 var(--wf-space-10);
+  }
+}
+
+.introBar {
+  display: none;
+
+  @media (max-width: $drawer) {
+    display: flex;
+    align-items: center;
+    margin-bottom: var(--wf-space-5);
+  }
+}
+
+.conversationsBtn {
+  @include ui.btn($small: true);
 }
 
 // The same title and lead as every page (components/page/page.module.scss).

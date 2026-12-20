@@ -215,6 +215,58 @@ $compact: 1150px;
   flex: none;
 }
 
+.activity {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  border: 1px solid var(--wf-rule-strong);
+  border-radius: var(--wf-radius-pill);
+  background: var(--wf-ground);
+  font-size: var(--wf-text-caption);
+  font-weight: 500;
+  color: var(--wf-ink);
+  white-space: nowrap;
+}
+
+.activityError {
+  border-color: var(--wf-danger-rule);
+  background: var(--wf-danger-bg);
+  color: var(--wf-danger);
+}
+
+.activityLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 10px;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+.activityClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 100%;
+  padding: 0;
+  margin-left: -4px;
+  border: 0;
+  background: none;
+  color: var(--wf-ink-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--wf-ink);
+  }
+}
+
 // Search everywhere: looks like a field, opens the search box; only its glass on small screens.
 .search {
   display: inline-flex;

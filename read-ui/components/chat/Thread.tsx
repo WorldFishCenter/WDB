@@ -85,23 +85,38 @@ export function Thread({ id }: { id: string | null }) {
   }, [asking]);
 
   if (!cid && !pending) {
-    return <Intro onSend={(m) => send(null, m)} about={about} aboutError={aboutError} />;
+    return (
+      <Intro
+        onSend={(m) => send(null, m)}
+        onOpenDrawer={() => chat.setDrawer(true)}
+        about={about}
+        aboutError={aboutError}
+      />
+    );
   }
   if (id && !conv) {
     return (
-      <div className={c.sheet}>
-        {failed ? (
-          <div className={c.gone} role="alert">
-            <h1 className={c.goneTitle}>This conversation could not be opened</h1>
-            <p>{failed}</p>
-            <p>A conversation is only ever shown to the person who started it.</p>
-            <Link href="/" className={c.primary}>
-              New conversation
-            </Link>
-          </div>
-        ) : (
-          <p className={c.loading}>Loading…</p>
-        )}
+      <div className={c.thread}>
+        <div className={c.bar}>
+          <button type="button" className={c.drawerBtn} onClick={() => chat.setDrawer(true)}>
+            <Icon name="menu" size={16} />
+            <span>Conversations</span>
+          </button>
+        </div>
+        <div className={c.sheet}>
+          {failed ? (
+            <div className={c.gone} role="alert">
+              <h1 className={c.goneTitle}>This conversation could not be opened</h1>
+              <p>{failed}</p>
+              <p>A conversation is only ever shown to the person who started it.</p>
+              <Link href="/" className={c.primary}>
+                New conversation
+              </Link>
+            </div>
+          ) : (
+            <p className={c.loading}>Loading…</p>
+          )}
+        </div>
       </div>
     );
   }

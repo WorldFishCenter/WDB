@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Empty, Loading, Page, Problem } from "@/components/page/Page";
 import {
   duplicates, itemName, lastSeen, mergeThings, STATE_LABEL, undoMerge, when, type Duplicates, type Item, type Thing,
 } from "@/lib/items";
+import { getTasksSnapshot, runBackgroundTask, subscribeTasks } from "@/lib/tasksStore";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
@@ -20,31 +21,35 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
 export default function DuplicatesPage() {
   const [found, setFound] = useState<Duplicates | null>(() => lastSeen<Duplicates>("/duplicates") ?? null);
   const [tab, setTab] = useState<Tab>("things");
-  const [busy, setBusy] = useState(false);
+  const [localBusy, setLocalBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState("");
+  const tasks = useSyncExternalStore(subscribeTasks, getTasksSnapshot, getTasksSnapshot);
+  const taskRunning = tasks["duplicates"]?.state === "running";
+  const busy = localBusy || taskRunning;
 
   const load = () => duplicates().then(setFound, (e: Error) => setError(e.message));
   useEffect(() => {
     load();
-  }, []);
+  }, [taskRunning]);
 
-  async function act(work: () => Promise<unknown>, done: string) {
-    setBusy(true);
+  async function act(label: string, work: () => Promise<unknown>, done: string, doneLabel: string) {
+    setLocalBusy(true);
     setError(null);
     setOutcome("");
     try {
-      await work();
+      await runBackgroundTask("duplicates", label, "/duplicates", work, doneLabel);
       setOutcome(done);
       await load();
     } catch (e) {
       setError((e as Error).message);
     }
-    setBusy(false);
+    setLocalBusy(false);
   }
 
   const keep = (kept: Thing, other: Thing) =>
-    act(() => mergeThings(kept.id, other.id), `“${other.name}” is now part of “${kept.name}”. Merged can undo it.`);
+    act("Merging things…", () => mergeThings(kept.id, other.id),
+      `“${other.name}” is now part of “${kept.name}”. Merged can undo it.`, "Things merged");
 
   const tabs: [Tab, string, number][] = found
     ? [["things", "Things", found.things.length], ["items", "Items", found.items.length], ["merged", "Merged", found.merged.length]]
@@ -124,7 +129,7 @@ export default function DuplicatesPage() {
                     <span className={x.meta}> · {when(m.at)}</span>
                   </span>
                   <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
-                    onClick={() => act(() => undoMerge(m.id), `“${m.gone.name}” is a thing of its own again.`)}>
+                    onClick={() => act("Undoing merge…", () => undoMerge(m.id), `“${m.gone.name}” is a thing of its own again.`, "Merge undone")}>
                     Undo
                   </button>
                 </li>

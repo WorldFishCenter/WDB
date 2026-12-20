@@ -51,10 +51,15 @@ export function Sidebar() {
     <>
       {drawer && <div className={c.scrim} onClick={() => setDrawer(false)} aria-hidden />}
       <nav className={`${c.side} ${drawer ? c.sideOpen : ""}`} aria-label="Your conversations">
-        <Link ref={first} href="/" className={c.newBtn}>
-          <Icon name="plus" size={15} />
-          New conversation
-        </Link>
+        <div className={c.sideTop}>
+          <Link ref={first} href="/" className={c.newBtn} onClick={() => setDrawer(false)}>
+            <Icon name="plus" size={15} />
+            New conversation
+          </Link>
+          <button type="button" className={c.sideClose} onClick={() => setDrawer(false)} aria-label="Close conversations">
+            <Icon name="close" size={16} />
+          </button>
+        </div>
         <input
           type="search"
           className={`${s.field} ${s.fieldSans} ${c.sideFind}`}
@@ -65,10 +70,10 @@ export function Sidebar() {
         />
 
         {pending[NEW] && !pending[NEW].done && (
-          <p className={c.sideRow} aria-current={pathname === "/" ? "page" : undefined}>
+          <Link href="/" className={c.sideRow} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setDrawer(false)}>
             <span className={c.sideTitle}>{pending[NEW].input.message || "Your draft"}</span>
             <span className={c.sideMeta}>{pending[NEW].error ? "Didn’t go through" : "Answering…"}</span>
-          </p>
+          </Link>
         )}
 
         {(searching ? found.error : listError) ? (
@@ -96,7 +101,7 @@ export function Sidebar() {
                   const here = pathname === `/c/${x.id}`;
                   return (
                     <li key={x.id}>
-                      <Link href={`/c/${x.id}`} className={c.sideRow} aria-current={here ? "page" : undefined}>
+                      <Link href={`/c/${x.id}`} className={c.sideRow} aria-current={here ? "page" : undefined} onClick={() => setDrawer(false)}>
                         {x.draft && (
                           <span className={c.sideDraft} title="Has a draft">
                             <Icon name="doc" size={14} />

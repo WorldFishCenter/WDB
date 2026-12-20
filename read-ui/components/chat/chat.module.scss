@@ -94,11 +94,32 @@ $bar: 52px;
   }
 }
 
+.sideTop {
+  display: flex;
+  align-items: center;
+  gap: var(--wf-space-2);
+}
+
 .newBtn {
   @include ui.btn($small: true);
 
   & {
+    flex: 1;
     justify-content: flex-start;
+  }
+}
+
+.sideClose {
+  display: none;
+
+  @media (max-width: $drawer) {
+    @include ui.btn($small: true);
+
+    & {
+      flex: none;
+      width: var(--wf-control-h-sm);
+      padding: 0;
+    }
   }
 }
 

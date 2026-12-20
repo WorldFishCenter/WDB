@@ -35,12 +35,12 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** Add files and links (many at once), a note or an idea; private unless the person shares them. Their items below. */
 export default function AddPage() {
   const queue = useAddQueue();
-  const { entries, leftOut, share, setShare, running, submitting, submitError, completedAt } = queue;
+  const {
+    kind, setKind, links, setLinks, text, setText, entries, leftOut, share, setShare,
+    running, submitting, submitError, completedAt,
+  } = queue;
   const input = useRef<HTMLInputElement>(null);
   const progress = useRef<HTMLParagraphElement>(null);
-  const [kind, setKind] = useState<Choice>("file");
-  const [links, setLinks] = useState("");
-  const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [b, setB] = useState<Browse>(BROWSE);
   const { listing, error: loadError, reload } = useListing(myItemsPath, b);
@@ -86,8 +86,7 @@ export default function AddPage() {
 
   function addLinks() {
     progress.current?.focus();
-    const over = queue.addLinks(pasted);
-    setLinks(over.join("\n")); // what the limit left out stays in the box for next time
+    queue.addLinks(pasted);
   }
 
   const ready = kind === "file" ? waiting.length > 0 : kind === "link" ? pasted.length > 0 && room > 0 : text.trim() !== "";
@@ -100,7 +99,7 @@ export default function AddPage() {
   async function add() {
     if (kind === "file") return send(waiting);
     if (kind === "link") return addLinks();
-    if (await queue.addText(kind, text)) setText("");
+    await queue.addText(kind, text);
   }
 
   return (

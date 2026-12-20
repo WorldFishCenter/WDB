@@ -2,7 +2,7 @@
 
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useCallback, useEffect, useId, useRef, useState } from "react";
+import { use, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
 import { asOf, cleanQuote } from "@/lib/answerFormat";
 import { ConsultAbout } from "@/components/consult/ConsultAbout";
@@ -13,6 +13,7 @@ import {
   restoreLink, STATE_LABEL, undoMerge, uploadVersion, when, type CuratedInput, type Item, type ItemPage, type Link,
   type Thing,
 } from "@/lib/items";
+import { getTasksSnapshot, runBackgroundTask, subscribeTasks } from "@/lib/tasksStore";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
@@ -24,7 +25,11 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   const [page, setPage] = useState<ItemPage | null>(() => lastSeen<ItemPage>(`/items/${id}`) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [localBusy, setLocalBusy] = useState(false);
+  const tasks = useSyncExternalStore(subscribeTasks, getTasksSnapshot, getTasksSnapshot);
+  const taskKey = `item:${id}`;
+  const taskRunning = tasks[taskKey]?.state === "running";
+  const busy = localBusy || taskRunning;
   const [linkForm, setLinkForm] = useState<Link | "new" | null>(null);
   const [grain, setGrain] = useState<string | null>(null); // the grain line being written
   const [stale, setStale] = useState(false); // a look again failed while WDB reads it
@@ -36,7 +41,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   const load = useCallback(() => itemPage(id).then(setPage, (e: Error) => setError(e.message)), [id]);
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, taskRunning]);
 
   // Processing runs after the item is added: look again until it is done, and say so when it is.
   const processing = page?.item.state === "processing";
@@ -51,16 +56,16 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
     return () => clearInterval(timer);
   }, [processing, id]);
 
-  async function act(run: () => Promise<unknown>, after: () => Promise<unknown> = load) {
-    setBusy(true);
+  async function act(run: () => Promise<unknown>, after: () => Promise<unknown> = load, label = "Updating item…", doneLabel?: string) {
+    setLocalBusy(true);
     setError(null);
     try {
-      await run();
+      await runBackgroundTask(taskKey, label, `/items/${id}`, run, doneLabel);
       await after();
     } catch (e) {
       setError((e as Error).message);
     }
-    setBusy(false);
+    setLocalBusy(false);
   }
 
   if (!page) {
@@ -130,7 +135,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
             <input ref={picker} type="file" hidden onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (file) act(() => uploadVersion(id, file));
+              if (file) act(() => uploadVersion(id, file), load, "Uploading new version…", "New version uploaded");
             }} />
           </>
         )}
@@ -163,7 +168,9 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
           onCancel={() => setConfirm(null)}
           onConfirm={() => act(async () => { await moveItem(id, "delete"); setConfirm(null); },
             // Its owner can no longer open it; an admin stays, to restore or erase it.
-            () => itemPage(id).then(setPage, () => router.push("/add")))}>
+            () => itemPage(id).then(setPage, () => {
+              if (window.location.pathname === `/items/${id}`) router.push("/add");
+            }), "Deleting item…")}>
           {DELETING}
         </Confirm>
       )}
@@ -177,7 +184,9 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
       {confirm === "erase-final" && (
         <Confirm key="erase-final" title="This cannot be undone" action="Erase for good" busy={busy}
           onCancel={() => setConfirm(null)}
-          onConfirm={() => act(() => eraseItem(id), async () => router.push("/review"))}>
+          onConfirm={() => act(() => eraseItem(id), async () => {
+            if (window.location.pathname === `/items/${id}`) router.push("/review");
+          }, "Erasing item…")}>
           Once erased, “{itemName(item)}” cannot be restored by anyone.
         </Confirm>
       )}

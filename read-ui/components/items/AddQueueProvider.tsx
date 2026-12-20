@@ -1,21 +1,36 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { addFile, addItem, sha256, type FileSteps, type Item } from "@/lib/items";
-import { admit, MAX_BATCH, readable, sendAll, type Status } from "@/lib/batch";
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import {
+  addLinkBatch,
+  clearDoneAddEntries,
+  dismissLastCreated,
+  getAddSnapshot,
+  onAddPathChange,
+  pickAddFiles,
+  removeAddEntry,
+  sendAddBatch,
+  setAddKind,
+  setAddLinks,
+  setAddNavigator,
+  setAddShare,
+  setAddText,
+  submitAddText,
+  subscribeAdd,
+  type AddChoice,
+  type AddEntry,
+} from "@/lib/addStore";
 
-/** A file or link in the add queue: what it is, and how adding it goes. */
-export interface AddEntry {
-  key: string;
-  name: string;
-  send: (share: boolean) => Promise<{ item: Item; new: boolean }>;
-  status: Status;
-}
-
-const isDone = (e: AddEntry) => e.status.state === "added" || e.status.state === "duplicate";
+export type { AddChoice, AddEntry };
 
 interface AddQueue {
+  kind: AddChoice;
+  setKind: (kind: AddChoice) => void;
+  links: string;
+  setLinks: (links: string) => void;
+  text: string;
+  setText: (text: string) => void;
   entries: AddEntry[];
   leftOut: string | null;
   share: boolean;
@@ -25,6 +40,8 @@ interface AddQueue {
   submitError: string | null;
   activeCount: number;
   completedAt: number;
+  lastCreated: { id: string; title: string } | null;
+  dismissLastCreated: () => void;
   pick: (files: File[]) => Promise<void>;
   send: (batch: AddEntry[]) => Promise<void>;
   addLinks: (pasted: string[]) => string[];
@@ -46,29 +63,25 @@ export function useAddQueueOptional(): AddQueue | null {
 }
 
 /**
- * Holds in-flight file/link uploads and note/idea submissions at the app root so switching pages
- * never drops an upload queue or triggers a late redirect after leaving /add.
+ * Thin React bridge over the module-level add store (`lib/addStore`), so in-flight uploads,
+ * link batches, and unsent drafts survive page navigation and any provider remount.
  */
 export function AddQueueProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const [entries, setEntries] = useState<AddEntry[]>([]);
-  const entriesRef = useRef(entries);
-  const [leftOut, setLeftOut] = useState<string | null>(null);
-  const [share, setShare] = useState(false);
-  const shareRef = useRef(share);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [completedAt, setCompletedAt] = useState(0);
+  const pathname = usePathname();
+  const snap = useSyncExternalStore(subscribeAdd, getAddSnapshot, getAddSnapshot);
 
   useEffect(() => {
-    entriesRef.current = entries;
-  }, [entries]);
-  useEffect(() => {
-    shareRef.current = share;
-  }, [share]);
+    setAddNavigator((href) => router.push(href));
+    return () => setAddNavigator(null);
+  }, [router]);
 
-  const running = entries.some((e) => e.status.state === "adding");
-  const activeCount = entries.filter((e) => e.status.state === "adding").length + (submitting ? 1 : 0);
+  useEffect(() => {
+    onAddPathChange(pathname);
+  }, [pathname]);
+
+  const running = snap.entries.some((e) => e.status.state === "adding");
+  const activeCount = snap.entries.filter((e) => e.status.state === "adding").length + (snap.submitting ? 1 : 0);
 
   // Warn only on closing/reloading the browser tab while an upload is actively in flight.
   useEffect(() => {
@@ -80,102 +93,33 @@ export function AddQueueProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [activeCount]);
 
-  const update = useCallback(
-    (key: string, status: Status) => setEntries((es) => es.map((e) => (e.key === key ? { ...e, status } : e))),
-    [],
-  );
-
-  const send = useCallback(
-    async (batch: AddEntry[]) => {
-      const sh = shareRef.current;
-      await sendAll(batch, (e) => e.send(sh), (e, st) => update(e.key, st));
-      setCompletedAt(Date.now());
-    },
-    [update],
-  );
-
-  const pick = useCallback(async (files: File[]) => {
-    const hashed = await Promise.all(files.map(async (f) => ({ f, hash: await sha256(f) })));
-    const cur = entriesRef.current;
-    const room = MAX_BATCH - cur.filter((e) => !isDone(e)).length;
-    const r = admit(cur.map((e) => e.key), room, hashed, (h) => h.hash, (h) => readable(h.f.name));
-    setLeftOut(r.note);
-    setEntries((es) => [
-      ...es,
-      ...r.add.map(({ f, hash }): AddEntry => {
-        const steps: FileSteps = {}; // kept across retries
-        return { key: hash, name: f.name, send: (sh) => addFile(f, sh, steps), status: { state: "waiting" } };
-      }),
-    ]);
-  }, []);
-
-  const addLinks = useCallback(
-    (pasted: string[]) => {
-      const cur = entriesRef.current;
-      const room = MAX_BATCH - cur.filter((e) => !isDone(e)).length;
-      const r = admit(cur.map((e) => e.key), room, pasted, (u) => u);
-      setLeftOut(r.note);
-      const fresh = r.add.map((url): AddEntry => ({
-        key: url,
-        name: url,
-        send: (sh) => addItem({ kind: "link", share: sh, url }),
-        status: { state: "waiting" },
-      }));
-      setEntries((es) => [...es, ...fresh]);
-      if (fresh.length) void send(fresh);
-      return r.over;
-    },
-    [send],
-  );
-
-  const addText = useCallback(
-    async (kind: "note" | "idea", text: string) => {
-      setSubmitting(true);
-      setSubmitError(null);
-      try {
-        const { item } = await addItem({ kind, share: shareRef.current, text });
-        setSubmitting(false);
-        setCompletedAt(Date.now());
-        if (window.location.pathname === "/add") {
-          router.push(`/items/${item.id}`);
-        }
-        return true;
-      } catch (e) {
-        setSubmitError((e as Error).message);
-        setSubmitting(false);
-        return false;
-      }
-    },
-    [router],
-  );
-
-  const removeEntry = useCallback((key: string) => {
-    setEntries((es) => es.filter((o) => o.key !== key));
-  }, []);
-
-  const clearDone = useCallback(() => {
-    setEntries((es) => es.filter((e) => !isDone(e)));
-  }, []);
-
-  const value = useMemo(
+  const value = useMemo<AddQueue>(
     () => ({
-      entries,
-      leftOut,
-      share,
-      setShare,
+      kind: snap.kind,
+      setKind: setAddKind,
+      links: snap.links,
+      setLinks: setAddLinks,
+      text: snap.text,
+      setText: setAddText,
+      entries: snap.entries,
+      leftOut: snap.leftOut,
+      share: snap.share,
+      setShare: setAddShare,
       running,
-      submitting,
-      submitError,
+      submitting: snap.submitting,
+      submitError: snap.submitError,
       activeCount,
-      completedAt,
-      pick,
-      send,
-      addLinks,
-      addText,
-      removeEntry,
-      clearDone,
+      completedAt: snap.completedAt,
+      lastCreated: snap.lastCreated,
+      dismissLastCreated,
+      pick: pickAddFiles,
+      send: sendAddBatch,
+      addLinks: addLinkBatch,
+      addText: submitAddText,
+      removeEntry: removeAddEntry,
+      clearDone: clearDoneAddEntries,
     }),
-    [entries, leftOut, share, running, submitting, submitError, activeCount, completedAt, pick, send, addLinks, addText, removeEntry, clearDone],
+    [snap, running, activeCount],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

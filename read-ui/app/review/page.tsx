@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
 import { TypePicker } from "@/components/items/TypePicker";
 import { editItem, itemName, moveItem, refreshes, requeueStuck, reviewQueue, when, type ItemType, type Row } from "@/lib/items";
 import { choices, matches, movedAt, NO_FILTERS, SINCE_LABEL, stuck, type Filters, type Since } from "@/lib/review";
+import { getTasksSnapshot, runBackgroundTask, subscribeTasks } from "@/lib/tasksStore";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
@@ -19,11 +20,14 @@ export default function ReviewPage() {
   const [tab, setTab] = useState<Tab>("pending");
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
+  const [localBusy, setLocalBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState("");
   const [failed, setFailed] = useState<{ name: string; error: string }[]>([]);
   const [requeued, setRequeued] = useState<number | null>(null);
+  const tasks = useSyncExternalStore(subscribeTasks, getTasksSnapshot, getTasksSnapshot);
+  const taskRunning = tasks["review"]?.state === "running";
+  const busy = localBusy || taskRunning;
 
   const load = () =>
     Promise.all([reviewQueue(), reviewQueue("deleted"), reviewQueue("processing"), refreshes()]).then(
@@ -32,18 +36,18 @@ export default function ReviewPage() {
     );
   useEffect(() => {
     load();
-  }, []);
+  }, [taskRunning]);
 
-  async function run(work: () => Promise<unknown>) {
-    setBusy(true);
+  async function run(label: string, work: () => Promise<unknown>, doneLabel?: string) {
+    setLocalBusy(true);
     setError(null);
     try {
-      await work();
+      await runBackgroundTask("review", label, "/review", work, doneLabel);
       await load();
     } catch (e) {
       setError((e as Error).message);
     }
-    setBusy(false);
+    setLocalBusy(false);
   }
 
   const shown = lists?.pending.filter((r) => matches(r, filters)) ?? [];
@@ -51,17 +55,21 @@ export default function ReviewPage() {
 
   /** Each item is its own approval (one gate move, kept in its history); one that fails stays selected. */
   const approve = () =>
-    run(async () => {
-      const results = await Promise.allSettled(chosen.map((r) => moveItem(r.id, "approve")));
-      const bad = chosen.flatMap((r, i) => {
-        const res = results[i];
-        return res.status === "rejected" ? [{ id: r.id, name: itemName(r), error: (res.reason as Error).message }] : [];
-      });
-      setFailed(bad);
-      setPicked(new Set(bad.map((b) => b.id)));
-      const ok = chosen.length - bad.length;
-      setOutcome(ok ? `${plural(ok, "item")} approved: everyone in the organisation can now see ${ok === 1 ? "it" : "them"}.` : "");
-    });
+    run(
+      `Approving ${plural(chosen.length, "item")}…`,
+      async () => {
+        const results = await Promise.allSettled(chosen.map((r) => moveItem(r.id, "approve")));
+        const bad = chosen.flatMap((r, i) => {
+          const res = results[i];
+          return res.status === "rejected" ? [{ id: r.id, name: itemName(r), error: (res.reason as Error).message }] : [];
+        });
+        setFailed(bad);
+        setPicked(new Set(bad.map((b) => b.id)));
+        const ok = chosen.length - bad.length;
+        setOutcome(ok ? `${plural(ok, "item")} approved: everyone in the organisation can now see ${ok === 1 ? "it" : "them"}.` : "");
+      },
+      "Review updated",
+    );
 
   const toggle = (id: string) =>
     setPicked((p) => {
@@ -115,7 +123,7 @@ export default function ReviewPage() {
                       {shown.map((r) => (
                         <QueueRow key={r.id} row={r} moved="shared" busy={busy}
                           picked={picked.has(r.id)} onPick={() => toggle(r.id)}
-                          onRetype={(type) => run(() => editItem(r.id, { type }))} />
+                          onRetype={(type) => run("Updating type…", () => editItem(r.id, { type }))} />
                       ))}
                     </ul>
                   </>
@@ -134,7 +142,7 @@ export default function ReviewPage() {
           )}
 
           <AdminTools reading={lists.reading} checked={lists.checked} busy={busy} requeued={requeued}
-            onRequeue={() => run(async () => setRequeued((await requeueStuck()).requeued.length))} />
+            onRequeue={() => run("Re-queuing stuck items…", async () => setRequeued((await requeueStuck()).requeued.length), "Stuck items re-queued")} />
         </>
       )}
     </Page>
