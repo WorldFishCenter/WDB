@@ -7,6 +7,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { sessionHeader, signedOut } from "../../_proxy";
 
 const API_URL = process.env.WDB_API_URL || "http://127.0.0.1:8000";
+// Match the 5-minute upstream timeout so long draft openings are not cut off by Vercel's default.
+export const maxDuration = 300;
 
 async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;

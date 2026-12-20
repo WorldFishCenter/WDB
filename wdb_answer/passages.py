@@ -68,7 +68,7 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
         return refusal(question, "B", *why)
 
     passages = [p for p, _ in hits]
-    items = {i.id: i for i in store.items(user, scope, _id={"$in": list({p.item for p in passages})})}
+    items = {i.id: i for i in store.items(user, scope, brief=True, _id={"$in": list({p.item for p in passages})})}
     results = [{"type": "search_result", "source": f"passage-{i}", "title": label(items[p.item]),
                 "content": [{"type": "text", "text": p.text}], "citations": {"enabled": True}}
                for i, p in enumerate(passages)]

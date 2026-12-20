@@ -375,3 +375,34 @@ def test_a_tool_an_item_only_uses_is_a_topic_not_a_project():
     one = " ".join(SYSTEM.split())
     assert "project (initiatives, programmes and platforms that WorldFish or its partners run)" in one
     assert "a tool or service an item only uses, such as a survey app or a data repository" in one
+
+
+def test_possible_duplicates_caches_thing_vectors_incrementally(store, files):
+    from wdb_process.things import possible_duplicates
+
+    t1 = Thing(rule_version=1, category="project", name="Peskas Kenya", visibility="org", owners=["ana"])
+    t2 = Thing(rule_version=1, category="project", name="peskas.kenya", visibility="org", owners=["ana"])
+    store.add_things([t1, t2])
+    embedded: list[list[str]] = []
+
+    class CountingEmbedder:
+        model = "test-embed"
+        dimensions = 2
+
+        def __call__(self, texts, *, query):
+            embedded.append(list(texts))
+            return [[1.0, 0.0] for _ in texts]
+
+    emb = CountingEmbedder()
+    first = possible_duplicates(store, emb, files=files)
+    assert len(first["things"]) == 1 and len(embedded) == 1 and len(embedded[0]) == 2
+
+    # Second run with no new things makes zero embedder calls.
+    second = possible_duplicates(store, emb, files=files)
+    assert len(second["things"]) == 1 and len(embedded) == 1
+
+    # Adding one new thing embeds ONLY that new thing.
+    t3 = Thing(rule_version=1, category="place", name="Mozambique", visibility="org", owners=["ana"])
+    store.add_things([t3])
+    possible_duplicates(store, emb, files=files)
+    assert len(embedded) == 2 and len(embedded[1]) == 1 and "Mozambique" in embedded[1][0]

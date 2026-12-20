@@ -39,8 +39,8 @@ class Graph:
 
 
 def load(store: Store, user: str, scope: Scope, exclude: frozenset[str] = frozenset()) -> Graph:
-    items = {i.id: i for i in store.items(user, scope) if i.id not in exclude}
-    names = {t.id: t.name for t in store.things(user, scope)} | {i: label(it) for i, it in items.items()}
+    items = {i.id: i for i in store.items(user, scope, brief=True) if i.id not in exclude}
+    names = {t.id: t.name for t in store.things(user, scope, brief=True)} | {i: label(it) for i, it in items.items()}
     links = [lk for lk in store.links(user, scope)
              if lk.subject in names and lk.object in names and lk.item in items]
     return Graph(links, names, items)

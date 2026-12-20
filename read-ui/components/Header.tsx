@@ -181,7 +181,7 @@ function AdminMenu({ pathname, enabled }: { pathname: string; enabled: boolean }
         (c) => {
           if (!alive) return;
           setCounts(c);
-          if (!c.duplicates_stale || tries >= 6) clearInterval(timer);
+          if (!c.duplicates_stale || tries >= 12) clearInterval(timer);
         },
         () => clearInterval(timer),
       );

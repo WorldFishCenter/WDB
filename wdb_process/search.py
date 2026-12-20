@@ -21,7 +21,7 @@ def search(store: Store, user: str, scope: Scope, question: str, embedder: Embed
     if not found:
         return []
     # The reranker reads each passage as it was embedded: under its item's title and summary.
-    items = {i.id: i for i in store.items(user, scope, _id={"$in": list({p.item for p in found})})}
+    items = {i.id: i for i in store.items(user, scope, brief=True, _id={"$in": list({p.item for p in found})})}
     scores = reranker(question, [f"{items[p.item].title}\n{items[p.item].summary}\n\n{p.text}"
                                  for p in found])
     return sorted(zip(found, scores), key=lambda x: x[1], reverse=True)[:k]

@@ -130,9 +130,13 @@ def compose_messages(document: str, history: list[dict], message: str, docs: lis
                 "content": [{"type": "text", "text": d["text"]}], "citations": {"enabled": True}}
                for i, d in enumerate(docs)]
     messages: list[dict] = []
-    for h in history:
+    for i, h in enumerate(history):
+        reply_text = h["reply"] or "(no reply)"
+        # Cache the prior conversation prefix up to the last assistant reply for multi-turn reuse.
+        assistant = ([{"type": "text", "text": reply_text, "cache_control": {"type": "ephemeral"}}]
+                     if i == len(history) - 1 else reply_text)
         messages += [{"role": "user", "content": [{"type": "text", "text": h["message"]}]},
-                     {"role": "assistant", "content": h["reply"] or "(no reply)"}]
+                     {"role": "assistant", "content": assistant}]
     if not results:
         message = f"(WDB asked the knowledge base and it returned nothing for this message.)\n\n{message}"
     if reading:

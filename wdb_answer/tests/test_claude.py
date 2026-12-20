@@ -70,4 +70,50 @@ def test_with_nothing_recorded_each_mode_takes_its_offline_path():
     assert ans.path.startswith("reasoning→enumeration") and {c.mode for c in ans.claims} == {"A"}
     assert {u.mode: u.code for u in ans.unanswered} == {"B": UnansweredCode.NO_CITABLE_PASSAGE,
                                                        "C": UnansweredCode.NO_TABLE_RESOLVED}
-    assert [job for job, _, _ in b.claude.calls] == ["route", "connections", "passages", "numbers"]
+    jobs = [job for job, _, _ in b.claude.calls]
+    assert jobs[0] == "route" and set(jobs[1:]) == {"connections", "passages", "numbers"}
+
+
+def test_route_batches_unmatched_entities_into_one_embedder_call():
+    from wdb_answer.route import match
+
+    store, _ = memory_kb()
+    batches: list[list[str]] = []
+
+    class CountingEmbedder:
+        model = "counting"
+        dimensions = 2
+
+        def __call__(self, texts, *, query):
+            batches.append(list(texts))
+            return [[1.0, 0.0] for _ in texts]
+
+    entities = [
+        {"as_written": "Alpha", "english": "Alpha", "code": "", "category": "project"},
+        {"as_written": "Beta", "english": "Beta", "code": "", "category": "place"},
+    ]
+    match(store, "ana", "org", entities, CountingEmbedder(), lambda q, docs: [0.0 for _ in docs])
+    assert batches == [["Alpha", "Beta"]]
+
+
+def test_numbers_caches_parquet_reads_by_item_and_content_hash():
+    from wdb_answer.numbers import _read_parquet
+    from wdb_store.models import Item
+
+    reads = 0
+
+    class CountingFiles:
+        def read(self, item_id, name):
+            nonlocal reads
+            reads += 1
+            return b"parquet-bytes"
+
+    files = CountingFiles()
+    item = Item(id="a" * 32, owner="ana", content_hash="sha256:v1")
+    assert _read_parquet(files, item) == b"parquet-bytes"
+    assert _read_parquet(files, item) == b"parquet-bytes"
+    assert reads == 1
+    # A revised version with a new content hash reads fresh bytes.
+    item_v2 = item.model_copy(update={"content_hash": "sha256:v2"})
+    assert _read_parquet(files, item_v2) == b"parquet-bytes"
+    assert reads == 2

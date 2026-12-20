@@ -74,6 +74,19 @@ class GcsFiles:
         for blob in self.bucket.list_blobs(prefix=_folder(item_id), versions=True):
             blob.delete()  # this version: the listed blob carries its generation
 
+    def read_cache(self, name: str) -> bytes | None:
+        """Read a derived cache blob under ``cache/<name>``, or None when absent."""
+        from google.api_core.exceptions import NotFound
+
+        try:
+            return self.bucket.blob(_cache_path(name)).download_as_bytes()
+        except NotFound:
+            return None
+
+    def write_cache(self, name: str, data: bytes) -> None:
+        """Write a derived cache blob under ``cache/<name>``."""
+        self.bucket.blob(_cache_path(name)).upload_from_string(data)
+
 
 class MemoryFiles:
     """In memory, for unit tests; :meth:`put` stands in for the browser's upload."""
@@ -110,6 +123,12 @@ class MemoryFiles:
         for path in [p for p in self.objects if p.startswith(_folder(item_id))]:
             del self.objects[path]
 
+    def read_cache(self, name: str) -> bytes | None:
+        return self.objects.get(_cache_path(name))
+
+    def write_cache(self, name: str, data: bytes) -> None:
+        self.objects[_cache_path(name)] = data
+
 
 DOWNLOAD_MINUTES = 5
 
@@ -130,3 +149,9 @@ def _derived(name: str) -> str:
     if name not in DERIVED:
         raise ValueError(f"Not a derived file: {name!r}")
     return name
+
+
+def _cache_path(name: str) -> str:
+    if name in ("", ".", "..") or any(c in name for c in "/\\\0"):
+        raise ValueError(f"Not a cache file name: {name!r}")
+    return f"cache/{name}"

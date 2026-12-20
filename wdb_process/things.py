@@ -10,6 +10,8 @@ the item is approved. This is the canonical-entity guard as code.
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import json
 import math
 import operator
@@ -256,16 +258,59 @@ def _shared(a: set, b: set) -> float:
     return len(a & b) / min(len(a), len(b)) if a and b else 0.0
 
 
-def possible_duplicates(store: Store, embedder: Embedder) -> dict:
+THING_VECTORS_CACHE = "thing_vectors.json.gz"
+
+
+def _thing_vectors(all_things: list[Thing], embedder: Embedder, files=None) -> list[list[float]]:
+    """Embed ``all_things`` incrementally, reusing cached vectors in ``files`` keyed by
+    ``(embedder.model, sha256(thing_text))`` so only new or renamed things hit Voyage."""
+    if not all_things:
+        return []
+    texts = [thing_text(t) for t in all_things]
+    if files is None or not (hasattr(files, "read_cache") and hasattr(files, "write_cache")):
+        return embedder(texts, query=False)
+
+    cached: dict[str, list[float]] = {}
+    try:
+        raw = files.read_cache(THING_VECTORS_CACHE)
+        if raw:
+            loaded = json.loads(gzip.decompress(raw))
+            if isinstance(loaded, dict):
+                cached = loaded
+    except Exception:
+        cached = {}
+
+    keys = [f"{embedder.model}:{hashlib.sha256(txt.encode()).hexdigest()[:16]}" for txt in texts]
+    missing_idx: list[int] = []
+    seen_missing: set[str] = set()
+    for i, k in enumerate(keys):
+        if k not in cached and k not in seen_missing:
+            seen_missing.add(k)
+            missing_idx.append(i)
+    if missing_idx:
+        fresh = embedder([texts[i] for i in missing_idx], query=False)
+        for i, vec in zip(missing_idx, fresh):
+            cached[keys[i]] = vec
+        # Prune vectors for things that no longer exist or changed text.
+        live_keys = set(keys)
+        pruned = {k: v for k, v in cached.items() if k in live_keys}
+        try:
+            files.write_cache(THING_VECTORS_CACHE, gzip.compress(json.dumps(pruned).encode()))
+        except Exception:
+            pass
+    return [cached[k] for k in keys]
+
+
+def possible_duplicates(store: Store, embedder: Embedder, files=None) -> dict:
     """What an admin may want to merge or delete (T51); nothing merges by itself.
 
     ``things``: pairs of one category that the same readers read (only those can merge), with a name
-    in common (:func:`fold`) or at least :data:`ALIKE` in meaning. Their text is embedded again, with
-    the names merged since: Atlas sends the stored vectors too slowly (71 s for 519 things).
+    in common (:func:`fold`) or at least :data:`ALIKE` in meaning. Vectors are cached incrementally
+    in ``files`` (when given) keyed by thing text so only new/changed things call Voyage.
     ``items``: pairs whose passages share :data:`SAME_TEXT` of their wording, or whose summaries
     :data:`SAME_SUMMARY` (another version of a report, the PDF and the Word file of one text)."""
     all_things = store.all_things()
-    vectors = embedder([thing_text(t) for t in all_things], query=False) if all_things else []
+    vectors = _thing_vectors(all_things, embedder, files=files)
     groups: dict[tuple, list[tuple[Thing, set[str], list[float]]]] = defaultdict(list)
     for t, v in zip(all_things, vectors):
         groups[(t.category, t.readers())].append((t, {fold(n) for n in (t.name, *t.aliases)} - {""}, _unit(v)))

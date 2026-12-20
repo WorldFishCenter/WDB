@@ -11,6 +11,8 @@ filter for ``(user, scope)``. Built next to the old modes, which go at T21.
 from __future__ import annotations
 
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from dataclasses import dataclass
 from typing import Any
 
@@ -57,7 +59,7 @@ def live_backends(store: Store, files, client_factory: Callable[[str], Any] | No
 
 def ideas(store: Store, user: str, scope: Scope) -> frozenset[str]:
     """The ideas ``user`` may read in ``scope``: never evidence for a factual claim (architecture §7)."""
-    return frozenset(i.id for i in store.items(user, scope, kind="idea"))
+    return frozenset(i.id for i in store.items(user, scope, brief=True, kind="idea"))
 
 
 def answer(question: str, user: str, scope: Scope, b: Backends,
@@ -69,11 +71,21 @@ def answer(question: str, user: str, scope: Scope, b: Backends,
     named = ", ".join(t.name for t in routed.things) or "nothing found"
     ra = RouterAnswer(question=question,
                       routes=[Route(mode=m, reason=f"{REASONS[m]}; names: {named}") for m in routed.modes])
+    jobs: list[Callable[[], Any]] = []
     if "A" in routed.modes:
-        merge(ra, connections.answer(b.store, user, scope, question, routed.things, b.claude, exclude))
+        jobs.append(lambda: connections.answer(b.store, user, scope, question, routed.things, b.claude, exclude))
     if "B" in routed.modes:
-        merge(ra, passages.answer(b.store, user, scope, question, routed.things, routed.missing,
-                                  b.embedder, b.reranker, b.claude, exclude=exclude))
+        jobs.append(lambda: passages.answer(b.store, user, scope, question, routed.things, routed.missing,
+                                            b.embedder, b.reranker, b.claude, exclude=exclude))
     if "C" in routed.modes:
-        merge(ra, numbers.answer(b.store, b.files, user, scope, question, b.claude, exclude))
+        jobs.append(lambda: numbers.answer(b.store, b.files, user, scope, question, b.claude, exclude))
+    if len(jobs) <= 1:
+        for run in jobs:
+            merge(ra, run())
+    else:
+        # Run selected modes side by side, then fold in A→B→C order so the answer stays deterministic.
+        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+            futures = [pool.submit(copy_context().run, run) for run in jobs]
+            for f in futures:
+                merge(ra, f.result())
     return ra

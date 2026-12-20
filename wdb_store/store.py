@@ -9,7 +9,9 @@ from __future__ import annotations
 import copy
 import math
 import re
+import threading
 import time
+from collections import OrderedDict
 from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from typing import Any, Iterator, TypeVar
@@ -28,6 +30,7 @@ RULE_VERSION = 1  # until settings names another
 FOUND = {"basis": {"$in": ["extracted", "inferred"]}}  # links processing found, not curated ones
 LISTED = ("text", "table", "steps", "versions")  # the bulk of an item: its page reads them, a list does not
 UNKEPT = "conversations"  # read only by their owner, written at every turn: never kept (Store._memo)
+MEMO_MAX = 256  # bounded per-instance memo entries for the current store version
 
 
 def _doc(record: _Record) -> dict:
@@ -60,20 +63,37 @@ class Store:
     # Per item, the ids its links name; ``query`` is a scope-filter query.
     def _link_ends(self, query: dict) -> dict[str, set[str]]: ...
 
-    _memo_at: Any = object()
-    _memo_kept: dict = {}
+    def _memo_state(self) -> tuple[threading.Lock, OrderedDict]:
+        lock = self.__dict__.get("_memo_lock")
+        if lock is None:
+            lock = threading.Lock()
+            self.__dict__["_memo_lock"] = lock
+            self.__dict__["_memo_at"] = object()
+            self.__dict__["_memo_kept"] = OrderedDict()
+        return lock, self.__dict__["_memo_kept"]
 
     def _memo(self, key: Any, read: Any) -> Any:
         """``read()`` once per version of the store. ``key`` is the whole query, the scope filter's
         user included, so one reader is never given what another may read."""
         v = self._version()
-        if v != self._memo_at:
-            # ponytail: one version's reads, every reader's, unbounded; an LRU if readers grow to thousands.
-            self._memo_kept, self._memo_at = {}, v
-        kept = self._memo_kept
-        if (v, key) not in kept:
-            kept[(v, key)] = read()
-        return kept[(v, key)]
+        lock, _ = self._memo_state()
+        with lock:
+            if v != self.__dict__["_memo_at"]:
+                self.__dict__["_memo_kept"] = OrderedDict()
+                self.__dict__["_memo_at"] = v
+            kept: OrderedDict = self.__dict__["_memo_kept"]
+            if (v, key) in kept:
+                kept.move_to_end((v, key))
+                return kept[(v, key)]
+        value = read()
+        with lock:
+            if v == self.__dict__["_memo_at"]:
+                kept = self.__dict__["_memo_kept"]
+                kept[(v, key)] = value
+                kept.move_to_end((v, key))
+                while len(kept) > MEMO_MAX:
+                    kept.popitem(last=False)
+        return value
 
     # ---- settings ----
     def get_setting(self, key: str, default: Any = None) -> Any:
@@ -577,6 +597,9 @@ class MemoryStore(Store):
     def __init__(self) -> None:
         self.data: dict[str, dict[str, dict]] = {c: {} for c in COLLECTIONS}
         self.version = 0
+        self._memo_lock = threading.Lock()
+        self._memo_at: Any = object()
+        self._memo_kept: OrderedDict = OrderedDict()
 
     def _version(self):
         return self.version
@@ -731,6 +754,9 @@ class MongoStore(Store):
         )
         db = self.client.get_default_database("wdb")
         self.collections = {c: db[prefix + c] for c in COLLECTIONS}
+        self._memo_lock = threading.Lock()
+        self._memo_at: Any = object()
+        self._memo_kept: OrderedDict = OrderedDict()
 
     def ensure_indexes(self) -> None:
         for coll, indexes in INDEXES.items():

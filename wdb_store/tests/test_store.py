@@ -304,3 +304,14 @@ def test_erasing_a_deleted_item_leaves_no_orphans_and_a_shared_thing_stays(store
     assert (left.aliases, left.codes, left.owners, left.visibility) == ([], [], ["user_b"], "org")
     assert [lk.object for lk in store.item_links(keep.id)] == [shared.id]
     assert [p.item for p in store.passages("user_b", "org")] == [keep.id]
+
+
+def test_memo_is_isolated_per_store_instance():
+    from wdb_store.store import MemoryStore
+
+    a, b = MemoryStore(), MemoryStore()
+    a.add_things([Thing(rule_version=1, category="place", name="Kenya", visibility="org", owners=["ana"])])
+    b.add_things([Thing(rule_version=1, category="place", name="Mozambique", visibility="org", owners=["ana"])])
+    assert [t.name for t in a.things("ana", "org")] == ["Kenya"]
+    assert [t.name for t in b.things("ana", "org")] == ["Mozambique"]
+    assert a._memo_kept is not b._memo_kept

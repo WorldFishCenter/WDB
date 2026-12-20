@@ -67,17 +67,25 @@ def match(store: Store, user: str, scope: Scope, entities: list[dict], embedder,
     for t in store.things(user, scope):
         for k in (t.name, *t.aliases, *t.codes):
             index.setdefault(_key(k), t)
-    found: dict[str, Thing] = {}
-    missing = []
-    for e in entities:
+    resolved: list[Thing | None] = []
+    unresolved: list[tuple[int, str]] = []
+    for i, e in enumerate(entities):
         names = [e["as_written"], e["english"], e["code"]]
         t = next((index[k] for k in map(_key, names) if k and k in index), None)
+        resolved.append(t)
         if t is None:
-            query = e["english"] or e["as_written"]
-            near = store.search_things(user, scope, embedder([query], query=True)[0], CANDIDATES)
+            unresolved.append((i, e["english"] or e["as_written"]))
+    if unresolved:
+        # Batch every unmatched entity into one embedding call instead of one round-trip each.
+        vectors = embedder([q for _, q in unresolved], query=True)
+        for (i, query), vec in zip(unresolved, vectors):
+            near = store.search_things(user, scope, vec, CANDIDATES)
             scores = reranker(query, [thing_text(c) for c in near])
             best = max(zip(scores, near), key=lambda x: x[0], default=None)
-            t = best[1] if best and best[0] >= MATCH_FLOOR else None
+            resolved[i] = best[1] if best and best[0] >= MATCH_FLOOR else None
+    found: dict[str, Thing] = {}
+    missing = []
+    for e, t in zip(entities, resolved):
         if t is None:
             missing.append(e)
         else:

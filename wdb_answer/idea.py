@@ -16,6 +16,7 @@ section is a typed refusal, never filled from another.
 from __future__ import annotations
 
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 
 from wdb_contract import Answer, Claim, Idea, Route, RouterAnswer, Unanswered, UnansweredCode, merge, refusal
 from wdb_process.things import thing_text
@@ -49,12 +50,24 @@ def by_meaning(store, user: str, text: str, embedder, reranker) -> list[Thing]:
     keeps a name's nearest thing (:data:`MATCH_FLOOR`)."""
     size = -(-len(text) // WINDOWS) or 1
     pieces = [text[i:i + size] for i in range(0, len(text), size)]
-    found: dict[str, Thing] = {}
-    for piece, vector in zip(pieces, embedder(pieces, query=True)):
+    vectors = embedder(pieces, query=True)
+
+    def _one(pair: tuple[str, list[float]]) -> list[Thing]:
+        piece, vector = pair
         near = store.search_things(user, SCOPE, vector, CANDIDATES)
-        for score, t in zip(reranker(piece, [thing_text(c) for c in near]), near):
-            if score >= MATCH_FLOOR:
-                found.setdefault(t.id, t)
+        return [t for score, t in zip(reranker(piece, [thing_text(c) for c in near]), near)
+                if score >= MATCH_FLOOR]
+
+    found: dict[str, Thing] = {}
+    pairs = list(zip(pieces, vectors))
+    if len(pairs) <= 1:
+        hits = [_one(p) for p in pairs]
+    else:
+        with ThreadPoolExecutor(max_workers=len(pairs)) as pool:
+            hits = list(pool.map(_one, pairs))
+    for group in hits:
+        for t in group:
+            found.setdefault(t.id, t)
     return list(found.values())
 
 

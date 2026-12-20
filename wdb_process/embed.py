@@ -8,11 +8,9 @@ vectors and scores, for tests.
 
 from __future__ import annotations
 
-import json
 import os
+import threading
 import time
-import urllib.error
-import urllib.request
 from typing import Protocol
 
 
@@ -40,18 +38,33 @@ class VoyageError(RuntimeError):
         self.status_code = status_code
 
 
+_HTTP_LOCK = threading.Lock()
+_HTTP_CLIENT = None
+
+
+def _http():
+    """Shared keep-alive HTTP client so Voyage calls reuse TLS connections across threads."""
+    global _HTTP_CLIENT
+    if _HTTP_CLIENT is None:
+        with _HTTP_LOCK:
+            if _HTTP_CLIENT is None:
+                import httpx
+
+                _HTTP_CLIENT = httpx.Client(timeout=120.0)
+    return _HTTP_CLIENT
+
+
 def _post(url: str, key_env: str, body: dict) -> dict:
-    """POST JSON; waits and retries on a rate limit or a server error."""
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={
-        "Authorization": f"Bearer {os.environ[key_env]}", "Content-Type": "application/json"})
+    """POST JSON over a pooled connection; waits and retries on a rate limit or a server error."""
+    headers = {"Authorization": f"Bearer {os.environ[key_env]}", "Content-Type": "application/json"}
+    client = _http()
     for attempt in range(8):  # waits up to about two minutes in all: past a per-minute limit
-        try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
-                return json.load(resp)
-        except urllib.error.HTTPError as e:
-            if e.code != 429 and e.code < 500 or attempt == 7:
-                raise VoyageError(f"{url}: {e.code} {e.read().decode(errors='replace')}", e.code) from e
-            time.sleep(float(e.headers.get("Retry-After") or 2 ** attempt))
+        resp = client.post(url, json=body, headers=headers)
+        if resp.is_success:
+            return resp.json()
+        if (resp.status_code != 429 and resp.status_code < 500) or attempt == 7:
+            raise VoyageError(f"{url}: {resp.status_code} {resp.text}", resp.status_code)
+        time.sleep(float(resp.headers.get("Retry-After") or 2 ** attempt))
     raise AssertionError("unreachable")
 
 

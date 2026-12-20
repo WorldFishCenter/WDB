@@ -10,6 +10,8 @@ import json
 import logging
 import re
 import tempfile
+import threading
+from collections import OrderedDict
 
 from wdb_contract import Answer, CitationC, Claim, Figure, Unanswered, UnansweredCode, refusal
 from wdb_store.models import Item, Scope
@@ -20,6 +22,32 @@ from .claude import Claude, NoRecording
 log = logging.getLogger(__name__)
 MAX_ROWS = 50
 TOP = 10  # bars a chart draws; every row stays in the table under it
+PARQUET_CACHE_BYTES = 64 * 1024 * 1024  # bounded in-memory cache of downloaded Parquet tables
+_PARQUET_LOCK = threading.Lock()
+_PARQUET_CACHE: OrderedDict[tuple[int, str, str], bytes] = OrderedDict()
+_PARQUET_BYTES = 0
+
+
+def _read_parquet(files, item: Item) -> bytes:
+    """Read ``table.parquet`` once per (files backend, item, content_hash) within a bounded LRU."""
+    global _PARQUET_BYTES
+    key = (id(files), item.id, item.content_hash)
+    with _PARQUET_LOCK:
+        if key in _PARQUET_CACHE:
+            _PARQUET_CACHE.move_to_end(key)
+            return _PARQUET_CACHE[key]
+    data = files.read(item.id, "table.parquet")
+    if len(data) <= PARQUET_CACHE_BYTES:
+        with _PARQUET_LOCK:
+            if key not in _PARQUET_CACHE:
+                _PARQUET_CACHE[key] = data
+                _PARQUET_BYTES += len(data)
+            else:
+                _PARQUET_CACHE.move_to_end(key)
+            while _PARQUET_BYTES > PARQUET_CACHE_BYTES and _PARQUET_CACHE:
+                _, evicted = _PARQUET_CACHE.popitem(last=False)
+                _PARQUET_BYTES -= len(evicted)
+    return data
 
 SYSTEM = """You answer one quantitative question for WDB, WorldFish's knowledge base, by writing one DuckDB query over one of the datasets below, or by saying you cannot.
 
@@ -149,7 +177,8 @@ def _rows_text(rows: list[dict]) -> str:
 
 def answer(store: Store, files, user: str, scope: Scope, question: str, claude: Claude,
            exclude: frozenset[str] = frozenset()) -> Answer:
-    datasets = [d for d in store.items(user, scope, kind="dataset") if d.table and d.id not in exclude]
+    datasets = sorted((d for d in store.items(user, scope, kind="dataset") if d.table and d.id not in exclude),
+                      key=lambda d: d.id)
     if not datasets:
         return refusal(question, "C", UnansweredCode.NO_TABLE_RESOLVED, "the knowledge base holds no dataset")
     by_id = {d.id: d for d in datasets}
@@ -174,7 +203,7 @@ def answer(store: Store, files, user: str, scope: Scope, question: str, claude: 
             return refusal(question, "C", UnansweredCode.NO_TABLE_RESOLVED,
                            plan.get("reason") or "no dataset holds what is asked")
         try:
-            rows = run(files.read(item.id, "table.parquet"), plan["sql"])
+            rows = run(_read_parquet(files, item), plan["sql"])
             break
         except QueryError as e:
             error = str(e)

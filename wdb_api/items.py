@@ -746,7 +746,7 @@ def _cached_duplicates(b: Backends) -> dict:
     cached = b.store.get_cache("duplicates")
     if cached and cached.get("store_version") == v and cached.get("rule_version") == rv:
         return cached
-    found = possible_duplicates(b.store, b.embedder)
+    found = possible_duplicates(b.store, b.embedder, files=b.files)
     snap = {
         "store_version": v,
         "rule_version": rv,

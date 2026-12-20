@@ -128,6 +128,7 @@ def test_the_composer_reads_history_as_turns_and_evidence_last():
     msgs = compose_messages("the doc", history, "now?", [{"title": "t", "text": "x"}])
     assert [m["role"] for m in msgs] == ["user", "assistant", "user"]
     assert msgs[0]["content"][0]["cache_control"] == {"type": "ephemeral"} and "the doc" in msgs[0]["content"][0]["text"]
+    assert msgs[1]["content"][0]["cache_control"] == {"type": "ephemeral"}
     assert [c["type"] for c in msgs[-1]["content"]] == ["search_result", "text"]
     assert all(c["type"] == "text" for m in msgs[:-1] for c in (m["content"] if isinstance(m["content"], list) else []))
     (plan,) = plan_messages("the doc", history, "now?")
