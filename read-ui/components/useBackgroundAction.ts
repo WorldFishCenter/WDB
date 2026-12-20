@@ -24,8 +24,6 @@ export function useBackgroundAction(
   const mounted = useRef(true);
   const ownRun = useRef(false);
   const prevRunning = useRef(taskRunning);
-  const reloadRef = useRef(onReload);
-  reloadRef.current = onReload;
 
   useEffect(() => {
     mounted.current = true;
@@ -34,14 +32,22 @@ export function useBackgroundAction(
     };
   }, []);
 
+  const reload = useCallback(async () => {
+    try {
+      await onReload();
+    } catch (e) {
+      if (mounted.current) setError((e as Error).message);
+    }
+  }, [onReload]);
+
   // Only reload on a `true → false` transition initiated outside this mount (navigated away & back).
   useEffect(() => {
     const wasRunning = prevRunning.current;
     prevRunning.current = taskRunning;
     if (wasRunning && !taskRunning && !ownRun.current) {
-      void reloadRef.current();
+      void reload();
     }
-  }, [taskRunning]);
+  }, [taskRunning, reload]);
 
   const run = useCallback(
     async (
@@ -49,7 +55,7 @@ export function useBackgroundAction(
       options?: { label?: string; doneLabel?: string; after?: () => Promise<unknown> },
     ) => {
       const label = options?.label ?? "Working…";
-      const after = options?.after ?? reloadRef.current;
+      const after = options?.after ?? reload;
       ownRun.current = true;
       if (mounted.current) {
         setLocalBusy(true);
@@ -65,10 +71,10 @@ export function useBackgroundAction(
         if (mounted.current) setLocalBusy(false);
       }
     },
-    [taskKey, href],
+    [taskKey, href, reload],
   );
 
-  return { busy: localBusy || taskRunning, error, setError, run };
+  return { busy: localBusy || taskRunning, error, setError, reload, run };
 }
 
 /** Debounced async query hook: fires immediately on mount, then debounces subsequent keystrokes. */
@@ -81,7 +87,10 @@ export function useDebouncedQuery<T>(
   const [data, setData] = useState<T>(initial);
   const first = useRef(true);
   const fnRef = useRef(fetchFn);
-  fnRef.current = fetchFn;
+
+  useEffect(() => {
+    fnRef.current = fetchFn;
+  }, [fetchFn]);
 
   useEffect(() => {
     let live = true;

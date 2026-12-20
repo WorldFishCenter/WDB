@@ -27,7 +27,6 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const pathRef = useRef(pathname);
-  pathRef.current = pathname;
 
   const preview = pathname.startsWith("/preview");
   const { user, isLoaded } = useUser();
@@ -55,6 +54,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   }, [userId]);
 
   useEffect(() => {
+    pathRef.current = pathname;
     onPathChange(pathname);
   }, [pathname]);
 

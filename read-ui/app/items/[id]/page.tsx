@@ -33,15 +33,11 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   const [removed, setRemoved] = useState<Removed | null>(null); // the last link taken off, to undo
   const picker = useRef<HTMLInputElement>(null); // the new version's file
 
-  const load = useCallback(
-    () => itemPage(id).then(setPage, (e: Error) => setError(e.message)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [id],
-  );
-  const { busy, error, setError, run } = useBackgroundAction(`item:${id}`, `/items/${id}`, load);
+  const fetchPage = useCallback(() => itemPage(id).then(setPage), [id]);
+  const { busy, error, reload, run } = useBackgroundAction(`item:${id}`, `/items/${id}`, fetchPage);
   useEffect(() => {
-    void load();
-  }, [load]);
+    void reload();
+  }, [reload]);
 
   // Processing runs after the item is added: look again until it is done, and say so when it is.
   const processing = page?.item.state === "processing";
@@ -56,7 +52,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
     return () => clearInterval(timer);
   }, [processing, id]);
 
-  const act = (work: () => Promise<unknown>, after: () => Promise<unknown> = load, label = "Updating item…", doneLabel?: string) =>
+  const act = (work: () => Promise<unknown>, after: () => Promise<unknown> = reload, label = "Updating item…", doneLabel?: string) =>
     run(work, { label, doneLabel, after });
 
   if (!page) {
@@ -126,7 +122,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
             <input ref={picker} type="file" hidden onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (file) act(() => uploadVersion(id, file), load, "Uploading new version…", "New version uploaded");
+              if (file) act(() => uploadVersion(id, file), reload, "Uploading new version…", "New version uploaded");
             }} />
           </>
         )}

@@ -22,15 +22,11 @@ export default function DuplicatesPage() {
   const [tab, setTab] = useState<Tab>("things");
   const [outcome, setOutcome] = useState("");
 
-  const load = useCallback(
-    () => duplicates().then(setFound, (e: Error) => setError(e.message)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
-  const { busy, error, setError, run } = useBackgroundAction("duplicates", "/duplicates", load);
+  const fetchDuplicates = useCallback(() => duplicates().then(setFound), []);
+  const { busy, error, reload, run } = useBackgroundAction("duplicates", "/duplicates", fetchDuplicates);
   useEffect(() => {
-    void load();
-  }, [load]);
+    void reload();
+  }, [reload]);
 
   const act = (label: string, work: () => Promise<unknown>, done: string, doneLabel: string) => {
     setOutcome("");

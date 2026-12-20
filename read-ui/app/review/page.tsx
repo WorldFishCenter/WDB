@@ -25,19 +25,17 @@ export default function ReviewPage() {
   const [failed, setFailed] = useState<{ name: string; error: string }[]>([]);
   const [requeued, setRequeued] = useState<number | null>(null);
 
-  const load = useCallback(
+  const fetchLists = useCallback(
     () =>
       Promise.all([reviewQueue(), reviewQueue("deleted"), reviewQueue("processing"), refreshes()]).then(
         ([pending, deleted, reading, checked]) => setLists({ pending, deleted, reading, checked }),
-        (e: Error) => setError(e.message),
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  const { busy, error, setError, run: runAction } = useBackgroundAction("review", "/review", load);
+  const { busy, error, reload, run: runAction } = useBackgroundAction("review", "/review", fetchLists);
   useEffect(() => {
-    void load();
-  }, [load]);
+    void reload();
+  }, [reload]);
 
   const run = (label: string, work: () => Promise<unknown>, doneLabel?: string) =>
     runAction(work, { label, doneLabel });
