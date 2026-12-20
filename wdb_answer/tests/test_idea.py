@@ -5,8 +5,8 @@ import pytest
 
 from wdb_answer.fixtures import BOBS, DATA, DOC, memory_backends, memory_kb
 from wdb_answer.idea import QUESTIONS, link_sections
+from wdb_answer.passages import search
 from wdb_contract import UnansweredCode, Verdict
-from wdb_process.search import search
 from wdb_store.models import Item, Link, Passage, State, Thing
 from wdb_store.store import _doc
 
@@ -50,7 +50,7 @@ def kb():
 def _run(kb, idea_id, user="ana"):
     store, _ = kb
     named = [lk.object for lk in store.item_links(idea_id) if lk.relation == "about"]
-    anchors = store.things(user, "both", _id={"$in": named})
+    anchors = store.things(user, "both", thing_ids=named)
     return dict(zip(QUESTIONS, link_sections(store, user, anchors, [])))
 
 
@@ -74,7 +74,8 @@ def test_no_idea_is_ever_evidence(kb):
     assert all(not cited(sec) & {COVERED, OTHER} for sec in s.values())
     store, _ = kb
     b = memory_backends(kb)
-    hits = search(store, "ana", "both", "Mozambique", b.embedder, b.reranker, exclude=frozenset({COVERED, BARE, OTHER}))
+    hits, _ = search(store, "ana", "both", "Mozambique", b.embedder, b.reranker,
+                     exclude=frozenset({COVERED, BARE, OTHER}))
     assert hits and {p.item for p, _ in hits} == {DOC}
 
 

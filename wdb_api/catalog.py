@@ -188,7 +188,7 @@ def graph_data(store: Store, by: Caller) -> GraphData:
     for item_id, ends in store.named(by.user, "both").items():
         for end in ends & things.keys() if item_id in items else ():
             mentions[end].add(item_id)
-    links = [lk for lk in store.links(by.user, "both", relation={"$nin": ["about"]})
+    links = [lk for lk in store.links(by.user, "both", exclude_relations=("about",))
              if lk.item in items and {lk.subject, lk.object} <= things.keys()]
     cited = set().union(*mentions.values()) if mentions else set()
     return GraphData(

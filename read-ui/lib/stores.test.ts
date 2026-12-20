@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { getAddSnapshot, resetAddStore, submitAddText } from "./addStore";
+import { deriveAddQueue, getAddSnapshot, resetAddStore, setAddKind, setAddLinks, submitAddText, submitCurrentAdd } from "./addStore";
 import {
   hasInFlightWork,
   onPathChange,
@@ -171,5 +171,33 @@ test("addStore navigates when finishing on /add, surfaces Item added when off-pa
   } finally {
     setTransport(null);
     setNavigationAdapter(null);
+  }
+});
+
+test("deriveAddQueue and submitCurrentAdd own link-batch submission without page round-trips", async () => {
+  resetRuntimeForTests();
+  onUserChange("ana");
+  resetAddStore();
+  const posted: unknown[] = [];
+  setTransport({
+    fetch: (async (_url: string, init?: { body?: BodyInit | null }) => {
+      posted.push(JSON.parse(String(init?.body ?? "{}")));
+      return Response.json({ item: { id: `i${posted.length}`, title: "Page" }, new: true });
+    }) as typeof fetch,
+  });
+
+  try {
+    setAddKind("link");
+    setAddLinks("https://example.org/a\nhttps://example.org/b\nhttps://example.org/a");
+    const derived = deriveAddQueue(getAddSnapshot());
+    assert.equal(derived.ready, true);
+    assert.equal(derived.submitLabel, "Add 2 links");
+    assert.equal(await submitCurrentAdd(), true);
+    // Allow queued batch promises to settle.
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(posted.length, 2);
+    assert.equal(getAddSnapshot().entries.length, 2);
+  } finally {
+    setTransport(null);
   }
 });

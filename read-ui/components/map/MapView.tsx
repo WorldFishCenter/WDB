@@ -312,14 +312,16 @@ function style(font: string): cytoscape.StylesheetJson {
     {
       selector: "node",
       style: {
-        "background-color": "data(color)", width: "data(size)", height: "data(size)",
-        "border-width": 1.5, "border-color": CY_COLORS.bgNode, label: "data(label)", "font-family": font,
+        "border-width": 1.5, "border-color": CY_COLORS.bgNode, "font-family": font,
         "font-size": 9, "font-weight": 600, color: CY_COLORS.textNode, "text-valign": "bottom",
         "text-margin-y": 4, "text-outline-width": 2.4, "text-outline-color": CY_COLORS.bgNode,
         "text-wrap": "ellipsis", "text-max-width": "120px", "min-zoomed-font-size": 9,
         "transition-property": "opacity", "transition-duration": 180,
       },
     },
+    { selector: "node[label]", style: { label: "data(label)" } },
+    { selector: "node[color]", style: { "background-color": "data(color)" } },
+    { selector: "node[size]", style: { width: "data(size)", height: "data(size)" } },
     { selector: "node.major", style: { "font-size": 11, "min-zoomed-font-size": 9 } },
     { selector: "node.named, node.sel, node.lit", style: { "min-zoomed-font-size": 0, "z-index": 20 } },
     {

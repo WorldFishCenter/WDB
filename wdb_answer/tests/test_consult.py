@@ -237,7 +237,7 @@ def test_things_found_by_meaning_reach_initiatives_two_links_away_but_not_throug
     b = _b(kb, {})
     near = by_meaning(store, "ana", "Farming red algae along the coast " * 50, b.embedder, b.reranker)
     assert [t.id for t in near] == ["sw"]   # the only thing with a vector; the flat reranker scores 0.9
-    mz = store.things("ana", "both", _id="mz")
+    mz = store.things("ana", "both", thing_id="mz")
     s = dict(zip(QUESTIONS, link_sections(store, "ana", mz, [], near)))
     texts = [c.text for c in s["initiatives"].claims]
     assert "Peskas operates in Mozambique" in texts

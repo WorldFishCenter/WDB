@@ -314,14 +314,11 @@ def test_memo_is_isolated_per_store_instance():
     b.add_things([Thing(rule_version=1, category="place", name="Mozambique", visibility="org", owners=["ana"])])
     assert [t.name for t in a.things("ana", "org")] == ["Kenya"]
     assert [t.name for t in b.things("ana", "org")] == ["Mozambique"]
-    assert a._memo_kept is not b._memo_kept
+    assert a._memo_store is not b._memo_store
 
 
 def test_mongo_version_coalesces_reads_and_invalidates_on_write():
-    import threading
-    from collections import OrderedDict
-
-    from wdb_store.store import MongoStore
+    from wdb_store.store import COLLECTIONS, MongoStore
 
     calls = {"find": 0, "inc": 0, "val": 7}
 
@@ -334,23 +331,18 @@ def test_mongo_version_coalesces_reads_and_invalidates_on_write():
             calls["inc"] += 1
             calls["val"] += 1
 
-    ms = MongoStore.__new__(MongoStore)
-    ms.collections = {"settings": FakeSettings()}
-    ms._memo_lock = threading.Lock()
-    ms._memo_at = object()
-    ms._memo_kept = OrderedDict()
-    ms._version_lock = threading.Lock()
-    ms._version_cached = None
-    ms._version_at = 0.0
-    ms._version_ttl = 5.0
+        def replace_one(self, query, doc, upsert=False, session=None):
+            pass
 
-    assert ms._version() == 7 and ms._version() == 7 and calls["find"] == 1
-    ms._moved("items", None)
-    assert ms._version() == 8 and calls["find"] == 2 and calls["inc"] == 1
+    fake_db = {c: FakeSettings() for c in COLLECTIONS}
+    ms = MongoStore(db=fake_db, version_ttl=5.0)
+
+    assert ms.store_version() == 7 and ms.store_version() == 7 and calls["find"] == 1
+    ms.set_setting("rule_version", 2)
+    assert ms.store_version() == 8 and calls["find"] == 2 and calls["inc"] == 1
 
 
-def test_gcs_download_url_reuses_valid_credentials(monkeypatch):
-    import threading
+def test_gcs_download_url_reuses_valid_credentials():
     from types import SimpleNamespace
 
     from wdb_store.files import GcsFiles
@@ -369,8 +361,6 @@ def test_gcs_download_url_reuses_valid_credentials(monkeypatch):
             self.valid = True
 
     creds = FakeCreds()
-    monkeypatch.setattr("google.auth.default", lambda: (creds, "proj"))
-
     signed = []
 
     class FakeBlob:
@@ -378,10 +368,8 @@ def test_gcs_download_url_reuses_valid_credentials(monkeypatch):
             signed.append(kw["access_token"])
             return "https://signed"
 
-    gf = GcsFiles.__new__(GcsFiles)
-    gf.bucket = SimpleNamespace(blob=lambda path: FakeBlob())
-    gf._creds = None
-    gf._creds_lock = threading.Lock()
+    fake_client = SimpleNamespace(bucket=lambda name: SimpleNamespace(blob=lambda path: FakeBlob()))
+    gf = GcsFiles(client=fake_client, credentials_provider=lambda: creds)
 
     assert gf.download_url("a" * 32, "r.pdf", filename="r.pdf") == "https://signed"
     assert gf.download_url("a" * 32, "r.pdf", filename="r.pdf") == "https://signed"

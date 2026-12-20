@@ -9,12 +9,48 @@ from __future__ import annotations
 import re
 import threading
 import unicodedata
+from collections import OrderedDict
+from collections.abc import Callable
 from datetime import timedelta
+from typing import Any
 from urllib.parse import quote
 
 BUCKET = "wdb-kb"
 # Files processing writes next to the original (architecture §4.1); an original may not take these names.
 DERIVED = ("table.parquet", "text.json")
+READ_CACHE_BYTES = 64 * 1024 * 1024  # bounded per-instance LRU cache for read_cached()
+
+
+class Files:
+    """Common file-store base owning bounded per-instance caching for immutable versioned reads."""
+
+    def __init__(self, *, cache_bytes: int = READ_CACHE_BYTES) -> None:
+        self._cache_limit = cache_bytes
+        self._cache_lock = threading.Lock()
+        self._cache: OrderedDict[tuple[str, str, str], bytes] = OrderedDict()
+        self._cache_bytes = 0
+
+    def read(self, item_id: str, name: str) -> bytes: ...
+
+    def read_cached(self, item_id: str, name: str, version_key: str) -> bytes:
+        """Read ``(item_id, name)`` once per ``version_key`` within this instance's bounded LRU."""
+        key = (item_id, name, version_key)
+        with self._cache_lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+                return self._cache[key]
+        data = self.read(item_id, name)
+        if len(data) <= self._cache_limit:
+            with self._cache_lock:
+                if key not in self._cache:
+                    self._cache[key] = data
+                    self._cache_bytes += len(data)
+                else:
+                    self._cache.move_to_end(key)
+                while self._cache_bytes > self._cache_limit and self._cache:
+                    _, evicted = self._cache.popitem(last=False)
+                    self._cache_bytes -= len(evicted)
+        return data
 
 
 def object_path(item_id: str, name: str) -> str:
@@ -26,14 +62,20 @@ def object_path(item_id: str, name: str) -> str:
     return f"items/{item_id}/{name}"
 
 
-class GcsFiles:
+class GcsFiles(Files):
     """The browser uploads straight to the object through a resumable upload session the API opens
     for that one path (Cloud Run caps a request at 32 MB)."""
 
-    def __init__(self, bucket: str = BUCKET, client=None) -> None:
-        from google.cloud import storage  # imported here: it is slow and warns about grpcio
+    def __init__(self, bucket: str = BUCKET, client=None, *,
+                 credentials_provider: Callable[[], Any] | None = None,
+                 cache_bytes: int = READ_CACHE_BYTES) -> None:
+        super().__init__(cache_bytes=cache_bytes)
+        if client is None:
+            from google.cloud import storage  # imported here: it is slow and warns about grpcio
 
-        self.bucket = (client or storage.Client()).bucket(bucket)
+            client = storage.Client()
+        self.bucket = client.bucket(bucket)
+        self._creds_provider = credentials_provider
         self._creds = None
         self._creds_lock = threading.Lock()
 
@@ -59,9 +101,12 @@ class GcsFiles:
         RUNNING.md): Cloud Run holds no key."""
         with self._creds_lock:
             if self._creds is None:
-                import google.auth
+                if self._creds_provider is not None:
+                    self._creds = self._creds_provider()
+                else:
+                    import google.auth
 
-                self._creds, _ = google.auth.default()
+                    self._creds, _ = google.auth.default()
             if not getattr(self._creds, "valid", False) or not getattr(self._creds, "token", None):
                 from google.auth.transport.requests import Request
 
@@ -96,10 +141,11 @@ class GcsFiles:
         self.bucket.blob(_cache_path(name)).upload_from_string(data)
 
 
-class MemoryFiles:
+class MemoryFiles(Files):
     """In memory, for unit tests; :meth:`put` stands in for the browser's upload."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, cache_bytes: int = READ_CACHE_BYTES) -> None:
+        super().__init__(cache_bytes=cache_bytes)
         self.objects: dict[str, bytes] = {}
 
     def upload_url(self, item_id: str, name: str, *, content_type: str, size: int,

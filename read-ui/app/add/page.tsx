@@ -7,10 +7,11 @@ import { Icon } from "@/components/Icon";
 import { TypePicker } from "@/components/items/TypePicker";
 import { Confirm, DELETING } from "@/components/items/Confirm";
 import { useAddQueue, type AddEntry } from "@/components/useAppState";
+import { isAddEntryDone } from "@/lib/addStore";
 import { editItem, itemName, moveItem, STATE_LABEL, when, type AddInput, type ItemType } from "@/lib/items";
 import { BROWSE, myItemsQuery, type Browse } from "@/lib/search";
 import { FindAndSort, Pager, useListing } from "@/components/items/ListControls";
-import { FILE_TYPES, MAX_BATCH, parseLinks, summary, type Status } from "@/lib/batch";
+import { FILE_TYPES, MAX_BATCH, summary, type Status } from "@/lib/batch";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
@@ -29,15 +30,13 @@ const STATUS_LABEL: Record<Status["state"], string> = {
   duplicate: "Already in WDB",
   failed: "Not added",
 };
-const done = (e: AddEntry) => e.status.state === "added" || e.status.state === "duplicate";
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** Add files and links (many at once), a note or an idea; private unless the person shares them. Their items below. */
 export default function AddPage() {
   const queue = useAddQueue();
   const {
     kind, setKind, links, setLinks, text, setText, entries, leftOut, share, setShare,
-    running, submitting, submitError, completedAt,
+    running, submitting, submitError, completedAt, ready, submitLabel,
   } = queue;
   const input = useRef<HTMLInputElement>(null);
   const progress = useRef<HTMLParagraphElement>(null);
@@ -75,31 +74,16 @@ export default function AddPage() {
     setBusy(false);
   }
 
-  const waiting = entries.filter((e) => e.status.state === "waiting");
-  const room = MAX_BATCH - entries.filter((e) => !done(e)).length;
-  const pasted = parseLinks(links);
-
   const send = (batch: AddEntry[]) => {
     progress.current?.focus();
     void queue.send(batch);
   };
 
-  function addLinks() {
-    progress.current?.focus();
-    queue.addLinks(pasted);
-  }
-
-  const ready = kind === "file" ? waiting.length > 0 : kind === "link" ? pasted.length > 0 && room > 0 : text.trim() !== "";
-  const label =
-    running ? "Adding…"
-    : kind === "file" && waiting.length ? `Add ${plural(waiting.length, "file")}`
-    : kind === "link" && pasted.length ? `Add ${plural(Math.min(pasted.length, room), "link")}`
-    : busy || submitting ? "Adding…" : "Add";
+  const label = busy ? "Adding…" : submitLabel;
 
   async function add() {
-    if (kind === "file") return send(waiting);
-    if (kind === "link") return addLinks();
-    await queue.addText(kind, text);
+    if (kind === "file" || kind === "link") progress.current?.focus();
+    await queue.submitCurrent();
   }
 
   return (
@@ -176,7 +160,7 @@ export default function AddPage() {
                       {e.status.state === "failed" && <span className={s.labelHint}>{e.status.error}</span>}
                     </span>
                     <span
-                      className={`${x.meta} ${e.status.state === "failed" ? s.statusBack : done(e) ? s.statusDone : ""}`}
+                      className={`${x.meta} ${e.status.state === "failed" ? s.statusBack : isAddEntryDone(e) ? s.statusDone : ""}`}
                     >
                       {e.status.state === "adding" && <span className={s.spinner} aria-hidden="true" />}{" "}
                       {STATUS_LABEL[e.status.state]}
@@ -244,7 +228,7 @@ export default function AddPage() {
           <button type="button" className={`${s.btn} ${s.primary}`} onClick={add} disabled={!ready || busy || running || submitting}>
             {label}
           </button>
-          {!running && entries.some(done) && (
+          {!running && entries.some(isAddEntryDone) && (
             <button type="button" className={s.textBtn} onClick={queue.clearDone}>
               Clear what was added
             </button>

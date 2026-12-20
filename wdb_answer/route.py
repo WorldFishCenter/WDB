@@ -60,6 +60,20 @@ def _key(s: str) -> str:
     return " ".join(s.casefold().split())
 
 
+def search_matching_things(store: Store, user: str, scope: Scope, query: str, vector: list[float],
+                           reranker, *, candidates: int = CANDIDATES,
+                           floor: float = MATCH_FLOOR) -> list[Thing]:
+    """Things matching ``query``/``vector`` in ``scope`` whose reranker score reaches ``floor``,
+    best first."""
+    near = store.search_things(user, scope, vector, candidates)
+    if not near:
+        return []
+    scores = reranker(query, [thing_text(c) for c in near])
+    kept = [(score, t) for score, t in zip(scores, near) if score >= floor]
+    kept.sort(key=lambda x: x[0], reverse=True)
+    return [t for _, t in kept]
+
+
 def match(store: Store, user: str, scope: Scope, entities: list[dict], embedder, reranker) -> Routed:
     """Each named entity's thing: by exact name, alias or code first, else the nearest thing by
     meaning if the reranker scores it at least :data:`MATCH_FLOOR`."""
@@ -79,10 +93,8 @@ def match(store: Store, user: str, scope: Scope, entities: list[dict], embedder,
         # Batch every unmatched entity into one embedding call instead of one round-trip each.
         vectors = embedder([q for _, q in unresolved], query=True)
         for (i, query), vec in zip(unresolved, vectors):
-            near = store.search_things(user, scope, vec, CANDIDATES)
-            scores = reranker(query, [thing_text(c) for c in near])
-            best = max(zip(scores, near), key=lambda x: x[0], default=None)
-            resolved[i] = best[1] if best and best[0] >= MATCH_FLOOR else None
+            hits = search_matching_things(store, user, scope, query, vec, reranker)
+            resolved[i] = hits[0] if hits else None
     found: dict[str, Thing] = {}
     missing = []
     for e, t in zip(entities, resolved):

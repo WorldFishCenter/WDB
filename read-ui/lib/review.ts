@@ -55,3 +55,50 @@ export function choices<T extends Queued>(rows: T[], key: (r: T) => string, labe
 export const STUCK_MINUTES = 60;
 export const stuck = <T extends Queued>(reading: T[], now = Date.now()) =>
   reading.filter((r) => now - movedAt(r) > STUCK_MINUTES * 60_000);
+
+export interface BatchApprovalFailure {
+  id: string;
+  name: string;
+  error: string;
+}
+
+export interface BatchApprovalResult {
+  approvedCount: number;
+  failed: BatchApprovalFailure[];
+  remainingIds: Set<string>;
+  outcome: string;
+}
+
+/**
+ * Approve each selected row independently so one failure never cancels the rest; returns the
+ * failed items (kept selected for retry) and the plain-words outcome message.
+ */
+export async function approveBatch<T extends { id: string }>(
+  rows: T[],
+  nameOf: (row: T) => string,
+  approve: (id: string) => Promise<unknown>,
+): Promise<BatchApprovalResult> {
+  const results = await Promise.allSettled(rows.map((r) => approve(r.id)));
+  const failed: BatchApprovalFailure[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const res = results[i];
+    if (res.status === "rejected") {
+      failed.push({
+        id: rows[i].id,
+        name: nameOf(rows[i]),
+        error: res.reason instanceof Error ? res.reason.message : String(res.reason),
+      });
+    }
+  }
+  const approvedCount = rows.length - failed.length;
+  const noun = approvedCount === 1 ? "item" : "items";
+  const outcome = approvedCount
+    ? `${approvedCount} ${noun} approved: everyone in the organisation can now see ${approvedCount === 1 ? "it" : "them"}.`
+    : "";
+  return {
+    approvedCount,
+    failed,
+    remainingIds: new Set(failed.map((f) => f.id)),
+    outcome,
+  };
+}

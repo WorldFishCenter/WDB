@@ -70,7 +70,7 @@ def _link(link: Link) -> dict:
 
 def _open(store: Store, by: Caller, item_id: str) -> Item:
     """The item if ``by`` may open it; 404 otherwise, so an id never says that a private item exists."""
-    found = store.open_items(by.user, by.admin, _id=item_id)
+    found = store.open_items(by.user, by.admin, item_id=item_id)
     if not found:
         raise HTTPException(404, "No such item.")
     return found[0]

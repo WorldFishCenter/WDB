@@ -30,9 +30,8 @@ from wdb_store import gate
 from wdb_store.models import Conversation, Turn
 
 from . import Backends, answer, connections
-from .cite import RULES
+from .cite import RULES, sentences, verify_cited_blocks
 from .idea import by_meaning, link_sections, related_ideas
-from .passages import _flat, sentences
 from .route import route
 
 SCOPE = "both"
@@ -221,14 +220,8 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
     except NoRecording:  # offline with nothing recorded: no reply, only its gaps
         blocks = []
 
-    pieces = []
-    for block in blocks:
-        cited = list({id(cl): cl for cl in (
-            evidence[x["index"]] for x in block["citations"]
-            # the quote check: a span not in its claim is never shown as evidence
-            if 0 <= x["index"] < len(evidence) and x["cited_text"].strip()
-            and _flat(x["cited_text"]) in _flat(docs[x["index"]]["text"]))}.values())
-        pieces.append([block["text"], cited])
+    raw_pieces = verify_cited_blocks(blocks, [d["text"] for d in docs], lambda idx, _q: evidence[idx])
+    pieces = [[text, list({id(cl): cl for cl in cited}.values())] for text, cited in raw_pieces]
     parts: list[Claim | Advice] = []
     for text, cited, advice in paragraphs(sentences(pieces)):
         if cited:
@@ -325,7 +318,7 @@ def resolve_draft(user: str, b: Backends, *, text: str | None = None, file_name:
     if not given:
         return None
     if item_id is not None:
-        found = b.store.open_items(user, False, _id=item_id)  # no admin opening: admin=False
+        found = b.store.open_items(user, False, item_id=item_id)  # no admin opening: admin=False
         if not found:
             raise DraftError("not_found", "No such item.")
         item = found[0]

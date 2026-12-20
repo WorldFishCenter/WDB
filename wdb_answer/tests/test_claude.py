@@ -96,24 +96,22 @@ def test_route_batches_unmatched_entities_into_one_embedder_call():
     assert batches == [["Alpha", "Beta"]]
 
 
-def test_numbers_caches_parquet_reads_by_item_and_content_hash():
-    from wdb_answer.numbers import _read_parquet
-    from wdb_store.models import Item
+def test_files_caches_versioned_reads_per_instance():
+    from wdb_store.files import Files
 
     reads = 0
 
-    class CountingFiles:
+    class CountingFiles(Files):
         def read(self, item_id, name):
             nonlocal reads
             reads += 1
             return b"parquet-bytes"
 
     files = CountingFiles()
-    item = Item(id="a" * 32, owner="ana", content_hash="sha256:v1")
-    assert _read_parquet(files, item) == b"parquet-bytes"
-    assert _read_parquet(files, item) == b"parquet-bytes"
+    item_id = "a" * 32
+    assert files.read_cached(item_id, "table.parquet", "sha256:v1") == b"parquet-bytes"
+    assert files.read_cached(item_id, "table.parquet", "sha256:v1") == b"parquet-bytes"
     assert reads == 1
     # A revised version with a new content hash reads fresh bytes.
-    item_v2 = item.model_copy(update={"content_hash": "sha256:v2"})
-    assert _read_parquet(files, item_v2) == b"parquet-bytes"
+    assert files.read_cached(item_id, "table.parquet", "sha256:v2") == b"parquet-bytes"
     assert reads == 2

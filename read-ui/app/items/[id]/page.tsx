@@ -2,19 +2,20 @@
 
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
 import { asOf, cleanQuote } from "@/lib/answerFormat";
 import { ConsultAbout } from "@/components/consult/ConsultAbout";
+import { GrainSection, LinkForm, VersionsSection } from "@/components/items/ItemSections";
 import { TypePicker } from "@/components/items/TypePicker";
 import { Confirm, DELETING } from "@/components/items/Confirm";
+import { useBackgroundAction } from "@/components/useBackgroundAction";
 import { eraseItem, undoMerge } from "@/lib/admin";
 import {
-  addLink, byQuote, editItem, editLink, itemName, itemPage, itemPageQuery, linkableThings, moveItem, originalHref,
-  removeLink, restoreLink, STATE_LABEL, uploadVersion, when, type CuratedInput, type Item, type ItemPage, type Link,
-  type Thing,
+  addLink, byQuote, editItem, editLink, itemName, itemPage, itemPageQuery, moveItem, originalHref,
+  removeLink, restoreLink, STATE_LABEL, uploadVersion, when, type ItemPage, type Link, type Thing,
 } from "@/lib/items";
-import { getTasksSnapshot, runBackgroundTask, subscribeTasks } from "@/lib/tasksStore";
+import { getCurrentPath } from "@/lib/navigation";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
@@ -24,25 +25,23 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
   const { id } = use(params);
   const router = useRouter();
   const [page, setPage] = useState<ItemPage | null>(() => itemPageQuery(id).peek() ?? null);
-  const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [localBusy, setLocalBusy] = useState(false);
-  const tasks = useSyncExternalStore(subscribeTasks, getTasksSnapshot, getTasksSnapshot);
-  const taskKey = `item:${id}`;
-  const taskRunning = tasks[taskKey]?.state === "running";
-  const busy = localBusy || taskRunning;
   const [linkForm, setLinkForm] = useState<Link | "new" | null>(null);
-  const [grain, setGrain] = useState<string | null>(null); // the grain line being written
   const [stale, setStale] = useState(false); // a look again failed while WDB reads it
   const [announce, setAnnounce] = useState("");
   const [confirm, setConfirm] = useState<"delete" | "erase" | "erase-final" | null>(null);
   const [removed, setRemoved] = useState<Removed | null>(null); // the last link taken off, to undo
   const picker = useRef<HTMLInputElement>(null); // the new version's file
 
-  const load = useCallback(() => itemPage(id).then(setPage, (e: Error) => setError(e.message)), [id]);
+  const load = useCallback(
+    () => itemPage(id).then(setPage, (e: Error) => setError(e.message)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [id],
+  );
+  const { busy, error, setError, run } = useBackgroundAction(`item:${id}`, `/items/${id}`, load);
   useEffect(() => {
-    load();
-  }, [load, taskRunning]);
+    void load();
+  }, [load]);
 
   // Processing runs after the item is added: look again until it is done, and say so when it is.
   const processing = page?.item.state === "processing";
@@ -57,17 +56,8 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
     return () => clearInterval(timer);
   }, [processing, id]);
 
-  async function act(run: () => Promise<unknown>, after: () => Promise<unknown> = load, label = "Updating item…", doneLabel?: string) {
-    setLocalBusy(true);
-    setError(null);
-    try {
-      await runBackgroundTask(taskKey, label, `/items/${id}`, run, doneLabel);
-      await after();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setLocalBusy(false);
-  }
+  const act = (work: () => Promise<unknown>, after: () => Promise<unknown> = load, label = "Updating item…", doneLabel?: string) =>
+    run(work, { label, doneLabel, after });
 
   if (!page) {
     return <Page>{error ? <Problem title="This item cannot be opened">{error}</Problem> : <Loading />}</Page>;
@@ -170,7 +160,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
           onConfirm={() => act(async () => { await moveItem(id, "delete"); setConfirm(null); },
             // Its owner can no longer open it; an admin stays, to restore or erase it.
             () => itemPage(id).then(setPage, () => {
-              if (window.location.pathname === `/items/${id}`) router.push("/add");
+              if (getCurrentPath() === `/items/${id}`) router.push("/add");
             }), "Deleting item…")}>
           {DELETING}
         </Confirm>
@@ -186,7 +176,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
         <Confirm key="erase-final" title="This cannot be undone" action="Erase for good" busy={busy}
           onCancel={() => setConfirm(null)}
           onConfirm={() => act(() => eraseItem(id), async () => {
-            if (window.location.pathname === `/items/${id}`) router.push("/review");
+            if (getCurrentPath() === `/items/${id}`) router.push("/review");
           }, "Erasing item…")}>
           Once erased, “{itemName(item)}” cannot be restored by anyone.
         </Confirm>
@@ -195,49 +185,8 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
       {can.review && <Review busy={busy} act={act} id={id} />}
 
       {item.table && !processing && (item.grain || can.edit) && (
-        <Section id="grain" title="What one row records">
-          {grain !== null ? (
-            <div>
-              <label className={s.label} htmlFor="grain-line">
-                One row is
-                <span className={s.labelHint}>
-                  A real-world subject, such as “one catch item of a trip”. Never the table’s shape.
-                </span>
-              </label>
-              <input id="grain-line" className={`${s.field} ${s.fieldSans}`} value={grain}
-                onChange={(e) => setGrain(e.target.value)} />
-              <div className={x.actions}>
-                <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy || !grain.trim()}
-                  onClick={() => act(async () => { await editItem(id, { grain }); setGrain(null); })}>
-                  Save
-                </button>
-                <button type="button" className={s.btn} onClick={() => setGrain(null)}>Cancel</button>
-              </div>
-            </div>
-          ) : (
-            <ul className={x.rows}>
-              <li>
-                <span className={x.grow}>
-                  {item.grain ? <>One row is <b>{item.grain}</b></> : "WDB has not said yet."}
-                </span>
-                {item.grain && (
-                  <span className={x.tag}>{item.grain_by ? `confirmed by ${item.grain_by}` : "drafted by WDB"}</span>
-                )}
-                {can.edit && item.grain && !item.grain_by && (
-                  <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
-                    onClick={() => act(() => editItem(id, { grain: item.grain }))}>
-                    Confirm
-                  </button>
-                )}
-                {can.edit && (
-                  <button type="button" className={`${s.btn} ${s.small}`} onClick={() => setGrain(item.grain ?? "")}>
-                    {item.grain ? "Edit" : "Write it"}
-                  </button>
-                )}
-              </li>
-            </ul>
-          )}
-        </Section>
+        <GrainSection item={item} canEdit={can.edit} busy={busy}
+          onSave={(g) => act(() => editItem(id, { grain: g }))} />
       )}
 
       {!processing && (
@@ -357,7 +306,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
         </Section>
       )}
 
-      {(item.versions.length > 0 || item.url || can.revise) && <Versions item={item} revise={can.revise} />}
+      {(item.versions.length > 0 || item.url || can.revise) && <VersionsSection item={item} revise={can.revise} />}
 
       <Section id="history" title="History">
         <ul className={s.history}>
@@ -373,48 +322,6 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
         </ul>
       </Section>
     </Page>
-  );
-}
-
-const CHECKED: Record<string, string> = {
-  unchanged: "unchanged",
-  changed: "it had changed, so WDB read the new version",
-  failed: "WDB could not reach it",
-};
-
-/** What the item's content is now, the versions it replaced, and how a link is kept current. */
-function Versions({ item, revise }: { item: Item; revise: boolean }) {
-  const read = item.received || item.history[0].at;
-  const check = item.refresh;
-  return (
-    <Section id="versions" title="Versions"
-      hint={item.url
-        ? "The weekly check asks the link whether it changed, and WDB reads it again only if it did."
-        : revise && "A new version replaces the file in answers. Earlier versions stay listed here, and connections people added stay."}>
-      <ul className={s.history}>
-        <li>
-          <time dateTime={read}>{when(read)}</time>
-          <span>
-            This version · as of {asOf(item.as_of)}
-            {check.at ? (
-              <span className={s.historyNote}>
-                Last checked {when(check.at)}: {CHECKED[check.outcome ?? ""] ?? check.outcome}
-                {check.outcome === "failed" && check.note ? ` (${check.note})` : "."}
-              </span>
-            ) : item.url && <span className={s.historyNote}>Not checked since WDB read it.</span>}
-          </span>
-        </li>
-        {[...item.versions].reverse().map((v) => (
-          <li key={v.received}>
-            <time dateTime={v.received}>{when(v.received)}</time>
-            <span>
-              Earlier version{v.source_date ? ` · as of ${asOf(v.source_date.slice(0, 10))}` : ""}
-              <span className={s.historyNote}>Replaced {when(v.replaced)}; no longer used in answers.</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Section>
   );
 }
 
@@ -541,88 +448,4 @@ function Undo({ removed, busy, onUndo }: { removed: Removed; busy: boolean; onUn
 function ThingName({ id, thing }: { id: string; thing?: Thing }) {
   if (!thing) return <b>something no longer there</b>;
   return <NextLink className={x.thing} href={`/map?thing=${encodeURIComponent(id)}`}>{thing.name}</NextLink>;
-}
-
-/** A connection a person adds or edits: two things WDB knows, how they relate, and why. */
-function LinkForm({ itemId, things, link, busy, onSave, onCancel }: {
-  itemId: string;
-  things: Record<string, Thing>;
-  link: Link | null;
-  busy: boolean;
-  onSave: (link: CuratedInput) => void;
-  onCancel: () => void;
-}) {
-  const [subject, setSubject] = useState<Thing | null>(link ? things[link.subject] ?? null : null);
-  const [object, setObject] = useState<Thing | null>(link ? things[link.object] ?? null : null);
-  const [relation, setRelation] = useState(link?.relation ?? "");
-  const [note, setNote] = useState(link?.note ?? "");
-  const ready = subject && object && subject.id !== object.id && relation.trim() && note.trim();
-  return (
-    <section className={`${s.notice} ${s.noticeAfter}`} aria-labelledby="link-form">
-      <strong id="link-form">{link ? "Edit this connection" : "Add a connection"}</strong>
-      <p>Say how two things relate when this item does not say it in words. Answers cite it with your name.</p>
-      <ThingPicker itemId={itemId} label="From" value={subject} onChange={setSubject} />
-      <div className={s.formGroup}>
-        <label className={s.label} htmlFor="link-relation">
-          Relation
-          <span className={s.labelHint}>In plain words, such as “works in” or “funds”. Never a file’s shape or format.</span>
-        </label>
-        <input id="link-relation" className={`${s.field} ${s.fieldSans}`} value={relation}
-          onChange={(e) => setRelation(e.target.value)} />
-      </div>
-      <ThingPicker itemId={itemId} label="To" value={object} onChange={setObject} />
-      <div className={s.formGroup}>
-        <label className={s.label} htmlFor="link-note">
-          Why
-          <span className={s.labelHint}>What you know that makes this true. Readers see it with the link.</span>
-        </label>
-        <textarea id="link-note" className={`${s.field} ${s.fieldSans}`} rows={3} value={note}
-          onChange={(e) => setNote(e.target.value)} />
-      </div>
-      <div className={x.actions}>
-        <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy || !ready}
-          onClick={() => ready && onSave({ subject: subject.id, relation, object: object.id, note })}>
-          Save
-        </button>
-        <button type="button" className={s.btn} onClick={onCancel}>Cancel</button>
-      </div>
-    </section>
-  );
-}
-
-/** Pick a thing every reader of the item may read: the item's own, or any found by name. */
-function ThingPicker({ itemId, label, value, onChange }: {
-  itemId: string;
-  label: string;
-  value: Thing | null;
-  onChange: (t: Thing | null) => void;
-}) {
-  const [q, setQ] = useState("");
-  const [found, setFound] = useState<Thing[]>([]);
-  const field = useId();
-  useEffect(() => {
-    let live = true;
-    linkableThings(itemId, q).then((r) => live && setFound(r), () => live && setFound([]));
-    return () => {
-      live = false;
-    };
-  }, [itemId, q]);
-  const options = value && !found.some((t) => t.id === value.id) ? [value, ...found] : found;
-  return (
-    <div className={s.formGroup}>
-      <label className={s.label} htmlFor={field}>
-        {label}
-        <span className={s.labelHint}>Type to search what WDB knows; empty shows this item’s things.</span>
-      </label>
-      <input id={field} className={`${s.field} ${s.fieldSans}`} value={q} placeholder="Search by name"
-        onChange={(e) => setQ(e.target.value)} />
-      <select aria-label={`${label}: choose a thing`} className={s.select} value={value?.id ?? ""}
-        onChange={(e) => onChange(options.find((t) => t.id === e.target.value) ?? null)}>
-        <option value="">{options.length ? "Choose…" : "Nothing found"}</option>
-        {options.map((t) => (
-          <option key={t.id} value={t.id}>{t.name} · {t.category}</option>
-        ))}
-      </select>
-    </div>
-  );
 }

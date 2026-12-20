@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
 import { TypePicker } from "@/components/items/TypePicker";
+import { useBackgroundAction } from "@/components/useBackgroundAction";
 import { refreshes, requeueStuck, reviewQueue } from "@/lib/admin";
 import { editItem, itemName, moveItem, when, type ItemType, type Row } from "@/lib/items";
-import { choices, matches, movedAt, NO_FILTERS, SINCE_LABEL, stuck, type Filters, type Since } from "@/lib/review";
-import { getTasksSnapshot, runBackgroundTask, subscribeTasks } from "@/lib/tasksStore";
+import { approveBatch, choices, matches, movedAt, NO_FILTERS, SINCE_LABEL, stuck, type Filters, type Since } from "@/lib/review";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
@@ -21,35 +21,26 @@ export default function ReviewPage() {
   const [tab, setTab] = useState<Tab>("pending");
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [localBusy, setLocalBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState("");
   const [failed, setFailed] = useState<{ name: string; error: string }[]>([]);
   const [requeued, setRequeued] = useState<number | null>(null);
-  const tasks = useSyncExternalStore(subscribeTasks, getTasksSnapshot, getTasksSnapshot);
-  const taskRunning = tasks["review"]?.state === "running";
-  const busy = localBusy || taskRunning;
 
-  const load = () =>
-    Promise.all([reviewQueue(), reviewQueue("deleted"), reviewQueue("processing"), refreshes()]).then(
-      ([pending, deleted, reading, checked]) => setLists({ pending, deleted, reading, checked }),
-      (e: Error) => setError(e.message),
-    );
+  const load = useCallback(
+    () =>
+      Promise.all([reviewQueue(), reviewQueue("deleted"), reviewQueue("processing"), refreshes()]).then(
+        ([pending, deleted, reading, checked]) => setLists({ pending, deleted, reading, checked }),
+        (e: Error) => setError(e.message),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const { busy, error, setError, run: runAction } = useBackgroundAction("review", "/review", load);
   useEffect(() => {
-    load();
-  }, [taskRunning]);
+    void load();
+  }, [load]);
 
-  async function run(label: string, work: () => Promise<unknown>, doneLabel?: string) {
-    setLocalBusy(true);
-    setError(null);
-    try {
-      await runBackgroundTask("review", label, "/review", work, doneLabel);
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setLocalBusy(false);
-  }
+  const run = (label: string, work: () => Promise<unknown>, doneLabel?: string) =>
+    runAction(work, { label, doneLabel });
 
   const shown = lists?.pending.filter((r) => matches(r, filters)) ?? [];
   const chosen = shown.filter((r) => picked.has(r.id));
@@ -59,15 +50,10 @@ export default function ReviewPage() {
     run(
       `Approving ${plural(chosen.length, "item")}…`,
       async () => {
-        const results = await Promise.allSettled(chosen.map((r) => moveItem(r.id, "approve")));
-        const bad = chosen.flatMap((r, i) => {
-          const res = results[i];
-          return res.status === "rejected" ? [{ id: r.id, name: itemName(r), error: (res.reason as Error).message }] : [];
-        });
-        setFailed(bad);
-        setPicked(new Set(bad.map((b) => b.id)));
-        const ok = chosen.length - bad.length;
-        setOutcome(ok ? `${plural(ok, "item")} approved: everyone in the organisation can now see ${ok === 1 ? "it" : "them"}.` : "");
+        const res = await approveBatch(chosen, itemName, (id) => moveItem(id, "approve"));
+        setFailed(res.failed);
+        setPicked(res.remainingIds);
+        setOutcome(res.outcome);
       },
       "Review updated",
     );

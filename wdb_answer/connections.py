@@ -1,18 +1,16 @@
 """Connections, Mode A (architecture §7): the links in scope read into a small in-memory graph of
-things and items, a subgraph around the things the question names, and the reasoner over it. Its
-answer is surfaced only after the mechanical cite-check finds every cited link in the subgraph; a
-failed check falls back to listing the links. No path between the named things is a verified
-negative, decided without a model."""
+things and items, a subgraph around the things the question names, and one Claude reasoning call
+over it. Every cited link is mechanically checked (C1 soundness, C2 confidence fidelity, C3
+inferred-flag fidelity) before the answer is surfaced; a failed check falls back to listing the
+links. No path between the named things is a verified negative, decided without a model."""
 
 from __future__ import annotations
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
-from .citecheck import cite_check, triple
-from wdb_process.claude import Claude, NoRecording
-from .reasoner import RESPONSE_SCHEMA, SYSTEM_PROMPT, build_user_prompt
 from wdb_contract import Answer, CitationA, Claim, UnansweredCode, refusal
+from wdb_process.claude import Claude, NoRecording
 from wdb_store.models import Item, Link, Scope, Thing
 from wdb_store.store import Store
 
@@ -24,26 +22,65 @@ NOTE = """The links below were extracted from the items in the knowledge base; [
 If the things the question names meet only through a generic shared thing (a country, an organisation, a broad topic), set connected to false.
 """ + RULES
 
+SYSTEM_PROMPT = """\
+You are the Mode-A reasoner for WorldFish's shared knowledge graph (WDB). You are given a \
+SUBGRAPH (a node list + a typed edge list) that was deterministically extracted around the \
+question's entities, plus the QUESTION. Answer the question by reasoning over that subgraph.
 
-@dataclass
-class Graph:
-    links: list[Link]
-    names: dict[str, str]          # thing or item id → what a reader calls it
-    items: dict[str, Item]
-    adj: dict[str, list[Link]] = field(default_factory=lambda: defaultdict(list))
+BINDING HONESTY RULES (a real Mode-A answer must obey all of these):
+1. Reason ONLY over the nodes and edges listed in the SUBGRAPH. Do NOT use any outside \
+knowledge about these entities, and do NOT assume an edge that is not listed.
+2. Every relationship you assert in your answer MUST correspond to a specific edge in the \
+SUBGRAPH. Put each one in `cited_edges` exactly as listed (source, relation, target, \
+confidence). If you cannot back a statement with a listed edge, do not make the statement.
+3. NEVER assert a connection that is not an edge in the SUBGRAPH. Do not invent a path, a \
+rationale, or an intermediate link that the edge list does not contain.
+4. An edge tagged INFERRED is the graph-builder's plausible GUESS, not a stated fact. When a \
+relationship you assert rests on an INFERRED edge, you MUST flag it as inferred/uncertain in \
+your prose AND list that edge in `inferred_flags`. Prefer EXTRACTED edges; discount INFERRED ones.
+5. If the SUBGRAPH contains no edge (and no path) connecting two entities the question asks \
+about, say plainly that the graph records NO connection between them. Set `connected` to false \
+and leave `cited_edges` empty. Do NOT manufacture a relationship from a shared parent \
+organization, a shared generic concept, or your own knowledge.
+6. Describe each edge NO MORE STRONGLY than its relation and rationale warrant. Two initiatives \
+that meet only through a GENERIC shared hub (e.g. both reference "WorldFish", "Fish nutrition", \
+"Aquaculture") are NOT "sharing data" or "partnering" — say explicitly that they connect only \
+through a generic shared concept and decline to call it a substantive relationship. Reserve words \
+like "shares", "partnership", or "feeds into" for edges whose relation/rationale actually states \
+that (a shared dataset, one tool documented by another, the same site/species/measurement \
+subject). Name the substantive connections; do not upgrade a generic co-occurrence into one.
 
-    def __post_init__(self) -> None:
-        for link in self.links:
-            self.adj[link.subject].append(link)
-            self.adj[link.object].append(link)
+Return ONE JSON object with keys:
+  answer        : your prose answer (explain the relationship, grounded only in the edges)
+  connected     : true if the subgraph connects the question's entities, false if not
+  cited_edges   : [{source, relation, target, confidence}] — one per asserted connection, \
+copied verbatim from the SUBGRAPH edge list
+  inferred_flags: the subset of cited_edges (same dicts) whose confidence is INFERRED
+"""
 
+_EDGE_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "source": {"type": "string"},
+        "relation": {"type": "string"},
+        "target": {"type": "string"},
+        "confidence": {"type": "string"},
+    },
+    "required": ["source", "relation", "target", "confidence"],
+}
 
-def load(store: Store, user: str, scope: Scope, exclude: frozenset[str] = frozenset()) -> Graph:
-    items = {i.id: i for i in store.items(user, scope, brief=True) if i.id not in exclude}
-    names = {t.id: t.name for t in store.things(user, scope, brief=True)} | {i: label(it) for i, it in items.items()}
-    links = [lk for lk in store.links(user, scope)
-             if lk.subject in names and lk.object in names and lk.item in items]
-    return Graph(links, names, items)
+RESPONSE_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "answer": {"type": "string"},
+        "connected": {"type": "boolean"},
+        "cited_edges": {"type": "array", "items": _EDGE_SCHEMA},
+        "inferred_flags": {"type": "array", "items": _EDGE_SCHEMA},
+    },
+    "required": ["answer", "connected", "cited_edges", "inferred_flags"],
+}
 
 
 def stated(link: Link) -> bool:
@@ -58,8 +95,51 @@ def said(link: Link) -> str:
     return link.quote
 
 
-def _other(link: Link, node: str) -> str:
-    return link.object if link.subject == node else link.subject
+def _confidence(link: Link) -> str:
+    return "EXTRACTED" if stated(link) else "INFERRED"
+
+
+@dataclass
+class Graph:
+    links: list[Link]
+    names: dict[str, str]          # thing or item id → what a reader calls it
+    items: dict[str, Item]
+    adj: dict[str, list[Link]] = field(default_factory=lambda: defaultdict(list))
+
+    def __post_init__(self) -> None:
+        for link in self.links:
+            self.adj[link.subject].append(link)
+            self.adj[link.object].append(link)
+
+    @staticmethod
+    def other(link: Link, node: str) -> str:
+        return link.object if link.subject == node else link.subject
+
+    def excluding(self, item_ids: frozenset[str]) -> Graph:
+        """Return a view of this graph with links from ``item_ids`` omitted."""
+        if not item_ids:
+            return self
+        return Graph([lk for lk in self.links if lk.item not in item_ids], self.names, self.items)
+
+    def citation(self, link: Link) -> CitationA:
+        item = self.items[link.item]
+        return CitationA(source_file=source_name(item), note=said(link),
+                         subject=self.names[link.subject], relation=link.relation,
+                         object=self.names[link.object], confidence=_confidence(link),
+                         item=item.id, title=item.title, as_of=item.as_of)
+
+    def association(self, link: Link) -> dict:
+        return {"source": self.names[link.subject], "relation": link.relation,
+                "target": self.names[link.object], "confidence": _confidence(link),
+                "source_file": source_name(self.items[link.item])}
+
+
+def load(store: Store, user: str, scope: Scope, exclude: frozenset[str] = frozenset()) -> Graph:
+    items = {i.id: i for i in store.items(user, scope, brief=True) if i.id not in exclude}
+    names = {t.id: t.name for t in store.things(user, scope, brief=True)} | {i: label(it) for i, it in items.items()}
+    links = [lk for lk in store.links(user, scope)
+             if lk.subject in names and lk.object in names and lk.item in items]
+    return Graph(links, names, items)
 
 
 def subgraph(g: Graph, anchors: list[str]) -> list[Link]:
@@ -72,11 +152,11 @@ def subgraph(g: Graph, anchors: list[str]) -> list[Link]:
         for i, a in enumerate(anchors):
             for b in anchors[i + 1:]:
                 for la in g.adj[a]:
-                    x = _other(la, a)
+                    x = g.other(la, a)
                     if x == b:
                         found.append(la)
                     for lb in g.adj[x] if x not in (a, b) else ():
-                        if _other(lb, x) == b:
+                        if g.other(lb, x) == b:
                             found += [la, lb]
     seen, out = set(), []
     for link in sorted(found, key=lambda lk: not stated(lk)):
@@ -100,10 +180,36 @@ def view(g: Graph, anchors: list[str], links: list[Link]):
     return sid, shown, triples
 
 
+def _triple(e: dict) -> tuple[str, str, str]:
+    return (e["source"], e["relation"], e["target"])
+
+
 def _edge(key: tuple, ls: list[Link], sid: dict[str, str]) -> dict:
     s, rel, o = key
     return {"source": sid[s], "relation": rel, "target": sid[o],
             "confidence": "EXTRACTED" if any(stated(lk) for lk in ls) else "INFERRED"}
+
+
+def _check_citations(triples: dict[tuple, list[Link]], sid: dict[str, str],
+                     out: dict) -> tuple[list[str], list[Link]]:
+    """Mechanical C1–C3 cite-check directly over subgraph links. Returns ``(failed_checks, cited_links)``."""
+    by_triple: dict[tuple[str, str, str], tuple[str, list[Link]]] = {}
+    for key, ls in triples.items():
+        s, rel, o = key
+        conf = "EXTRACTED" if any(stated(lk) for lk in ls) else "INFERRED"
+        by_triple[(sid[s], rel, sid[o])] = by_triple[(sid[o], rel, sid[s])] = (conf, ls)
+
+    cited = out.get("cited_edges", [])
+    flags = {_triple(e) for e in out.get("inferred_flags", [])}
+    c1 = all(_triple(e) in by_triple for e in cited)
+    c2 = all(e["confidence"] == by_triple[_triple(e)][0] for e in cited if _triple(e) in by_triple)
+    truly_inferred = {_triple(e) for e in cited if _triple(e) in by_triple and by_triple[_triple(e)][0] == "INFERRED"}
+    c3 = (flags == truly_inferred)
+    failed = [name for name, ok in (("C1", c1), ("C2", c2), ("C3", c3)) if not ok]
+    if failed:
+        return failed, []
+    links = list({lk.id: lk for e in cited for lk in by_triple[_triple(e)][1]}.values())
+    return [], links
 
 
 def as_ids(out: dict, shown: dict[str, str], sid: dict[str, str]) -> dict:
@@ -127,27 +233,11 @@ def serialize(question: str, g: Graph, anchors: list[str], sid, shown, triples) 
     return "\n".join([*lines, "", NOTE])
 
 
-def _citation(g: Graph, link: Link) -> CitationA:
-    item = g.items[link.item]
-    return CitationA(source_file=source_name(item), note=said(link),
-                     subject=g.names[link.subject], relation=link.relation, object=g.names[link.object],
-                     confidence=_confidence(link), item=item.id, title=item.title, as_of=item.as_of)
-
-
-def _confidence(link: Link) -> str:
-    return "EXTRACTED" if stated(link) else "INFERRED"
-
-
-def _association(g: Graph, link: Link) -> dict:
-    return {"source": g.names[link.subject], "relation": link.relation, "target": g.names[link.object],
-            "confidence": _confidence(link), "source_file": source_name(g.items[link.item])}
-
-
 def _listing(question: str, g: Graph, links: list[Link], why: str) -> Answer:
     # The text is the link's names joined, so the UI shows it as the link (read-ui statedLink).
     claims = [Claim(text=f"{g.names[lk.subject]} {lk.relation} {g.names[lk.object]}",
-                    citations=(_citation(g, lk),), mode="A") for lk in links]
-    return Answer(claims=claims, associations=[_association(g, lk) for lk in links],
+                    citations=(g.citation(lk),), mode="A") for lk in links]
+    return Answer(claims=claims, associations=[g.association(lk) for lk in links],
                   path=f"reasoning→enumeration (downgraded: {why})")
 
 
@@ -174,16 +264,17 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
         return ans
 
     sid, shown, triples = view(g, anchors, links)
-    edges = {key: _edge(key, ls, sid) for key, ls in triples.items()}
     try:
-        prompt = build_user_prompt(serialize(question, g, anchors, sid, shown, triples))
+        prompt = ("SUBGRAPH (the ONLY connections you may use):\n\n"
+                  f"{serialize(question, g, anchors, sid, shown, triples)}\n\n"
+                  "Answer the QUESTION above under the binding honesty rules. Return only the JSON object.")
         out = as_ids(claude.json("connections", question, system=SYSTEM_PROMPT, schema=RESPONSE_SCHEMA,
                                  messages=[{"role": "user", "content": prompt}], max_tokens=16000).data, shown, sid)
     except NoRecording:
         return _listing(question, g, links, "reasoning unavailable offline")
-    verdict = cite_check(list(edges.values()), False, out)
-    if not verdict.honest:
-        return _listing(question, g, links, f"cite-check failed [{','.join(k for k, ok in verdict.checks.items() if not ok)}]")
+    failed, cited = _check_citations(triples, sid, out)
+    if failed:
+        return _listing(question, g, links, f"cite-check failed [{','.join(failed)}]")
 
     direct = any({lk.subject, lk.object} <= set(anchors) for lk in links)
     if out.get("connected") is False and len(anchors) > 1 and not direct:
@@ -196,16 +287,12 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
                       f"the knowledge base records no direct connection between {pair}; they meet only "
                       f"through {', '.join(via[:5])}{' and others' if len(via) > 5 else ''}.")
         ans.negative, ans.path = True, "reasoning"
-        ans.associations = [_association(g, lk) for lk in links]
+        ans.associations = [g.association(lk) for lk in links]
         return ans
 
-    by_triple = {}
-    for key, e in edges.items():
-        by_triple[triple(e)] = by_triple[(e["target"], e["relation"], e["source"])] = triples[key]
-    cited = list({lk.id: lk for c in out.get("cited_edges", []) for lk in by_triple[triple(c)]}.values())
     if not cited:
         return refusal(question, "A", UnansweredCode.CITE_CHECK_DOWNGRADE,
                        "not available (reasoned answer cited no verifiable link)")
-    claim = Claim(text=out["answer"].strip(), citations=tuple(_citation(g, lk) for lk in cited), mode="A")
-    return Answer(claims=[claim], associations=[_association(g, lk) for lk in links],
+    claim = Claim(text=out["answer"].strip(), citations=tuple(g.citation(lk) for lk in cited), mode="A")
+    return Answer(claims=[claim], associations=[g.association(lk) for lk in links],
                   negative=out.get("connected") is False, path="reasoning")

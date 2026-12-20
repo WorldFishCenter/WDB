@@ -4,6 +4,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import {
   addLinkBatch,
   clearDoneAddEntries,
+  deriveAddQueue,
   dismissLastCreated,
   getAddSnapshot,
   pickAddFiles,
@@ -14,12 +15,12 @@ import {
   setAddShare,
   setAddText,
   submitAddText,
+  submitCurrentAdd,
   subscribeAdd,
   type AddChoice,
   type AddEntry,
 } from "@/lib/addStore";
 import {
-  activeAddCount,
   activeChatCount,
   getHeaderStatusSnapshot,
   subscribeHeaderStatus,
@@ -73,8 +74,7 @@ export function useChat() {
 
 export function useAddQueue() {
   const snap = useSyncExternalStore(subscribeAdd, getAddSnapshot, getAddSnapshot);
-  const running = snap.entries.some((e) => e.status.state === "adding");
-  const activeCount = activeAddCount(snap);
+  const derived = useMemo(() => deriveAddQueue(snap), [snap]);
   return useMemo(
     () => ({
       kind: snap.kind,
@@ -87,10 +87,14 @@ export function useAddQueue() {
       leftOut: snap.leftOut,
       share: snap.share,
       setShare: setAddShare,
-      running,
+      running: derived.running,
       submitting: snap.submitting,
       submitError: snap.submitError,
-      activeCount,
+      activeCount: derived.activeCount,
+      waiting: derived.waiting,
+      room: derived.room,
+      ready: derived.ready,
+      submitLabel: derived.submitLabel,
       completedAt: snap.completedAt,
       lastCreated: snap.lastCreated,
       dismissLastCreated,
@@ -98,10 +102,11 @@ export function useAddQueue() {
       send: sendAddBatch,
       addLinks: addLinkBatch,
       addText: submitAddText,
+      submitCurrent: submitCurrentAdd,
       removeEntry: removeAddEntry,
       clearDone: clearDoneAddEntries,
     }),
-    [snap, running, activeCount],
+    [snap, derived],
   );
 }
 

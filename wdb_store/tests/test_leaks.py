@@ -122,14 +122,14 @@ def test_a_private_link_to_an_organisation_thing_stays_private(store):
     assert private_item.id in _seen(store, A, "mine")["links"]
 
 
-@pytest.mark.parametrize("match", [{"owner": A}, {"visibility": "private"}, {"item": "x"}])
-def test_a_callers_match_narrows_the_scope_never_widens_it(store, match):
+def test_a_callers_filter_narrows_the_scope_never_widens_it(store):
     item, _ = _seed(store, A)
     gate.apply(store, item.id, "ready", by=None)
-    if "item" in match:
-        match = {"item": item.id}
     for scope in SCOPES:
-        assert store.passages(B, scope, **match) == []
+        assert store.passages(B, scope, item=item.id) == []
+        assert store.items(B, scope, owner=A) == []
+        assert store.items(B, scope, item_id=item.id) == []
+        assert store._read("passages", Passage, B, scope, {"visibility": "private"}) == []
 
 
 def _private_item_about(store, owner, thing, h):

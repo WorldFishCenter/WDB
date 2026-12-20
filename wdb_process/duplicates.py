@@ -168,7 +168,7 @@ def _hydrate(store: Store, snap: dict) -> dict:
     thing_ids = list({eid for p in snap["things"] for eid in (p["a"], p["b"])})
     things_by_id = {t.id: t for t in store.things_by_ids(thing_ids)} if thing_ids else {}
     item_ids = {eid for p in snap["items"] for eid in (p["a"], p["b"])}
-    items_by_id = ({i.id: i for i in store.open_items("", True, brief=True, _id={"$in": list(item_ids)})}
+    items_by_id = ({i.id: i for i in store.open_items("", True, brief=True, item_ids=item_ids)}
                    if item_ids else {})
     things = [{"a": things_by_id[p["a"]], "b": things_by_id[p["b"]], "name": p["name"], "alike": p["alike"]}
               for p in snap["things"] if p["a"] in things_by_id and p["b"] in things_by_id]

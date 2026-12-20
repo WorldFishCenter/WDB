@@ -1,5 +1,5 @@
+from wdb_answer.passages import search
 from wdb_process.embed import ReplayEmbedder, ReplayReranker
-from wdb_process.search import search
 from wdb_store import gate
 from wdb_store.models import Passage
 
@@ -16,6 +16,7 @@ def test_search_reranks_what_the_store_finds_reading_each_passage_under_its_titl
     reranker = ReplayReranker({(Q, prefix + "Closures open after three months."): 0.9,
                                (Q, prefix + "Prices rose."): 0.2})
 
-    found = search(store, "ana", "mine", Q, ReplayEmbedder({Q: [1.0, 0.0]}), reranker, k=1)
+    found, items = search(store, "ana", "mine", Q, ReplayEmbedder({Q: [1.0, 0.0]}), reranker, k=1)
     assert [(p.text, s) for p, s in found] == [("Closures open after three months.", 0.9)]
-    assert search(store, "bea", "both", Q, ReplayEmbedder({Q: [1.0, 0.0]}), reranker) == []
+    assert items[item.id].title == "Octopus report"
+    assert search(store, "bea", "both", Q, ReplayEmbedder({Q: [1.0, 0.0]}), reranker) == ([], {})

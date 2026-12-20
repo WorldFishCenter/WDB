@@ -12,14 +12,16 @@ import re
 import threading
 import time
 from collections import OrderedDict
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
-from typing import Any, Iterator, TypeVar
+from typing import Any, TypeVar
 
 from pymongo import ASCENDING, MongoClient
 from pymongo.operations import IndexModel, SearchIndexModel
 from pymongo.server_api import ServerApi
 
+from .conversations import Conversations
 from .models import Conversation, Feedback, Item, Link, Merge, Passage, Rated, Scope, State, Thing, Turn, _Record
 from .scope import item_access, scope_filter
 
@@ -29,7 +31,6 @@ COLLECTIONS = ("items", "passages", "things", "links", "removed_links", "merges"
 RULE_VERSION = 1  # until settings names another
 FOUND = {"basis": {"$in": ["extracted", "inferred"]}}  # links processing found, not curated ones
 LISTED = ("text", "table", "steps", "versions")  # the bulk of an item: its page reads them, a list does not
-UNKEPT = "conversations"  # read only by their owner, written at every turn: never kept (Store._memo)
 MEMO_MAX = 256  # bounded per-instance memo entries for the current store version
 
 
@@ -41,7 +42,38 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
+class VersionedMemo:
+    """Per-instance bounded LRU memo that clears automatically whenever the store version moves."""
+
+    def __init__(self, max_entries: int = MEMO_MAX) -> None:
+        self._max = max_entries
+        self._lock = threading.Lock()
+        self._at: Any = object()
+        self._kept: OrderedDict[Any, Any] = OrderedDict()
+
+    def get_or_load(self, version: Any, key: Any, load: Any) -> Any:
+        with self._lock:
+            if version != self._at:
+                self._kept = OrderedDict()
+                self._at = version
+            if (version, key) in self._kept:
+                self._kept.move_to_end((version, key))
+                return self._kept[(version, key)]
+        value = load()
+        with self._lock:
+            if version == self._at:
+                self._kept[(version, key)] = value
+                self._kept.move_to_end((version, key))
+                while len(self._kept) > self._max:
+                    self._kept.popitem(last=False)
+        return value
+
+
 class Store:
+    def __init__(self) -> None:
+        self._memo_store = VersionedMemo(MEMO_MAX)
+        self._conversations = Conversations(self)
+
     # ---- the primitives a backend implements ----
     def _insert(self, coll: str, docs: list[dict], session: Any = None) -> None: ...
     # ``skip``: fields left out of what is returned.
@@ -49,11 +81,16 @@ class Store:
     def _replace(self, coll: str, doc: dict, session: Any = None) -> None: ...  # upsert by _id
     def _update(self, coll: str, query: dict, update: dict, session: Any = None) -> None: ...
     def _delete(self, coll: str, query: dict, session: Any = None) -> None: ...
+    # Unversioned raw collection primitives (used by Conversations; never bump store_version or memo).
+    def _raw_insert(self, coll: str, docs: list[dict]) -> None: ...
+    def _raw_find(self, coll: str, query: dict, *, skip: tuple[str, ...] = ()) -> list[dict]: ...
+    def _raw_update(self, coll: str, query: dict, update: dict) -> None: ...
+    def _raw_delete(self, coll: str, query: dict) -> None: ...
     # Ranked search over ``<coll>_vector`` / ``<coll>_text``; ``query`` is a scope-filter query.
     def _vector_search(self, coll: str, vector: list[float], query: dict, k: int) -> list[dict]: ...
     def _text_search(self, coll: str, text: str, query: dict, k: int) -> list[dict]: ...
     def _transaction(self): return nullcontext()
-    # The store's version: every write but a conversation's moves it, so what was read under it is current.
+    # The store's version: every knowledge-graph write moves it, so what was read under it is current.
     def _version(self) -> Any: ...
     def store_version(self) -> Any:
         return self._version()
@@ -63,37 +100,10 @@ class Store:
     # Per item, the ids its links name; ``query`` is a scope-filter query.
     def _link_ends(self, query: dict) -> dict[str, set[str]]: ...
 
-    def _memo_state(self) -> tuple[threading.Lock, OrderedDict]:
-        lock = self.__dict__.get("_memo_lock")
-        if lock is None:
-            lock = threading.Lock()
-            self.__dict__["_memo_lock"] = lock
-            self.__dict__["_memo_at"] = object()
-            self.__dict__["_memo_kept"] = OrderedDict()
-        return lock, self.__dict__["_memo_kept"]
-
     def _memo(self, key: Any, read: Any) -> Any:
         """``read()`` once per version of the store. ``key`` is the whole query, the scope filter's
         user included, so one reader is never given what another may read."""
-        v = self._version()
-        lock, _ = self._memo_state()
-        with lock:
-            if v != self.__dict__["_memo_at"]:
-                self.__dict__["_memo_kept"] = OrderedDict()
-                self.__dict__["_memo_at"] = v
-            kept: OrderedDict = self.__dict__["_memo_kept"]
-            if (v, key) in kept:
-                kept.move_to_end((v, key))
-                return kept[(v, key)]
-        value = read()
-        with lock:
-            if v == self.__dict__["_memo_at"]:
-                kept = self.__dict__["_memo_kept"]
-                kept[(v, key)] = value
-                kept.move_to_end((v, key))
-                while len(kept) > MEMO_MAX:
-                    kept.popitem(last=False)
-        return value
+        return self._memo_store.get_or_load(self._version(), key, read)
 
     # ---- settings ----
     def get_setting(self, key: str, default: Any = None) -> Any:
@@ -427,15 +437,46 @@ class Store:
         stamp = {"item": item.id, "owner": item.owner, "visibility": item.visibility}
         return [_doc(r.model_copy(update=stamp)) for r in records]
 
-    # ---- scoped reads: the only reads a user's request makes ----
-    def open_items(self, user: str, admin: bool, *, brief: bool = False, **match: Any) -> list[Item]:
-        """The items ``user`` may open (item pages, lists, the admin queue), narrowed by ``match``;
-        processing reads them by id through :meth:`get_item`. ``brief``: as a list shows them (:meth:`_brief`)."""
+    # ---- scoped reads: typed filters only; Mongo operators stay private inside wdb_store ----
+    def open_items(self, user: str, admin: bool, *, brief: bool = False,
+                   item_id: str | None = None, item_ids: Iterable[str] | None = None,
+                   owner: str | None = None, state: str | State | None = None) -> list[Item]:
+        """The items ``user`` may open (item pages, lists, the admin queue); processing reads them
+        by id through :meth:`get_item`. ``brief``: as a list shows them (:meth:`_brief`)."""
+        match: dict[str, Any] = {}
+        if item_id is not None:
+            match["_id"] = item_id
+        elif item_ids is not None:
+            ids = list(item_ids)
+            if not ids:
+                return []
+            match["_id"] = {"$in": ids}
+        if owner is not None:
+            match["owner"] = owner
+        if state is not None:
+            match["state"] = state.value if isinstance(state, State) else state
         query = {"$and": [item_access(user, admin), match]}
         found = [Item.model_validate(d) for d in self._find("items", query, skip=LISTED if brief else ())]
         return self._brief(found) if brief else found
 
-    def items(self, user: str, scope: Scope, *, brief: bool = False, **match: Any) -> list[Item]:
+    def items(self, user: str, scope: Scope, *, brief: bool = False,
+              item_id: str | None = None, item_ids: Iterable[str] | None = None,
+              kind: str | None = None, owner: str | None = None,
+              state: str | State | None = None) -> list[Item]:
+        match: dict[str, Any] = {}
+        if item_id is not None:
+            match["_id"] = item_id
+        elif item_ids is not None:
+            ids = list(item_ids)
+            if not ids:
+                return []
+            match["_id"] = {"$in": ids}
+        if kind is not None:
+            match["kind"] = kind
+        if owner is not None:
+            match["owner"] = owner
+        if state is not None:
+            match["state"] = state.value if isinstance(state, State) else state
         found = self._read("items", Item, user, scope, match, versioned=False, skip=LISTED if brief else ())
         return self._brief(found) if brief else found
 
@@ -447,11 +488,24 @@ class Store:
         text = {d["_id"]: d.get("text") for d in self._find("items", {"_id": {"$in": bare}}, skip=("table", "steps"))}
         return [i.model_copy(update={"text": text[i.id]}) if i.id in text else i for i in items]
 
-    def passages(self, user: str, scope: Scope, **match: Any) -> list[Passage]:
+    def passages(self, user: str, scope: Scope, *, item: str | None = None) -> list[Passage]:
+        match: dict[str, Any] = {"item": item} if item is not None else {}
         return self._read("passages", Passage, user, scope, match)
 
-    def things(self, user: str, scope: Scope, *, brief: bool = False, **match: Any) -> list[Thing]:
+    def things(self, user: str, scope: Scope, *, brief: bool = False,
+               thing_id: str | None = None, thing_ids: Iterable[str] | None = None,
+               category: str | None = None) -> list[Thing]:
         """``brief``: names and category only, as the lists and searches read them."""
+        match: dict[str, Any] = {}
+        if thing_id is not None:
+            match["_id"] = thing_id
+        elif thing_ids is not None:
+            ids = list(thing_ids)
+            if not ids:
+                return []
+            match["_id"] = {"$in": ids}
+        if category is not None:
+            match["category"] = category
         return self._read("things", Thing, user, scope, match, owner_field="owners",
                           skip=("description", "codes", "owners") if brief else ())
 
@@ -461,7 +515,22 @@ class Store:
         found = self._read("things", Thing, user, "both", {"codes": {"$in": codes}}, owner_field="owners")
         return sorted(found, key=lambda t: t.visibility != "org")
 
-    def links(self, user: str, scope: Scope, **match: Any) -> list[Link]:
+    def links(self, user: str, scope: Scope, *, item: str | None = None,
+              exclude_relations: Iterable[str] | None = None,
+              touching_things: Iterable[str] | None = None) -> list[Link]:
+        clauses: list[dict[str, Any]] = []
+        if item is not None:
+            clauses.append({"item": item})
+        if exclude_relations is not None:
+            rels = list(exclude_relations)
+            if rels:
+                clauses.append({"relation": {"$nin": rels}})
+        if touching_things is not None:
+            ids = list(touching_things)
+            if not ids:
+                return []
+            clauses.append({"$or": [{"subject": {"$in": ids}}, {"object": {"$in": ids}}]})
+        match: dict[str, Any] = {} if not clauses else clauses[0] if len(clauses) == 1 else {"$and": clauses}
         return self._read("links", Link, user, scope, match)
 
     def named(self, user: str, scope: Scope) -> dict[str, set[str]]:
@@ -492,71 +561,33 @@ class Store:
         return [Thing.model_validate(d | {"embedding": None})
                 for d in self._vector_search("things", vector, query, k)]
 
-    # ---- conversations: every read and write names the owner; no scope, no admin (architecture §7.1),
-    # but for the turns an owner rated (:meth:`rated`) ----
+    # ---- conversations: delegated to wdb_store.conversations (unversioned, owner-only) ----
     def add_conversation(self, c: Conversation) -> None:
-        now = _now()
-        turns = [t.model_copy(update={"at": t.at or now}) for t in c.turns]
-        self._insert("conversations", [_doc(c.model_copy(update={"created": c.created or now, "turns": turns}))])
+        self._conversations.add(c)
 
     def conversation(self, owner: str, conversation_id: str) -> Conversation | None:
-        docs = self._find("conversations", {"_id": conversation_id, "owner": owner})
-        return Conversation.model_validate(docs[0]) if docs else None
+        return self._conversations.get(owner, conversation_id)
 
     def conversations(self, owner: str) -> list[Conversation]:
-        """The owner's conversations, newest first, as their list shows them: without the draft, and
-        each turn without what WDB asked and replied."""
-        docs = self._find("conversations", {"owner": owner}, skip=("document", "turns.asked", "turns.reply"))
-        return sorted((Conversation.model_validate(d) for d in docs), key=lambda c: c.created, reverse=True)
+        return self._conversations.list(owner)
 
     def add_turn(self, owner: str, conversation_id: str, turn: Turn, **fields: Any) -> None:
-        """``fields``: the conversation's own fields that change with this turn (a draft brought)."""
-        c = self.conversation(owner, conversation_id)
-        if c is None:
-            raise LookupError(f"No conversation {conversation_id!r}")
-        turns = [t.model_dump(mode="json") for t in c.turns] + [turn.model_copy(
-            update={"at": turn.at or _now()}).model_dump(mode="json")]
-        self._update("conversations", {"_id": conversation_id, "owner": owner}, {"$set": {"turns": turns, **fields}})
+        self._conversations.add_turn(owner, conversation_id, turn, **fields)
 
     def delete_conversation(self, owner: str, conversation_id: str) -> None:
-        self._delete("conversations", {"_id": conversation_id, "owner": owner})
+        self._conversations.delete(owner, conversation_id)
 
     def edit_conversation(self, owner: str, conversation_id: str, fields: dict) -> None:
-        """Rename or pin (T47)."""
-        if fields.keys() - {"title", "pinned"}:
-            raise ValueError("Only a conversation's title and pin are edited.")
-        self._update("conversations", {"_id": conversation_id, "owner": owner}, {"$set": fields})
+        self._conversations.edit(owner, conversation_id, fields)
 
     def rate(self, owner: str, conversation_id: str, turn: int, feedback: Feedback | None) -> None:
-        """The owner rates one turn (T47), or withdraws the rating with None. ``LookupError`` when
-        there is no such turn."""
-        c = self.conversation(owner, conversation_id)
-        if c is None or not 0 <= turn < len(c.turns):
-            raise LookupError(f"No turn {turn} in {conversation_id!r}")
-        c.turns[turn].feedback = feedback and feedback.model_copy(update={"at": _now(), "scorecard": False})
-        self._update("conversations", {"_id": conversation_id, "owner": owner},
-                     {"$set": {"turns": [t.model_dump(mode="json") for t in c.turns],
-                               "rated": any(t.feedback for t in c.turns)}})
+        self._conversations.rate(owner, conversation_id, turn, feedback)
 
-    # ---- rated turns: an admin's only read of a conversation, one turn at a time (T47) ----
     def rated(self) -> list[Rated]:
-        """Every rated turn, newest rating first, each on its own: never the conversation around it,
-        its owner, its title or its draft."""
-        out = [Rated(conversation=d["_id"], turn=i, message=t["message"], asked=t.get("asked", []),
-                     reply=t.get("reply", {}), at=t.get("at", ""), feedback=t["feedback"])
-               for d in self._find("conversations", {"rated": True},
-                                   skip=("owner", "title", "document", "document_name", "item"))
-               for i, t in enumerate(d["turns"]) if t.get("feedback")]
-        return sorted(out, key=lambda r: r.feedback.at, reverse=True)
+        return self._conversations.rated()
 
     def flag(self, conversation_id: str, turn: int, scorecard: bool) -> None:
-        """An admin flags a rated turn to add to the scorecard; ``LookupError`` for any other turn."""
-        docs = self._find("conversations", {"_id": conversation_id, "rated": True}, skip=("document",))
-        turns = docs[0]["turns"] if docs else []
-        if not (0 <= turn < len(turns) and turns[turn].get("feedback")):
-            raise LookupError(f"No rated turn {turn} in {conversation_id!r}")
-        turns[turn]["feedback"]["scorecard"] = scorecard
-        self._update("conversations", {"_id": conversation_id}, {"$set": {"turns": turns}})
+        self._conversations.flag(conversation_id, turn, scorecard)
 
     def _read(self, coll: str, model: type[R], user: str, scope: Scope, match: dict, *,
               owner_field: str = "owner", versioned: bool = True, skip: tuple[str, ...] = ()) -> list[R]:
@@ -595,11 +626,9 @@ class MemoryStore(Store):
     """In-memory, for unit tests. Does not enforce Atlas's unique indexes."""
 
     def __init__(self) -> None:
+        super().__init__()
         self.data: dict[str, dict[str, dict]] = {c: {} for c in COLLECTIONS}
         self.version = 0
-        self._memo_lock = threading.Lock()
-        self._memo_at: Any = object()
-        self._memo_kept: OrderedDict = OrderedDict()
 
     def _version(self):
         return self.version
@@ -611,33 +640,16 @@ class MemoryStore(Store):
     def set_cache(self, key: str, value: Any) -> None:
         self.data["settings"][f"cache:{key}"] = {"_id": f"cache:{key}", "value": copy.deepcopy(value)}
 
-    def _moved(self, coll):
-        self.version += coll != UNKEPT
-
-    def _insert(self, coll, docs, session=None):
-        self._moved(coll)
+    def _raw_insert(self, coll, docs):
         for d in docs:
             if d["_id"] in self.data[coll]:
                 raise ValueError(f"Duplicate _id {d['_id']!r} in {coll}")
             self.data[coll][d["_id"]] = copy.deepcopy(d)
 
-    def _find(self, coll, query, session=None, *, skip=()):
-        def read():
-            return [_without(copy.deepcopy(d), skip) for d in self.data[coll].values() if _matches(d, query)]
-        return copy.deepcopy(read() if coll == UNKEPT else self._memo((coll, repr(query), skip), read))
+    def _raw_find(self, coll, query, *, skip=()):
+        return [_without(copy.deepcopy(d), skip) for d in self.data[coll].values() if _matches(d, query)]
 
-    def _link_ends(self, query):
-        ends: dict[str, set[str]] = {}
-        for d in self._find("links", query):
-            ends.setdefault(d["item"], set()).update((d["subject"], d["object"]))
-        return ends
-
-    def _replace(self, coll, doc, session=None):
-        self._moved(coll)
-        self.data[coll][doc["_id"]] = copy.deepcopy(doc)
-
-    def _update(self, coll, query, update, session=None):
-        self._moved(coll)
+    def _raw_update(self, coll, query, update):
         for d in self.data[coll].values():
             if _matches(d, query):
                 d.update(copy.deepcopy(update.get("$set", {})))
@@ -649,10 +661,36 @@ class MemoryStore(Store):
                     gone = v["$in"] if isinstance(v, dict) else [v]
                     d[k] = [x for x in d.get(k, []) if x not in gone]
 
-    def _delete(self, coll, query, session=None):
-        self._moved(coll)
+    def _raw_delete(self, coll, query):
         for i in [i for i, d in self.data[coll].items() if _matches(d, query)]:
             del self.data[coll][i]
+
+    def _insert(self, coll, docs, session=None):
+        self.version += 1
+        self._raw_insert(coll, docs)
+
+    def _find(self, coll, query, session=None, *, skip=()):
+        def read():
+            return self._raw_find(coll, query, skip=skip)
+        return copy.deepcopy(self._memo((coll, repr(query), skip), read))
+
+    def _link_ends(self, query):
+        ends: dict[str, set[str]] = {}
+        for d in self._find("links", query):
+            ends.setdefault(d["item"], set()).update((d["subject"], d["object"]))
+        return ends
+
+    def _replace(self, coll, doc, session=None):
+        self.version += 1
+        self.data[coll][doc["_id"]] = copy.deepcopy(doc)
+
+    def _update(self, coll, query, update, session=None):
+        self.version += 1
+        self._raw_update(coll, query, update)
+
+    def _delete(self, coll, query, session=None):
+        self.version += 1
+        self._raw_delete(coll, query)
 
     def _vector_search(self, coll, vector, query, k):
         def cosine(e):
@@ -744,19 +782,24 @@ def _search_clause(query: dict) -> dict:
 
 class MongoStore(Store):
     """MongoDB Atlas (or Atlas Local). The connection is T10's: ``WDB_MONGODB_URI``, database ``wdb``
-    unless the URI names one; ``prefix`` keeps tests' collections apart from the real ones."""
+    unless the URI names one; ``prefix`` keeps tests' collections apart from the real ones. Pass
+    ``db`` directly in unit tests to exercise caching/versioning without a live Mongo client."""
 
-    def __init__(self, uri: str, *, prefix: str = "", version_ttl: float = 2.0) -> None:
-        # connect=False defers even the SRV lookup to the first query. Not strict, unlike T10:
-        # Atlas Search ($search, $vectorSearch, createSearchIndexes) is outside Stable API v1.
-        self.client = MongoClient(
-            uri, connect=False, server_api=ServerApi("1", deprecation_errors=True)
-        )
-        db = self.client.get_default_database("wdb")
+    def __init__(self, uri: str | None = None, *, db: Any = None, prefix: str = "",
+                 version_ttl: float = 2.0) -> None:
+        super().__init__()
+        if db is None:
+            if not uri:
+                raise ValueError("MongoStore requires a uri or an injected db.")
+            # connect=False defers even the SRV lookup to the first query. Not strict, unlike T10:
+            # Atlas Search ($search, $vectorSearch, createSearchIndexes) is outside Stable API v1.
+            self.client: Any = MongoClient(
+                uri, connect=False, server_api=ServerApi("1", deprecation_errors=True)
+            )
+            db = self.client.get_default_database("wdb")
+        else:
+            self.client = None
         self.collections = {c: db[prefix + c] for c in COLLECTIONS}
-        self._memo_lock = threading.Lock()
-        self._memo_at: Any = object()
-        self._memo_kept: OrderedDict = OrderedDict()
         self._version_lock = threading.Lock()
         self._version_cached: Any = None
         self._version_at: float = 0.0
@@ -808,24 +851,37 @@ class MongoStore(Store):
             {"_id": f"cache:{key}"}, {"_id": f"cache:{key}", "value": value}, upsert=True
         )
 
-    def _moved(self, coll, session):
+    def _moved(self, session):
         """After a write, or once its transaction committed (:meth:`_transaction`): a version read
         before it never names what it wrote."""
-        if session is None and coll != UNKEPT:
+        if session is None:
             self.collections["settings"].update_one(VERSION, {"$inc": {"value": 1}}, upsert=True)
             with self._version_lock:
                 self._version_cached = None
 
+    def _raw_insert(self, coll, docs):
+        if docs:
+            self.collections[coll].insert_many(docs)
+
+    def _raw_find(self, coll, query, *, skip=()):
+        return list(self.collections[coll].find(query, {f: 0 for f in skip} or None))
+
+    def _raw_update(self, coll, query, update):
+        self.collections[coll].update_many(query, update)
+
+    def _raw_delete(self, coll, query):
+        self.collections[coll].delete_many(query)
+
     def _insert(self, coll, docs, session=None):
         if docs:
             self.collections[coll].insert_many(docs, session=session)
-            self._moved(coll, session)
+            self._moved(session)
 
     def _find(self, coll, query, session=None, *, skip=()):
         def read():
             return list(self.collections[coll].find(query, {f: 0 for f in skip} or None, session=session))
         # A copy of what was kept: a caller changing what it read never changes another's.
-        return read() if session is not None or coll == UNKEPT else copy.deepcopy(self._memo((coll, repr(query), skip), read))
+        return read() if session is not None else copy.deepcopy(self._memo((coll, repr(query), skip), read))
 
     def _link_ends(self, query):
         return {d["_id"]: {*d["s"], *d["o"]} for d in self.collections["links"].aggregate([
@@ -834,15 +890,15 @@ class MongoStore(Store):
 
     def _replace(self, coll, doc, session=None):
         self.collections[coll].replace_one({"_id": doc["_id"]}, doc, upsert=True, session=session)
-        self._moved(coll, session)
+        self._moved(session)
 
     def _update(self, coll, query, update, session=None):
         self.collections[coll].update_many(query, update, session=session)
-        self._moved(coll, session)
+        self._moved(session)
 
     def _delete(self, coll, query, session=None):
         self.collections[coll].delete_many(query, session=session)
-        self._moved(coll, session)
+        self._moved(session)
 
     def _vector_search(self, coll, vector, query, k):
         return list(self.collections[coll].aggregate([
@@ -865,4 +921,4 @@ class MongoStore(Store):
         with self.client.start_session() as s:
             with s.start_transaction():
                 yield s
-            self._moved("items", None)
+            self._moved(None)

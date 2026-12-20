@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Empty, Loading, Page, Problem } from "@/components/page/Page";
+import { useBackgroundAction } from "@/components/useBackgroundAction";
 import { duplicates, duplicatesQuery, mergeThings, undoMerge, type Duplicates } from "@/lib/admin";
 import { itemName, STATE_LABEL, when, type Item, type Thing } from "@/lib/items";
-import { getTasksSnapshot, runBackgroundTask, subscribeTasks } from "@/lib/tasksStore";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
@@ -20,31 +20,25 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
 export default function DuplicatesPage() {
   const [found, setFound] = useState<Duplicates | null>(() => duplicatesQuery().peek() ?? null);
   const [tab, setTab] = useState<Tab>("things");
-  const [localBusy, setLocalBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState("");
-  const tasks = useSyncExternalStore(subscribeTasks, getTasksSnapshot, getTasksSnapshot);
-  const taskRunning = tasks["duplicates"]?.state === "running";
-  const busy = localBusy || taskRunning;
 
-  const load = () => duplicates().then(setFound, (e: Error) => setError(e.message));
+  const load = useCallback(
+    () => duplicates().then(setFound, (e: Error) => setError(e.message)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const { busy, error, setError, run } = useBackgroundAction("duplicates", "/duplicates", load);
   useEffect(() => {
-    load();
-  }, [taskRunning]);
+    void load();
+  }, [load]);
 
-  async function act(label: string, work: () => Promise<unknown>, done: string, doneLabel: string) {
-    setLocalBusy(true);
-    setError(null);
+  const act = (label: string, work: () => Promise<unknown>, done: string, doneLabel: string) => {
     setOutcome("");
-    try {
-      await runBackgroundTask("duplicates", label, "/duplicates", work, doneLabel);
+    return run(async () => {
+      await work();
       setOutcome(done);
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setLocalBusy(false);
-  }
+    }, { label, doneLabel });
+  };
 
   const keep = (kept: Thing, other: Thing) =>
     act("Merging things…", () => mergeThings(kept.id, other.id),

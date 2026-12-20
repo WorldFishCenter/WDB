@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { choices, matches, NO_FILTERS, stuck, type Queued } from "./review";
+import { approveBatch, choices, matches, NO_FILTERS, stuck, type Queued } from "./review";
 
 const now = Date.parse("2026-12-19T12:00:00Z");
 const row = (owner: string, type: Queued["type"], at: string): Queued => ({
@@ -31,4 +31,22 @@ test("an item read for over an hour is stuck; one started just now is not", () =
   const old = row("a", null, "2026-12-19T10:30:00Z");
   const fresh = row("b", null, "2026-12-19T11:30:00Z");
   assert.deepEqual(stuck([old, fresh], now), [old]);
+});
+
+test("approveBatch keeps failed items selected while reporting approved items", async () => {
+  const rows = [
+    { id: "i1", title: "Catch survey" },
+    { id: "i2", title: "Draft policy" },
+    { id: "i3", title: "Species guide" },
+  ];
+  const res = await approveBatch(rows, (r) => r.title, async (id) => {
+    if (id === "i2") throw new Error("Already moved");
+  });
+  assert.equal(res.approvedCount, 2);
+  assert.deepEqual(res.failed, [{ id: "i2", name: "Draft policy", error: "Already moved" }]);
+  assert.deepEqual([...res.remainingIds], ["i2"]);
+  assert.match(res.outcome, /^2 items approved:/);
+
+  const single = await approveBatch([rows[0]], (r) => r.title, async () => {});
+  assert.match(single.outcome, /^1 item approved:.*see it\.$/);
 });

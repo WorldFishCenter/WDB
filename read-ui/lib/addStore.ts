@@ -2,7 +2,7 @@
  * Module-level Add queue & form store: survives page switches and any layout/ClerkProvider remount.
  */
 
-import { admit, MAX_BATCH, readable, sendAll, type Status } from "./batch";
+import { admit, MAX_BATCH, parseLinks, readable, sendAll, type Status } from "./batch";
 import { sha256 } from "./coreClient";
 import { addFile, addItem, itemName, type AddInput, type FileSteps, type Item } from "./items";
 import { getCurrentPath, navigateTo } from "./navigation";
@@ -30,8 +30,37 @@ export interface AddState {
   lastCreated: { id: string; title: string } | null;
 }
 
-const isDone = (e: AddEntry) => e.status.state === "added" || e.status.state === "duplicate";
+export const isAddEntryDone = (e: AddEntry) => e.status.state === "added" || e.status.state === "duplicate";
+const isDone = isAddEntryDone;
 const listeners = new Set<() => void>();
+
+export interface DerivedAddQueue {
+  waiting: AddEntry[];
+  pasted: string[];
+  room: number;
+  running: boolean;
+  activeCount: number;
+  ready: boolean;
+  submitLabel: string;
+}
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** Derived queue state and primary button label computed once from the store snapshot. */
+export function deriveAddQueue(s: AddState): DerivedAddQueue {
+  const waiting = s.entries.filter((e) => e.status.state === "waiting");
+  const pasted = parseLinks(s.links);
+  const room = MAX_BATCH - s.entries.filter((e) => !isDone(e)).length;
+  const running = s.entries.some((e) => e.status.state === "adding");
+  const activeCount = s.entries.filter((e) => e.status.state === "adding").length + (s.submitting ? 1 : 0);
+  const ready = s.kind === "file" ? waiting.length > 0 : s.kind === "link" ? pasted.length > 0 && room > 0 : s.text.trim() !== "";
+  const submitLabel =
+    running ? "Adding…"
+    : s.kind === "file" && waiting.length ? `Add ${plural(waiting.length, "file")}`
+    : s.kind === "link" && pasted.length ? `Add ${plural(Math.min(pasted.length, room), "link")}`
+    : s.submitting ? "Adding…" : "Add";
+  return { waiting, pasted, room, running, activeCount, ready, submitLabel };
+}
 
 function initialState(): AddState {
   return {
@@ -178,4 +207,20 @@ export function removeAddEntry(key: string) {
 
 export function clearDoneAddEntries() {
   setState((s) => ({ ...s, entries: s.entries.filter((e) => !isDone(e)) }));
+}
+
+/** Submit whatever is currently queued/entered for `state.kind` without caller round-trips. */
+export async function submitCurrentAdd(): Promise<boolean> {
+  const { waiting, pasted } = deriveAddQueue(state);
+  if (state.kind === "file") {
+    if (!waiting.length) return false;
+    void sendAddBatch(waiting);
+    return true;
+  }
+  if (state.kind === "link") {
+    if (!pasted.length) return false;
+    addLinkBatch(pasted);
+    return true;
+  }
+  return submitAddText(state.kind, state.text);
 }
