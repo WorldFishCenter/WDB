@@ -170,15 +170,25 @@ def test_a_turn_kept_in_the_old_wire_form_comes_back_in_todays(c, kb):
     assert "locator" not in cite
 
 
-def test_a_long_message_with_no_draft_is_read_as_one_short_ones_stay_questions(c):
-    idea = "We want a risk score for each fishery and a data-driven path to lower it. " * 10
-    conv = _start(c, message=idea)
+
+SHORT_IDEA = "Idea: SMS price signals for fish traders from Peskas data. Anything to build on?"
+LONG_ASK = "What has Peskas recorded at landing sites in Mozambique, " + "and in which districts, " * 30 + "since 2020?"
+
+
+def test_an_idea_written_in_the_box_is_read_as_the_draft_whatever_its_length(make_client, kb):
+    c = make_client(memory_backends(kb, routes={ASK: ROUTE, SHORT_IDEA: ROUTE, LONG_ASK: ROUTE},
+                                    kinds={SHORT_IDEA: "draft", LONG_ASK: "question"}, asks={SHORT_IDEA: [ASK]},
+                                    written={ASK: [{"text": "Peskas records catch.",
+                                                    "citations": [{"index": 0, "cited_text": QUOTE}]}]},
+                                    replies={SHORT_IDEA: REPLY}))
+    conv = _start(c, message=SHORT_IDEA)
     (t,) = conv["turns"]
-    assert conv["document"] == idea.strip() and conv["document_name"].startswith("We want a risk score")
-    assert t["message"] == idea.strip() and t["reply"]["notice"].startswith("Read as")
-    # Later in a conversation with no draft, the same; once it has one, a long message is a message.
-    conv = _start(c, message=ASK)
-    t = _turn(c, conv, message=idea).json()
-    assert t["reply"]["notice"] and c.get(f"/conversations/{conv['id']}").json()["document"] == idea.strip()
-    t = _turn(c, conv, message=idea + " Again.").json()
-    assert t["reply"]["notice"] == ""
+    assert conv["document"] == SHORT_IDEA and conv["document_name"] == "Idea: SMS price signals for fish traders from Peskas data.…"
+    assert t["message"] == SHORT_IDEA and t["reply"]["notice"].startswith("Read as")
+    # A long question stays a question: answered as Ask answers it, no draft.
+    conv = _start(c, message=LONG_ASK)
+    assert conv["document"] == "" and conv["turns"][0]["reply"] == {}
+    # Later in a conversation with no draft, an idea becomes its draft; once it has one, a message is a message.
+    t = _turn(c, conv, message=SHORT_IDEA).json()
+    assert t["reply"]["notice"] and c.get(f"/conversations/{conv['id']}").json()["document"] == SHORT_IDEA
+    assert _turn(c, conv, message=SHORT_IDEA).json()["reply"]["notice"] == ""

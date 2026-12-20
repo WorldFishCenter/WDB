@@ -89,6 +89,21 @@ FORM: plain text in short paragraphs separated by a blank line. No Markdown: no 
 """ + RULES
 
 
+KIND_SYSTEM = """A colleague writes one message to WDB, WorldFish's knowledge base. Say what it is: "question" when it asks WDB something, however long and with whatever context; "draft" when it sets out the colleague's own work for WDB to help develop (an idea, a plan, a proposal, a paper or a section of one), even when it ends by asking what the knowledge base holds for it."""
+KIND_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["kind"],
+               "properties": {"kind": {"type": "string", "enum": ["question", "draft"]}}}
+
+
+def is_draft(message: str, b: Backends) -> bool:
+    """Whether a message is the person's own work rather than a question (architecture §7.1): its own
+    small call, so answering a question never changes."""
+    try:
+        return b.claude.json("consult_kind", message, system=KIND_SYSTEM, schema=KIND_SCHEMA, max_tokens=1000,
+                             effort="low", messages=[{"role": "user", "content": message}])["kind"] == "draft"
+    except NoRecording:  # offline with nothing recorded: a question, as before
+        return False
+
+
 def _transcript(history: list[dict]) -> str:
     return "\n\n".join(f"Colleague: {h['message']}\n\nWDB: {h['reply']}" for h in history)
 
