@@ -22,7 +22,7 @@ locally and on Cloud Run ([RUNNING.md → Deploy](../RUNNING.md#deploy)).
 | `GET /conversations/{id}/turns/{n}/export?format=` | `text` (default), `markdown`, `docx` | the answer or reply with its numbered sources at the end (`export.py`) |
 | `GET /feedback` | admin | every rated turn, newest first: `{conversation, turn, message, asked, reply, at, feedback}`, never the owner, title or draft |
 | `PATCH /feedback/{id}/{n}` | admin, `{scorecard}` | flag a rated turn to add to the scorecard (a flag only) |
-| `GET /health`  | — | `{status, backend: "live"\|"replay"\|"off", cost_tracking}` |
+| `GET /health`  | — | `{status, version, backend: "live"\|"replay"\|"off", cost_tracking}` |
 | `GET /cost` · `/cost/report` | — | model calls and cost since startup, per turn, never its text (JSON · text) |
 
 **WDB picks the tools for each message** (architecture §7.1). A draft brought with it gets what the

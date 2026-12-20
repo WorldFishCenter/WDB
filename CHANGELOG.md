@@ -1,3 +1,99 @@
+# WDB 1.0.0
+
+The first full platform release of the **WorldFish Digital Brain** — moving from a local,
+maintainer-run knowledge-graph repository (`0.0.5`) to a multi-user web platform on Cloud Run and
+Vercel, backed by MongoDB Atlas and Google Cloud Storage.
+
+Every core guarantee carries over and is now enforced end to end across the web app and API:
+answers come only from items the signed-in reader may see, every claim carries its source in its
+native form, gaps are stated plainly, and items connect themselves by domain meaning rather than
+folder structure or file shape.
+
+## Platform & Core Architecture
+
+* **NEW Cloud-native store and processing pipeline** ([`wdb_store/`](wdb_store/),
+  [`wdb_process/`](wdb_process/), [`wdb_answer/`](wdb_answer/)). Replaces the legacy git-hosted
+  graphify workflow (`mode_a/b/c`, `wdb_router`, `wdb_ingest`). Items, passages, canonical things,
+  quoted links, conversations and model settings live in **MongoDB Atlas**; original uploaded files
+  live unchanged in **Google Cloud Storage** (`wdb-kb`, with object versioning and soft delete).
+* **NEW Two brains behind one scope filter** (`wdb_store.scope.scope_filter`). Every item is
+  private to its owner unless shared with the organisation and approved by an admin. Every read —
+  answering, Library, Map, Overview, Search and duplicates — passes through the same scope filter,
+  so another user's private material never leaks into answers or views.
+* **NEW Self-connecting items, without initiatives.** Staff upload files (PDF, Word, Markdown, or
+  tidy `.csv`/`.xlsx` tables), web links, GitHub repositories, notes or ideas with no folder or
+  initiative to choose. WDB reads each item, assigns its type and dataset row grain, cuts it into
+  Voyage-embedded passages, extracts canonical things (matched by standard code, known name,
+  meaning and Claude with an undoable merge log) and stores quoted domain links under the
+  format-blind guard.
+* **NEW GitHub repository ingestion.** Links to `github.com/<owner>/<repo>` are read through the
+  GitHub REST API for repository metadata, README and documentation — never source code — with
+  optional `GITHUB_TOKEN` support for private repositories.
+* **NEW Fresh content, item versioning, curated links and deletion.** Every item carries an
+  **as of** date shown on its page and beside citations. Owners and admins can upload a new version
+  of a file in place, add curated links with notes, delete items, and (for admins) restore or
+  permanently erase deleted items. A scheduled weekly refresh checks link items for changes and
+  re-reads only those that changed.
+* **NEW Duplicate detection and entity merging.** Admins can review possible duplicate things and
+  items at `/duplicates` and merge two things transactionally with full undo support.
+* **NEW Authentication and cloud deployment.** Invitation-only Clerk sign-in with server-side role
+  checks across every page and API route; FastAPI API deployed to **Cloud Run** with **Cloud
+  Tasks** background processing and Cloud NAT egress; Next.js 16 / React 19 web app deployed to
+  **Vercel** (`wdb.worldfish.digital`) with automated CI tests, deploys and post-deploy smoke
+  checks on every push to `main`.
+
+## Answering & Consulting
+
+* **NEW One conversation window for asking and consulting.** Staff ask plain-language questions or
+  bring their own draft (an idea, proposal or paper — pasted, typed or attached) in the same
+  conversation. WDB detects whether a message is a question or the reader's own work, discovers
+  related initiatives by meaning, separates cited knowledge-base facts from visibly marked advice,
+  surfaces related colleague ideas without citing them as evidence, and keeps conversations private
+  to their owner.
+* **CHANGED Grounded answering on the new store.** Unified answering over Atlas and Parquet:
+  graph connections (Mode A, defaulting to Sonnet for lower cost at equal scorecard quality),
+  hybrid keyword + vector passage retrieval with the Citations API and quote verification (Mode B),
+  and grain-aware DuckDB SQL queries (Mode C) that automatically render bar or line charts from the
+  query's own rows.
+* **NEW Plain-file answering guidelines and unified wire contract.** Answering and consulting read
+  [`wdb_answer/GUIDELINES.md`](wdb_answer/GUIDELINES.md); all Claude calls route through one seam
+  (`wdb_answer.claude`) with prompt caching and live per-job model configuration; answers encode
+  once through `wdb_contract.wire`.
+* **NEW Per-turn and conversation cost tracking.** Tracks Claude (including prompt cache writes and
+  reads) and Voyage (embeddings and reranking) token usage and USD cost per turn, per conversation,
+  and in the API session cost report.
+
+## Web App & Experience
+
+* **NEW Redesigned interface with light and dark themes.** Set in Inter on a clean editorial layout
+  with shared page chrome, custom WDB brand mark and link-preview assets, and accessible plum graph
+  link colours.
+* **NEW Library (`/library`) and Search everywhere (`Cmd+K` / `Ctrl+K`).** Browse, filter and sort
+  every visible item by type, place, contributor and date; search across items, things and private
+  conversations from any page.
+* **NEW Map (`/map`) and Overview (`/overview`).** Explore the visible knowledge graph with Louvain
+  clusters, bridges, isolated things, neighbourhood depth and list view; inspect coverage and thin
+  spots by type, place, topic and time on the Overview page.
+* **NEW Batch Add (`/add`), Review (`/review`), Feedback (`/feedback`) and About (`/about`).**
+  Upload up to 20 files or links at once with background progress persisted across navigation;
+  filter, preview and batch-approve shared items and recover stuck reads; rate individual turns,
+  export answers to plain text, Markdown or Word (`.docx`), search/rename/pin conversations; read
+  how WDB works and its limits on `/about`.
+* **CHANGED Page-load and query performance.** Projected Atlas reads, store-version memoization,
+  parallel query execution, incremental vector caching, persistent client header/chat state, and
+  co-located Paris Vercel functions cut multi-second page loads to fractions of a second.
+
+## Quality, Versioning & Operations
+
+* **NEW Automated scorecard (`scorecard/`).** Evaluates answering against reviewed reference
+  questions with half-price Message Batch judging and `--model` overrides for safe model trials.
+* **NEW Dynamic platform versioning.** `CHANGELOG.md` is the single source of truth for the
+  platform version, synchronized across `pyproject.toml`, `uv.lock`, `package.json`,
+  `read-ui/package.json`, `read-ui/package-lock.json`, `README.md` and `USER_GUIDE.md` via
+  [`scripts/version.py`](scripts/version.py). Checked automatically by CI and pytest, synced on
+  release in [`.github/workflows/release.yaml`](.github/workflows/release.yaml), and surfaced
+  dynamically in `GET /health`, FastAPI OpenAPI metadata, the web app header and `/about`.
+
 # WDB 0.0.5
 
 The release where the system's own contracts get an owner. 0.0.4 built three answering modes, a

@@ -43,7 +43,7 @@ from pydantic import BaseModel, Field
 
 from cost_sim.rates import label as _model_label
 from cost_sim.tracker import CallRecord, CostLog, capture_calls
-from wdb_contract import from_wire, to_wire
+from wdb_contract import __version__, from_wire, to_wire
 from wdb_answer import Backends, answer
 from wdb_answer import consult
 from wdb_process.read import read_document
@@ -76,7 +76,7 @@ def _render_report(state) -> str:
     lines: list[str] = []
     w = 72
     lines.append("=" * w)
-    lines.append("  WDB READ API — LIVE COST TRACKER")
+    lines.append(f"  WDB READ API v{__version__} — LIVE COST TRACKER")
     lines.append("=" * w)
     lines.append(f"  Backend mode    : {mode.upper()}" + (" (tracking active)" if mode == "live" else " (no LLM calls — offline Replay)"))
     lines.append(f"  Session started : {started.strftime('%Y-%m-%d %H:%M:%S UTC')}  (uptime {mins}m {secs:02d}s)")
@@ -217,6 +217,7 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
     app = FastAPI(
         title="WDB read API",
         summary="HTTP bridge over WDB answering and items",
+        version=__version__,
         lifespan=lifespan,
     )
     app.include_router(items_router)
@@ -224,9 +225,10 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
 
     @app.get("/health")
     def health(request: Request) -> dict:
-        """Liveness + which answering backend serves questions."""
+        """Liveness + platform version + which answering backend serves questions."""
         return {
             "status": "ok",
+            "version": __version__,
             "backend": request.app.state.backend_mode,
             "cost_tracking": request.app.state.backend_mode == "live",
         }

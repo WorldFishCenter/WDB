@@ -5,6 +5,7 @@ import { UserButton, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { AdminCounts } from "@/lib/items";
+import { APP_VERSION, formatVersion } from "@/lib/version";
 import { BrandMark } from "./BrandMark";
 import { useChatOptional } from "./chat/ChatProvider";
 import { useHeaderStatusOptional } from "./HeaderStatusProvider";
@@ -17,6 +18,8 @@ import styles from "./header.module.scss";
 export interface Health {
   ok: boolean;
   target: string;
+  version?: string;
+  web_version?: string;
   backend?: "live" | "replay";
   reranker_loaded?: boolean;
 }
@@ -51,6 +54,8 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
   const chatActive = useChatOptional()?.activeCount ?? 0;
   const addActive = useAddQueueOptional()?.activeCount ?? 0;
   const counts = health !== undefined ? null : (headerStatus?.adminCounts ?? null);
+  const currentHealth = health !== undefined ? health : (headerStatus?.health ?? null);
+  const version = formatVersion(APP_VERSION, currentHealth?.version);
 
   // Cmd+K or Ctrl+K opens Search everywhere from any page, and closes it again.
   useEffect(() => {
@@ -67,15 +72,27 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
   return (
     <header className={styles.bar}>
       <div className={styles.inner}>
-        <Link href="/" className={styles.brand} aria-label="WorldFish Digital Brain, home">
-          <span className={styles.brandMark} aria-hidden>
-            <BrandMark />
-          </span>
-          <span className={styles.brandText}>WorldFish Digital Brain</span>
-          <span className={styles.brandShort} aria-hidden>
-            WDB
-          </span>
-        </Link>
+        <div className={styles.brandGroup}>
+          <Link href="/" className={styles.brand} aria-label="WorldFish Digital Brain, home">
+            <span className={styles.brandMark} aria-hidden>
+              <BrandMark />
+            </span>
+            <span className={styles.brandText}>WorldFish Digital Brain</span>
+            <span className={styles.brandShort} aria-hidden>
+              WDB
+            </span>
+          </Link>
+          {version.label && (
+            <Link
+              href="/about#contact"
+              className={styles.version}
+              title={version.title}
+              aria-label={`Version ${APP_VERSION || currentHealth?.version}`}
+            >
+              {version.label}
+            </Link>
+          )}
+        </div>
 
         <nav className={styles.nav} aria-label="Main">
           {NAV.map((n) => (
@@ -98,7 +115,7 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
             <span className={styles.searchText}>Search</span>
             <kbd className={styles.searchKey}>{mac ? "⌘K" : "Ctrl K"}</kbd>
           </button>
-          {status ?? <ApiStatus health={health !== undefined ? health : (headerStatus?.health ?? null)} />}
+          {status ?? <ApiStatus health={currentHealth} />}
           <ThemeMenu />
           <UserButton />
         </div>

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import a from "@/components/answer/answer.module.scss";
 import { Icon } from "@/components/Icon";
 import { Page, Section } from "@/components/page/Page";
+import { VersionDetail } from "./VersionDetail";
 import s from "./about.module.scss";
 
 // Every fact here comes from docs/architecture.md, USER_GUIDE.md and the roadmap's recorded runs.
@@ -497,7 +498,7 @@ export function About() {
             <div>
               <dt>How it is built</dt>
               <dd>
-                The code and its design are public.{" "}
+                Version <VersionDetail />. The code and its design are public.{" "}
                 <a className={s.external} href="https://github.com/WorldFishCenter/WDB" target="_blank" rel="noreferrer">
                   WorldFishCenter/WDB on GitHub <Icon name="external" size={13} />
                 </a>

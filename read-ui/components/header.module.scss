@@ -1,5 +1,5 @@
 // Below this the brand and search shrink, so the nav's links fit beside them (it needs ~430 px for an admin).
-$compact: 1120px;
+$compact: 1150px;
 
 .bar {
   position: sticky;
@@ -26,6 +26,13 @@ $compact: 1120px;
   }
 }
 
+.brandGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -36,6 +43,34 @@ $compact: 1120px;
 
   &:hover {
     color: var(--wf-ink);
+  }
+}
+
+.version {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 0;
+  font-family: var(--wf-font-sans);
+  font-size: var(--wf-text-micro);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--wf-ink-faint);
+  opacity: 0.72;
+  text-decoration: none;
+  white-space: nowrap;
+  transform: translateY(0.5px);
+  transition: opacity 0.15s ease, color 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+    color: var(--wf-ink-muted);
+  }
+
+  @media (max-width: $compact) {
+    display: none;
   }
 }
 

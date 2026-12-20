@@ -33,9 +33,12 @@ from .render import (
     source_line,
     unanswered_lines,
 )
+from .version import __version__, get_version
 from .wire import from_wire, to_wire
 
 __all__ = [
+    "__version__",
+    "get_version",
     "Advice",
     "Answer",
     "Citation",

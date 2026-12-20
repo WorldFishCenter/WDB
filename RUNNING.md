@@ -98,6 +98,16 @@ Every push to `main` ships both. Vercel builds the web app. GitHub Actions
 web app calls answers 401 signed out, never 404. A pull request runs the same tests. The deploy
 job runs once the repository variable `GCP_WIF_PROVIDER` is set (it is, since 2026-12-18).
 
+### Versioning and releases
+
+The top `# WDB X.Y.Z` heading in [CHANGELOG.md](CHANGELOG.md) is the single source of truth for
+the platform version. Run `npm run version:sync` (or `uv run python scripts/version.py sync`)
+after adding a release heading to synchronize `pyproject.toml`, `uv.lock`, `package.json`,
+`read-ui/package.json`, `read-ui/package-lock.json`, `README.md` and `USER_GUIDE.md`. CI checks
+that every file agrees (`npm run version:check`), the API and web app read their version
+dynamically at runtime, and [release.yaml](.github/workflows/release.yaml) creates the `vX.Y.Z`
+tag and GitHub Release on push to `main`.
+
 One-time set-up, by an owner of the project:
 
 ```bash

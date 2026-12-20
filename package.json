@@ -1,8 +1,11 @@
 {
   "name": "wdb",
+  "version": "1.0.0",
   "private": true,
   "description": "Shortcuts only: the web app's packages live in read-ui/.",
   "scripts": {
-    "dev": "./run.sh"
+    "dev": "./run.sh",
+    "version:check": "uv run python scripts/version.py check",
+    "version:sync": "uv run python scripts/version.py sync"
   }
 }
