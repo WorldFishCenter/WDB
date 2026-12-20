@@ -315,3 +315,78 @@ def test_memo_is_isolated_per_store_instance():
     assert [t.name for t in a.things("ana", "org")] == ["Kenya"]
     assert [t.name for t in b.things("ana", "org")] == ["Mozambique"]
     assert a._memo_kept is not b._memo_kept
+
+
+def test_mongo_version_coalesces_reads_and_invalidates_on_write():
+    import threading
+    from collections import OrderedDict
+
+    from wdb_store.store import MongoStore
+
+    calls = {"find": 0, "inc": 0, "val": 7}
+
+    class FakeSettings:
+        def find_one(self, query):
+            calls["find"] += 1
+            return {"_id": "store_version", "value": calls["val"]}
+
+        def update_one(self, query, update, upsert=False):
+            calls["inc"] += 1
+            calls["val"] += 1
+
+    ms = MongoStore.__new__(MongoStore)
+    ms.collections = {"settings": FakeSettings()}
+    ms._memo_lock = threading.Lock()
+    ms._memo_at = object()
+    ms._memo_kept = OrderedDict()
+    ms._version_lock = threading.Lock()
+    ms._version_cached = None
+    ms._version_at = 0.0
+    ms._version_ttl = 5.0
+
+    assert ms._version() == 7 and ms._version() == 7 and calls["find"] == 1
+    ms._moved("items", None)
+    assert ms._version() == 8 and calls["find"] == 2 and calls["inc"] == 1
+
+
+def test_gcs_download_url_reuses_valid_credentials(monkeypatch):
+    import threading
+    from types import SimpleNamespace
+
+    from wdb_store.files import GcsFiles
+
+    refreshes = 0
+
+    class FakeCreds:
+        service_account_email = "sa@example.iam.gserviceaccount.com"
+        token = None
+        valid = False
+
+        def refresh(self, req):
+            nonlocal refreshes
+            refreshes += 1
+            self.token = f"tok-{refreshes}"
+            self.valid = True
+
+    creds = FakeCreds()
+    monkeypatch.setattr("google.auth.default", lambda: (creds, "proj"))
+
+    signed = []
+
+    class FakeBlob:
+        def generate_signed_url(self, **kw):
+            signed.append(kw["access_token"])
+            return "https://signed"
+
+    gf = GcsFiles.__new__(GcsFiles)
+    gf.bucket = SimpleNamespace(blob=lambda path: FakeBlob())
+    gf._creds = None
+    gf._creds_lock = threading.Lock()
+
+    assert gf.download_url("a" * 32, "r.pdf", filename="r.pdf") == "https://signed"
+    assert gf.download_url("a" * 32, "r.pdf", filename="r.pdf") == "https://signed"
+    assert refreshes == 1 and signed == ["tok-1", "tok-1"]
+    # Once expired, refreshes cleanly.
+    creds.valid = False
+    assert gf.download_url("a" * 32, "r.pdf", filename="r.pdf") == "https://signed"
+    assert refreshes == 2 and signed[-1] == "tok-2"

@@ -71,7 +71,7 @@ def backends_from_env(cost_log, store: Store | None = None) -> Backends | None:
         from cost_sim.tracker import TrackingClient
 
         real = anthropic.Anthropic()
-        b = live_backends(store, files, lambda job: TrackingClient(real, cost_log, job))
+        b = live_backends(store, files, lambda job: TrackingClient(real, cost_log, job), cost_log=cost_log)
     else:
         from wdb_answer.claude import ReplayClaude
         from wdb_process.describe import ReplayDescriber

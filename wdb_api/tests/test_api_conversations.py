@@ -238,3 +238,22 @@ def test_turn_cost_is_captured_across_threads_persisted_and_omitted_on_replay(ma
     reloaded = client.get(f"/conversations/{started['id']}").json()
     assert [t["cost"] for t in reloaded["turns"]] == [cost0, cost1]
 
+
+def test_voyage_embedder_and_reranker_record_into_cost_log(monkeypatch):
+    from cost_sim.tracker import CostLog, capture_calls
+    from wdb_process import embed
+    from wdb_process.embed import VoyageEmbedder, VoyageReranker
+
+    def fake_post(url, key_env, body):
+        if url.endswith("/embeddings"):
+            return {"data": [{"index": 0, "embedding": [0.1, 0.2]}], "usage": {"total_tokens": 1000}}
+        return {"data": [{"index": 0, "relevance_score": 0.9}], "usage": {"total_tokens": 2000}}
+
+    monkeypatch.setattr(embed, "_post", fake_post)
+    log = CostLog()
+    with capture_calls() as turn_recs:
+        assert VoyageEmbedder(cost_log=log)(["hello"], query=True) == [[0.1, 0.2]]
+        assert VoyageReranker(cost_log=log)("q", ["doc"]) == [0.9]
+    assert [r.slot for r in turn_recs] == ["embed", "rerank"]
+    assert round(sum(r.cost_usd for r in turn_recs), 7) == round(1000 / 1e6 * 0.12 + 2000 / 1e6 * 0.05, 7)
+

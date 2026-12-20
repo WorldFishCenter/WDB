@@ -746,7 +746,7 @@ class MongoStore(Store):
     """MongoDB Atlas (or Atlas Local). The connection is T10's: ``WDB_MONGODB_URI``, database ``wdb``
     unless the URI names one; ``prefix`` keeps tests' collections apart from the real ones."""
 
-    def __init__(self, uri: str, *, prefix: str = "") -> None:
+    def __init__(self, uri: str, *, prefix: str = "", version_ttl: float = 2.0) -> None:
         # connect=False defers even the SRV lookup to the first query. Not strict, unlike T10:
         # Atlas Search ($search, $vectorSearch, createSearchIndexes) is outside Stable API v1.
         self.client = MongoClient(
@@ -757,6 +757,10 @@ class MongoStore(Store):
         self._memo_lock = threading.Lock()
         self._memo_at: Any = object()
         self._memo_kept: OrderedDict = OrderedDict()
+        self._version_lock = threading.Lock()
+        self._version_cached: Any = None
+        self._version_at: float = 0.0
+        self._version_ttl = version_ttl
 
     def ensure_indexes(self) -> None:
         for coll, indexes in INDEXES.items():
@@ -784,8 +788,16 @@ class MongoStore(Store):
             time.sleep(1)
 
     def _version(self):
+        now = time.monotonic()
+        with self._version_lock:
+            if self._version_cached is not None and (now - self._version_at) < self._version_ttl:
+                return self._version_cached
         doc = self.collections["settings"].find_one(VERSION)
-        return doc["value"] if doc else 0
+        val = doc["value"] if doc else 0
+        with self._version_lock:
+            self._version_cached = val
+            self._version_at = time.monotonic()
+        return val
 
     def get_cache(self, key: str) -> Any:
         doc = self.collections["settings"].find_one({"_id": f"cache:{key}"})
@@ -801,6 +813,8 @@ class MongoStore(Store):
         before it never names what it wrote."""
         if session is None and coll != UNKEPT:
             self.collections["settings"].update_one(VERSION, {"$inc": {"value": 1}}, upsert=True)
+            with self._version_lock:
+                self._version_cached = None
 
     def _insert(self, coll, docs, session=None):
         if docs:

@@ -23,7 +23,7 @@ from contextvars import copy_context
 from wdb_contract import Advice, CitationA, CitationB, Claim, Reply, RouterAnswer, from_wire
 from wdb_store.models import Conversation
 
-from . import Backends, answer
+from . import Backends, answer, connections
 from .cite import RULES
 from .claude import NoRecording
 from .idea import by_meaning, link_sections, related_ideas
@@ -276,9 +276,11 @@ def opening(c: Conversation, user: str, b: Backends, message: str = OPENING) -> 
                               b.reranker)
         near = by_meaning(b.store, user, c.document, b.embedder, b.reranker)
         routed = routing.result()
+    graph = connections.load(b.store, user, SCOPE)
     reply = turn(c, message, user, b, first=True,
-                 extra=link_sections(b.store, user, routed.things, routed.missing, near))
+                 extra=link_sections(b.store, user, routed.things, routed.missing, near, graph=graph))
     exclude = frozenset({c.item} if c.item else ())
-    reply.ideas = related_ideas(b.store, user, list({t.id: t for t in [*routed.things, *near]}.values()), exclude)
+    reply.ideas = related_ideas(b.store, user, list({t.id: t for t in [*routed.things, *near]}.values()),
+                                exclude, graph=graph)
     return reply
 

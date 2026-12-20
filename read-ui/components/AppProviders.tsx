@@ -1,15 +1,18 @@
 "use client";
 
 import { ChatProvider } from "./chat/ChatProvider";
+import { HeaderStatusProvider } from "./HeaderStatusProvider";
 import { AddQueueProvider } from "./items/AddQueueProvider";
 
 /**
- * Root-level client state that outlives page navigation: in-flight conversations and add queues.
+ * Root-level client state that outlives page navigation: conversations, add queues, health, and admin counts.
  */
 export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
-    <ChatProvider>
-      <AddQueueProvider>{children}</AddQueueProvider>
-    </ChatProvider>
+    <HeaderStatusProvider>
+      <ChatProvider>
+        <AddQueueProvider>{children}</AddQueueProvider>
+      </ChatProvider>
+    </HeaderStatusProvider>
   );
 }

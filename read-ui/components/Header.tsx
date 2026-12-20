@@ -4,9 +4,10 @@ import Link from "next/link";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { adminCounts, lastSeen, onMutation, type AdminCounts } from "@/lib/items";
+import type { AdminCounts } from "@/lib/items";
 import { BrandMark } from "./BrandMark";
 import { useChatOptional } from "./chat/ChatProvider";
+import { useHeaderStatusOptional } from "./HeaderStatusProvider";
 import { Icon } from "./Icon";
 import { useAddQueueOptional } from "./items/AddQueueProvider";
 import { SearchPalette } from "./search/SearchPalette";
@@ -42,22 +43,14 @@ const ABOUT = { href: "/about", label: "About" };
  */
 export function Header({ health, status }: { health?: Health | null; status?: React.ReactNode }) {
   const pathname = usePathname();
-  const [checked, setChecked] = useState<Health | null>(null);
-
-  useEffect(() => {
-    if (health !== undefined) return;
-    fetch("/api/health")
-      .then((r) => r.json())
-      .then(setChecked)
-      .catch(() => setChecked({ ok: false, target: "unknown" }));
-  }, [health]);
+  const headerStatus = useHeaderStatusOptional();
   const { user } = useUser();
   const admin = user?.publicMetadata?.role === "admin";
   const [searching, setSearching] = useState(false);
   const mac = useSyncExternalStore(() => () => {}, () => /Mac|iPhone|iPad/.test(navigator.userAgent), () => false);
   const chatActive = useChatOptional()?.activeCount ?? 0;
   const addActive = useAddQueueOptional()?.activeCount ?? 0;
-  const live = health === undefined;
+  const counts = health !== undefined ? null : (headerStatus?.adminCounts ?? null);
 
   // Cmd+K or Ctrl+K opens Search everywhere from any page, and closes it again.
   useEffect(() => {
@@ -94,7 +87,7 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
               busyLabel={n.href === "/" ? "Answering in progress" : n.href === "/add" ? "Upload in progress" : undefined}
             />
           ))}
-          {admin && <AdminMenu pathname={pathname} enabled={live} />}
+          {admin && <AdminMenu pathname={pathname} counts={counts} />}
           <NavLink {...ABOUT} pathname={pathname} />
         </nav>
 
@@ -105,7 +98,7 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
             <span className={styles.searchText}>Search</span>
             <kbd className={styles.searchKey}>{mac ? "⌘K" : "Ctrl K"}</kbd>
           </button>
-          {status ?? <ApiStatus health={health !== undefined ? health : checked} />}
+          {status ?? <ApiStatus health={health !== undefined ? health : (headerStatus?.health ?? null)} />}
           <ThemeMenu />
           <UserButton />
         </div>
@@ -144,53 +137,11 @@ function NavLink({
  * outside close it), opened under its button. It lives in the top layer, so the nav's scrolling
  * never clips it.
  */
-function AdminMenu({ pathname, enabled }: { pathname: string; enabled: boolean }) {
+function AdminMenu({ pathname, counts }: { pathname: string; counts: AdminCounts | null }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const active = ADMIN.some((n) => pathname.startsWith(n.href));
-  const [counts, setCounts] = useState<AdminCounts | null>(() => lastSeen<AdminCounts>("/admin/counts") ?? null);
-
-  useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    const fetchCounts = () => {
-      adminCounts().then(
-        (c) => {
-          if (alive) setCounts(c);
-        },
-        () => {},
-      );
-    };
-    fetchCounts();
-    const unsub = onMutation(fetchCounts);
-    return () => {
-      alive = false;
-      unsub();
-    };
-  }, [enabled, pathname]);
-
-  // If the server is refreshing the duplicates cache in the background, check again shortly.
-  useEffect(() => {
-    if (!enabled || !counts?.duplicates_stale) return;
-    let alive = true;
-    let tries = 0;
-    const timer = setInterval(() => {
-      tries += 1;
-      adminCounts().then(
-        (c) => {
-          if (!alive) return;
-          setCounts(c);
-          if (!c.duplicates_stale || tries >= 12) clearInterval(timer);
-        },
-        () => clearInterval(timer),
-      );
-    }, 5000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [enabled, counts?.duplicates_stale]);
 
   const reviewCount = counts?.review ?? 0;
   const dupCount = counts?.duplicates ?? 0;

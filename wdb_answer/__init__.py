@@ -44,7 +44,8 @@ class Backends:
     queue: Callable[..., None] | None = None
 
 
-def live_backends(store: Store, files, client_factory: Callable[[str], Any] | None = None) -> Backends:
+def live_backends(store: Store, files, client_factory: Callable[[str], Any] | None = None,
+                  cost_log: Any = None) -> Backends:
     """Claude for answering and processing (``client_factory(job)`` may wrap each job's client, e.g.
     to track cost); Voyage for embedding and reranking."""
     from wdb_process.describe import LiveDescriber
@@ -53,7 +54,8 @@ def live_backends(store: Store, files, client_factory: Callable[[str], Any] | No
     from wdb_process.things import LiveMatcher
 
     client = client_factory or (lambda job: None)
-    return Backends(store, files, LiveClaude(store, client_factory), VoyageEmbedder(), VoyageReranker(),
+    return Backends(store, files, LiveClaude(store, client_factory),
+                    VoyageEmbedder(cost_log=cost_log), VoyageReranker(cost_log=cost_log),
                     LiveDescriber(client("describe")), LiveExtractor(client("extract")), LiveMatcher(client("match")))
 
 

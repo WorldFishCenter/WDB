@@ -74,8 +74,8 @@ def _batches(texts: list[str], size: int):
 
 
 class VoyageEmbedder:
-    def __init__(self, model: str = "voyage-4-large", dimensions: int = 1024) -> None:
-        self.model, self.dimensions, self.tokens = model, dimensions, 0
+    def __init__(self, model: str = "voyage-4-large", dimensions: int = 1024, cost_log=None) -> None:
+        self.model, self.dimensions, self.tokens, self._cost_log = model, dimensions, 0, cost_log
 
     def __call__(self, texts: list[str], *, query: bool) -> list[list[float]]:
         out: list[list[float]] = []
@@ -84,20 +84,26 @@ class VoyageEmbedder:
                 "model": self.model, "input": batch, "input_type": "query" if query else "document",
                 "output_dimension": self.dimensions})
             out += [d["embedding"] for d in sorted(r["data"], key=lambda d: d["index"])]
-            self.tokens += r["usage"]["total_tokens"]
+            toks = r["usage"]["total_tokens"]
+            self.tokens += toks
+            if self._cost_log is not None:
+                self._cost_log.record(slot="embed", model=self.model, in_tok=toks, out_tok=0)
         return out
 
 
 class VoyageReranker:
-    def __init__(self, model: str = "rerank-2.5") -> None:
-        self.model, self.tokens = model, 0
+    def __init__(self, model: str = "rerank-2.5", cost_log=None) -> None:
+        self.model, self.tokens, self._cost_log = model, 0, cost_log
 
     def __call__(self, query: str, texts: list[str]) -> list[float]:
         if not texts:
             return []
         r = _post("https://api.voyageai.com/v1/rerank", "VOYAGE_API_KEY",
                   {"model": self.model, "query": query, "documents": texts})
-        self.tokens += r["usage"]["total_tokens"]
+        toks = r["usage"]["total_tokens"]
+        self.tokens += toks
+        if self._cost_log is not None:
+            self._cost_log.record(slot="rerank", model=self.model, in_tok=toks, out_tok=0)
         scores = [0.0] * len(texts)
         for d in r["data"]:
             scores[d["index"]] = d["relevance_score"]

@@ -7,6 +7,7 @@ before asking for its file.
 from __future__ import annotations
 
 import re
+import threading
 import unicodedata
 from datetime import timedelta
 from urllib.parse import quote
@@ -33,6 +34,8 @@ class GcsFiles:
         from google.cloud import storage  # imported here: it is slow and warns about grpcio
 
         self.bucket = (client or storage.Client()).bucket(bucket)
+        self._creds = None
+        self._creds_lock = threading.Lock()
 
     def upload_url(self, item_id: str, name: str, *, content_type: str, size: int,
                    origin: str | None = None) -> str:
@@ -54,14 +57,19 @@ class GcsFiles:
         """A URL that downloads the object as ``filename`` for :data:`DOWNLOAD_MINUTES`. Signed through
         IAM as the service's own account (it needs Service Account Token Creator on itself,
         RUNNING.md): Cloud Run holds no key."""
-        import google.auth
-        from google.auth.transport.requests import Request
+        with self._creds_lock:
+            if self._creds is None:
+                import google.auth
 
-        creds, _ = google.auth.default()
-        creds.refresh(Request())  # the token, and the account's email in place of "default"
+                self._creds, _ = google.auth.default()
+            if not getattr(self._creds, "valid", False) or not getattr(self._creds, "token", None):
+                from google.auth.transport.requests import Request
+
+                self._creds.refresh(Request())  # the token, and the account's email in place of "default"
+            email, token = self._creds.service_account_email, self._creds.token
         return self.bucket.blob(object_path(item_id, name)).generate_signed_url(
             version="v4", expiration=timedelta(minutes=DOWNLOAD_MINUTES), method="GET",
-            service_account_email=creds.service_account_email, access_token=creds.token,
+            service_account_email=email, access_token=token,
             response_disposition=attachment(filename))
 
     def write(self, item_id: str, name: str, data: bytes) -> None:

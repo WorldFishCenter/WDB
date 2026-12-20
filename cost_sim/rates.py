@@ -26,6 +26,9 @@ RATES: dict[str, tuple[float, float]] = {
     # Slug confirmed live via GET /api/v1/models on 2026-06-23.
     "google/gemini-2.5-flash":     (0.30 * OPENROUTER_FEE, 2.50 * OPENROUTER_FEE),
     "deepseek/deepseek-v4-flash":  (0.09 * OPENROUTER_FEE, 0.18 * OPENROUTER_FEE),
+    # ── Voyage AI (embeddings and reranking, billed per input token) ─────── #
+    "voyage-4-large":              (0.12,   0.00),
+    "rerank-2.5":                  (0.05,   0.00),
 }
 
 # Models priced higher once a prompt passes 100K input tokens: the rates above that.
@@ -48,6 +51,8 @@ LABELS: dict[str, str] = {
     "gemini-2.5-flash":           "Gemini 2.5 Flash (native)",
     "google/gemini-2.5-flash":    "Gemini 2.5 Flash (OR)",
     "deepseek/deepseek-v4-flash": "DeepSeek v4-flash (OR)",
+    "voyage-4-large":             "Voyage 4 Large",
+    "rerank-2.5":                 "Voyage Rerank 2.5",
 }
 
 # Which provider each model needs — used by run.py to warn if a backend can't call it.
@@ -62,6 +67,8 @@ PROVIDER: dict[str, str] = {
     "gemini-2.5-flash":           "gemini",
     "google/gemini-2.5-flash":    "openrouter",
     "deepseek/deepseek-v4-flash": "openrouter",
+    "voyage-4-large":             "voyage",
+    "rerank-2.5":                 "voyage",
 }
 
 

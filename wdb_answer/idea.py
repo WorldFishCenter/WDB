@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 
 from wdb_contract import Answer, Claim, Idea, Route, RouterAnswer, Unanswered, UnansweredCode, merge, refusal
 from wdb_process.things import thing_text
@@ -64,7 +65,8 @@ def by_meaning(store, user: str, text: str, embedder, reranker) -> list[Thing]:
         hits = [_one(p) for p in pairs]
     else:
         with ThreadPoolExecutor(max_workers=len(pairs)) as pool:
-            hits = list(pool.map(_one, pairs))
+            futures = [pool.submit(copy_context().run, _one, p) for p in pairs]
+            hits = [f.result() for f in futures]
     for group in hits:
         for t in group:
             found.setdefault(t.id, t)
@@ -206,16 +208,17 @@ def _gaps(links: list[Link], anchors: list[Thing], missing: list[dict]) -> Answe
 
 
 def link_sections(store, user: str, anchors: list[Thing], missing: list[dict],
-                  near: list[Thing] = ()) -> list[RouterAnswer]:
+                  near: list[Thing] = (), *, graph: connections.Graph | None = None) -> list[RouterAnswer]:
     """Datasets, people, initiatives and gaps for what a text names, read from the links in the
     caller's scope without a model; ideas are never evidence. ``near``: the things it is about by
     meaning without naming them, which widen every section but the gaps."""
     named, anchors = anchors, list({t.id: t for t in [*anchors, *near]}.values())
-    g = connections.load(store, user, SCOPE)
+    g = graph or connections.load(store, user, SCOPE)
     never = ideas(store, user, SCOPE)
     links = [lk for lk in g.links if lk.item not in never]
-    who = {t.id for t in store.things(user, SCOPE, category={"$in": ["person", "organisation"]})}
-    projects = {t.id for t in store.things(user, SCOPE, category="project")}
+    all_things = store.things(user, SCOPE, brief=True)
+    who = {t.id for t in all_things if t.category in ("person", "organisation")}
+    projects = {t.id for t in all_things if t.category == "project"}
     return [
         _section("datasets", "A", "links to the places and species it names", _datasets(g, links, anchors)),
         _section("people", "A", "links to the things it names", _people(g, links, anchors, who)),
@@ -225,11 +228,12 @@ def link_sections(store, user: str, anchors: list[Thing], missing: list[dict],
     ]
 
 
-def related_ideas(store, user: str, anchors: list[Thing], exclude: frozenset[str] = frozenset()) -> list[Idea]:
+def related_ideas(store, user: str, anchors: list[Thing], exclude: frozenset[str] = frozenset(),
+                  *, graph: connections.Graph | None = None) -> list[Idea]:
     """Colleagues' ideas in scope about the things the text names, those sharing the most first:
     shown as ideas, never evidence (architecture §7). ``exclude``: the idea being consulted about."""
     names = {t.id: t.name for t in anchors}
-    g = connections.load(store, user, SCOPE)
+    g = graph or connections.load(store, user, SCOPE)
     shares: dict[str, set[str]] = defaultdict(set)
     for lk in g.links:
         it = g.items[lk.item]
