@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnswerView } from "@/components/AnswerView";
 import { Icon } from "@/components/Icon";
 import { ReplyView } from "@/components/consult/ReplyView";
-import { isReply, OPENING, type Conversation, type Draft, type Turn } from "@/lib/conversations";
+import { conversationCost, costDetail, formatCost, isReply, OPENING, type Conversation, type Draft, type Turn } from "@/lib/conversations";
 import { call, when, type Item } from "@/lib/items";
 import a from "@/components/answer/answer.module.scss";
 import s from "@/components/ingestion/ingest.module.scss";
@@ -107,6 +107,7 @@ export function Thread({ id }: { id: string | null }) {
   }
 
   const turns = conv?.turns ?? [];
+  const totalCost = conversationCost(turns);
   const title = conv?.title || pending?.input.message.split("\n")[0] || "New conversation";
 
   return (
@@ -158,6 +159,14 @@ export function Thread({ id }: { id: string | null }) {
             <span className={c.barMeta}>
               {conv && <>Started {when(conv.created)} · </>}
               <Icon name="lock" size={12} /> only you can see it
+              {totalCost && (
+                <>
+                  {" "}·{" "}
+                  <span className={c.cost} title={`Conversation total: ${costDetail(totalCost)}`}>
+                    {formatCost(totalCost.usd)}
+                  </span>
+                </>
+              )}
             </span>
           </>
         )}

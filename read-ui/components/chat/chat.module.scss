@@ -284,6 +284,11 @@ p.sideRow {
   }
 }
 
+.cost {
+  font-variant-numeric: tabular-nums;
+  color: var(--wf-ink-3);
+}
+
 .barActions {
   display: inline-flex;
   align-items: center;
@@ -567,6 +572,12 @@ p.sideRow {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--wf-space-4);
+}
+
+.turnCost {
+  font-size: var(--wf-text-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--wf-ink-muted);
 }
 
 .rate {

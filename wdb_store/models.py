@@ -179,6 +179,16 @@ class Feedback(BaseModel):
     scorecard: bool = False  # an admin's flag: add it to the scorecard (its questions stay in knowledge_base/)
 
 
+class TurnCost(BaseModel):
+    """Tracked LLM cost for one turn (None on replay or older turns)."""
+    usd: float
+    in_tok: int = 0
+    out_tok: int = 0
+    cache_write: int = 0
+    cache_read: int = 0
+    calls: int = 0
+
+
 class Turn(BaseModel):
     """One turn of a consultation: the person's message and WDB's reply, both as the API sends them."""
     message: str
@@ -187,6 +197,7 @@ class Turn(BaseModel):
     brought: str | None = None  # the name of the draft the person brought with this message
     at: str = ""
     feedback: Feedback | None = None
+    cost: TurnCost | None = None
 
 
 class Rated(BaseModel):

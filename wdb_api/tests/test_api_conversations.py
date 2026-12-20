@@ -192,3 +192,49 @@ def test_an_idea_written_in_the_box_is_read_as_the_draft_whatever_its_length(mak
     t = _turn(c, conv, message=SHORT_IDEA).json()
     assert t["reply"]["notice"] and c.get(f"/conversations/{conv['id']}").json()["document"] == SHORT_IDEA
     assert _turn(c, conv, message=SHORT_IDEA).json()["reply"]["notice"] == ""
+
+
+def test_turn_cost_is_captured_across_threads_persisted_and_omitted_on_replay(make_client, kb):
+    from cost_sim.tracker import CostLog
+
+    # Replay without tracked calls records cost=None.
+    replay_c = make_client(_backends(kb))
+    conv = _start(replay_c, message=ASK)
+    assert conv["turns"][0]["cost"] is None
+
+    # A Claude adapter that logs usage into the app's CostLog (as TrackingClient does in live mode),
+    # including inside consult.turn()'s ThreadPoolExecutor worker threads.
+    b = _backends(kb)
+    inner = b.claude
+    client = make_client(b)
+    log: CostLog = client.app.state.cost_log
+
+    class RecordingClaude:
+        def json(self, job, key, **sent):
+            log.record(slot=job, model="claude-opus-5-5", in_tok=1000, out_tok=200)
+            return inner.json(job, key, **sent)
+
+        def cited(self, job, key, **sent):
+            log.record(slot=job, model="claude-opus-5-5", in_tok=2000, out_tok=500, cache_read=1000)
+            return inner.cited(job, key, **sent)
+
+    b.claude = RecordingClaude()
+
+    # Unrelated processing call outside the turn must not enter the turn's cost.
+    log.record(slot="describe", model="claude-opus-5-5", in_tok=5000, out_tok=500)
+
+    started = _start(client, message=ASK)
+    cost0 = started["turns"][0]["cost"]
+    # consult_kind + route + passages = 3 calls (unrelated describe call excluded)
+    assert cost0 is not None and cost0["calls"] == 3 and cost0["usd"] > 0
+    assert cost0["in_tok"] == 4000 and cost0["out_tok"] == 900 and cost0["cache_read"] == 1000
+
+    # Follow-up turn runs consult_kind + consult_plan + ThreadPoolExecutor(route + passages) + consult_compose = 5 calls.
+    t1 = _turn(client, started, message="And then?").json()
+    cost1 = t1["cost"]
+    assert cost1 is not None and cost1["calls"] == 5 and cost1["usd"] > cost0["usd"]
+
+    # Reloading the conversation returns the persisted per-turn costs.
+    reloaded = client.get(f"/conversations/{started['id']}").json()
+    assert [t["cost"] for t in reloaded["turns"]] == [cost0, cost1]
+

@@ -42,14 +42,14 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 
 from cost_sim.rates import label as _model_label
-from cost_sim.tracker import CostLog
+from cost_sim.tracker import CallRecord, CostLog, capture_calls
 from wdb_contract import from_wire, to_wire
 from wdb_answer import Backends, answer
 from wdb_answer import consult
 from wdb_process.read import read_document
 from wdb_process.receive import Unreadable
 from wdb_store import gate
-from wdb_store.models import Conversation, Feedback, Rated, Turn
+from wdb_store.models import Conversation, Feedback, Rated, Turn, TurnCost
 
 from . import export
 from .auth import Caller, Role, current_user
@@ -245,24 +245,32 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
             raise HTTPException(503, "Answering needs Atlas and the model APIs: set WDB_MONGODB_URI, "
                                      "ANTHROPIC_API_KEY and VOYAGE_API_KEY.")
 
-    def _log_cost(request: Request, since: float) -> None:
-        """Each turn's model calls and cost, for the cost report; never its text (architecture §7.1)."""
-        recs = [r for r in request.app.state.cost_log.since(since) if r.slot not in PROCESSING]
+    def _log_cost(request: Request, since: float, captured: list[CallRecord] | None = None) -> TurnCost | None:
+        """Each turn's model calls and cost, for the cost report and the turn itself; never its text (architecture §7.1)."""
+        source = captured if captured is not None else request.app.state.cost_log.since(since)
+        recs = [r for r in source if r.slot not in PROCESSING]
         if not recs:
-            return
+            return None
+        total_usd = sum(r.cost_usd for r in recs)
+        in_tok = sum(r.in_tok for r in recs)
+        out_tok = sum(r.out_tok for r in recs)
+        cache_write = sum(r.cache_write for r in recs)
+        cache_read = sum(r.cache_read for r in recs)
         log = request.app.state.request_log
         log.append({
             "idx": len(log) + 1,
             "question": "(a conversation turn)",
             "modes": sorted({MODE[r.slot] for r in recs if r.slot in MODE}),
-            "cost_usd": sum(r.cost_usd for r in recs),
-            "in_tok": sum(r.in_tok for r in recs),
-            "out_tok": sum(r.out_tok for r in recs),
+            "cost_usd": total_usd,
+            "in_tok": in_tok,
+            "out_tok": out_tok,
             "ts": since,
             "error": None,
             "calls": [{"slot": r.slot, "model": r.model, "in_tok": r.in_tok, "out_tok": r.out_tok,
                        "cost_usd": round(r.cost_usd, 6)} for r in recs],
         })
+        return TurnCost(usd=round(total_usd, 6), in_tok=in_tok, out_tok=out_tok,
+                        cache_write=cache_write, cache_read=cache_read, calls=len(recs))
 
     # ---- conversations: owner only; never logged, never in an error's body (architecture §7.1) ----
     def _draft(req: MessageRequest, b: Backends, who: Caller) -> tuple[str, str, str | None] | None:
@@ -339,11 +347,12 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
         message = _message(req, draft)
         c = Conversation(owner=who.id, title=(draft[1] if draft else message.splitlines()[0])[:120])
         ts = time.time()
-        try:
-            t = _reply(c, message, draft, who, b)
-        except Exception as exc:
-            return _failed(exc)
-        _log_cost(request, ts)
+        with capture_calls() as turn_recs:
+            try:
+                t = _reply(c, message, draft, who, b)
+            except Exception as exc:
+                return _failed(exc)
+        t.cost = _log_cost(request, ts, turn_recs)
         c.turns = [t]
         b.store.add_conversation(c)
         return _conversation(b.store.conversation(who.id, c.id))
@@ -379,11 +388,12 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
             raise HTTPException(409, "This conversation already has a draft: start a new one for another.")
         message = _message(req, draft)
         ts, had = time.time(), c.document
-        try:
-            t = _reply(c, message, draft, who, b)
-        except Exception as exc:
-            return _failed(exc)
-        _log_cost(request, ts)
+        with capture_calls() as turn_recs:
+            try:
+                t = _reply(c, message, draft, who, b)
+            except Exception as exc:
+                return _failed(exc)
+        t.cost = _log_cost(request, ts, turn_recs)
         fields = {"document": c.document, "document_name": c.document_name, "item": c.item} if c.document != had else {}
         b.store.add_turn(who.id, c.id, t, **fields)
         return _current(b.store.conversation(who.id, c.id).turns[-1])

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { addFile, byQuote, call, lastSeen, type FileSteps } from "./items";
+import { addFile, byQuote, call, lastSeen, onMutation, type FileSteps } from "./items";
 
 test("a retry after a failed upload uploads again without adding the file again", async () => {
   const calls: string[] = [];
@@ -54,4 +54,57 @@ test("a read is kept per user to show again, the same reply is the same object, 
   assert.deepEqual(await call("/library"), { n: 2 });
   await call("/items/i1/share", { method: "POST", body: {} });
   assert.equal(lastSeen("/library"), undefined);
+});
+
+test("concurrent GETs for the same path share one request and mutations notify listeners", async () => {
+  let fetches = 0;
+  let release!: () => void;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  Object.assign(globalThis, { Clerk: { user: { id: "ana" } } });
+  globalThis.fetch = (async (_url: string, init?: { method?: string }) => {
+    fetches += 1;
+    if ((init?.method ?? "GET") === "GET") await gate;
+    return Response.json({ ok: true, fetches });
+  }) as typeof fetch;
+
+  const p1 = call<{ ok: boolean }>("/duplicates");
+  const p2 = call<{ ok: boolean }>("/duplicates");
+  release();
+  const [r1, r2] = await Promise.all([p1, p2]);
+  assert.equal(fetches, 1);
+  assert.equal(r1, r2);
+
+  let notified = 0;
+  const unsub = onMutation(() => {
+    notified += 1;
+  });
+  await call("/items/i1/approve", { method: "POST", body: {} });
+  unsub();
+  assert.equal(notified, 1);
+});
+
+test("a failed GET clears inflight without causing an unhandled rejection", async () => {
+  const unhandled: unknown[] = [];
+  const onUnhandled = (reason: unknown) => unhandled.push(reason);
+  process.on("unhandledRejection", onUnhandled);
+  try {
+    Object.assign(globalThis, { Clerk: { user: { id: "ana" } } });
+    let n = 0;
+    globalThis.fetch = (async () => {
+      n += 1;
+      return n === 1
+        ? Response.json({ detail: "Not Found" }, { status: 404 })
+        : Response.json({ review: 2, duplicates: 1, duplicates_stale: false });
+    }) as typeof fetch;
+
+    await assert.rejects(call("/admin/counts"), /Not Found/);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(unhandled, []);
+    // Subsequent call is not stuck on the failed inflight entry.
+    assert.deepEqual(await call("/admin/counts"), { review: 2, duplicates: 1, duplicates_stale: false });
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
+  }
 });

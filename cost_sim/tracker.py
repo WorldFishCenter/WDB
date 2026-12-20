@@ -12,11 +12,27 @@ the original response object, so the Live backends never need to know it is ther
 from __future__ import annotations
 
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
 from .rates import cost_usd
+
+_TURN_RECORDS: ContextVar[list[CallRecord] | None] = ContextVar("wdb_turn_records", default=None)
+
+
+@contextmanager
+def capture_calls() -> Iterator[list[CallRecord]]:
+    """Capture every CallRecord emitted inside this context (including worker threads that copy it)."""
+    bucket: list[CallRecord] = []
+    token = _TURN_RECORDS.set(bucket)
+    try:
+        yield bucket
+    finally:
+        _TURN_RECORDS.reset(token)
 
 
 @dataclass
@@ -40,8 +56,11 @@ class CostLog:
     def record(self, *, slot: str, model: str, in_tok: int, out_tok: int, cache_write: int = 0,
                cache_read: int = 0, batch: bool = False) -> None:
         c = cost_usd(model, in_tok, out_tok, cache_write, cache_read, batch)
-        self.records.append(CallRecord(slot=slot, model=model, in_tok=in_tok, out_tok=out_tok, cost_usd=c,
-                                       cache_write=cache_write, cache_read=cache_read))
+        rec = CallRecord(slot=slot, model=model, in_tok=in_tok, out_tok=out_tok, cost_usd=c,
+                         cache_write=cache_write, cache_read=cache_read)
+        self.records.append(rec)
+        if (bucket := _TURN_RECORDS.get()) is not None:
+            bucket.append(rec)
 
     def usage(self, slot: str, model: str, usage: Any, batch: bool = False) -> None:
         """One response's ``usage``, cache writes and reads included."""

@@ -9,7 +9,9 @@ Processing goes on the Cloud Tasks queue, which calls ``/tasks/process/{id}`` ba
 
 from __future__ import annotations
 
+import logging
 import os
+import threading
 import unicodedata
 from collections import Counter
 from collections.abc import Callable
@@ -733,17 +735,74 @@ def restore_link(item_id: str, link_id: str, store: StoreDep, by: By) -> dict:
     return {"restored": link_id}
 
 
+_DUP_LOCK = threading.Lock()
+_DUP_INFLIGHT: set[tuple[int, Any, int]] = set()
+
+
+def _cached_duplicates(b: Backends) -> dict:
+    """Return cached duplicate pairs for the current (store_version, rule_version), recomputing once
+    when the store has moved since the last scan."""
+    v, rv = b.store.store_version(), b.store.rule_version()
+    cached = b.store.get_cache("duplicates")
+    if cached and cached.get("store_version") == v and cached.get("rule_version") == rv:
+        return cached
+    found = possible_duplicates(b.store, b.embedder)
+    snap = {
+        "store_version": v,
+        "rule_version": rv,
+        "things": [p | {"a": _thing(p["a"]), "b": _thing(p["b"])} for p in found["things"]],
+        "items": [p | {"a": _item(p["a"]), "b": _item(p["b"])} for p in found["items"]],
+    }
+    b.store.set_cache("duplicates", snap)
+    return snap
+
+
+def _refresh_duplicates_bg(request: Request, key: tuple[int, Any, int]) -> None:
+    """Recompute the duplicates cache in the background; never raises into the ASGI server."""
+    try:
+        b = backends(request)
+        _cached_duplicates(b)
+    except Exception:
+        logging.getLogger("wdb_api.items").warning("background duplicate scan failed", exc_info=True)
+    finally:
+        with _DUP_LOCK:
+            _DUP_INFLIGHT.discard(key)
+
+
+@router.get("/admin/counts")
+def admin_counts(request: Request, store: StoreDep, by: By, tasks: BackgroundTasks) -> dict:
+    """Admin: counts for header notification badges (items waiting for review, and possible
+    duplicates from the versioned cache). When the store changed since the last duplicate scan,
+    returns the last cached count immediately and refreshes the cache in the background."""
+    if not by.admin:
+        raise HTTPException(403, "Only an admin sees review and duplicate counts.")
+    review_n = len(store.open_items(by.user, True, brief=True, state=State.PENDING.value))
+    v, rv = store.store_version(), store.rule_version()
+    cached = store.get_cache("duplicates")
+    fresh = bool(cached and cached.get("store_version") == v and cached.get("rule_version") == rv)
+    dup_n = (len(cached["things"]) + len(cached["items"])) if cached else None
+    if not fresh:
+        can_run = request.app.state.backends is not None or request.app.state.backend_mode == "live"
+        key = (id(store), v, rv)
+        if can_run:
+            with _DUP_LOCK:
+                if key not in _DUP_INFLIGHT:
+                    _DUP_INFLIGHT.add(key)
+                    tasks.add_task(_refresh_duplicates_bg, request, key)
+    return {"review": review_n, "duplicates": dup_n, "duplicates_stale": not fresh}
+
+
 @router.get("/duplicates")
 def duplicates(b: BackendsDep, by: By) -> dict:
     """An admin's list of things and items that may be the same (T51), and the merges of two things
     that stand, to undo. Nothing merges by itself."""
     if not by.admin:
         raise HTTPException(403, "Only an admin reviews duplicates.")
-    found, merged = possible_duplicates(b.store, b.embedder), b.store.thing_merges()
+    found, merged = _cached_duplicates(b), b.store.thing_merges()
     kept = {t.id: t for t in b.store.things_by_ids([m.thing for m in merged])}
     return {
-        "things": [p | {"a": _thing(p["a"]), "b": _thing(p["b"])} for p in found["things"]],
-        "items": [p | {"a": _item(p["a"]), "b": _item(p["b"])} for p in found["items"]],
+        "things": found["things"],
+        "items": found["items"],
         "merged": [{"id": m.id, "kept": _thing(kept[m.thing]) if m.thing in kept else None,
                     "gone": {k: m.mention[k] for k in ("name", "category")}, "at": m.at}
                    for m in merged],

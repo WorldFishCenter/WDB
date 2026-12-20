@@ -3,6 +3,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { Inter } from "next/font/google";
 import "@/styles/globals.scss";
+import { AppProviders } from "@/components/AppProviders";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 // One voice, Inter, for reading and working alike; variable, so in-between weights (650) render as
@@ -37,7 +38,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
-        <ClerkProvider telemetry={false}>{children}</ClerkProvider>
+        <ClerkProvider telemetry={false}>
+          <AppProviders>{children}</AppProviders>
+        </ClerkProvider>
       </body>
     </html>
   );

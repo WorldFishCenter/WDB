@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
-import { downloadName, exportTurn, rateTurn, unrateTurn, type Feedback, type Format, type Turn } from "@/lib/conversations";
+import { costDetail, downloadName, exportTurn, formatCost, rateTurn, unrateTurn, type Feedback, type Format, type Turn } from "@/lib/conversations";
 import s from "@/components/ingestion/ingest.module.scss";
 import c from "./chat.module.scss";
 
@@ -71,6 +71,11 @@ export function TurnTools({ id, n, turn, heading, onTurn }: {
         <button type="button" className={s.textBtn} onClick={copy} disabled={busy}>Copy</button>
         <button type="button" className={s.textBtn} onClick={() => download("markdown")} disabled={busy}>Markdown</button>
         <button type="button" className={s.textBtn} onClick={() => download("docx")} disabled={busy}>Word</button>
+        {turn.cost && (
+          <span className={c.turnCost} title={`This turn: ${costDetail(turn.cost)}`}>
+            {formatCost(turn.cost.usd)}
+          </span>
+        )}
         <span className={c.rate} role="group" aria-label="Rate this answer">
           {(["up", "down"] as const).map((r) => (
             <button key={r} type="button" className={c.rateBtn} aria-label={`Rate it ${SAID[r]}`} disabled={busy}

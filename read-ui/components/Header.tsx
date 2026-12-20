@@ -4,8 +4,11 @@ import Link from "next/link";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { adminCounts, lastSeen, onMutation, type AdminCounts } from "@/lib/items";
 import { BrandMark } from "./BrandMark";
+import { useChatOptional } from "./chat/ChatProvider";
 import { Icon } from "./Icon";
+import { useAddQueueOptional } from "./items/AddQueueProvider";
 import { SearchPalette } from "./search/SearchPalette";
 import { ThemeMenu } from "./ThemeMenu";
 import styles from "./header.module.scss";
@@ -52,6 +55,9 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
   const admin = user?.publicMetadata?.role === "admin";
   const [searching, setSearching] = useState(false);
   const mac = useSyncExternalStore(() => () => {}, () => /Mac|iPhone|iPad/.test(navigator.userAgent), () => false);
+  const chatActive = useChatOptional()?.activeCount ?? 0;
+  const addActive = useAddQueueOptional()?.activeCount ?? 0;
+  const live = health === undefined;
 
   // Cmd+K or Ctrl+K opens Search everywhere from any page, and closes it again.
   useEffect(() => {
@@ -79,8 +85,16 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
         </Link>
 
         <nav className={styles.nav} aria-label="Main">
-          {NAV.map((n) => <NavLink key={n.href} {...n} pathname={pathname} />)}
-          {admin && <AdminMenu pathname={pathname} />}
+          {NAV.map((n) => (
+            <NavLink
+              key={n.href}
+              {...n}
+              pathname={pathname}
+              busy={n.href === "/" ? chatActive > 0 : n.href === "/add" ? addActive > 0 : false}
+              busyLabel={n.href === "/" ? "Answering in progress" : n.href === "/add" ? "Upload in progress" : undefined}
+            />
+          ))}
+          {admin && <AdminMenu pathname={pathname} enabled={live} />}
           <NavLink {...ABOUT} pathname={pathname} />
         </nav>
 
@@ -101,13 +115,26 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
   );
 }
 
-function NavLink({ href, label, pathname }: { href: string; label: string; pathname: string }) {
+function NavLink({
+  href,
+  label,
+  pathname,
+  busy = false,
+  busyLabel,
+}: {
+  href: string;
+  label: string;
+  pathname: string;
+  busy?: boolean;
+  busyLabel?: string;
+}) {
   // Ask is the conversation window: a new conversation and every one of the person's.
   const active = href === "/" ? pathname === "/" || pathname.startsWith("/c/") : pathname.startsWith(href);
   return (
     <Link href={href} className={`${styles.navLink} ${active ? styles.navActive : ""}`}
-      aria-current={active ? "page" : undefined}>
+      aria-current={active ? "page" : undefined} title={busy ? busyLabel : undefined}>
       {label}
+      {busy && <span className={styles.busyDot} aria-label={busyLabel} />}
     </Link>
   );
 }
@@ -117,11 +144,60 @@ function NavLink({ href, label, pathname }: { href: string; label: string; pathn
  * outside close it), opened under its button. It lives in the top layer, so the nav's scrolling
  * never clips it.
  */
-function AdminMenu({ pathname }: { pathname: string }) {
+function AdminMenu({ pathname, enabled }: { pathname: string; enabled: boolean }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const active = ADMIN.some((n) => pathname.startsWith(n.href));
+  const [counts, setCounts] = useState<AdminCounts | null>(() => lastSeen<AdminCounts>("/admin/counts") ?? null);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    const fetchCounts = () => {
+      adminCounts().then(
+        (c) => {
+          if (alive) setCounts(c);
+        },
+        () => {},
+      );
+    };
+    fetchCounts();
+    const unsub = onMutation(fetchCounts);
+    return () => {
+      alive = false;
+      unsub();
+    };
+  }, [enabled, pathname]);
+
+  // If the server is refreshing the duplicates cache in the background, check again shortly.
+  useEffect(() => {
+    if (!enabled || !counts?.duplicates_stale) return;
+    let alive = true;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      adminCounts().then(
+        (c) => {
+          if (!alive) return;
+          setCounts(c);
+          if (!c.duplicates_stale || tries >= 6) clearInterval(timer);
+        },
+        () => clearInterval(timer),
+      );
+    }, 5000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [enabled, counts?.duplicates_stale]);
+
+  const reviewCount = counts?.review ?? 0;
+  const dupCount = counts?.duplicates ?? 0;
+  const total = reviewCount + dupCount;
+  const badgeFor = (href: string) =>
+    href === "/review" ? reviewCount : href === "/duplicates" ? dupCount : 0;
+
   const place = (e: React.ToggleEvent<HTMLDivElement>) => {
     const at = button.current?.getBoundingClientRect();
     if (e.newState === "open" && at && menu.current) Object.assign(menu.current.style, { left: `${at.left}px`, right: "auto" });
@@ -130,15 +206,25 @@ function AdminMenu({ pathname }: { pathname: string }) {
     <>
       <button ref={button} type="button" popoverTarget={id}
         className={`${styles.navLink} ${styles.navMenuBtn} ${active ? styles.navActive : ""}`}>
-        Admin <Icon name="chevron" size={14} />
+        Admin
+        {total > 0 && (
+          <span className={styles.badge} title={`${reviewCount} to review, ${dupCount} duplicates`}>
+            {total > 99 ? "99+" : total}
+          </span>
+        )}
+        <Icon name="chevron" size={14} />
       </button>
       <div ref={menu} id={id} popover="auto" className={styles.menu} aria-label="Admin" onToggle={place}>
-        {ADMIN.map((n) => (
-          <Link key={n.href} href={n.href} className={styles.menuItem} onClick={() => menu.current?.hidePopover()}
-            aria-current={pathname.startsWith(n.href) ? "page" : undefined}>
-            {n.label}
-          </Link>
-        ))}
+        {ADMIN.map((n) => {
+          const count = badgeFor(n.href);
+          return (
+            <Link key={n.href} href={n.href} className={styles.menuItem} onClick={() => menu.current?.hidePopover()}
+              aria-current={pathname.startsWith(n.href) ? "page" : undefined}>
+              <span>{n.label}</span>
+              {count > 0 && <span className={styles.menuBadge}>{count > 99 ? "99+" : count}</span>}
+            </Link>
+          );
+        })}
       </div>
     </>
   );

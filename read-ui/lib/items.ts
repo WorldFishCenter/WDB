@@ -139,6 +139,14 @@ export const originalHref = (item: Pick<Item, "id" | "url">) => item.url || `${B
  * the fresh one loads (`lastSeen`). Any change made through `call` forgets them all.
  */
 const kept = new Map<string, { text: string; body: unknown }>();
+const inflight = new Map<string, Promise<unknown>>();
+const mutationListeners = new Set<() => void>();
+export const onMutation = (fn: () => void) => {
+  mutationListeners.add(fn);
+  return () => {
+    mutationListeners.delete(fn);
+  };
+};
 const keyOf = (path: string) => {
   const user = (globalThis as { Clerk?: { user?: { id: string } | null } }).Clerk?.user?.id;
   return user && `${user} ${path}`;
@@ -150,29 +158,52 @@ export const lastSeen = <T>(path: string): T | undefined => {
 
 export async function call<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
   const method = init?.method ?? "GET";
-  const res = await fetch(`${BASE}${path}`, {
-    method,
-    cache: "no-store",
-    headers: init?.body === undefined ? undefined : { "content-type": "application/json" },
-    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
-  });
-  if (method !== "GET") kept.clear();
-  const text = await res.text();
-  let body = null;
-  try {
-    body = JSON.parse(text);
-  } catch {}
-  if (!res.ok) {
-    const detail = body?.detail ?? body?.error;
-    throw new Error(typeof detail === "string" ? detail : `Request failed (${res.status}).`);
+  const key = method === "GET" ? keyOf(path) : undefined;
+  if (key) {
+    const existing = inflight.get(key);
+    if (existing) return existing as Promise<T>;
   }
-  const key = method === "GET" && keyOf(path);
-  if (!key) return body as T;
-  // The same reply as last time is the same object: a page given it again does not draw again.
-  const before = kept.get(key);
-  if (before?.text === text) return before.body as T;
-  kept.set(key, { text, body });
-  return body as T;
+
+  const run = (async () => {
+    const res = await fetch(`${BASE}${path}`, {
+      method,
+      cache: "no-store",
+      headers: init?.body === undefined ? undefined : { "content-type": "application/json" },
+      body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+    if (method !== "GET") {
+      kept.clear();
+      inflight.clear();
+    }
+    const text = await res.text();
+    let body = null;
+    try {
+      body = JSON.parse(text);
+    } catch {}
+    if (!res.ok) {
+      const detail = body?.detail ?? body?.error;
+      throw new Error(typeof detail === "string" ? detail : `Request failed (${res.status}).`);
+    }
+    if (method !== "GET") {
+      mutationListeners.forEach((fn) => fn());
+      return body as T;
+    }
+    if (!key) return body as T;
+    // The same reply as last time is the same object: a page given it again does not draw again.
+    const before = kept.get(key);
+    if (before?.text === text) return before.body as T;
+    kept.set(key, { text, body });
+    return body as T;
+  })();
+
+  if (key) {
+    inflight.set(key, run);
+    const clear = () => {
+      if (inflight.get(key) === run) inflight.delete(key);
+    };
+    run.then(clear, clear);
+  }
+  return run;
 }
 
 export async function sha256(file: File): Promise<string> {
@@ -277,6 +308,12 @@ export interface ThingMerge { id: string; kept: Thing | null; gone: { name: stri
 export interface Duplicates { things: ThingPair[]; items: ItemPair[]; merged: ThingMerge[] }
 
 export const duplicates = () => call<Duplicates>("/duplicates");
+export interface AdminCounts {
+  review: number;
+  duplicates: number | null;
+  duplicates_stale: boolean;
+}
+export const adminCounts = () => call<AdminCounts>("/admin/counts");
 /** `keep` stays; `other` goes, and its names, codes and connections move to `keep`. */
 export const mergeThings = (keep: string, other: string) =>
   call<{ merge: string }>(`/things/${keep}/merge`, { method: "POST", body: { other } });

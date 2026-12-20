@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 
 from wdb_contract import Advice, CitationA, CitationB, Claim, Reply, RouterAnswer, from_wire
 from wdb_store.models import Conversation
@@ -196,7 +197,9 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
     kind, sections = plan.get("kind", "other"), plan.get("sections", [])
     # The questions are independent: asked side by side, a turn takes as long as its slowest one.
     with ThreadPoolExecutor(max_workers=cap) as pool:
-        asked = [*extra, *pool.map(lambda q: answer(q["question"], user, SCOPE, b, exclude=exclude), planned)]
+        futures = [pool.submit(copy_context().run, answer, q["question"], user, SCOPE, b, exclude=exclude)
+                   for q in planned]
+        asked = [*extra, *(f.result() for f in futures)]
 
     earlier = [cl for t in c.turns for a in t.asked for cl in from_wire(a).claims]
     evidence = (earlier + [cl for a in asked for cl in a.claims])[-MAX_EVIDENCE:]
@@ -265,7 +268,8 @@ def opening(c: Conversation, user: str, b: Backends, message: str = OPENING) -> 
     brought the document without one, whose plan says what the document is. Colleagues' ideas about
     the same things are listed with the reply, never as evidence."""
     with ThreadPoolExecutor(max_workers=1) as pool:  # the two searches are independent: side by side
-        routing = pool.submit(route, b.store, user, SCOPE, c.document, b.claude, b.embedder, b.reranker)
+        routing = pool.submit(copy_context().run, route, b.store, user, SCOPE, c.document, b.claude, b.embedder,
+                              b.reranker)
         near = by_meaning(b.store, user, c.document, b.embedder, b.reranker)
         routed = routing.result()
     reply = turn(c, message, user, b, first=True,

@@ -647,3 +647,63 @@ def test_an_original_is_downloaded_by_who_may_see_it_and_never_from_a_private_it
     link, _ = receive_link(setup.store, setup.files, "ana", "https://e.org/catches.csv", get=served("text/csv", CSV))
     assert download(ana, link.id) == "https://e.org/catches.csv"
     assert download(bea, link.id) == 404
+
+
+def test_admin_counts_reports_pending_reviews_and_caches_duplicates_by_store_version(as_, setup):
+    from wdb_store.models import Conversation, Thing
+
+    ana, admin = as_("ana"), as_("root", admin=True)
+    assert ana.get("/admin/counts").status_code == 403
+
+    # One private item and one shared (pending) item.
+    ana.post("/items", json={"kind": "note", "text": NOTE})
+    shared = ana.post("/items", json={"kind": "idea", "text": IDEA, "share": True}).json()["item"]["id"]
+
+    # Two org things with the same folded name -> 1 duplicate thing pair.
+    t1 = Thing(rule_version=1, category="project", name="Peskas Kenya", visibility="org", owners=["ana"])
+    t2 = Thing(rule_version=1, category="project", name="peskas.kenya", visibility="org", owners=["ana"])
+    setup.store.add_things([t1, t2])
+
+    embed_calls = 0
+
+    class CountingEmbedder:
+        model = "counting"
+        dimensions = 2
+
+        def __call__(self, texts, *, query):
+            nonlocal embed_calls
+            embed_calls += 1
+            return [[1.0, 0.0] for _ in texts]
+
+    setup.embedder = CountingEmbedder()
+
+    # First call: cold cache -> immediate review count, schedules background refresh (which TestClient runs).
+    first = admin.get("/admin/counts").json()
+    assert first["review"] == 1 and first["duplicates"] is None and first["duplicates_stale"] is True
+    assert embed_calls == 1
+
+    # Second call: warm cache -> fresh duplicate count with zero extra embedder calls.
+    second = admin.get("/admin/counts").json()
+    assert second == {"review": 1, "duplicates": 1, "duplicates_stale": False}
+    assert embed_calls == 1
+
+    # Opening /duplicates reuses the exact same versioned cache without calling the embedder again.
+    dups = admin.get("/duplicates").json()
+    assert len(dups["things"]) == 1 and embed_calls == 1
+
+    # Conversations never move store_version, so they never invalidate the duplicates cache.
+    setup.store.add_conversation(Conversation(owner="ana", title="Hello"))
+    assert admin.get("/admin/counts").json() == {"review": 1, "duplicates": 1, "duplicates_stale": False}
+    assert embed_calls == 1
+
+    # Merging the duplicate pair moves store_version -> cache refreshes and count drops to 0.
+    admin.post(f"/things/{t1.id}/merge", json={"other": t2.id})
+    after_merge = admin.get("/admin/counts").json()
+    assert after_merge["duplicates_stale"] is True and embed_calls == 2
+    fresh = admin.get("/admin/counts").json()
+    assert fresh == {"review": 1, "duplicates": 0, "duplicates_stale": False} and embed_calls == 2
+
+    # Approving the pending item drops the review count to 0.
+    admin.post(f"/items/{shared}/approve", json={})
+    assert admin.get("/admin/counts").json()["review"] == 0
+

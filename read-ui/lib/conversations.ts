@@ -15,6 +15,15 @@ export interface Feedback {
   scorecard: boolean; // an admin flagged it to add to the scorecard
 }
 
+export interface TurnCost {
+  usd: number;
+  in_tok: number;
+  out_tok: number;
+  cache_write: number;
+  cache_read: number;
+  calls: number;
+}
+
 export interface Turn {
   message: string;
   asked: RouterAnswer[]; // a question's answer, or what WDB asked the knowledge base for a reply
@@ -22,6 +31,7 @@ export interface Turn {
   brought: string | null; // the draft brought with this message
   at: string;
   feedback: Feedback | null;
+  cost?: TurnCost | null;
 }
 
 export interface Conversation {
@@ -133,6 +143,42 @@ export function groups(list: ConversationSummary[], now = Date.now()): [string, 
   return named
     .map(([name, test]) => [name, list.filter((x) => test(x, new Date(x.created).getTime()))] as [string, ConversationSummary[]])
     .filter(([, rows]) => rows.length > 0);
+}
+
+/** Sum tracked LLM costs across a conversation's turns, or null when none recorded cost. */
+export function conversationCost(turns: Pick<Turn, "cost">[]): TurnCost | null {
+  let seen = false;
+  const total: TurnCost = { usd: 0, in_tok: 0, out_tok: 0, cache_write: 0, cache_read: 0, calls: 0 };
+  for (const t of turns) {
+    if (!t.cost) continue;
+    seen = true;
+    total.usd += t.cost.usd;
+    total.in_tok += t.cost.in_tok;
+    total.out_tok += t.cost.out_tok;
+    total.cache_write += t.cost.cache_write;
+    total.cache_read += t.cost.cache_read;
+    total.calls += t.cost.calls;
+  }
+  return seen ? total : null;
+}
+
+/** Compact USD display: cents when >= $0.01, finer precision for sub-cent turns. */
+export function formatCost(usd: number): string {
+  if (usd <= 0) return "$0.00";
+  if (usd < 0.001) return `$${usd.toFixed(4)}`;
+  if (usd < 0.01) return `$${usd.toFixed(3)}`;
+  return `$${usd.toFixed(2)}`;
+}
+
+/** Plain-words breakdown for a cost tooltip: calls and input/output tokens. */
+export function costDetail(cost: TurnCost): string {
+  const input = cost.in_tok + cost.cache_write + cost.cache_read;
+  const parts = [`$${cost.usd.toFixed(4)}`];
+  if (cost.calls) parts.push(`${cost.calls} ${cost.calls === 1 ? "call" : "calls"}`);
+  if (input || cost.out_tok) {
+    parts.push(`${input.toLocaleString("en")} in / ${cost.out_tok.toLocaleString("en")} out tokens`);
+  }
+  return parts.join(" · ");
 }
 
 // ---- admin: the rated turns (T47) ----

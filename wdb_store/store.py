@@ -52,6 +52,11 @@ class Store:
     def _transaction(self): return nullcontext()
     # The store's version: every write but a conversation's moves it, so what was read under it is current.
     def _version(self) -> Any: ...
+    def store_version(self) -> Any:
+        return self._version()
+    # Cached derived values (e.g. duplicate scan) stored without moving the store version.
+    def get_cache(self, key: str) -> Any: ...
+    def set_cache(self, key: str, value: Any) -> None: ...
     # Per item, the ids its links name; ``query`` is a scope-filter query.
     def _link_ends(self, query: dict) -> dict[str, set[str]]: ...
 
@@ -576,6 +581,13 @@ class MemoryStore(Store):
     def _version(self):
         return self.version
 
+    def get_cache(self, key: str) -> Any:
+        doc = self.data["settings"].get(f"cache:{key}")
+        return copy.deepcopy(doc["value"]) if doc else None
+
+    def set_cache(self, key: str, value: Any) -> None:
+        self.data["settings"][f"cache:{key}"] = {"_id": f"cache:{key}", "value": copy.deepcopy(value)}
+
     def _moved(self, coll):
         self.version += coll != UNKEPT
 
@@ -748,6 +760,15 @@ class MongoStore(Store):
     def _version(self):
         doc = self.collections["settings"].find_one(VERSION)
         return doc["value"] if doc else 0
+
+    def get_cache(self, key: str) -> Any:
+        doc = self.collections["settings"].find_one({"_id": f"cache:{key}"})
+        return doc["value"] if doc else None
+
+    def set_cache(self, key: str, value: Any) -> None:
+        self.collections["settings"].replace_one(
+            {"_id": f"cache:{key}"}, {"_id": f"cache:{key}", "value": value}, upsert=True
+        )
 
     def _moved(self, coll, session):
         """After a write, or once its transaction committed (:meth:`_transaction`): a version read

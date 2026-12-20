@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   addTurn,
   deleteConversation,
@@ -34,6 +34,7 @@ interface Chat {
   listError: string | null;
   cache: Record<string, Conversation>;
   pending: Record<string, Pending>;
+  activeCount: number;
   announce: string;
   drawer: boolean;
   setDrawer: (open: boolean) => void;
@@ -52,10 +53,14 @@ export function useChat(): Chat {
   return chat;
 }
 
+export function useChatOptional(): Chat | null {
+  return useContext(Ctx);
+}
+
 /**
- * The window's state, held by the layout so it outlives a page: the side list, the conversations
- * opened, and every message still waiting for WDB (a reply can take minutes, and the person may
- * open another conversation meanwhile).
+ * The window's state, held by the root layout so it outlives every page switch: the side list, the
+ * conversations opened, and every message still waiting for WDB (a reply can take minutes, and the
+ * person may open another conversation or another page meanwhile).
  */
 export function ChatProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -71,9 +76,13 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     () => listConversations().then((l) => (setList(l), setListError(null)), (e: Error) => setListError(e.message)),
     [],
   );
+  const inChat = pathname === "/" || pathname.startsWith("/c/");
+  const loaded = useRef(false);
   useEffect(() => {
+    if (!inChat || loaded.current) return;
+    loaded.current = true;
     refresh();
-  }, [refresh]);
+  }, [inChat, refresh]);
   // Moving to another conversation closes the drawer (react.dev: adjusting state when a prop changes).
   const [path, setPath] = useState(pathname);
   if (path !== pathname) {
@@ -150,9 +159,14 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     setCache((all) => all[id] ? { ...all, [id]: { ...all[id], turns: all[id].turns.map((t, i) => (i === n ? turn : t)) } } : all);
   }, []);
 
+  const activeCount = useMemo(
+    () => Object.values(pending).filter((p) => !p.error && !p.done).length,
+    [pending],
+  );
+
   const value = useMemo(
-    () => ({ list, listError, cache, pending, announce, drawer, setDrawer, load, send, remove, edit, setTurn }),
-    [list, listError, cache, pending, announce, drawer, load, send, remove, edit, setTurn],
+    () => ({ list, listError, cache, pending, activeCount, announce, drawer, setDrawer, load, send, remove, edit, setTurn }),
+    [list, listError, cache, pending, activeCount, announce, drawer, load, send, remove, edit, setTurn],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
