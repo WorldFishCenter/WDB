@@ -98,10 +98,16 @@ async function body({ message, draft }: Message): Promise<Record<string, string>
 }
 
 /** Start a conversation; it comes back with its first reply. */
-export const startConversation = async (m: Message) =>
-  call<Conversation>("/conversations", { method: "POST", body: await body(m), invalidates: ["conversations"] });
-export const addTurn = async (id: string, m: Message) =>
-  call<Turn>(`/conversations/${id}/turns`, { method: "POST", body: await body(m), invalidates: ["conversations"] });
+export const startConversation = async (m: Message, signal?: AbortSignal) => {
+  const payload = await body(m);
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  return call<Conversation>("/conversations", { method: "POST", body: payload, signal, invalidates: ["conversations"] });
+};
+export const addTurn = async (id: string, m: Message, signal?: AbortSignal) => {
+  const payload = await body(m);
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  return call<Turn>(`/conversations/${id}/turns`, { method: "POST", body: payload, signal, invalidates: ["conversations"] });
+};
 /** The reader's conversations, pinned first; `q` keeps those whose title or messages hold every word. */
 export const conversationsQuery = (q = "") =>
   cachedQuery<ConversationSummary[]>(`/conversations${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`, "conversations");

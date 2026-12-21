@@ -114,3 +114,31 @@ test("checklist tracks real actions, auto-hides when finished, and isolates user
   resetChecklist();
   assert.equal(checklistProgress(getQuickstartSnapshot()).visible, true);
 });
+
+test("cold-load path change before hydration is recorded once the user hydrates", () => {
+  installMemoryStorage();
+  resetQuickstartForTests();
+
+  onQuickstartPathChange("/map");
+  assert.equal(getQuickstartSnapshot().done.map, false);
+
+  syncQuickstartUser("user_cold");
+  assert.equal(getQuickstartSnapshot().done.map, true);
+
+  // Re-reading from storage confirms the step was persisted.
+  resetQuickstartForTests();
+  syncQuickstartUser("user_cold");
+  assert.equal(getQuickstartSnapshot().done.map, true);
+});
+
+test("evaluateWelcomeOnLoad before hydration does not suppress auto-open once hydrated", () => {
+  installMemoryStorage();
+  resetQuickstartForTests();
+
+  evaluateWelcomeOnLoad("/", 0);
+  assert.equal(getQuickstartSnapshot().welcomeOpen, false);
+
+  syncQuickstartUser("user_race");
+  evaluateWelcomeOnLoad("/", 0);
+  assert.equal(getQuickstartSnapshot().welcomeOpen, true);
+});

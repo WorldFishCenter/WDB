@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wdb"
-version = "1.0.1"
+version = "1.0.2"
 description = "WDB — WorldFish shared knowledge brain: items on Atlas and GCS, answered with citations"
 requires-python = ">=3.14,<3.15"
 

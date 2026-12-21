@@ -31,10 +31,12 @@ export function Intro({
   onSend,
   about,
   aboutError,
+  restore,
 }: {
   onSend: (m: Message) => void;
   about: Draft | null;
   aboutError: string | null;
+  restore?: Message | null;
 }) {
   return (
     <div className={styles.intro}>
@@ -48,7 +50,7 @@ export function Intro({
               <p>{aboutError}</p>
             </div>
           )}
-          <Composer onSend={onSend} busy={false} large canAttach initialDraft={about} />
+          <Composer onSend={onSend} busy={false} large canAttach initialDraft={about} restore={restore} />
 
           <h2 className={styles.examplesTitle}>Try a question</h2>
           <ul className={styles.examples}>

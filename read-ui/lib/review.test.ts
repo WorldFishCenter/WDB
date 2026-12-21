@@ -33,15 +33,25 @@ test("an item read for over an hour is stuck; one started just now is not", () =
   assert.deepEqual(stuck([old, fresh], now), [old]);
 });
 
-test("approveBatch keeps failed items selected while reporting approved items", async () => {
+test("approveBatch runs sequentially and keeps failed items selected while reporting approved items", async () => {
   const rows = [
     { id: "i1", title: "Catch survey" },
     { id: "i2", title: "Draft policy" },
     { id: "i3", title: "Species guide" },
   ];
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const order: string[] = [];
   const res = await approveBatch(rows, (r) => r.title, async (id) => {
+    inFlight++;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    order.push(id);
+    await new Promise((r) => setTimeout(r, 5));
+    inFlight--;
     if (id === "i2") throw new Error("Already moved");
   });
+  assert.equal(maxInFlight, 1);
+  assert.deepEqual(order, ["i1", "i2", "i3"]);
   assert.equal(res.approvedCount, 2);
   assert.deepEqual(res.failed, [{ id: "i2", name: "Draft policy", error: "Already moved" }]);
   assert.deepEqual([...res.remainingIds], ["i2"]);

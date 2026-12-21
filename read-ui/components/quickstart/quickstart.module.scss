@@ -1,6 +1,8 @@
-// Quickstart surfaces: Welcome dialog, sidebar checklist, and /quickstart page.
+// Quickstart surfaces: Welcome dialog and sidebar checklist.
 // Built on DESIGN.md's "Annotated Paper" system: paper surface, hairline rules, quiet Inter type,
 // zero decorative colour, shadows reserved for the modal overlay only.
+
+@use "../../styles/controls" as ui;
 
 // ---- Welcome dialog (native <dialog>) ----
 
@@ -18,6 +20,7 @@
 
   &::backdrop {
     background: var(--wf-scrim);
+    backdrop-filter: blur(2px);
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -244,38 +247,11 @@
 }
 
 .primaryBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--wf-control-h);
-  padding: 0 var(--wf-space-4);
-  border: 0;
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-ink);
-  color: var(--wf-paper);
-  font-size: var(--wf-text-body);
-  font-weight: 500;
-  text-decoration: none;
-
-  &:hover {
-    background: var(--wf-ink-2);
-  }
+  @include ui.btn($primary: true);
 }
 
 .textLink {
-  font-size: var(--wf-text-meta);
-  font-weight: 500;
-  color: var(--wf-doc);
-  text-decoration: none;
-  background: none;
-  border: 0;
-  padding: 0;
-
-  &:hover {
-    color: var(--wf-accent-strong);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
+  @include ui.text-btn;
 }
 
 // ---- Sidebar non-blocking checklist ----
@@ -382,20 +358,5 @@
 }
 
 .secondaryBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--wf-control-h);
-  padding: 0 var(--wf-space-4);
-  border: 1px solid var(--wf-rule-input);
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-paper);
-  color: var(--wf-ink);
-  font-size: var(--wf-text-body);
-  font-weight: 500;
-  box-shadow: var(--wf-shadow-xs);
-
-  &:hover {
-    background: var(--wf-ground);
-  }
+  @include ui.btn;
 }

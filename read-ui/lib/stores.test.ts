@@ -9,7 +9,7 @@ import {
   resetRuntimeForTests,
   selectActivity,
 } from "./appRuntime";
-import { activeChatTarget, getChatSnapshot, NEW, resetChatStore, sendMessage } from "./chatStore";
+import { activeChatTarget, getChatSnapshot, NEW, resetChatStore, sendMessage, stopMessage } from "./chatStore";
 import { setTransport } from "./coreClient";
 import { setNavigationAdapter } from "./navigation";
 import { getTasksSnapshot, resetTasksStore, runBackgroundTask } from "./tasksStore";
@@ -86,6 +86,47 @@ test("chatStore keeps in-flight question across page switch and sets Answer read
 
     // Visiting /c/c1 clears the ready notice automatically.
     nav.setPath("/c/c1");
+    assert.equal(getChatSnapshot().ready, null);
+  } finally {
+    setTransport(null);
+    setNavigationAdapter(null);
+  }
+});
+
+test("stopMessage aborts the in-flight request, clears pending, and restores the message without error", async () => {
+  resetRuntimeForTests();
+  onUserChange("ana");
+  resetChatStore();
+  installMemoryNav("/");
+
+  let receivedSignal: AbortSignal | undefined;
+  setTransport({
+    fetch: ((_url: string, init?: RequestInit) => {
+      receivedSignal = init?.signal ?? undefined;
+      return new Promise<Response>((_resolve, reject) => {
+        receivedSignal?.addEventListener("abort", () => {
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      });
+    }) as typeof fetch,
+  });
+
+  try {
+    const msg = { message: "Handover Peskas to partners?", draft: null };
+    const p = sendMessage(null, msg);
+    await Promise.resolve();
+    assert.ok(getChatSnapshot().pending[NEW]);
+    assert.equal(receivedSignal?.aborted, false);
+
+    stopMessage(null);
+    assert.equal(receivedSignal?.aborted, true);
+    assert.equal(getChatSnapshot().pending[NEW], undefined);
+    assert.equal(activeChatTarget(getChatSnapshot().pending), null);
+    assert.deepEqual(getChatSnapshot().restored[NEW], msg);
+    assert.equal(getChatSnapshot().announce, "Stopped answering.");
+
+    await p;
+    assert.equal(getChatSnapshot().pending[NEW], undefined);
     assert.equal(getChatSnapshot().ready, null);
   } finally {
     setTransport(null);

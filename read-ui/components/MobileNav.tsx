@@ -9,19 +9,39 @@ import { BrandMark } from "./BrandMark";
 import { Icon } from "./Icon";
 import styles from "./header.module.scss";
 
-const PRIMARY_NAV = [
+export const PRIMARY_NAV = [
   { href: "/", label: "Ask" },
   { href: "/library", label: "Library" },
   { href: "/map", label: "Map" },
   { href: "/overview", label: "Overview" },
   { href: "/add", label: "Add" },
-];
+] as const;
 
-const ADMIN_NAV = [
+export const ADMIN_NAV = [
   { href: "/review", label: "Review" },
   { href: "/feedback", label: "Feedback" },
   { href: "/duplicates", label: "Duplicates" },
-];
+] as const;
+
+export const ABOUT_NAV = { href: "/about", label: "About" } as const;
+
+export function isCurrentPath(pathname: string, href: string): boolean {
+  return href === "/" ? pathname === "/" || pathname.startsWith("/c/") : pathname.startsWith(href);
+}
+
+export function adminBadgeFor(counts: AdminCounts | null, href: string): number {
+  if (href === "/review") return counts?.review ?? 0;
+  if (href === "/duplicates") return counts?.duplicates ?? 0;
+  return 0;
+}
+
+export function sectionLabel(pathname: string): string {
+  for (const item of [...PRIMARY_NAV, ...ADMIN_NAV, ABOUT_NAV]) {
+    if (isCurrentPath(pathname, item.href)) return item.label;
+  }
+  if (pathname.startsWith("/items/")) return "Item";
+  return "";
+}
 
 const THEMES: { id: ThemeChoice; label: string }[] = [
   { id: "light", label: "Light" },
@@ -77,13 +97,8 @@ export function MobileNav({
 
   if (!open) return null;
 
-  const isCurrent = (href: string) =>
-    href === "/" ? pathname === "/" || pathname.startsWith("/c/") : pathname.startsWith(href);
-
-  const reviewCount = counts?.review ?? 0;
-  const dupCount = counts?.duplicates ?? 0;
-  const badgeFor = (href: string) =>
-    href === "/review" ? reviewCount : href === "/duplicates" ? dupCount : 0;
+  const isCurrent = (href: string) => isCurrentPath(pathname, href);
+  const badgeFor = (href: string) => adminBadgeFor(counts, href);
 
   const pickTheme = (c: ThemeChoice) => {
     applyChoice(c);

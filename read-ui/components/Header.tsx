@@ -8,12 +8,26 @@ import { getAddSnapshot, subscribeAdd } from "@/lib/addStore";
 import type { AdminCounts } from "@/lib/admin";
 import { activeAddCount, activeChatCount, selectActivity, type Health } from "@/lib/appRuntime";
 import { getChatSnapshot, subscribeChat } from "@/lib/chatStore";
-import { evaluateWelcomeOnLoad, markQuickstartStep, openWelcome } from "@/lib/quickstartStore";
+import {
+  evaluateWelcomeOnLoad,
+  getQuickstartSnapshot,
+  markQuickstartStep,
+  openWelcome,
+  subscribeQuickstart,
+} from "@/lib/quickstartStore";
 import { getTasksSnapshot, subscribeTasks } from "@/lib/tasksStore";
 import { APP_VERSION, formatVersion } from "@/lib/version";
 import { BrandMark } from "./BrandMark";
 import { Icon } from "./Icon";
-import { MobileNav } from "./MobileNav";
+import {
+  ABOUT_NAV,
+  ADMIN_NAV,
+  MobileNav,
+  PRIMARY_NAV,
+  adminBadgeFor,
+  isCurrentPath,
+  sectionLabel,
+} from "./MobileNav";
 import { WelcomeDialog } from "./quickstart/WelcomeDialog";
 import { SearchPalette } from "./search/SearchPalette";
 import { ThemeMenu } from "./ThemeMenu";
@@ -21,35 +35,6 @@ import { useHeaderStatus } from "./useAppState";
 import styles from "./header.module.scss";
 
 export type { Health };
-
-const NAV = [
-  { href: "/", label: "Ask" },
-  { href: "/library", label: "Library" },
-  { href: "/map", label: "Map" },
-  { href: "/overview", label: "Overview" },
-  { href: "/add", label: "Add" },
-];
-// One menu, so the bar fits a laptop as more admin pages come.
-const ADMIN = [
-  { href: "/review", label: "Review" },
-  { href: "/feedback", label: "Feedback" },
-  { href: "/duplicates", label: "Duplicates" },
-];
-const ABOUT = { href: "/about", label: "About" };
-
-function sectionLabel(pathname: string): string {
-  if (pathname === "/" || pathname.startsWith("/c/")) return "Ask";
-  if (pathname.startsWith("/library")) return "Library";
-  if (pathname.startsWith("/map")) return "Map";
-  if (pathname.startsWith("/overview")) return "Overview";
-  if (pathname.startsWith("/add")) return "Add";
-  if (pathname.startsWith("/review")) return "Review";
-  if (pathname.startsWith("/feedback")) return "Feedback";
-  if (pathname.startsWith("/duplicates")) return "Duplicates";
-  if (pathname.startsWith("/about")) return "About";
-  if (pathname.startsWith("/items/")) return "Item";
-  return "";
-}
 
 /**
  * The one app bar for every view: the product name, where you can go, and — in plain words — the
@@ -67,6 +52,7 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
   const chat = useSyncExternalStore(subscribeChat, getChatSnapshot, getChatSnapshot);
   const add = useSyncExternalStore(subscribeAdd, getAddSnapshot, getAddSnapshot);
   const tasks = useSyncExternalStore(subscribeTasks, getTasksSnapshot, getTasksSnapshot);
+  const quickstart = useSyncExternalStore(subscribeQuickstart, getQuickstartSnapshot, getQuickstartSnapshot);
   const chatActive = activeChatCount(chat);
   const addActive = activeAddCount(add);
   const counts = health !== undefined || !admin ? null : headerStatus.adminCounts;
@@ -103,9 +89,9 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
   // Auto-open the Welcome dialog once for brand-new users (0 conversations) on Ask.
   const conversationCount = chat.list?.length ?? null;
   useEffect(() => {
-    if (health !== undefined || conversationCount === null) return;
+    if (health !== undefined || conversationCount === null || !quickstart.hydrated) return;
     evaluateWelcomeOnLoad(pathname, conversationCount);
-  }, [health, pathname, conversationCount]);
+  }, [health, pathname, conversationCount, quickstart.hydrated, quickstart.userId]);
 
   return (
     <>
@@ -135,7 +121,7 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
         </div>
 
         <nav className={styles.nav} aria-label="Main">
-          {NAV.map((n) => (
+          {PRIMARY_NAV.map((n) => (
             <NavLink
               key={n.href}
               {...n}
@@ -145,7 +131,7 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
             />
           ))}
           {admin && <AdminMenu pathname={pathname} counts={counts} />}
-          <NavLink {...ABOUT} pathname={pathname} />
+          <NavLink {...ABOUT_NAV} pathname={pathname} />
         </nav>
 
         <div className={styles.status}>
@@ -231,7 +217,7 @@ function NavLink({
   busyLabel?: string;
 }) {
   // Ask is the conversation window: a new conversation and every one of the person's.
-  const active = href === "/" ? pathname === "/" || pathname.startsWith("/c/") : pathname.startsWith(href);
+  const active = isCurrentPath(pathname, href);
   return (
     <Link href={href} className={`${styles.navLink} ${active ? styles.navActive : ""}`}
       aria-current={active ? "page" : undefined} title={busy ? busyLabel : undefined}>
@@ -250,13 +236,11 @@ function AdminMenu({ pathname, counts }: { pathname: string; counts: AdminCounts
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const active = ADMIN.some((n) => pathname.startsWith(n.href));
+  const active = ADMIN_NAV.some((n) => pathname.startsWith(n.href));
 
   const reviewCount = counts?.review ?? 0;
   const dupCount = counts?.duplicates ?? 0;
   const total = reviewCount + dupCount;
-  const badgeFor = (href: string) =>
-    href === "/review" ? reviewCount : href === "/duplicates" ? dupCount : 0;
 
   const place = (e: React.ToggleEvent<HTMLDivElement>) => {
     const at = button.current?.getBoundingClientRect();
@@ -275,8 +259,8 @@ function AdminMenu({ pathname, counts }: { pathname: string; counts: AdminCounts
         <Icon name="chevron" size={14} />
       </button>
       <div ref={menu} id={id} popover="auto" className={styles.menu} aria-label="Admin" onToggle={place}>
-        {ADMIN.map((n) => {
-          const count = badgeFor(n.href);
+        {ADMIN_NAV.map((n) => {
+          const count = adminBadgeFor(counts, n.href);
           return (
             <Link key={n.href} href={n.href} className={styles.menuItem} onClick={() => menu.current?.hidePopover()}
               aria-current={pathname.startsWith(n.href) ? "page" : undefined}>

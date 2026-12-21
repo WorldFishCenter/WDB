@@ -46,6 +46,7 @@ const INITIAL: QuickstartState = {
 
 const listeners = new Set<() => void>();
 let state: QuickstartState = INITIAL;
+let pendingPath: string | null = null;
 
 function emit() {
   listeners.forEach((l) => l());
@@ -121,20 +122,36 @@ export function getQuickstartSnapshot(): QuickstartState {
 /** Load or switch onboarding state when Clerk resolves or changes the signed-in user. */
 export function syncQuickstartUser(userId: string | null): void {
   if (!userId) {
+    pendingPath = null;
     if (state.userId === null && !state.hydrated) return;
     setState({ ...INITIAL, done: { ...EMPTY_DONE } });
     return;
   }
   if (state.hydrated && state.userId === userId) return;
   const saved = readPersisted(userId);
-  setState({
+  const done: Record<QuickstartStepId, boolean> = saved ? { ...saved.done } : { ...EMPTY_DONE };
+  let dirty = false;
+  if (pendingPath) {
+    if (pendingPath.startsWith("/map") && !done.map) {
+      done.map = true;
+      dirty = true;
+    }
+    if (pendingPath.startsWith("/add") && !done.add) {
+      done.add = true;
+      dirty = true;
+    }
+    pendingPath = null;
+  }
+  const next: QuickstartState = {
     userId,
     hydrated: true,
     welcomeSeen: saved?.welcomeSeen ?? false,
     welcomeOpen: false,
     checklistDismissed: saved?.checklistDismissed ?? false,
-    done: saved ? { ...saved.done } : { ...EMPTY_DONE },
-  });
+    done,
+  };
+  if (dirty) writePersisted(next);
+  setState(next);
 }
 
 /** Mark one interactive quickstart milestone complete (idempotent). */
@@ -150,6 +167,10 @@ export function markQuickstartStep(step: QuickstartStepId): void {
 
 /** Track real navigation milestones as the user moves around WDB. */
 export function onQuickstartPathChange(pathname: string): void {
+  if (!state.hydrated) {
+    pendingPath = pathname;
+    return;
+  }
   if (pathname.startsWith("/map")) markQuickstartStep("map");
   if (pathname.startsWith("/add")) markQuickstartStep("add");
 }
@@ -233,5 +254,6 @@ export function requestOpenSearch(): void {
 /** Reset module state for offline unit tests. */
 export function resetQuickstartForTests(): void {
   state = { ...INITIAL, done: { ...EMPTY_DONE } };
+  pendingPath = null;
   listeners.clear();
 }

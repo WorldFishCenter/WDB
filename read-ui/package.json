@@ -1,6 +1,6 @@
 {
   "name": "wdb-read-ui",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "WDB web app \u2014 ask (answers set as an annotated paper: passages in the margin, computed figures, links), add and review items, over the WDB API.",
   "engines": {
@@ -15,19 +15,24 @@
     "start": "next start -p 3000",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "tsc --module commonjs --moduleResolution node --target es2022 --esModuleInterop --outDir .tmp-test lib/graphData.test.ts lib/answerFormat.test.ts lib/consultFormat.test.ts lib/mapData.test.ts lib/batch.test.ts lib/items.test.ts lib/review.test.ts lib/search.test.ts lib/conversations.test.ts lib/overview.test.ts lib/version.test.ts lib/stores.test.ts lib/quickstartStore.test.ts && node --test .tmp-test/graphData.test.js .tmp-test/answerFormat.test.js .tmp-test/consultFormat.test.js .tmp-test/mapData.test.js .tmp-test/batch.test.js .tmp-test/items.test.js .tmp-test/review.test.js .tmp-test/search.test.js .tmp-test/conversations.test.js .tmp-test/overview.test.js .tmp-test/version.test.js .tmp-test/stores.test.js .tmp-test/quickstartStore.test.js && rm -rf .tmp-test"
+    "test": "tsc --module commonjs --moduleResolution node --target es2022 --esModuleInterop --outDir .tmp-test lib/graphData.test.ts lib/answerFormat.test.ts lib/consultFormat.test.ts lib/mapData.test.ts lib/mapLayout.test.ts lib/batch.test.ts lib/items.test.ts lib/review.test.ts lib/search.test.ts lib/conversations.test.ts lib/overview.test.ts lib/version.test.ts lib/stores.test.ts lib/quickstartStore.test.ts && node --test .tmp-test/graphData.test.js .tmp-test/answerFormat.test.js .tmp-test/consultFormat.test.js .tmp-test/mapData.test.js .tmp-test/mapLayout.test.js .tmp-test/batch.test.js .tmp-test/items.test.js .tmp-test/review.test.js .tmp-test/search.test.js .tmp-test/conversations.test.js .tmp-test/overview.test.js .tmp-test/version.test.js .tmp-test/stores.test.js .tmp-test/quickstartStore.test.js && rm -rf .tmp-test"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.15.0",
+    "@sigma/node-border": "^4.0.1",
     "cytoscape": "^3.34.0",
     "cytoscape-fcose": "^2.2.0",
     "graphology": "^0.26.0",
     "graphology-communities-louvain": "^2.0.2",
+    "graphology-layout-forceatlas2": "^0.10.1",
+    "graphology-layout-noverlap": "^0.4.2",
+    "graphology-shortest-path": "^2.1.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "sigma": "^4.1.2"
   },
   "devDependencies": {
     "@types/node": "20.14.10",

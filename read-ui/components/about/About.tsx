@@ -154,7 +154,7 @@ const STATES: [string, string][] = [
 
 const FINDING: [string, string][] = [
   ["Library", "Every item you may see, searched by words and narrowed by type, place, who added it and when."],
-  ["Map", "Every thing in the items you may see and the links between them. Things linked more to each other than to the rest form a cluster; bridges link one cluster to another; thin clusters rest on one or two items. Choose a thing to read its links with their quotes, or ask about it."],
+  ["Map", "Every thing in the items you may see and the links between them. Things linked more to each other than to the rest form a cluster; bridges link one cluster to another; thin clusters rest on one or two items. Choose a thing to inspect its links and quotes, open a radial Focus view, or trace the shortest path between any two things."],
   ["Overview", "How many items there are of each type, place and topic, when they were added, and where the knowledge base is thin."],
   ["Search", "One search over the items and things you may see and your own conversations, from the top bar or Cmd+K (Ctrl+K)."],
 ];

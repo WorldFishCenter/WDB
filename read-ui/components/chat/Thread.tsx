@@ -103,7 +103,12 @@ export function Thread({ id }: { id: string | null }) {
         <div className={`${c.bar} ${c.barDrawerOnly}`}>
           {drawerButton(true)}
         </div>
-        <Intro onSend={(m) => send(null, m)} about={about} aboutError={aboutError} />
+        <Intro
+          onSend={(m) => send(null, m)}
+          about={about}
+          aboutError={aboutError}
+          restore={chat.restored[NEW] ?? null}
+        />
       </div>
     );
   }
@@ -250,15 +255,24 @@ export function Thread({ id }: { id: string | null }) {
             )}
           />
         ))}
-        {pending && <Waiting ref={waiting} pending={pending} first={turns.length === 0} followUp={turns.length > 0} />}
+        {pending && (
+          <Waiting
+            ref={waiting}
+            pending={pending}
+            first={turns.length === 0}
+            followUp={turns.length > 0}
+            onStop={() => chat.stop(cid)}
+          />
+        )}
       </div>
 
       <div className={c.dock}>
         <Composer
           onSend={(m) => send(cid, m)}
+          onStop={() => chat.stop(cid)}
           busy={asking}
           canAttach={!conv?.document && !(asking && pending.input.draft)}
-          restore={pending?.error ? pending.input : null}
+          restore={pending?.error ? pending.input : chat.restored[id ?? NEW] ?? null}
           dropped={dropped}
         />
       </div>
@@ -381,11 +395,13 @@ function Waiting({
   pending,
   first,
   followUp,
+  onStop,
   ref,
 }: {
   pending: Pending;
   first: boolean;
   followUp: boolean;
+  onStop: () => void;
   ref: React.Ref<HTMLElement>;
 }) {
   const d = pending.input.draft;
@@ -409,7 +425,10 @@ function Waiting({
                   : followUp
                     ? "Asking the knowledge base."
                     : "Searching documents, datasets and the knowledge graph."}{" "}
-                This can take a minute or two.
+                This can take a minute or two.{" "}
+                <button type="button" className={c.stopInline} onClick={onStop}>
+                  Stop
+                </button>
               </p>
               <div className={c.progress} aria-hidden />
               <div className={c.skeleton} aria-hidden>

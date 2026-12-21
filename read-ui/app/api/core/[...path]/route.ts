@@ -18,8 +18,8 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   const init: RequestInit = {
     method: req.method,
     headers: { ...session, "content-type": "application/json" },
-    // Fetching a link and checking an idea happen inside the request; processing runs after it.
-    signal: AbortSignal.timeout(300_000),
+    // Forward client disconnects (e.g. clicking Stop) alongside the 5-minute upstream timeout.
+    signal: AbortSignal.any([req.signal, AbortSignal.timeout(300_000)]),
     // An original's download is a redirect to storage: the browser follows it, the file never passes here.
     redirect: "manual",
   };
@@ -29,6 +29,9 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   try {
     upstream = await fetch(`${API_URL}/${path.join("/")}${new URL(req.url).search}`, init);
   } catch {
+    if (req.signal.aborted) {
+      return new NextResponse(null, { status: 499 });
+    }
     return NextResponse.json(
       { detail: `Could not reach the WDB API at ${API_URL}. Start it with: uv run uvicorn wdb_api.app:app` },
       { status: 502 },

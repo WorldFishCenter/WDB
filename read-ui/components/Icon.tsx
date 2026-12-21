@@ -31,7 +31,8 @@ export type IconName =
   | "moon" //   the dark theme
   | "screen" // the device's theme
   | "chevron" // a menu that opens below
-  | "help"; //   quickstart & help menu
+  | "help" //    quickstart & help menu
+  | "stop"; //   stop an in-flight answer
 
 const PATHS: Record<IconName, React.ReactNode> = {
   sun: (
@@ -48,6 +49,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="M12 16.75h.01" />
     </>
   ),
+  stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none" />,
   moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />,
   screen: (
     <>

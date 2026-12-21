@@ -94,6 +94,15 @@
   --wf-raised: #ffffff; //        the chosen segment, lifted off its track
   --wf-row-hover: #fafafb; //     a list row pointed at
   --wf-header-bg: rgba(255, 255, 255, 0.86); // the frosted top bar
+  --wf-surface-float: rgba(255, 255, 255, 0.66); // frosted translucent cards & controls over a live canvas
+  --wf-surface-float-border: rgba(24, 25, 27, 0.10);
+  --wf-surface-float-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --wf-frame-fill: rgba(255, 255, 255, 0.56); // airy vellum cluster sheet over the dotted ground
+  --wf-frame-fill-active: rgba(255, 255, 255, 0.84);
+  --wf-frame-border: rgba(24, 25, 27, 0.10);
+  --wf-frame-border-active: rgba(24, 25, 27, 0.28);
+  --wf-canvas-dot: rgba(24, 25, 27, 0.09); // whisper-quiet drafting mat dots
+  --wf-label-bg: rgba(255, 255, 255, 0.72); // soft translucent halo behind map labels
   --wf-scrim: rgba(29, 33, 37, 0.28); // behind a drawer or a dialog
   --wf-selection: #d6e0f2;
   --wf-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235e6168' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -221,6 +230,15 @@
   --wf-raised: #34363b;
   --wf-row-hover: #1b1c1f;
   --wf-header-bg: rgba(22, 23, 25, 0.82);
+  --wf-surface-float: rgba(22, 23, 25, 0.64);
+  --wf-surface-float-border: rgba(255, 255, 255, 0.10);
+  --wf-surface-float-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --wf-frame-fill: rgba(22, 23, 25, 0.52);
+  --wf-frame-fill-active: rgba(22, 23, 25, 0.82);
+  --wf-frame-border: rgba(255, 255, 255, 0.09);
+  --wf-frame-border-active: rgba(255, 255, 255, 0.26);
+  --wf-canvas-dot: rgba(255, 255, 255, 0.07);
+  --wf-label-bg: rgba(22, 23, 25, 0.70);
   --wf-scrim: rgba(0, 0, 0, 0.55);
   --wf-selection: #2d3d5c;
   --wf-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%239c9ea5' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");

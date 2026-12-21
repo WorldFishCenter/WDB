@@ -15,6 +15,7 @@ const PASTE_AS_DRAFT = 2000;
  */
 export function Composer({
   onSend,
+  onStop,
   busy,
   large = false,
   canAttach,
@@ -23,6 +24,7 @@ export function Composer({
   dropped,
 }: {
   onSend: (m: Message) => void;
+  onStop?: () => void;
   busy: boolean;
   large?: boolean;
   canAttach: boolean;
@@ -168,9 +170,16 @@ export function Composer({
               </button>
             </>
           )}
-          <button type="submit" className={c.send} disabled={!ready}>
-            {busy ? "Answering…" : "Send"}
-          </button>
+          {busy && onStop ? (
+            <button type="button" className={c.stop} onClick={onStop} aria-label="Stop answering">
+              <Icon name="stop" size={14} />
+              Stop
+            </button>
+          ) : (
+            <button type="submit" className={c.send} disabled={!ready}>
+              {busy ? "Answering…" : "Send"}
+            </button>
+          )}
         </div>
       </form>
       <p className={c.privacy}>

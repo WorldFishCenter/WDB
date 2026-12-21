@@ -342,6 +342,38 @@ def test_mongo_version_coalesces_reads_and_invalidates_on_write():
     assert ms.store_version() == 8 and calls["find"] == 2 and calls["inc"] == 1
 
 
+def test_mongo_run_tx_uses_retryable_with_transaction_and_bumps_version_once():
+    from wdb_store.store import COLLECTIONS, MongoStore
+
+    events = {"with_tx": 0, "attempts": 0, "inc": 0}
+
+    class FakeSession:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def with_transaction(self, fn):
+            events["with_tx"] += 1
+            # Simulate a transient WriteConflict retry before succeeding.
+            for attempt in range(2):
+                events["attempts"] += 1
+                res = fn(self)
+                if attempt == 1:
+                    return res
+
+    class FakeClient:
+        def start_session(self): return FakeSession()
+
+    class FakeColl:
+        def update_one(self, *a, **kw): events["inc"] += 1
+
+    fake_db = {c: FakeColl() for c in COLLECTIONS}
+    ms = MongoStore(db=fake_db)
+    ms.client = FakeClient()
+    out = ms._run_tx(lambda s: ("ok", s is not None))
+
+    assert out == ("ok", True)
+    assert events == {"with_tx": 1, "attempts": 2, "inc": 1}
+
+
 def test_gcs_download_url_reuses_valid_credentials():
     from types import SimpleNamespace
 
