@@ -427,3 +427,33 @@ def test_possible_duplicates_caches_thing_vectors_incrementally(store, files):
     store.add_things([t3])
     possible_duplicates(store, emb, files=files)
     assert len(embedded) == 2 and len(embedded[1]) == 1 and "Mozambique" in embedded[1][0]
+
+
+def test_ambiguous_homonyms_and_place_alias_matches_go_to_claude_instead_of_auto_merging(store, run):
+    # Two different places share the name "Pemba" (Mozambique vs Zanzibar). A new Zanzibar mention
+    # without a code must NOT silently auto-merge into Mozambique: Claude receives both candidates.
+    store.add_things([
+        Thing(id="mz-pemba", rule_version=1, category="place", name="Pemba",
+              description="District in Cabo Delgado, Mozambique.", visibility="org", owners=["ana"]),
+        Thing(id="tz-pemba", rule_version=1, category="place", name="Pemba Island", aliases=["Pemba"],
+              description="Island of the Zanzibar archipelago.", visibility="org", owners=["ana"]),
+    ])
+    matcher = Matcher(same={"Pemba": "Pemba Island"})
+    ext = {"things": [_thing("place", "Pemba", "Pemba")], "relations": []}
+    item = run("ana", "zanzibar.md", b"# Zanzibar\n\nPemba fisheries survey.", ext, matcher)
+    assert matcher.asked == ["Pemba"]
+    assert {"Pemba", "Pemba Island"} <= set(matcher.offered)
+    (merge,) = store.merges(item.id)
+    assert merge.thing == "tz-pemba" and merge.method == "model"
+
+    # A single place matched only via an alias (without a confirming code) also asks Claude,
+    # and if Claude says "" (not the same), Step 3 does NOT override Claude and merge it anyway.
+    store2_matcher = Matcher(same={})  # Claude rejects every candidate
+    store.add_things([
+        Thing(id="only-island", rule_version=1, category="place", name="Victoria Island", aliases=["Victoria"],
+              description="Island in Lagos.", visibility="org", owners=["ana"]),
+    ])
+    ext2 = {"things": [_thing("place", "Victoria", "Victoria")], "relations": []}
+    run("ana", "seychelles.md", b"# Seychelles\n\nVictoria port landings.", ext2, store2_matcher)
+    assert store2_matcher.asked == ["Victoria"] and "Victoria Island" in store2_matcher.offered
+    assert any(t.name == "Victoria" for t in store.all_things())

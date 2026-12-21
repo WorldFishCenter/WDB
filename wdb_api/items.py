@@ -526,7 +526,7 @@ def _refresh_duplicates_bg(request: Request, store: Store, key: tuple) -> None:
     """Recompute the duplicates cache in the background; never raises into the ASGI server."""
     try:
         b = backends(request)
-        cached_duplicates(b.store, b.embedder, files=b.files)
+        cached_duplicates(b.store, b.embedder, files=b.files, claude=b.claude)
     except Exception:
         logging.getLogger("wdb_api.items").warning("background duplicate scan failed", exc_info=True)
     finally:
@@ -551,20 +551,87 @@ def admin_counts(request: Request, store: StoreDep, by: By, tasks: BackgroundTas
 
 @router.get("/duplicates")
 def duplicates(b: BackendsDep, by: By) -> dict:
-    """An admin's list of things and items that may be the same (T51), and the merges of two things
-    that stand, to undo. Nothing merges by itself."""
+    """An admin's list of things and items that may be the same (T51), dismissed pairs, and the
+    merges of two things that stand, to undo. Nothing merges by itself."""
     if not by.admin:
         raise HTTPException(403, "Only an admin reviews duplicates.")
-    found = cached_duplicates(b.store, b.embedder, files=b.files)
+    found = cached_duplicates(b.store, b.embedder, files=b.files, claude=b.claude)
     merged = b.store.thing_merges()
-    kept = {t.id: t for t in b.store.things_by_ids([m.thing for m in merged])}
+    raw_dismissed = b.store.dismissed_duplicates()
+    thing_ids = list({m.thing for m in merged}
+                     | {eid for d in raw_dismissed if d["kind"] == "thing" for eid in (d["a"], d["b"])})
+    things_by_id = {t.id: t for t in b.store.things_by_ids(thing_ids)} if thing_ids else {}
+    item_ids = {eid for d in raw_dismissed if d["kind"] == "item" for eid in (d["a"], d["b"])}
+    items_by_id = ({i.id: i for i in b.store.open_items("", True, brief=True, item_ids=item_ids)}
+                   if item_ids else {})
+    dismissed = []
+    for d in raw_dismissed:
+        if d["kind"] == "thing" and d["a"] in things_by_id and d["b"] in things_by_id:
+            ta, tb = things_by_id[d["a"]], things_by_id[d["b"]]
+            dismissed.append({"id": d["_id"], "kind": "thing",
+                              "a": {"id": ta.id, "name": ta.name, "category": ta.category},
+                              "b": {"id": tb.id, "name": tb.name, "category": tb.category},
+                              "at": d["at"]})
+        elif d["kind"] == "item" and d["a"] in items_by_id and d["b"] in items_by_id:
+            ia, ib = items_by_id[d["a"]], items_by_id[d["b"]]
+            dismissed.append({"id": d["_id"], "kind": "item",
+                              "a": {"id": ia.id, "name": ia.title or ia.id},
+                              "b": {"id": ib.id, "name": ib.title or ib.id},
+                              "at": d["at"]})
+    pair_thing_ids = {t.id for p in found["things"] for t in (p["a"], p["b"])}
+    item_counts = b.store.thing_item_counts(pair_thing_ids)
     return {
-        "things": [p | {"a": _thing(p["a"]), "b": _thing(p["b"])} for p in found["things"]],
+        "things": [p | {"a": _thing(p["a"]) | {"items": item_counts.get(p["a"].id, 0)},
+                        "b": _thing(p["b"]) | {"items": item_counts.get(p["b"].id, 0)}}
+                   for p in found["things"]],
         "items": [p | {"a": _item(p["a"]), "b": _item(p["b"])} for p in found["items"]],
-        "merged": [{"id": m.id, "kept": _thing(kept[m.thing]) if m.thing in kept else None,
+        "merged": [{"id": m.id, "kept": _thing(things_by_id[m.thing]) if m.thing in things_by_id else None,
                     "gone": {k: m.mention[k] for k in ("name", "category")}, "at": m.at}
                    for m in merged],
+        "dismissed": dismissed,
     }
+
+
+class DismissBody(BaseModel):
+    kind: Literal["thing", "item"]
+    a: str
+    b: str
+
+
+@router.post("/duplicates/dismiss")
+def dismiss_duplicate(body: DismissBody, store: StoreDep, by: By) -> dict:
+    """An admin says two things or items are NOT duplicates: keep both and hide the pair."""
+    if not by.admin:
+        raise HTTPException(403, "Only an admin dismisses duplicates.")
+    try:
+        doc = store.dismiss_duplicate(body.kind, body.a, body.b, by.user)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    return {"dismissed": doc["_id"]}
+
+
+@router.delete("/duplicates/dismiss/{dismissal_id}")
+def undismiss_duplicate(dismissal_id: str, store: StoreDep, by: By) -> dict:
+    """Restore a dismissed duplicate pair."""
+    if not by.admin:
+        raise HTTPException(403, "Only an admin restores dismissed duplicates.")
+    try:
+        store.undismiss_duplicate(dismissal_id)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    return {"restored": dismissal_id}
+
+
+@router.delete("/things/{thing_id}/aliases")
+def remove_thing_alias(thing_id: str, alias: str, store: StoreDep, by: By) -> dict:
+    """Admin: remove a misplaced alias from a thing."""
+    if not by.admin:
+        raise HTTPException(403, "Only an admin edits thing aliases.")
+    try:
+        thing = store.remove_thing_alias(thing_id, alias)
+    except (LookupError, ValueError) as e:
+        raise HTTPException(404, str(e)) from e
+    return {"thing": _thing(thing)}
 
 
 class MergeBody(BaseModel):

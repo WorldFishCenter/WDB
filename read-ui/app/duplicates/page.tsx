@@ -4,18 +4,28 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Empty, Loading, Page, Problem } from "@/components/page/Page";
 import { useBackgroundAction } from "@/components/useBackgroundAction";
-import { duplicates, duplicatesQuery, mergeThings, undoMerge, type Duplicates } from "@/lib/admin";
-import { itemName, STATE_LABEL, when, type Item, type Thing } from "@/lib/items";
+import {
+  dismissDuplicate,
+  duplicates,
+  duplicatesQuery,
+  mergeThings,
+  removeThingAlias,
+  undismissDuplicate,
+  undoMerge,
+  type DuplicateThing,
+  type Duplicates,
+} from "@/lib/admin";
+import { itemName, STATE_LABEL, when, type Item } from "@/lib/items";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
 
-type Tab = "things" | "items" | "merged";
+type Tab = "things" | "items" | "merged" | "dismissed";
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 /**
  * Admin (T51): things and items that may be one, by name, meaning and wording. Nothing merges by
- * itself: the admin keeps one thing and the other's names, codes and connections move to it, which
- * Merged undoes. Items are never merged: a copy is deleted from its page.
+ * itself: the admin keeps one thing (moving the other's names, codes and connections to it) or
+ * marks the pair as not duplicates so both stay. Merged undoes a merge; Dismissed restores a pair.
  */
 export default function DuplicatesPage() {
   const [found, setFound] = useState<Duplicates | null>(() => duplicatesQuery().peek() ?? null);
@@ -36,19 +46,33 @@ export default function DuplicatesPage() {
     }, { label, doneLabel });
   };
 
-  const keep = (kept: Thing, other: Thing) =>
+  const keep = (kept: DuplicateThing, other: DuplicateThing) =>
     act("Merging things…", () => mergeThings(kept.id, other.id),
       `“${other.name}” is now part of “${kept.name}”. Merged can undo it.`, "Things merged");
 
+  const dropAlias = (t: DuplicateThing, alias: string) =>
+    act("Removing alias…", () => removeThingAlias(t.id, alias),
+      `Removed alias “${alias}” from “${t.name}”.`, "Alias removed");
+
+  const keepBoth = (kind: "thing" | "item", aId: string, aName: string, bId: string, bName: string) =>
+    act("Keeping both…", () => dismissDuplicate(kind, aId, bId),
+      `Kept “${aName}” and “${bName}” separate. Dismissed can restore this pair.`, "Kept separate");
+
+  const dismissed = found?.dismissed ?? [];
   const tabs: [Tab, string, number][] = found
-    ? [["things", "Things", found.things.length], ["items", "Items", found.items.length], ["merged", "Merged", found.merged.length]]
+    ? [
+      ["things", "Things", found.things.length],
+      ["items", "Items", found.items.length],
+      ["merged", "Merged", found.merged.length],
+      ["dismissed", "Dismissed", dismissed.length],
+    ]
     : [];
 
   return (
     <Page
       width="wide"
       title="Duplicates"
-      lead="Things and items that may be the same, found by name, meaning and wording. Nothing merges by itself: keep one thing and the other’s names, codes and connections move to it."
+      lead="Things and items that may be the same, found by name, meaning and wording. Nothing merges by itself: keep one to merge them, or keep both separate."
     >
       {error && <Problem title={found ? "That didn’t go through" : "Duplicates cannot be loaded"}>{error}</Problem>}
 
@@ -66,7 +90,7 @@ export default function DuplicatesPage() {
           <p role="status" className={x.outcome}>{outcome}</p>
 
           {tab === "things" && (found.things.length === 0 ? (
-            <Empty title="No things look the same">Two things the same people read appear here when they share a name or mean nearly the same.</Empty>
+            <Empty title="No things look the same">Two things the same people read appear here when they look like the same real-world entity.</Empty>
           ) : (
             <>
               <p className={x.listHint}>Only things the same people read are paired: merging never shows anyone a name they could not read.</p>
@@ -74,10 +98,22 @@ export default function DuplicatesPage() {
                 {found.things.map((p) => (
                   <li key={`${p.a.id}-${p.b.id}`}>
                     <div className={x.queueBody}>
-                      <p className={x.queueMeta}>{[p.name && "Same name", `${pct(p.alike)} alike in meaning`].filter(Boolean).join(" · ")}</p>
+                      <div className={x.pairHead}>
+                        <p className={x.queueMeta}>
+                          {[p.name && "Same name", `${pct(p.alike)} alike in meaning`, p.reason].filter(Boolean).join(" · ")}
+                        </p>
+                        <button
+                          type="button"
+                          className={`${s.btn} ${s.small}`}
+                          disabled={busy}
+                          onClick={() => keepBoth("thing", p.a.id, p.a.name, p.b.id, p.b.name)}
+                        >
+                          Not duplicates — keep both
+                        </button>
+                      </div>
                       <div className={x.pair}>
-                        <ThingSide t={p.a} busy={busy} onKeep={() => keep(p.a, p.b)} />
-                        <ThingSide t={p.b} busy={busy} onKeep={() => keep(p.b, p.a)} />
+                        <ThingSide t={p.a} busy={busy} onKeep={() => keep(p.a, p.b)} onRemoveAlias={(a) => dropAlias(p.a, a)} />
+                        <ThingSide t={p.b} busy={busy} onKeep={() => keep(p.b, p.a)} onRemoveAlias={(a) => dropAlias(p.b, a)} />
                       </div>
                     </div>
                   </li>
@@ -90,12 +126,22 @@ export default function DuplicatesPage() {
             <Empty title="No items look the same">Two items appear here when most of their wording or their summaries are the same: another version of a report, or the PDF and the Word file of one text.</Empty>
           ) : (
             <>
-              <p className={x.listHint}>Items are never merged: open the copy and delete it.</p>
+              <p className={x.listHint}>Items are never merged: open a duplicate copy to delete it, or mark the pair as not duplicates.</p>
               <ul className={x.queue} aria-label="Items that may be the same">
                 {found.items.map((p) => (
                   <li key={`${p.a.id}-${p.b.id}`}>
                     <div className={x.queueBody}>
-                      <p className={x.queueMeta}>{pct(p.text)} of their wording in common · summaries {pct(p.summary)} alike</p>
+                      <div className={x.pairHead}>
+                        <p className={x.queueMeta}>{pct(p.text)} of their wording in common · summaries {pct(p.summary)} alike</p>
+                        <button
+                          type="button"
+                          className={`${s.btn} ${s.small}`}
+                          disabled={busy}
+                          onClick={() => keepBoth("item", p.a.id, itemName(p.a), p.b.id, itemName(p.b))}
+                        >
+                          Not duplicates — keep both
+                        </button>
+                      </div>
                       <div className={x.pair}>
                         <ItemSide item={p.a} />
                         <ItemSide item={p.b} />
@@ -125,20 +171,75 @@ export default function DuplicatesPage() {
               ))}
             </ul>
           ))}
+
+          {tab === "dismissed" && (dismissed.length === 0 ? (
+            <Empty title="No dismissed pairs">Pairs you mark as not duplicates are kept here in case you want to review them again.</Empty>
+          ) : (
+            <ul className={x.rows} aria-label="Pairs kept separate">
+              {dismissed.map((d) => (
+                <li key={d.id}>
+                  <span className={x.grow}>
+                    <b>{d.a.name}</b> and <b>{d.b.name}</b>
+                    {d.a.category && <span className={x.meta}> · {d.a.category}</span>}
+                    <span className={x.meta}> · kept separate {when(d.at)}</span>
+                  </span>
+                  <button type="button" className={`${s.btn} ${s.small}`} disabled={busy}
+                    onClick={() => act("Restoring pair…", () => undismissDuplicate(d.id), `“${d.a.name}” and “${d.b.name}” can be reviewed again.`, "Pair restored")}>
+                    Restore
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ))}
         </>
       )}
     </Page>
   );
 }
 
-function ThingSide({ t, busy, onKeep }: { t: Thing; busy: boolean; onKeep: () => void }) {
+function ThingSide({
+  t,
+  busy,
+  onKeep,
+  onRemoveAlias,
+}: {
+  t: DuplicateThing;
+  busy: boolean;
+  onKeep: () => void;
+  onRemoveAlias: (alias: string) => void;
+}) {
   return (
     <div>
       <Link className={x.queueName} href={`/map?thing=${t.id}`}>{t.name}</Link>
       <p className={x.queueMeta}>
         <span className={x.tag}>{t.category}</span>
-        {t.aliases.length > 0 && <span>Also: {t.aliases.join(", ")}</span>}
+        {typeof t.items === "number" && (
+          <span>{t.items === 1 ? "1 item" : `${t.items} items`}</span>
+        )}
+        {t.codes.map((code) => (
+          <code key={code} className={x.codeTag}>{code}</code>
+        ))}
       </p>
+      {t.aliases.length > 0 && (
+        <div className={x.aliasList} aria-label={`Aliases for ${t.name}`}>
+          <span className={x.aliasLead}>Also:</span>
+          {t.aliases.map((alias) => (
+            <span key={alias} className={x.aliasChip}>
+              {alias}
+              <button
+                type="button"
+                className={x.aliasRemove}
+                disabled={busy}
+                aria-label={`Remove alias ${alias} from ${t.name}`}
+                title={`Remove alias “${alias}”`}
+                onClick={() => onRemoveAlias(alias)}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       {t.description && <p className={x.preview}>{t.description}</p>}
       <button type="button" className={`${s.btn} ${s.small}`} disabled={busy} onClick={onKeep}
         aria-label={`Keep ${t.name}${t.aliases.length ? ` (also ${t.aliases.join(", ")})` : ""} and merge the other into it`}>

@@ -14,6 +14,10 @@ already knows—while staying honest when the knowledge base has nothing to buil
 * **IMPROVED Smarter matching and clearer refusals.** Recognises regional adjectives and small
   typos (such as *"Kenyan"* or *"African"*) better, and when WDB knows about a topic but cannot
   answer your exact question, it says so instead of claiming the topic isn't covered.
+* **IMPROVED Smarter duplicates review for admins.** Filters out unrelated look-alikes (such as
+  different places sharing a name), explains why remaining pairs look duplicated, shows item counts
+  and standard codes side by side, lets admins mark pairs as *Not duplicates — keep both*, and lets
+  them remove misplaced aliases directly.
 * **IMPROVED Smoother multitasking across pages.** Uploads, answers and review actions keep running
   in the background with a status indicator as you move around the app, alongside a live session
   cost view.

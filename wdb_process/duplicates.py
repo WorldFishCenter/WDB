@@ -1,8 +1,9 @@
 """Possible duplicates and versioned duplicate-scan caching (architecture §6, T51).
 
-Nothing merges by itself: an admin reviews candidate thing and item pairs. The Atlas cache stores
-only domain IDs and scores (``schema == 2``), never HTTP-serialized dicts; legacy entries without
-``schema == 2`` are treated as a cache miss and recomputed cleanly.
+Nothing merges by itself: an admin reviews candidate thing and item pairs, merges real duplicates,
+or dismisses false positives ("Not duplicates — keep both"). The Atlas cache stores only domain IDs,
+scores and optional LLM reasons (``schema == 3``), never HTTP-serialized dicts; legacy entries
+without ``schema == 3`` are treated as a cache miss and recomputed cleanly.
 """
 
 from __future__ import annotations
@@ -21,19 +22,63 @@ from weakref import WeakKeyDictionary
 from wdb_store.models import Thing
 from wdb_store.store import Store
 
+from .claude import Claude, ClaudeStopped, NoRecording
 from .embed import Embedder
 from .things import fold, thing_text
 
-# Possible duplicates (T51), set on the live store 2026-12-19: the twin "Peskas Kenya" things are
-# 0.97 alike in meaning, two first names 0.94, so 0.93 lists a few to dismiss by eye; sibling
-# repositories' READMEs share 0.49 of their wording and templated dataset summaries 0.85.
+# Possible duplicates (T51):
+# - Exact canonical name match (with non-disagreeing codes) enters the candidate shortlist.
+# - Alias-only overlap requires ALIAS_ALIKE so homonyms ("Pemba" MZ vs "Pemba Island" TZ at 0.74)
+#   and parent/child or method/application alias leaks (0.78) are filtered out early, while sibling
+#   country components ("Peskas Kenya data pipeline" vs "Peskas Kenya" at 0.84) still reach review.
+# - Meaning-only overlap (no shared name) requires ALIKE (0.93).
 ALIKE = 0.93
+ALIAS_ALIKE = 0.80
 SAME_TEXT = 0.6
 SAME_SUMMARY = 0.9
 LISTED_STATES = {"private", "pending", "returned", "org"}
 THING_VECTORS_CACHE = "thing_vectors.json.gz"
 CACHE_KEY = "duplicates"
-CACHE_SCHEMA = 2
+CACHE_SCHEMA = 3
+
+REVIEW_SYSTEM = """\
+You review candidate duplicate entity pairs for WorldFish's knowledge base. Each pair has two \
+existing records (A and B) with their category, name, aliases, standard codes, and description.
+For each pair, decide whether A and B are genuinely the SAME real-world entity (duplicate=true) \
+or two DIFFERENT real-world entities (duplicate=false), and give a short plain-English reason \
+(one brief clause, e.g. "Same country deployment (pipeline and dashboard)" or "Different countries: \
+Mozambique vs Zanzibar").
+
+Rules:
+- Homonyms are NEVER duplicates: two different places or people with the same name in different \
+countries or regions (e.g. Pemba in Mozambique vs Pemba Island in Zanzibar) -> duplicate=false.
+- A parent/umbrella platform vs one specific country deployment (e.g. global Peskas vs Peskas \
+Timor-Leste) -> duplicate=false.
+- A general method or concept vs a specific domain application that uses it (e.g. Linear \
+programming vs Least-cost feed formulation) -> duplicate=false.
+- Distinct technical components of the SAME country-level project deployment (e.g. "Peskas Kenya \
+data pipeline" and "Peskas Kenya" dashboard, or a repository name and its project name for the \
+same tool like "coasts" and "Peskas Coasts") -> duplicate=true, so the country deployment is one \
+record while keeping all its elements and aliases visible.
+- The same person, organisation, place, species, or topic under different spellings, languages, \
+abbreviations, or code formats -> duplicate=true.
+- When unsure whether two records are truly the same entity, set duplicate=false."""
+
+REVIEW_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["decisions"],
+    "properties": {"decisions": {"type": "array", "items": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["pair", "duplicate", "reason"],
+        "properties": {
+            "pair": {"type": "integer"},
+            "duplicate": {"type": "boolean"},
+            "reason": {"type": "string"},
+        },
+    }}},
+}
 
 _LOCK = threading.Lock()
 _INFLIGHT: WeakKeyDictionary[Store, set[tuple[Any, int]]] = WeakKeyDictionary()
@@ -53,6 +98,44 @@ def _runs(text: str, n: int) -> set[tuple[str, ...]]:
 def _shared(a: set, b: set) -> float:
     """How much of the smaller of two sets the other holds: a v2 that adds pages still scores high."""
     return len(a & b) / min(len(a), len(b)) if a and b else 0.0
+
+
+def _codes_disagree(a: Thing, b: Thing) -> bool:
+    """True when both things hold standard codes and share none (e.g. two different countries)."""
+    return bool(a.codes and b.codes and not (set(a.codes) & set(b.codes)))
+
+
+def _card(t: Thing) -> dict:
+    return {"category": t.category, "name": t.name, "aliases": t.aliases,
+            "codes": t.codes, "description": t.description}
+
+
+def _review_things(candidates: list[dict], claude: Claude | None) -> list[dict]:
+    """Filter candidate thing pairs with one cached Claude call when available, keeping genuine
+    duplicates with a short plain-English reason. Offline / unrecorded falls back to ``candidates``."""
+    if not candidates or claude is None:
+        return candidates
+    payload = [{"pair": i, "a": _card(p["a"]), "b": _card(p["b"])} for i, p in enumerate(candidates)]
+    key = hashlib.sha256(
+        ",".join(f"{min(p['a'].id, p['b'].id)}:{max(p['a'].id, p['b'].id)}" for p in candidates).encode()
+    ).hexdigest()[:16]
+    try:
+        out = claude.json(
+            "duplicates", key, system=REVIEW_SYSTEM, schema=REVIEW_SCHEMA,
+            messages=[{"role": "user", "content": json.dumps(payload, ensure_ascii=False, indent=1)}],
+            max_tokens=8000, effort="low", fallback=True,
+        ).data
+    except (NoRecording, ClaudeStopped):
+        return candidates
+    decisions = {d["pair"]: d for d in out.get("decisions", []) if isinstance(d.get("pair"), int)}
+    kept = []
+    for i, p in enumerate(candidates):
+        d = decisions.get(i)
+        if d is None:
+            kept.append(p)
+        elif d.get("duplicate"):
+            kept.append({**p, "reason": (d.get("reason") or "").strip()})
+    return kept
 
 
 def _thing_vectors(all_things: list[Thing], embedder: Embedder, files=None) -> list[list[float]]:
@@ -94,28 +177,35 @@ def _thing_vectors(all_things: list[Thing], embedder: Embedder, files=None) -> l
     return [cached[k] for k in keys]
 
 
-def possible_duplicates(store: Store, embedder: Embedder, files=None) -> dict:
-    """What an admin may want to merge or delete (T51); nothing merges by itself.
+def possible_duplicates(store: Store, embedder: Embedder, files=None,
+                        claude: Claude | None = None) -> dict:
+    """What an admin may want to merge, delete, or dismiss (T51); nothing merges by itself.
 
-    ``things``: pairs of one category that the same readers read (only those can merge), with a name
-    in common (:func:`fold`) or at least :data:`ALIKE` in meaning. Vectors are cached incrementally
-    in ``files`` (when given) keyed by thing text so only new/changed things call Voyage.
+    ``things``: pairs of one category that the same readers read (only those can merge), excluding
+    pairs whose standard codes disagree, selected by exact canonical name, alias overlap at
+    :data:`ALIAS_ALIKE`, or meaning at :data:`ALIKE`, then optionally verified by Claude so
+    homonyms and parent/child records are filtered out.
     ``items``: pairs whose passages share :data:`SAME_TEXT` of their wording, or whose summaries
     :data:`SAME_SUMMARY` (another version of a report, the PDF and the Word file of one text)."""
     all_things = store.all_things()
     vectors = _thing_vectors(all_things, embedder, files=files)
-    groups: dict[tuple, list[tuple[Thing, set[str], list[float]]]] = defaultdict(list)
+    groups: dict[tuple, list[tuple[Thing, str, set[str], list[float]]]] = defaultdict(list)
     for t, v in zip(all_things, vectors):
-        groups[(t.category, t.readers())].append((t, {fold(n) for n in (t.name, *t.aliases)} - {""}, _unit(v)))
+        canon = fold(t.name)
+        groups[(t.category, t.readers())].append((t, canon, {fold(n) for n in (t.name, *t.aliases)} - {""}, _unit(v)))
     things = []
     for group in groups.values():
         # ponytail: every pair of one category, ~0.3 s for 500 things; Atlas Vector Search per thing past ~5,000.
-        for (a, na, va), (b, nb, vb) in combinations(group, 2):
+        for (a, ca, na, va), (b, cb, nb, vb) in combinations(group, 2):
+            if _codes_disagree(a, b):
+                continue
+            same_canonical = bool(ca) and ca == cb
             name = min(na & nb, default=None)
             alike = sum(map(operator.mul, va, vb))
-            if name or alike >= ALIKE:
-                things.append({"a": a, "b": b, "name": name, "alike": round(alike, 3)})
+            if same_canonical or (name is not None and alike >= ALIAS_ALIKE) or alike >= ALIKE:
+                things.append({"a": a, "b": b, "name": name, "alike": round(alike, 3), "reason": ""})
     things.sort(key=lambda p: (p["name"] is None, -p["alike"]))
+    things = _review_things(things, claude)
 
     items = [i for i in store.open_items("", True, brief=True) if i.state.value in LISTED_STATES]
     text: dict[str, list[str]] = defaultdict(list)
@@ -141,10 +231,15 @@ def _fresh_cache(store: Store) -> tuple[dict | None, bool, tuple[Any, int]]:
 
 
 def peek_counts(store: Store) -> tuple[int | None, bool, tuple[Any, int]]:
-    """Return ``(cached_count_or_none, is_fresh, version_key)`` without running a scan."""
+    """Return ``(cached_count_or_none, is_fresh, version_key)`` excluding dismissed pairs, without
+    running a scan."""
     cached, fresh, key = _fresh_cache(store)
-    count = (len(cached["things"]) + len(cached["items"])) if cached is not None else None
-    return count, fresh, key
+    if cached is None:
+        return None, fresh, key
+    dismissed = store.dismissed_pair_keys()
+    things_n = sum(1 for p in cached["things"] if Store.pair_key("thing", p["a"], p["b"]) not in dismissed)
+    items_n = sum(1 for p in cached["items"] if Store.pair_key("item", p["a"], p["b"]) not in dismissed)
+    return things_n + items_n, fresh, key
 
 
 def claim_refresh(store: Store, key: tuple[Any, int]) -> bool:
@@ -164,34 +259,41 @@ def release_refresh(store: Store, key: tuple[Any, int]) -> None:
 
 
 def _hydrate(store: Store, snap: dict) -> dict:
-    """Resolve stored domain IDs back to current :class:`Thing` and :class:`Item` models."""
-    thing_ids = list({eid for p in snap["things"] for eid in (p["a"], p["b"])})
+    """Resolve stored domain IDs back to current :class:`Thing` and :class:`Item` models,
+    excluding pairs an admin dismissed."""
+    dismissed = store.dismissed_pair_keys()
+    raw_things = [p for p in snap["things"] if Store.pair_key("thing", p["a"], p["b"]) not in dismissed]
+    raw_items = [p for p in snap["items"] if Store.pair_key("item", p["a"], p["b"]) not in dismissed]
+    thing_ids = list({eid for p in raw_things for eid in (p["a"], p["b"])})
     things_by_id = {t.id: t for t in store.things_by_ids(thing_ids)} if thing_ids else {}
-    item_ids = {eid for p in snap["items"] for eid in (p["a"], p["b"])}
+    item_ids = {eid for p in raw_items for eid in (p["a"], p["b"])}
     items_by_id = ({i.id: i for i in store.open_items("", True, brief=True, item_ids=item_ids)}
                    if item_ids else {})
-    things = [{"a": things_by_id[p["a"]], "b": things_by_id[p["b"]], "name": p["name"], "alike": p["alike"]}
-              for p in snap["things"] if p["a"] in things_by_id and p["b"] in things_by_id]
+    things = [{"a": things_by_id[p["a"]], "b": things_by_id[p["b"]], "name": p["name"],
+               "alike": p["alike"], "reason": p.get("reason", "")}
+              for p in raw_things if p["a"] in things_by_id and p["b"] in things_by_id]
     items = [{"a": items_by_id[p["a"]], "b": items_by_id[p["b"]], "text": p["text"], "summary": p["summary"]}
-             for p in snap["items"] if p["a"] in items_by_id and p["b"] in items_by_id]
+             for p in raw_items if p["a"] in items_by_id and p["b"] in items_by_id]
     return {"things": things, "items": items}
 
 
-def cached_duplicates(store: Store, embedder: Embedder, files=None) -> dict:
-    """Return duplicate :class:`Thing` and :class:`Item` pairs for the current
+def cached_duplicates(store: Store, embedder: Embedder, files=None,
+                      claude: Claude | None = None) -> dict:
+    """Return non-dismissed duplicate :class:`Thing` and :class:`Item` pairs for the current
     ``(store_version, rule_version)``, recomputing and persisting domain IDs only on cache miss."""
     cached, fresh, (v, rv) = _fresh_cache(store)
     if fresh and cached is not None:
         return _hydrate(store, cached)
-    found = possible_duplicates(store, embedder, files=files)
+    found = possible_duplicates(store, embedder, files=files, claude=claude)
     snap = {
         "schema": CACHE_SCHEMA,
         "store_version": v,
         "rule_version": rv,
-        "things": [{"a": p["a"].id, "b": p["b"].id, "name": p["name"], "alike": p["alike"]}
+        "things": [{"a": p["a"].id, "b": p["b"].id, "name": p["name"], "alike": p["alike"],
+                    "reason": p.get("reason", "")}
                    for p in found["things"]],
         "items": [{"a": p["a"].id, "b": p["b"].id, "text": p["text"], "summary": p["summary"]}
                   for p in found["items"]],
     }
     store.set_cache(CACHE_KEY, snap)
-    return found
+    return _hydrate(store, snap)

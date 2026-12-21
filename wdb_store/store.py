@@ -27,7 +27,8 @@ from .scope import item_access, scope_filter
 
 R = TypeVar("R", bound=_Record)
 RRF_K = 60  # reciprocal rank fusion's usual constant
-COLLECTIONS = ("items", "passages", "things", "links", "removed_links", "merges", "settings", "conversations")
+COLLECTIONS = ("items", "passages", "things", "links", "removed_links", "merges", "settings",
+               "conversations", "dismissed_duplicates")
 RULE_VERSION = 1  # until settings names another
 FOUND = {"basis": {"$in": ["extracted", "inferred"]}}  # links processing found, not curated ones
 LISTED = ("text", "table", "steps", "versions")  # the bulk of an item: its page reads them, a list does not
@@ -390,6 +391,68 @@ class Store:
         """Admins' merges of two things that stand, newest first (T51)."""
         found = self._find("merges", {"$and": [{"method": "admin"}, {"undone": None}]})
         return sorted((Merge.model_validate(d) for d in found), key=lambda m: m.at, reverse=True)
+
+    # ---- dismissed duplicate pairs (never bump store_version: filtering happens at read time) ----
+
+    @staticmethod
+    def pair_key(kind: str, a_id: str, b_id: str) -> str:
+        lo, hi = sorted((a_id, b_id))
+        return f"{kind}:{lo}:{hi}"
+
+    def dismiss_duplicate(self, kind: str, a_id: str, b_id: str, by: str) -> dict:
+        """An admin says two things or items are NOT duplicates: kept out of /duplicates and
+        /admin/counts without re-running the duplicate scan."""
+        if kind not in ("thing", "item"):
+            raise ValueError("kind must be 'thing' or 'item'.")
+        if not a_id or not b_id or a_id == b_id:
+            raise ValueError("Pick two distinct records to dismiss.")
+        lo, hi = sorted((a_id, b_id))
+        doc_id = f"{kind}:{lo}:{hi}"
+        doc = {"_id": doc_id, "kind": kind, "a": lo, "b": hi, "by": by, "at": _now()}
+        self._raw_delete("dismissed_duplicates", {"_id": doc_id})
+        self._raw_insert("dismissed_duplicates", [doc])
+        return doc
+
+    def undismiss_duplicate(self, dismissal_id: str) -> None:
+        """Restore a dismissed duplicate pair so it appears in /duplicates again."""
+        if not self._raw_find("dismissed_duplicates", {"_id": dismissal_id}):
+            raise LookupError(f"No dismissed pair {dismissal_id!r}.")
+        self._raw_delete("dismissed_duplicates", {"_id": dismissal_id})
+
+    def dismissed_duplicates(self) -> list[dict]:
+        """All dismissed duplicate pairs, newest first."""
+        return sorted(self._raw_find("dismissed_duplicates", {}), key=lambda d: d["at"], reverse=True)
+
+    def dismissed_pair_keys(self) -> set[str]:
+        return {d["_id"] for d in self._raw_find("dismissed_duplicates", {})}
+
+    def thing_item_counts(self, thing_ids: Iterable[str]) -> dict[str, int]:
+        """How many items mention each thing under the current rule version."""
+        wanted = set(thing_ids)
+        if not wanted:
+            return {}
+        rv = self.rule_version()
+        links = self._find("links", {"$and": [{"rule_version": rv},
+                                              {"$or": [{"subject": {"$in": list(wanted)}},
+                                                       {"object": {"$in": list(wanted)}}]}]})
+        items: dict[str, set[str]] = {tid: set() for tid in wanted}
+        for lk in links:
+            for end in (lk["subject"], lk["object"]):
+                if end in items:
+                    items[end].add(lk["item"])
+        return {tid: len(its) for tid, its in items.items()}
+
+    def remove_thing_alias(self, thing_id: str, alias: str) -> Thing:
+        """Admin: remove a misplaced alias from a thing. Moves store_version so cached duplicate
+        scans recompute without the removed alias."""
+        found = self._find("things", {"_id": thing_id})
+        if not found:
+            raise LookupError("No such thing.")
+        thing = Thing.model_validate(found[0])
+        if alias not in thing.aliases:
+            raise ValueError("That alias is not on this thing.")
+        self._update("things", {"_id": thing_id}, {"$pull": {"aliases": alias}})
+        return Thing.model_validate(self._find("things", {"_id": thing_id})[0])
 
     def erase_item(self, item_id: str) -> None:
         """Remove a deleted item for good, in one transaction: it, its passages, links and merges,

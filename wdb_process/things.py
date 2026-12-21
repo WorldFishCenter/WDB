@@ -71,15 +71,33 @@ def fold(name: str) -> str:
     return " ".join(re.findall(r"\w+", plain.casefold()))
 
 
-def named(things: list[Thing], mention: dict) -> Thing | None:
-    """The thing of the mention's category that holds one of its names, as name or alias, unless
-    their codes disagree; its own name before an alias, an organisation thing first."""
-    keys = {fold(n) for n in (mention["name"], *mention["aliases"])}
+def name_hits(things: list[Thing], mention: dict) -> list[Thing]:
+    """Every thing of the mention's category that holds one of its names (as name or alias) and
+    whose standard codes do not disagree with the mention's."""
+    keys = {fold(n) for n in (mention["name"], *mention["aliases"])} - {""}
     codes = set(mention["codes"])
-    hits = [t for t in things if t.category == mention["category"]
+    return [t for t in things if t.category == mention["category"]
             and keys & {fold(n) for n in (t.name, *t.aliases)}
             and not (codes and t.codes and not codes & set(t.codes))]
-    return min(hits, key=lambda t: (fold(t.name) not in keys, t.visibility != "org"), default=None)
+
+
+def named(things: list[Thing], mention: dict) -> Thing | None:
+    """An unambiguous name match safe to merge without asking Claude.
+
+    - Multiple matching things (homonyms such as Pemba in Mozambique vs Pemba Island in Zanzibar)
+      return ``None`` so Claude disambiguates using descriptions.
+    - For ``place`` and ``person`` mentions without a confirming standard code, an alias-only match
+      also returns ``None`` so Claude checks descriptions rather than blind-merging homonyms.
+    """
+    hits = name_hits(things, mention)
+    if len(hits) != 1:
+        return None
+    (hit,) = hits
+    codes = set(mention["codes"])
+    if mention["category"] in ("place", "person") and not (codes & set(hit.codes)):
+        if fold(mention["name"]) != fold(hit.name):
+            return None
+    return hit
 
 
 def match_prompt(mentions: list[dict], candidates: dict[int, list[Thing]]) -> str:
@@ -135,12 +153,18 @@ def things(store: Store, files, item_id: str, claude: Claude, embedder: Embedder
             ids[i] = by_name.id
             _merge(store, item, by_name, m, "name", None)
 
-    # 2. Otherwise candidates by meaning, inside what the owner may read, and Claude decides.
+    # 2. Otherwise candidates by name-hits (for disambiguating homonyms/aliases) plus meaning,
+    # inside what the owner may read, and Claude decides.
     rest = [i for i, t in enumerate(ids) if t is None]
     vectors = dict(zip(rest, embedder([thing_text(mentions[i]) for i in rest], query=False)
                        if rest else []))
-    candidates = {i: c for i in rest
-                  if (c := store.search_things(item.owner, "both", vectors[i], CANDIDATES))}
+    candidates: dict[int, list[Thing]] = {}
+    for i in rest:
+        by_name = name_hits(known, mentions[i])
+        by_vec = store.search_things(item.owner, "both", vectors[i], CANDIDATES)
+        merged_cands = list({t.id: t for t in (*by_name, *by_vec)}.values())
+        if merged_cands:
+            candidates[i] = merged_cands
     same: dict[int, Thing] = {}
     matched_by = None
     if candidates:
@@ -159,20 +183,23 @@ def things(store: Store, files, item_id: str, claude: Claude, embedder: Embedder
                 same[d["mention"]] = offered[d["same_as"]]
 
     # 3. Merge or create. A code claimed earlier in this item is the same thing, and so is a name
-    # known now: read again, as an item read at the same time may have made it while Claude decided.
+    # known now (excluding candidates Claude already saw and rejected): read again, as an item read
+    # at the same time may have made it while Claude decided.
     # ponytail: two runs creating one name in the same instant still make two; Possible duplicates lists them.
     known = store.things(item.owner, "both")
     new: list[Thing] = []
     for i in rest:
         m = mentions[i]
         claimed = next((t for t in new if set(t.codes) & set(m["codes"])), None)
+        rejected = {c.id for c in candidates.get(i, ())}
+        unseen = [t for t in (*known, *new) if t.id not in rejected]
         if i in same:
             ids[i] = same[i].id
             _merge(store, item, same[i], m, "model", matched_by)
         elif claimed:
             ids[i] = claimed.id
             _merge(store, item, claimed, m, "code", None)
-        elif by_name := named(known + new, m):
+        elif by_name := named(unseen, m):
             ids[i] = by_name.id
             _merge(store, item, by_name, m, "name", None)
         else:

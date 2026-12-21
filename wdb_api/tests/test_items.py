@@ -320,6 +320,16 @@ def test_an_admin_lists_possible_duplicates_merges_two_things_and_undoes_it(as_,
     (pair,) = admin.get("/duplicates").json()["things"]  # bea's private one pairs with nothing
     assert {pair["a"]["id"], pair["b"]["id"]} == {peskas["id"], twin.id} and pair["name"] == "peskas"
     assert "owners" not in pair["a"] and "embedding" not in pair["a"]
+    counts = {pair["a"]["id"]: pair["a"]["items"], pair["b"]["id"]: pair["b"]["items"]}
+    assert counts == {peskas["id"]: 1, twin.id: 0}
+
+    # Admin can remove a misplaced alias directly; non-admins get 403.
+    assert ana.delete(f"/things/{twin.id}/aliases", params={"alias": "PeskAAS"}).status_code == 403
+    removed = admin.delete(f"/things/{twin.id}/aliases", params={"alias": "PeskAAS"})
+    assert removed.status_code == 200 and removed.json()["thing"]["aliases"] == []
+    assert admin.delete(f"/things/{twin.id}/aliases", params={"alias": "PeskAAS"}).status_code == 404
+    # Re-add alias so the merge check below still verifies alias transfer.
+    setup.store._update("things", {"_id": twin.id}, {"$addToSet": {"aliases": "PeskAAS"}})
 
     assert admin.post(f"/things/{peskas['id']}/merge", json={"other": private.id}).status_code == 409
     assert admin.post(f"/things/{peskas['id']}/merge", json={"other": "nope"}).status_code == 404
@@ -332,6 +342,19 @@ def test_an_admin_lists_possible_duplicates_merges_two_things_and_undoes_it(as_,
     assert admin.post(f"/merges/{merge_id}/undo").json()["thing"]["name"] == "PESKAS"
     listed = admin.get("/duplicates").json()
     assert len(listed["things"]) == 1 and listed["merged"] == []
+
+    # Admin can dismiss a pair as "not duplicates" (hiding it from /duplicates and /admin/counts) and restore it.
+    assert ana.post("/duplicates/dismiss", json={"kind": "thing", "a": peskas["id"], "b": twin.id}).status_code == 403
+    dismissal_id = admin.post("/duplicates/dismiss", json={"kind": "thing", "a": peskas["id"], "b": twin.id}).json()["dismissed"]
+    after_dismiss = admin.get("/duplicates").json()
+    assert after_dismiss["things"] == [] and len(after_dismiss["dismissed"]) == 1
+    assert admin.get("/admin/counts").json()["duplicates"] == 0
+
+    assert ana.delete(f"/duplicates/dismiss/{dismissal_id}").status_code == 403
+    assert admin.delete(f"/duplicates/dismiss/{dismissal_id}").status_code == 200
+    assert admin.delete(f"/duplicates/dismiss/{dismissal_id}").status_code == 404
+    assert len(admin.get("/duplicates").json()["things"]) == 1
+    assert admin.get("/admin/counts").json()["duplicates"] == 1
 
 
 def test_with_atlas_but_no_model_keys_items_fail_honestly_and_asking_is_off(auth, monkeypatch):

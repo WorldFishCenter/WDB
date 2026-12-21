@@ -19,8 +19,8 @@ from typing import Any, Protocol
 from wdb_store.store import Store
 
 DEFAULT_MODEL = "claude-opus-5-5"
-# A cheaper model only where the scorecard showed no loss (T39).
-DEFAULTS = {"connections": "claude-sonnet-5-5"}
+# A cheaper model only where the scorecard showed no loss (T39), or for admin duplicate review.
+DEFAULTS = {"connections": "claude-sonnet-5-5", "duplicates": "claude-sonnet-5-5"}
 
 
 def norm(key: str) -> str:
