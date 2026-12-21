@@ -1,3 +1,55 @@
+# WDB 1.0.2
+
+Easier onboarding for new colleagues, cleaner mobile navigation, a smoother and more explorable
+knowledge Map, and the ability to stop an answer in progress.
+
+* **NEW Quickstart guide and checklist.** First-time visitors see a short welcome overview on Ask
+  and a non-blocking sidebar checklist that ticks off automatically as they explore (returning
+  users skip the popup). Reopen Quickstart anytime from the **`?`** button in the top bar.
+* **NEW Explore connections on an upgraded Map.** Smooth interactive map with translucent topic
+  frames, floating hover previews for things and links, clickable lines to read the exact quote
+  behind a connection, a 1-click **Focus view** that arranges one thing's direct and 2-step
+  neighbours in concentric rings, and **Find how two things connect** to trace the shortest path
+  between any two things.
+* **NEW Jump from an item straight to the Map.** Open any item page and click **See on Map** to
+  highlight everything that item mentions.
+* **NEW Stop answering anytime.** Click **Stop** while WDB is working to cancel the request and
+  return your message (and any attached draft) straight to the box so you can edit or resend.
+* **IMPROVED Mobile navigation and Map controls.** Smaller screens now use a clean top bar with a
+  slide-over navigation drawer (including theme switching and admin counts). On the Map, category
+  filters gain **Clear all** / **Select all**, depth controls use plainer wording (**Direct** /
+  **Up to 2 steps**), and unlinked or cross-cluster links can be toggled cleanly from the canvas.
+* **FIXED Approving multiple items together.** Batch approvals in Review no longer collide when
+  selected items share topics or organisations.
+
+---
+
+# WDB 1.0.2
+
+Easier onboarding for new colleagues, cleaner mobile navigation, a smoother and more explorable
+knowledge Map, and the ability to stop an answer in progress.
+
+* **NEW Quickstart guide and checklist.** First-time visitors see a short welcome overview on Ask
+  and a non-blocking sidebar checklist that ticks off automatically as they explore (returning
+  users skip the popup). Reopen Quickstart anytime from the **`?`** button in the top bar.
+* **NEW Explore connections on an upgraded Map.** Smooth interactive map with translucent topic
+  frames, floating hover previews for things and links, clickable lines to read the exact quote
+  behind a connection, a 1-click **Focus view** that arranges one thing's direct and 2-step
+  neighbours in concentric rings, and **Find how two things connect** to trace the shortest path
+  between any two things.
+* **NEW Jump from an item straight to the Map.** Open any item page and click **See on Map** to
+  highlight everything that item mentions.
+* **NEW Stop answering anytime.** Click **Stop** while WDB is working to cancel the request and
+  return your message (and any attached draft) straight to the box so you can edit or resend.
+* **IMPROVED Mobile navigation and Map controls.** Smaller screens now use a clean top bar with a
+  slide-over navigation drawer (including theme switching and admin counts). On the Map, category
+  filters gain **Clear all** / **Select all**, depth controls use plainer wording (**Direct** /
+  **Up to 2 steps**), and unlinked or cross-cluster links can be toggled cleanly from the canvas.
+* **FIXED Approving multiple items together.** Batch approvals in Review no longer collide when
+  selected items share topics or organisations.
+
+---
+
 # WDB 1.0.1
 
 WDB can now help you think through ideas, feasibility and strategy questions using what WorldFish

@@ -44,6 +44,8 @@ export interface ChatState {
   listError: string | null;
   cache: Record<string, Conversation>;
   pending: Record<string, Pending>;
+  /** A stopped message returned to the composer so the person can edit or resend it. */
+  restored: Record<string, Message>;
   ready: ReadyNotice | null;
   announce: string;
   drawer: boolean;
@@ -51,6 +53,7 @@ export interface ChatState {
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
+const controllers = new Map<string, AbortController>();
 let loadedList = false;
 
 function initialState(): ChatState {
@@ -59,6 +62,7 @@ function initialState(): ChatState {
     listError: null,
     cache: {},
     pending: {},
+    restored: {},
     ready: null,
     announce: "",
     drawer: false,
@@ -84,6 +88,8 @@ export function getChatSnapshot(): ChatState {
 }
 
 export function resetChatStore() {
+  for (const ctrl of controllers.values()) ctrl.abort();
+  controllers.clear();
   loadedList = false;
   state = initialState();
   listeners.forEach((l) => l());
@@ -143,13 +149,42 @@ export async function loadConversation(id: string): Promise<void> {
   setState((s) => ({ ...s, cache: { ...s.cache, [id]: c } }));
 }
 
+export function stopMessage(id: string | null): void {
+  const key = id ?? NEW;
+  const ctrl = controllers.get(key);
+  if (ctrl) {
+    controllers.delete(key);
+    ctrl.abort();
+  }
+  const active = state.pending[key];
+  if (!active || active.done) return;
+  setState((s) => {
+    const { [key]: _stopped, ...restPending } = s.pending;
+    return {
+      ...s,
+      pending: restPending,
+      restored: { ...s.restored, [key]: active.input },
+      announce: "Stopped answering.",
+    };
+  });
+}
+
 export async function sendMessage(id: string | null, m: Message): Promise<void> {
   const key = id ?? NEW;
-  setState((s) => ({
-    ...s,
-    pending: { ...s.pending, [key]: { input: m, error: null } },
-    announce: "",
-  }));
+  controllers.get(key)?.abort();
+  const ctrl = new AbortController();
+  controllers.set(key, ctrl);
+  const { signal } = ctrl;
+
+  setState((s) => {
+    const { [key]: _cleared, ...restRestored } = s.restored;
+    return {
+      ...s,
+      pending: { ...s.pending, [key]: { input: m, error: null } },
+      restored: restRestored,
+      announce: "",
+    };
+  });
 
   try {
     let started: Conversation | null = null;
@@ -157,9 +192,11 @@ export async function sendMessage(id: string | null, m: Message): Promise<void> 
     let finishedTitle: string;
 
     if (id && !m.draft) {
-      const turn = await addTurn(id, m);
+      const turn = await addTurn(id, m, signal);
+      if (signal.aborted) return;
       if (turn.brought || !state.cache[id]) {
         const c = await getConversation(id);
+        if (signal.aborted) return;
         setState((s) => ({ ...s, cache: { ...s.cache, [id]: c } }));
         finishedTitle = c.title || m.message;
       } else {
@@ -172,7 +209,8 @@ export async function sendMessage(id: string | null, m: Message): Promise<void> 
       }
       finishedId = id;
     } else {
-      const c = id ? (await addTurn(id, m), await getConversation(id)) : await startConversation(m);
+      const c = id ? (await addTurn(id, m, signal), await getConversation(id)) : await startConversation(m, signal);
+      if (signal.aborted) return;
       setState((s) => ({ ...s, cache: { ...s.cache, [c.id]: c } }));
       if (!id) started = c;
       finishedId = c.id;
@@ -202,26 +240,34 @@ export async function sendMessage(id: string | null, m: Message): Promise<void> 
     }
     void refreshConversations();
   } catch (e) {
+    if (signal.aborted) return;
     const message = e instanceof Error ? e.message : String(e);
     setState((s) => ({
       ...s,
       pending: { ...s.pending, [key]: { input: m, error: message } },
     }));
+  } finally {
+    if (controllers.get(key) === ctrl) controllers.delete(key);
   }
 }
 
 export async function removeConversation(id: string): Promise<void> {
+  controllers.get(id)?.abort();
+  controllers.delete(id);
   await deleteConversation(id);
   setState((s) => {
     const nextCache = { ...s.cache };
     delete nextCache[id];
     const nextPending = { ...s.pending };
     delete nextPending[id];
+    const nextRestored = { ...s.restored };
+    delete nextRestored[id];
     return {
       ...s,
       list: s.list?.filter((c) => c.id !== id) ?? s.list,
       cache: nextCache,
       pending: nextPending,
+      restored: nextRestored,
       ready: s.ready?.id === id ? null : s.ready,
     };
   });

@@ -1,6 +1,6 @@
 # WDB — WorldFish Digital Brain
 
-![Version](https://img.shields.io/badge/version-1.0.1-blue) · [CHANGELOG](CHANGELOG.md)
+![Version](https://img.shields.io/badge/version-1.0.2-blue) · [CHANGELOG](CHANGELOG.md)
 
 One place to ask questions across all of WorldFish's initiatives: their datasets, documents, notes
 and ideas. You add material in the web app; WDB reads it, finds what it is about and how it

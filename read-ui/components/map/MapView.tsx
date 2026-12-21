@@ -1,30 +1,25 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import cytoscape, { type Core, type ElementDefinition } from "cytoscape";
 import { cleanQuote } from "@/lib/answerFormat";
 import {
-  analyse, CATEGORIES, count, graphQuery, neighbourhood, search, type Category, type MapData, type MapLink,
-  type MapModel,
+  analyse, CATEGORIES, CATEGORY_COLOR, CATEGORY_SINGULAR, count, graphQuery, neighbourhood, search,
+  type Category, type MapData, type MapLink, type MapModel,
 } from "@/lib/mapData";
+import { buildMapGraph, findShortestPath, type BuiltMapGraph, type MapFocus } from "@/lib/mapLayout";
 import { Icon } from "../Icon";
-import { cyColors, ensureFcose, useTheme } from "../graph/cyConfig";
 import m from "./map.module.scss";
 
-ensureFcose();
+const SigmaCanvas = dynamic(
+  () => import("./SigmaCanvas").then((mod) => mod.SigmaCanvas),
+  { ssr: false, loading: () => <div className={m.notice}>Drawing the map…</div> },
+);
 
-const COLOR = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.color])) as Record<Category, string>;
-const ONE: Record<Category, string> = {
-  person: "Person", organisation: "Organisation", place: "Place", project: "Project",
-  publication: "Publication", dataset: "Dataset", species: "Species", topic: "Topic",
-};
 const SHOWN = 8; // rows of a long panel list before "Show all"
-const REGION = 3; // a cluster gets its own drawn region from this many things
 
-type Focus = { thing: string } | { cluster: number } | { item: string } | null;
-
-const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+type Focus = MapFocus;
 
 /** The whole knowledge base a reader may see, as clusters of things, with a list of the same data. */
 export function MapView({ thing: asked, item: askedItem }: { thing?: string; item?: string }) {
@@ -34,13 +29,18 @@ export function MapView({ thing: asked, item: askedItem }: { thing?: string; ite
   const [focus, setFocus] = useState<Focus>(null);
   const [depth, setDepth] = useState<1 | 2>(1);
   const [hidden, setHidden] = useState<Set<Category>>(new Set());
+  const [showUnlinked, setShowUnlinked] = useState(false);
 
   useEffect(() => {
     graphQuery().fetch().then(setData, (e: Error) => setError(e.message));
   }, []);
   const model = useMemo(() => (data ? analyse(data) : null), [data]);
-  const thing = focus && "thing" in focus ? focus.thing : null;
+  const built = useMemo(() => (data && model ? buildMapGraph(model, data) : null), [data, model]);
+
+  const thingFocus = focus && "thing" in focus ? focus : null;
   const focusedItem = focus && "item" in focus ? focus.item : null;
+  const focusedEdge = focus && "edge" in focus ? focus.edge : null;
+  const focusedPath = focus && "path" in focus ? focus.path : null;
 
   // Search everywhere opens a thing here; an item page's "See on Map" opens all things of that item.
   const [opened, setOpened] = useState<string | undefined>();
@@ -56,7 +56,7 @@ export function MapView({ thing: asked, item: askedItem }: { thing?: string; ite
   }
 
   if (error) return <div className={m.notice} role="alert">The map could not load: {error}</div>;
-  if (!data || !model) return <div className={m.notice}>Drawing the map…</div>;
+  if (!data || !model || !built) return <div className={m.notice}>Drawing the map…</div>;
   if (!data.things.length)
     return (
       <div className={m.notice}>
@@ -69,9 +69,24 @@ export function MapView({ thing: asked, item: askedItem }: { thing?: string; ite
     <div className={m.page}>
       <main className={m.stage} aria-label={view === "map" ? "Map" : "List of things"}>
         {view === "map" ? (
-          <Canvas model={model} data={data} focus={focus} depth={depth} hidden={hidden} onFocus={setFocus} />
+          <SigmaCanvas
+            model={model}
+            data={data}
+            focus={focus}
+            depth={depth}
+            hidden={hidden}
+            showUnlinked={showUnlinked}
+            onToggleUnlinked={() => setShowUnlinked((v) => !v)}
+            onFocus={setFocus}
+          />
         ) : (
-          <ListView model={model} data={data} hidden={hidden} selected={thing} onSelect={(t) => setFocus({ thing: t })} />
+          <ListView
+            model={model}
+            data={data}
+            hidden={hidden}
+            selected={thingFocus?.thing ?? null}
+            onSelect={(t) => setFocus({ thing: t })}
+          />
         )}
       </main>
       <aside className={m.panel} aria-label="About the map">
@@ -93,278 +108,76 @@ export function MapView({ thing: asked, item: askedItem }: { thing?: string; ite
             </div>
           </div>
         </div>
-        {thing ? (
-          <ThingPanel model={model} data={data} id={thing} depth={depth} setDepth={setDepth}
-                      onSelect={(t) => setFocus({ thing: t })} onBack={() => setFocus(null)} />
+        {thingFocus ? (
+          <ThingPanel
+            model={model}
+            data={data}
+            id={thingFocus.thing}
+            ego={Boolean(thingFocus.ego)}
+            onToggleEgo={() => setFocus({ thing: thingFocus.thing, ego: !thingFocus.ego })}
+            depth={depth}
+            setDepth={setDepth}
+            onSelect={(t) => setFocus({ thing: t, ego: thingFocus.ego })}
+            onFindPath={() => setFocus({ path: { from: thingFocus.thing, to: null } })}
+            onBack={() => setFocus(null)}
+          />
         ) : focusedItem ? (
-          <ItemPanel model={model} data={data} id={focusedItem}
-                     onSelect={(t) => setFocus({ thing: t })} onBack={() => setFocus(null)} />
+          <ItemPanel
+            model={model}
+            data={data}
+            id={focusedItem}
+            onSelect={(t) => setFocus({ thing: t })}
+            onBack={() => setFocus(null)}
+          />
+        ) : focusedEdge ? (
+          <LinkPanel
+            model={model}
+            data={data}
+            built={built}
+            edgeKey={focusedEdge}
+            onSelect={(t) => setFocus({ thing: t })}
+            onBack={() => setFocus(null)}
+          />
+        ) : focusedPath ? (
+          <PathPanel
+            model={model}
+            data={data}
+            built={built}
+            hidden={hidden}
+            fromId={focusedPath.from}
+            toId={focusedPath.to}
+            onChange={(next) => setFocus({ path: next })}
+            onSelect={(t) => setFocus({ thing: t })}
+            onBack={() => setFocus(null)}
+          />
         ) : (
-          <Overview model={model} data={data} hidden={hidden} setHidden={setHidden} focus={focus} onFocus={setFocus} />
+          <Overview
+            model={model}
+            data={data}
+            hidden={hidden}
+            setHidden={setHidden}
+            focus={focus}
+            onFocus={setFocus}
+            onOpenPath={() => setFocus({ path: { from: "", to: null } })}
+          />
         )}
       </aside>
     </div>
   );
 }
 
-// ---------------------------------------------------------------- the canvas
-function Canvas({ model, data, focus, depth, hidden, onFocus }: {
-  model: MapModel; data: MapData; focus: Focus; depth: 1 | 2; hidden: Set<Category>; onFocus: (f: Focus) => void; // a state setter: stable
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const cyRef = useRef<Core | null>(null);
-
-  useEffect(() => {
-    if (!ref.current) return;
-    const font = getComputedStyle(document.body).fontFamily;
-    const cy = cytoscape({ container: ref.current, elements: elements(model, data), style: style(font),
-                           minZoom: 0.08, maxZoom: 3, wheelSensitivity: 0.3 });
-    cyRef.current = cy;
-    cy.on("tap", "node:childless", (e) => onFocus({ thing: e.target.id() }));
-    cy.on("tap", "node:parent", (e) => {
-      const c = e.target.data("cluster");
-      onFocus(c === undefined ? null : { cluster: c });
-    });
-    cy.on("tap", (e) => e.target === cy && onFocus(null));
-    cy.on("mouseover", "node:childless", (e) => e.target.closedNeighborhood().addClass("named"));
-    cy.on("mouseout", "node:childless", (e) => e.target.closedNeighborhood().removeClass("named"));
-
-    const kept = placed.get(model);
-    if (kept) cy.nodes(":childless").positions((n) => kept[n.id()]);
-    else {
-      arrange(cy);
-      placed.set(model, Object.fromEntries(cy.nodes(":childless").map((n) => [n.id(), { ...n.position() }])));
-    }
-    cy.fit(undefined, 32);
-    let frame = 0;
-    cy.on("zoom", () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => onScreen(cy));
-    });
-    onScreen(cy);
-
-    const ro = new ResizeObserver(() => cy.resize());
-    ro.observe(ref.current);
-    return () => {
-      cancelAnimationFrame(frame);
-      ro.disconnect();
-      // A mouseout can still fire while the graph goes; its handler would touch a destroyed graph.
-      cy.removeAllListeners();
-      cy.destroy();
-      cyRef.current = null;
-    };
-  }, [model, data, onFocus]);
-
-  // Repaint in the theme on screen.
-  const theme = useTheme();
-  useEffect(() => {
-    cyRef.current?.style(style(getComputedStyle(document.body).fontFamily));
-  }, [theme]);
-
-  useEffect(() => {
-    const cy = cyRef.current;
-    if (!cy) return;
-    cy.batch(() => {
-      cy.nodes(":childless").forEach((n) => {
-        n.toggleClass("off", hidden.has(n.data("category")));
-      });
-      cy.nodes(".region").forEach((r) => {
-        r.toggleClass("off", r.children().not(".off").empty());
-      });
-    });
-  }, [hidden]);
-
-  useEffect(() => {
-    const cy = cyRef.current;
-    if (!cy) return;
-    let lit: Set<string> | null = null;
-    if (focus && "thing" in focus) lit = neighbourhood(model, focus.thing, depth);
-    else if (focus && "item" in focus) lit = new Set(data.things.filter((t) => t.items.includes(focus.item)).map((t) => t.id));
-    else if (focus) lit = new Set(model.clusters[focus.cluster].things);
-    cy.batch(() => {
-      cy.elements().removeClass("faded hl sel lit");
-      cy.nodes(":childless").removeStyle("font-size border-width text-max-width");
-      if (!lit) return;
-      cy.elements().addClass("faded");
-      const on = cy.nodes(":childless").filter((n) => lit!.has(n.id()));
-      on.removeClass("faded");
-      on.parents().removeClass("faded");
-      on.edgesWith(on).removeClass("faded").addClass("hl");
-      if (focus && "thing" in focus) {
-        cy.getElementById(focus.thing).addClass("sel");
-        on.not(".sel").sort((a, b) => b.data("items") - a.data("items")).slice(0, 15).addClass("lit");
-      } else if (focus && "item" in focus) {
-        on.sort((a, b) => b.data("items") - a.data("items")).slice(0, 20).addClass("lit");
-      }
-    });
-    onScreen(cy);
-    if (!lit) return;
-    const on = cy.nodes(":childless").filter((n) => lit!.has(n.id()) && !n.hasClass("off"));
-    if (!on.length) return;
-    // The sheets come into the frame with their things, so their names are never cut off.
-    const fit = { eles: on.length === 1 ? on : on.union(on.parents()), padding: on.length === 1 ? 160 : 40 };
-    if (reduced()) cy.fit(fit.eles, fit.padding);
-    else cy.animate({ fit }, { duration: 250, easing: "ease-out-cubic" });
-  }, [focus, depth, model, data]);
-
-  const zoom = (f: number) => {
-    const cy = cyRef.current;
-    if (cy) cy.zoom({ level: cy.zoom() * f, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
-  };
-
-  return (
-    <div className={m.canvasFrame}>
-      <div ref={ref} className={m.canvas} role="img"
-           aria-label="The knowledge base as a map of clusters. The List view shows the same things in order." />
-      <div className={m.controls}>
-        <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom in" title="Zoom in"><Icon name="plus" size={16} /></button>
-        <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom out" title="Zoom out"><Icon name="minus" size={16} /></button>
-        <button type="button" onClick={() => cyRef.current?.animate({ fit: { eles: cyRef.current.elements(), padding: 32 } }, { duration: reduced() ? 0 : 250 })}
-                aria-label="Show the whole map" title="Show the whole map"><Icon name="fit" size={16} /></button>
-      </div>
-      <p className={m.hint} aria-hidden>
-        <span className={m.keyLine} /> stated link <span className={`${m.keyLine} ${m.keyInferred}`} /> inferred: a lead
-      </p>
-    </div>
-  );
-}
-
-// Each cluster is laid out on its own sheet, then the sheets are packed in rows, largest first, so
-// no two overlap; small clusters share one sheet and the unlinked things fill the last, by category.
-// Where each thing was laid out, per analysis: the Map shown again is the same map, drawn at once.
-const placed = new WeakMap<MapModel, Record<string, cytoscape.Position>>();
-
-function arrange(cy: Core) {
-  const blocks = cy.nodes(".region[id != 'shelf']").map((r) => r.children());
-  for (const b of blocks)
-    b.union(b.edgesWith(b)).layout({
-      name: "fcose", animate: false, randomize: true, fit: false, quality: "default",
-      nodeSeparation: 75, idealEdgeLength: 70, nodeRepulsion: 8000, gravity: 0.35,
-    } as cytoscape.LayoutOptions).run();
-  const shelf = cy.$("#shelf").children();
-  if (shelf.length) {
-    const cols = Math.max(8, Math.round(Math.sqrt(shelf.length * 2.5)));
-    shelf.layout({
-      name: "grid", cols, fit: false, condense: true, avoidOverlap: true,
-      boundingBox: { x1: 0, y1: 0, w: cols * 36, h: Math.ceil(shelf.length / cols) * 36 },
-      sort: (a: cytoscape.NodeSingular, b: cytoscape.NodeSingular) =>
-        a.data("category").localeCompare(b.data("category")) || a.data("label").localeCompare(b.data("label")),
-    } as cytoscape.LayoutOptions).run();
-    blocks.push(shelf);
-  }
-  const area = blocks.reduce((sum, b) => sum + b.boundingBox().w * b.boundingBox().h, 0);
-  const width = Math.sqrt(area) * 1.5;
-  const gap = 110; // room for each sheet's name above it
-  let x = 0, y = 0, row = 0;
-  for (const b of blocks) {
-    const bb = b.boundingBox();
-    // A narrow sheet still keeps room for most of its name.
-    const w = Math.max(bb.w, String(b.parent().data("label") ?? "").length * 16 - 40);
-    if (x > 0 && x + w > width) {
-      x = 0;
-      y += row + gap;
-      row = 0;
-    }
-    b.shift({ x: x - bb.x1 + (w - bb.w) / 2, y: y - bb.y1 });
-    x += w + gap;
-    row = Math.max(row, bb.h);
-  }
-}
-
-// Sheet names and borders, and the chosen thing's name and ring, stay one size on screen at any zoom.
-function onScreen(cy: Core) {
-  const z = cy.zoom();
-  cy.batch(() => {
-    cy.nodes(".region").forEach((r) => {
-      r.style({ "font-size": 13 / z, "border-width": 1 / z, "text-margin-y": -6 / z,
-                "text-background-padding": `${3 / z}px`, "text-max-width": `${r.width() + 60}px` });
-    });
-    cy.nodes(".sel").style({ "font-size": 13 / z, "border-width": 2.5 / z, "text-max-width": `${200 / z}px` });
-    cy.nodes(".lit").style({ "font-size": 11 / z, "text-max-width": `${150 / z}px` });
-  });
-}
-
-function elements(model: MapModel, data: MapData): ElementDefinition[] {
-  const els: ElementDefinition[] = [];
-  const regions = new Set(model.clusters.filter((c) => c.things.length >= REGION).map((c) => c.id));
-  model.clusters.forEach((c) => {
-    if (regions.has(c.id)) els.push({ data: { id: `c${c.id}`, label: c.name, cluster: c.id }, classes: "region" });
-  });
-  const small = model.clusters.length - regions.size;
-  if (small) els.push({ data: { id: "small", label: `Small clusters (${small})` }, classes: "region" });
-  if (model.isolated.length)
-    els.push({ data: { id: "shelf", label: `Not linked to anything (${model.isolated.length})` }, classes: "region shelf" });
-
-  const named = new Set([...model.byId.values()].sort((a, b) => b.items.length - a.items.length).slice(0, 24).map((t) => t.id));
-  model.clusters.forEach((c) => named.add(c.lead));
-  for (const t of data.things) {
-    const c = model.clusterOf.get(t.id);
-    const parent = c === undefined ? "shelf" : regions.has(c) ? `c${c}` : "small";
-    els.push({
-      data: { id: t.id, label: t.name, category: t.category, color: COLOR[t.category],
-              items: t.items.length, size: 10 + 5 * Math.sqrt(t.items.length), parent },
-      classes: named.has(t.id) ? "major" : "",
-    });
-  }
-  // One drawn edge per pair; dashed only when every link of the pair is inferred.
-  const pairs = new Map<string, { source: string; target: string; inferred: boolean }>();
-  for (const l of data.links) {
-    if (l.subject === l.object || !model.byId.has(l.subject) || !model.byId.has(l.object)) continue;
-    const key = [l.subject, l.object].sort().join("|");
-    const p = pairs.get(key);
-    if (p) p.inferred &&= l.basis === "inferred";
-    else pairs.set(key, { source: l.subject, target: l.object, inferred: l.basis === "inferred" });
-  }
-  pairs.forEach((p, key) => els.push({ data: { id: `e:${key}`, ...p } }));
-  return els;
-}
-
-function style(font: string): cytoscape.StylesheetJson {
-  const CY_COLORS = cyColors();
-  return [
-    {
-      selector: "node",
-      style: {
-        "border-width": 1.5, "border-color": CY_COLORS.bgNode, "font-family": font,
-        "font-size": 9, "font-weight": 600, color: CY_COLORS.textNode, "text-valign": "bottom",
-        "text-margin-y": 4, "text-outline-width": 2.4, "text-outline-color": CY_COLORS.bgNode,
-        "text-wrap": "ellipsis", "text-max-width": "120px", "min-zoomed-font-size": 9,
-        "transition-property": "opacity", "transition-duration": 180,
-      },
-    },
-    { selector: "node[label]", style: { label: "data(label)" } },
-    { selector: "node[color]", style: { "background-color": "data(color)" } },
-    { selector: "node[size]", style: { width: "data(size)", height: "data(size)" } },
-    { selector: "node.major", style: { "font-size": 11, "min-zoomed-font-size": 9 } },
-    { selector: "node.named, node.sel, node.lit", style: { "min-zoomed-font-size": 0, "z-index": 20 } },
-    {
-      selector: "node.region",
-      style: {
-        shape: "round-rectangle", "corner-radius": 10, "background-color": CY_COLORS.bgNode,
-        "background-opacity": 1, "border-width": 1, "border-color": CY_COLORS.regionBorder, padding: 24,
-        "font-size": 30, "font-weight": 600, color: CY_COLORS.textRegion, "text-valign": "top",
-        "text-halign": "center", "text-outline-width": 0, "text-wrap": "ellipsis",
-        "text-background-color": CY_COLORS.ground, "text-background-opacity": 1, "min-zoomed-font-size": 0,
-      },
-    },
-    { selector: "node.shelf", style: { "background-color": CY_COLORS.ground, "border-style": "dashed", "border-color": CY_COLORS.borderNode } },
-    { selector: "node.sel", style: { "border-width": 3, "border-color": CY_COLORS.textSeed, "z-index": 30 } },
-    { selector: "node.off", style: { display: "none" } },
-    { selector: ".faded", style: { opacity: 0.12 } },
-    { selector: "node.region.faded", style: { opacity: 0.5 } },
-    {
-      selector: "edge",
-      style: { width: 1, "line-color": CY_COLORS.edge, "curve-style": "haystack", opacity: 0.9,
-               "transition-property": "opacity", "transition-duration": 180 },
-    },
-    { selector: "edge[?inferred]", style: { "line-style": "dashed", "line-color": CY_COLORS.inferredLine } },
-    { selector: "edge.hl", style: { width: 1.25, "line-color": CY_COLORS.textRegion, "z-index": 10 } },
-    { selector: "edge.hl[?inferred]", style: { "line-color": CY_COLORS.inferred } },
-  ] as unknown as cytoscape.StylesheetJson;
-}
-
 // ---------------------------------------------------------------- search
-function Search({ model, onPick }: { model: MapModel; onPick: (id: string) => void }) {
+function Search({
+  model,
+  onPick,
+  placeholder = "Find a thing",
+  ariaLabel = "Find a thing on the map",
+}: {
+  model: MapModel;
+  onPick: (id: string) => void;
+  placeholder?: string;
+  ariaLabel?: string;
+}) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const hits = useMemo(() => search(model, q), [model, q]);
@@ -376,19 +189,27 @@ function Search({ model, onPick }: { model: MapModel; onPick: (id: string) => vo
   return (
     <div className={m.search} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
       <Icon name="search" size={16} />
-      <input type="search" value={q} placeholder="Find a thing" aria-label="Find a thing on the map"
-             onChange={(e) => { setQ(e.target.value); setOpen(true); }}
-             onKeyDown={(e) => {
-               if (e.key === "Enter" && hits[0]) pick(hits[0].id);
-               if (e.key === "Escape") setOpen(false);
-             }} />
+      <input
+        type="search"
+        value={q}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setOpen(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && hits[0]) pick(hits[0].id);
+          if (e.key === "Escape") setOpen(false);
+        }}
+      />
       {open && q.trim() && (
         <ul className={m.results} aria-label="Matching things">
           {hits.length ? hits.map((t) => (
             <li key={t.id}>
               <button type="button" onClick={() => pick(t.id)}>
                 <Swatch category={t.category} /> <span>{t.name}</span>
-                <span className={m.muted}>{ONE[t.category]}</span>
+                <span className={m.muted}>{CATEGORY_SINGULAR[t.category]}</span>
               </button>
             </li>
           )) : <li className={m.none}>No thing on the map is called that.</li>}
@@ -399,9 +220,22 @@ function Search({ model, onPick }: { model: MapModel; onPick: (id: string) => vo
 }
 
 // ---------------------------------------------------------------- the panel, nothing selected
-function Overview({ model, data, hidden, setHidden, focus, onFocus }: {
-  model: MapModel; data: MapData; hidden: Set<Category>; setHidden: (h: Set<Category>) => void;
-  focus: Focus; onFocus: (f: Focus) => void;
+function Overview({
+  model,
+  data,
+  hidden,
+  setHidden,
+  focus,
+  onFocus,
+  onOpenPath,
+}: {
+  model: MapModel;
+  data: MapData;
+  hidden: Set<Category>;
+  setHidden: (h: Set<Category>) => void;
+  focus: Focus;
+  onFocus: (f: Focus) => void;
+  onOpenPath: () => void;
 }) {
   const counts = new Map<Category, number>();
   data.things.forEach((t) => counts.set(t.category, (counts.get(t.category) || 0) + 1));
@@ -410,6 +244,10 @@ function Overview({ model, data, hidden, setHidden, focus, onFocus }: {
   const shown = (id: string) => !hidden.has(model.byId.get(id)!.category);
   const name = (id: string) => model.byId.get(id)!.name;
   const title = (id: string) => data.items[id]?.title || "Untitled";
+
+  const presentCategories = CATEGORIES.filter((c) => counts.get(c.id));
+  const allHidden = presentCategories.length > 0 && presentCategories.every((c) => hidden.has(c.id));
+  const someHidden = presentCategories.some((c) => hidden.has(c.id));
 
   const toggle = (c: Category) => {
     const next = new Set(hidden);
@@ -420,10 +258,40 @@ function Overview({ model, data, hidden, setHidden, focus, onFocus }: {
 
   return (
     <div className={m.sections}>
+      {data.links.length > 0 && (
+        <section aria-labelledby="map-path-entry">
+          <button type="button" id="map-path-entry" className={m.pathTrigger} onClick={onOpenPath}>
+            <span>Find how two things connect</span>
+            <span className={m.muted}>Shortest path →</span>
+          </button>
+        </section>
+      )}
+
       <section aria-labelledby="map-categories">
-        <h2 id="map-categories" className={m.h2}>Things by category</h2>
+        <div className={m.sectionHead}>
+          <h2 id="map-categories" className={m.h2}>Things by category</h2>
+          {presentCategories.length > 0 && (
+            <div className={m.sectionActions}>
+              {someHidden && (
+                <button type="button" className={m.headAction} onClick={() => setHidden(new Set())}>
+                  Select all
+                </button>
+              )}
+              {someHidden && !allHidden && <span className={m.muted} aria-hidden>·</span>}
+              {!allHidden && (
+                <button
+                  type="button"
+                  className={m.headAction}
+                  onClick={() => setHidden(new Set(presentCategories.map((c) => c.id)))}
+                >
+                  Clear all
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         <ul className={m.cats}>
-          {CATEGORIES.filter((c) => counts.get(c.id)).map((c) => (
+          {presentCategories.map((c) => (
             <li key={c.id}>
               <label className={m.cat}>
                 <input type="checkbox" checked={!hidden.has(c.id)} onChange={() => toggle(c.id)} />
@@ -434,9 +302,6 @@ function Overview({ model, data, hidden, setHidden, focus, onFocus }: {
             </li>
           ))}
         </ul>
-        {hidden.size > 0 && (
-          <button type="button" className={m.linkBtn} onClick={() => setHidden(new Set())}>Show every category</button>
-        )}
       </section>
 
       <section aria-labelledby="map-clusters">
@@ -517,6 +382,210 @@ function Rows<T>({ items, render, className = m.rows }: {
   );
 }
 
+// ---------------------------------------------------------------- the panel, one clicked link/edge
+function LinkPanel({
+  model,
+  data,
+  built,
+  edgeKey,
+  onSelect,
+  onBack,
+}: {
+  model: MapModel;
+  data: MapData;
+  built: BuiltMapGraph;
+  edgeKey: string;
+  onSelect: (id: string) => void;
+  onBack: () => void;
+}) {
+  const pair = built.pairs.get(edgeKey);
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => ref.current?.focus(), [edgeKey]);
+
+  if (!pair) {
+    return (
+      <div className={m.sections}>
+        <button type="button" className={m.linkBtn} onClick={onBack}>Back to the whole map</button>
+        <p className={m.empty}>This link is no longer on the map.</p>
+      </div>
+    );
+  }
+
+  const s = model.byId.get(pair.source)!;
+  const t = model.byId.get(pair.target)!;
+
+  return (
+    <div className={m.sections}>
+      <button type="button" className={m.linkBtn} onClick={onBack}>Back to the whole map</button>
+      <header className={m.thingHead}>
+        <h2 ref={ref} tabIndex={-1} className={m.thingName}>
+          {s.name} &amp; {t.name}
+        </h2>
+        <p className={m.muted}>
+          {count(pair.links.length, "recorded link")} between these two things
+          {pair.inferred && " (inferred)"}
+        </p>
+        <div className={m.actionRow}>
+          <button type="button" className={m.secondaryBtn} onClick={() => onSelect(s.id)}>
+            <Swatch category={s.category} /> {s.name}
+          </button>
+          <button type="button" className={m.secondaryBtn} onClick={() => onSelect(t.id)}>
+            <Swatch category={t.category} /> {t.name}
+          </button>
+        </div>
+      </header>
+
+      <section aria-labelledby="map-edge-evidence">
+        <h3 id="map-edge-evidence" className={m.h2}>Evidence</h3>
+        <Rows
+          items={pair.links}
+          className={m.links}
+          render={(l) => <LinkRow link={l} self={pair.source} model={model} data={data} onSelect={onSelect} />}
+        />
+      </section>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the panel, shortest path finder
+function PathPanel({
+  model,
+  data,
+  built,
+  hidden,
+  fromId,
+  toId,
+  onChange,
+  onSelect,
+  onBack,
+}: {
+  model: MapModel;
+  data: MapData;
+  built: BuiltMapGraph;
+  hidden: Set<Category>;
+  fromId: string;
+  toId: string | null;
+  onChange: (next: { from: string; to: string | null }) => void;
+  onSelect: (id: string) => void;
+  onBack: () => void;
+}) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+
+  const fromThing = fromId ? model.byId.get(fromId) : null;
+  const toThing = toId ? model.byId.get(toId) : null;
+  const path = useMemo(
+    () => (fromId && toId ? findShortestPath(built, fromId, toId, hidden) : null),
+    [built, fromId, toId, hidden],
+  );
+
+  return (
+    <div className={m.sections}>
+      <button type="button" className={m.linkBtn} onClick={onBack}>Back to the whole map</button>
+      <header className={m.thingHead}>
+        <h2 ref={ref} tabIndex={-1} className={m.thingName}>Find how two things connect</h2>
+        <p className={m.note}>
+          Pick two things to trace the shortest chain of recorded links between them.
+        </p>
+      </header>
+
+      <div className={m.pathPickers}>
+        <div className={m.pathField}>
+          <span className={m.pathLabel}>From</span>
+          {fromThing ? (
+            <div className={m.pickedChip}>
+              <button type="button" className={m.thingLink} onClick={() => onSelect(fromThing.id)}>
+                <Swatch category={fromThing.category} /> {fromThing.name}
+              </button>
+              <button
+                type="button"
+                className={m.clearChip}
+                aria-label="Clear starting thing"
+                onClick={() => onChange({ from: "", to: toId })}
+              >
+                ×
+              </button>
+            </div>
+          ) : (
+            <Search
+              model={model}
+              placeholder="Choose first thing…"
+              ariaLabel="Choose starting thing"
+              onPick={(id) => onChange({ from: id, to: toId })}
+            />
+          )}
+        </div>
+
+        <div className={m.pathField}>
+          <span className={m.pathLabel}>To</span>
+          {toThing ? (
+            <div className={m.pickedChip}>
+              <button type="button" className={m.thingLink} onClick={() => onSelect(toThing.id)}>
+                <Swatch category={toThing.category} /> {toThing.name}
+              </button>
+              <button
+                type="button"
+                className={m.clearChip}
+                aria-label="Clear target thing"
+                onClick={() => onChange({ from: fromId, to: null })}
+              >
+                ×
+              </button>
+            </div>
+          ) : (
+            <Search
+              model={model}
+              placeholder="Choose second thing…"
+              ariaLabel="Choose destination thing"
+              onPick={(id) => onChange({ from: fromId, to: id })}
+            />
+          )}
+        </div>
+      </div>
+
+      {fromThing && toThing && fromThing.id === toThing.id && (
+        <p className={m.empty}>Choose two different things to trace a path between them.</p>
+      )}
+
+      {fromThing && toThing && fromThing.id !== toThing.id && !path && (
+        <p className={m.empty}>
+          No recorded path connects <strong>{fromThing.name}</strong> and{" "}
+          <strong>{toThing.name}</strong> in the knowledge base.
+        </p>
+      )}
+
+      {path && (
+        <section aria-labelledby="map-path-steps">
+          <h3 id="map-path-steps" className={m.h2}>
+            Connected in {count(path.steps.length, "step")}
+          </h3>
+          <ol className={m.pathSteps}>
+            {path.steps.map((step, i) => {
+              const primary = step.pair.links[0];
+              return (
+                <li key={`${step.from}-${step.to}-${i}`} className={m.pathStep}>
+                  <LinkRow
+                    link={primary}
+                    self={step.from}
+                    model={model}
+                    data={data}
+                    onSelect={onSelect}
+                  />
+                  {step.pair.links.length > 1 && (
+                    <p className={m.muted}>
+                      +{count(step.pair.links.length - 1, "more link")} between these two
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- the panel, one item
 function ItemPanel({ model, data, id, onSelect, onBack }: {
   model: MapModel; data: MapData; id: string; onSelect: (id: string) => void; onBack: () => void;
@@ -550,7 +619,7 @@ function ItemPanel({ model, data, id, onSelect, onBack }: {
           <Rows items={things} render={(t) => (
             <button type="button" className={m.row} onClick={() => onSelect(t.id)}>
               <span className={m.rowName}><Swatch category={t.category} /> {t.name}</span>
-              <span className={m.muted}>{ONE[t.category]}</span>
+              <span className={m.muted}>{CATEGORY_SINGULAR[t.category]}</span>
             </button>
           )} />
         ) : <p className={m.empty}>No thing on the map is linked to this item.</p>}
@@ -583,9 +652,28 @@ function ItemPanel({ model, data, id, onSelect, onBack }: {
 }
 
 // ---------------------------------------------------------------- the panel, one thing
-function ThingPanel({ model, data, id, depth, setDepth, onSelect, onBack }: {
-  model: MapModel; data: MapData; id: string; depth: 1 | 2; setDepth: (d: 1 | 2) => void;
-  onSelect: (id: string) => void; onBack: () => void;
+function ThingPanel({
+  model,
+  data,
+  id,
+  ego,
+  onToggleEgo,
+  depth,
+  setDepth,
+  onSelect,
+  onFindPath,
+  onBack,
+}: {
+  model: MapModel;
+  data: MapData;
+  id: string;
+  ego: boolean;
+  onToggleEgo: () => void;
+  depth: 1 | 2;
+  setDepth: (d: 1 | 2) => void;
+  onSelect: (id: string) => void;
+  onFindPath: () => void;
+  onBack: () => void;
 }) {
   const t = model.byId.get(id)!;
   const links = model.linksOf.get(id) || [];
@@ -600,7 +688,7 @@ function ThingPanel({ model, data, id, depth, setDepth, onSelect, onBack }: {
       <header className={m.thingHead}>
         <h2 ref={ref} tabIndex={-1} className={m.thingName}>{t.name}</h2>
         <p className={m.kind}>
-          <Swatch category={t.category} /> {ONE[t.category]}{t.visibility === "private" && ", only you can see it"}
+          <Swatch category={t.category} /> {CATEGORY_SINGULAR[t.category]}{t.visibility === "private" && ", only you can see it"}
         </p>
         {t.aliases.length > 0 && <p className={m.muted}>Also called {t.aliases.join(", ")}</p>}
         {t.description && <p className={m.desc}>{t.description}</p>}
@@ -608,8 +696,22 @@ function ThingPanel({ model, data, id, depth, setDepth, onSelect, onBack }: {
           Mentioned in {count(t.items.length, "item")} · {count(links.length, "link")}
           {c !== undefined && <> · in the cluster {model.clusters[c].name}</>}
         </p>
-        <Link href={`/?q=${encodeURIComponent(`What does the knowledge base hold on ${t.name}?`)}`}
-              className={m.ask}>Ask about this</Link>
+        {links.length > 0 && (
+          <div className={m.actionPair}>
+            <button
+              type="button"
+              className={`${m.secondaryBtn} ${ego ? m.secondaryBtnOn : ""}`}
+              aria-pressed={ego}
+              title="Arrange just this thing and its connections in a radial focus view"
+              onClick={onToggleEgo}
+            >
+              {ego ? "Full map" : "Focus view"}
+            </button>
+            <button type="button" className={m.secondaryBtn} onClick={onFindPath}>
+              Find connection
+            </button>
+          </div>
+        )}
       </header>
 
       {links.length > 0 && (
@@ -720,7 +822,7 @@ function ListView({ model, data, hidden, selected, onSelect }: {
                       <th scope="row">
                         <button type="button" className={m.thingLink} onClick={() => onSelect(id)}>{t.name}</button>
                       </th>
-                      <td><Swatch category={t.category} /> {ONE[t.category]}</td>
+                      <td><Swatch category={t.category} /> {CATEGORY_SINGULAR[t.category]}</td>
                       <td className={m.num}>{t.items.length}</td>
                       <td className={m.num}>{model.linksOf.get(id)!.length}</td>
                     </tr>
@@ -736,5 +838,5 @@ function ListView({ model, data, hidden, selected, onSelect }: {
 }
 
 function Swatch({ category }: { category: Category }) {
-  return <span className={m.swatch} style={{ background: COLOR[category] }} aria-hidden />;
+  return <span className={m.swatch} style={{ background: CATEGORY_COLOR[category] }} aria-hidden />;
 }

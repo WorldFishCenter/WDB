@@ -108,7 +108,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
         {can.download && (
           <a className={s.btn} href={originalHref(item)}>{item.url ? "Open the source" : "Download original"}</a>
         )}
-        {!processing && Object.keys(things).length > 0 && item.state !== "deleted" && item.state !== "retired" && (
+        {item.visibility !== "hidden" && Object.keys(things).length > 0 && (
           <NextLink className={s.btn} href={`/map?item=${encodeURIComponent(id)}`}>See on Map</NextLink>
         )}
         {can.share && (

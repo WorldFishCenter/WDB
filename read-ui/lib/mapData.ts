@@ -23,16 +23,24 @@ export type Category =
   | "topic";
 
 /** A Map-only palette (DESIGN.md, The Map Key Rule), checked for colour-blind separation. */
-export const CATEGORIES: { id: Category; label: string; color: string }[] = [
-  { id: "person", label: "People", color: "#d0587e" },
-  { id: "organisation", label: "Organisations", color: "#0092b8" },
-  { id: "place", label: "Places", color: "#d2741c" },
-  { id: "project", label: "Projects", color: "#2f6fd0" },
-  { id: "publication", label: "Publications", color: "#6f9a2a" },
-  { id: "dataset", label: "Datasets", color: "#b8509f" },
-  { id: "species", label: "Species", color: "#b5862a" },
-  { id: "topic", label: "Topics", color: "#7a5cc7" },
+export const CATEGORIES: { id: Category; label: string; singular: string; color: string }[] = [
+  { id: "person", label: "People", singular: "Person", color: "#d0587e" },
+  { id: "organisation", label: "Organisations", singular: "Organisation", color: "#0092b8" },
+  { id: "place", label: "Places", singular: "Place", color: "#d2741c" },
+  { id: "project", label: "Projects", singular: "Project", color: "#2f6fd0" },
+  { id: "publication", label: "Publications", singular: "Publication", color: "#6f9a2a" },
+  { id: "dataset", label: "Datasets", singular: "Dataset", color: "#b8509f" },
+  { id: "species", label: "Species", singular: "Species", color: "#b5862a" },
+  { id: "topic", label: "Topics", singular: "Topic", color: "#7a5cc7" },
 ];
+
+export const CATEGORY_COLOR = Object.fromEntries(
+  CATEGORIES.map((c) => [c.id, c.color]),
+) as Record<Category, string>;
+
+export const CATEGORY_SINGULAR = Object.fromEntries(
+  CATEGORIES.map((c) => [c.id, c.singular]),
+) as Record<Category, string>;
 
 export interface MapThing {
   id: string;

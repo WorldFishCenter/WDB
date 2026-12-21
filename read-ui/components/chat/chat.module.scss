@@ -856,6 +856,22 @@ p.sideRow {
   }
 }
 
+.stop {
+  margin-left: auto;
+  @include ui.btn($primary: false, $small: true);
+
+  .composerLarge & {
+    min-height: var(--wf-control-h);
+    padding: 0 var(--wf-space-5);
+    font-size: var(--wf-text-body);
+  }
+}
+
+.stopInline {
+  margin-left: var(--wf-space-1);
+  @include ui.text-btn;
+}
+
 .chip {
   display: flex;
   align-items: center;

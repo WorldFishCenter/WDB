@@ -12,8 +12,7 @@ import re
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Iterable, Iterator
-from contextlib import contextmanager, nullcontext
+from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from typing import Any, TypeVar
 
@@ -26,6 +25,7 @@ from .models import Conversation, Feedback, Item, Link, Merge, Passage, Rated, S
 from .scope import item_access, scope_filter
 
 R = TypeVar("R", bound=_Record)
+T = TypeVar("T")
 RRF_K = 60  # reciprocal rank fusion's usual constant
 COLLECTIONS = ("items", "passages", "things", "links", "removed_links", "merges", "settings",
                "conversations", "dismissed_duplicates")
@@ -90,7 +90,8 @@ class Store:
     # Ranked search over ``<coll>_vector`` / ``<coll>_text``; ``query`` is a scope-filter query.
     def _vector_search(self, coll: str, vector: list[float], query: dict, k: int) -> list[dict]: ...
     def _text_search(self, coll: str, text: str, query: dict, k: int) -> list[dict]: ...
-    def _transaction(self): return nullcontext()
+    def _run_tx(self, fn: Callable[[Any], T]) -> T:
+        return fn(None)
     # The store's version: every knowledge-graph write moves it, so what was read under it is current.
     def _version(self) -> Any: ...
     def store_version(self) -> Any:
@@ -144,9 +145,12 @@ class Store:
 
     def replace_passages(self, item_id: str, passages: list[Passage]) -> None:
         """An item's passages under the current rule version, replacing any from an earlier run."""
-        with self._transaction() as s:
-            self._delete("passages", {"item": item_id, "rule_version": self.rule_version()}, s)
-            self._insert("passages", self._stamped(item_id, passages), s)
+        rv = self.rule_version()
+        docs = self._stamped(item_id, passages)
+        def _do(s: Any) -> None:
+            self._delete("passages", {"item": item_id, "rule_version": rv}, s)
+            self._insert("passages", docs, s)
+        self._run_tx(_do)
 
     def add_things(self, things: list[Thing]) -> None:
         self._insert("things", [_doc(t) for t in things])
@@ -157,12 +161,13 @@ class Store:
 
     def replace_links(self, item_id: str, links: list[Link]) -> None:
         """An item's links under the current rule version, replacing any from an earlier run."""
+        rv = self.rule_version()
         docs = self._stamped(item_id, links)
-        with self._transaction() as s:
-            self._delete("links", {"$and": [{"item": item_id}, {"rule_version": self.rule_version()},
-                                            FOUND]}, s)
+        def _do(s: Any) -> None:
+            self._delete("links", {"$and": [{"item": item_id}, {"rule_version": rv}, FOUND]}, s)
             self._delete("removed_links", {"$and": [{"item": item_id}, FOUND]}, s)  # read again: nothing to undo
             self._insert_links(docs, s)
+        self._run_tx(_do)
 
     def linkable(self, item: Item) -> list[Thing]:
         """The things a curated link on ``item`` may join: those every reader of the item may read, so
@@ -179,10 +184,10 @@ class Store:
         if item is None or not {link.subject, link.object} <= {t.id for t in self.linkable(item)}:
             raise ValueError("Pick things everyone who reads this item may read.")
         docs = self._stamped(item_id, [link])
-        with self._transaction() as s:
-            self._delete("links", {"$and": [{"_id": link.id}, {"item": item_id},
-                                            {"basis": "curated"}]}, s)
+        def _do(s: Any) -> None:
+            self._delete("links", {"$and": [{"_id": link.id}, {"item": item_id}, {"basis": "curated"}]}, s)
             self._insert_links(docs, s)
+        self._run_tx(_do)
 
     def _insert_links(self, docs: list[dict], session: Any = None) -> None:
         self._insert("links", docs, session)
@@ -196,7 +201,7 @@ class Store:
     def merge_thing(self, merge: Merge) -> None:
         """Log a merge. The mention's names and codes join the thing now only if everyone who reads
         the thing may read the item; otherwise they wait for the item's approval (:meth:`_publish`)."""
-        with self._transaction() as s:
+        def _do(s: Any) -> None:
             item, = self._find("items", {"_id": merge.item}, s)
             thing, = self._find("things", {"_id": merge.thing}, s)
             now = item["visibility"] == "org" or (thing["visibility"] == "private"
@@ -204,6 +209,7 @@ class Store:
             if now:
                 self._add_names(merge.thing, merge.aliases, merge.codes, s)
             self._insert("merges", [_doc(merge.model_copy(update={"applied": now}))], s)
+        self._run_tx(_do)
 
     def _add_names(self, thing_id: str, aliases: list[str], codes: list[str], s: Any) -> None:
         # A code another organisation thing holds stays off: the organisation holds one per code.
@@ -282,13 +288,14 @@ class Store:
         """An admin removes a wrong link of an item at review (owner decision §9.6), or whoever may
         edit the item removes a curated one. It is kept aside, so :meth:`restore_link` can undo it."""
         query = {"$and": [{"_id": link_id}, {"item": item_id}]}
-        with self._transaction() as s:
+        def _do(s: Any) -> bool:
             docs = self._find("links", query, s)
             if not docs:
                 return False
             self._replace("removed_links", docs[0], s)
             self._delete("links", query, s)
-        return True
+            return True
+        return self._run_tx(_do)
 
     def removed_link(self, item_id: str, link_id: str) -> Link | None:
         docs = self._find("removed_links", {"$and": [{"_id": link_id}, {"item": item_id}]})
@@ -308,15 +315,16 @@ class Store:
         if not ends <= known:
             raise ValueError("A thing it names is no longer there for everyone who reads this item.")
         docs = self._stamped(item_id, [link])
-        with self._transaction() as s:
+        def _do(s: Any) -> None:
             self._delete("removed_links", {"_id": link_id}, s)
             self._insert_links(docs, s)
+        self._run_tx(_do)
         return True
 
     def undo_merge(self, merge: Merge, thing: Thing, by: str, at: str) -> None:
         """The mention was not that thing: it becomes ``thing``, the names and codes the merge added
         leave the old one, and the item's links move to the new one, in one transaction."""
-        with self._transaction() as s:
+        def _do(s: Any) -> None:
             if merge.applied:
                 self._update("things", {"_id": merge.thing}, {"$pull": {
                     "aliases": {"$in": merge.aliases}, "codes": {"$in": merge.codes}}}, s)
@@ -326,6 +334,7 @@ class Store:
                 self._update("links", {"$and": [{"item": merge.item}, {end: merge.thing}, FOUND]},
                              {"$set": {end: thing.id}}, s)
             self._update("merges", {"_id": merge.id}, {"$set": {"undone": {"by": by, "at": at}}}, s)
+        self._run_tx(_do)
 
     def merges(self, item_id: str) -> list[Merge]:
         """An item's merges that stand (not undone)."""
@@ -338,7 +347,7 @@ class Store:
         :meth:`unmerge_things`. A link between the two is set aside: a thing does not relate to
         itself. ``LookupError`` unless both are there; ``ValueError`` unless the same readers read
         both, under one rule version."""
-        with self._transaction() as s:
+        def _do(s: Any) -> Merge:
             found = {d["_id"]: d for d in self._find("things", {"_id": {"$in": [keep_id, gone_id]}}, s)}
             if keep_id == gone_id or len(found) != 2:
                 raise LookupError("Pick two things that are there.")
@@ -367,13 +376,14 @@ class Store:
             merge = Merge(thing=keep_id, mention=found[gone_id], method="admin", by=by,
                           rule_version=gone.rule_version, at=_now(), aliases=aliases, codes=codes, moved=moved)
             self._insert("merges", [_doc(merge)], s)
-        return merge
+            return merge
+        return self._run_tx(_do)
 
     def unmerge_things(self, merge: Merge, by: str, at: str) -> None:
         """Undo an admin's merge of two things: the one merged away comes back as it was, under its
         own id, with what the merge moved; what reached the kept thing since stays there."""
         gone, moved = merge.mention["_id"], merge.moved
-        with self._transaction() as s:
+        def _do(s: Any) -> None:
             self._update("things", {"_id": merge.thing}, {"$pull": {
                 "aliases": {"$in": merge.aliases}, "codes": {"$in": merge.codes},
                 "owners": {"$in": moved["owners"]}}}, s)
@@ -386,6 +396,7 @@ class Store:
             self._insert("links", self._find("removed_links", back, s), s)
             self._delete("removed_links", back, s)
             self._update("merges", {"_id": merge.id}, {"$set": {"undone": {"by": by, "at": at}}}, s)
+        self._run_tx(_do)
 
     def thing_merges(self) -> list[Merge]:
         """Admins' merges of two things that stand, newest first (T51)."""
@@ -458,7 +469,7 @@ class Store:
         """Remove a deleted item for good, in one transaction: it, its passages, links and merges,
         and the things no other item names. A thing another item names stays, without the names
         this item's merges gave it and without this owner as a reader if none of theirs names it."""
-        with self._transaction() as s:
+        def _do(s: Any) -> None:
             item, = self._find("items", {"_id": item_id}, s)
             if item["state"] != State.DELETED.value:
                 raise ValueError("Only a deleted item is erased.")
@@ -480,18 +491,20 @@ class Store:
             for coll in ("passages", "links", "removed_links", "merges"):
                 self._delete(coll, {"item": item_id}, s)
             self._delete("items", {"_id": item_id}, s)
+        self._run_tx(_do)
 
     def save_move(self, item: Item) -> None:
         """Save a moved item and copy its visibility onto its passages and links, in one
         transaction; an organisation item makes the things it names organisation things.
         Only :func:`gate.apply` calls this."""
-        with self._transaction() as s:
+        def _do(s: Any) -> None:
             self._replace("items", _doc(item), s)
             own = {"item": item.id}
             for coll in ("passages", "links"):
                 self._update(coll, own, {"$set": {"visibility": item.visibility}}, s)
             if item.visibility == "org":
                 self._publish(item.id, s)
+        self._run_tx(_do)
 
     def _stamped(self, item_id: str, records: list[R]) -> list[dict]:
         item = self.get_item(item_id)
@@ -915,7 +928,7 @@ class MongoStore(Store):
         )
 
     def _moved(self, session):
-        """After a write, or once its transaction committed (:meth:`_transaction`): a version read
+        """After a write, or once its transaction committed (:meth:`_run_tx`): a version read
         before it never names what it wrote."""
         if session is None:
             self.collections["settings"].update_one(VERSION, {"$inc": {"value": 1}}, upsert=True)
@@ -979,9 +992,10 @@ class MongoStore(Store):
             {"$project": {"embedding": 0}},
         ]))
 
-    @contextmanager
-    def _transaction(self) -> Iterator[Any]:
+    def _run_tx(self, fn: Callable[[Any], T]) -> T:
+        """Run ``fn(session)`` inside a retryable MongoDB transaction (automatically retrying
+        TransientTransactionError / WriteConflict when concurrent moves touch shared things)."""
         with self.client.start_session() as s:
-            with s.start_transaction():
-                yield s
-            self._moved(None)
+            result = s.with_transaction(fn)
+        self._moved(None)
+        return result

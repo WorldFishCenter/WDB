@@ -94,6 +94,8 @@ export function peekCache<T>(path: string): T | undefined {
 export interface CallInit {
   method?: string;
   body?: unknown;
+  /** Optional abort signal for cancellable requests (e.g. stopping an in-flight answer). */
+  signal?: AbortSignal;
   /** Cache tag for GET reads (defaults to `"items"`). */
   tag?: CacheTag;
   /** Cache tags invalidated by a non-GET mutation (defaults to `["items", "admin"]`). */
@@ -113,6 +115,7 @@ export async function call<T>(path: string, init?: CallInit): Promise<T> {
     const res = await transport.fetch(`${BASE}${path}`, {
       method,
       cache: "no-store",
+      signal: init?.signal,
       headers: init?.body === undefined ? undefined : { "content-type": "application/json" },
       body: init?.body === undefined ? undefined : JSON.stringify(init.body),
     });

@@ -1,21 +1,26 @@
 # Using the WorldFish Digital Brain
 
-![Version](https://img.shields.io/badge/version-1.0.1-blue) · [CHANGELOG](CHANGELOG.md)
+![Version](https://img.shields.io/badge/version-1.0.2-blue) · [CHANGELOG](CHANGELOG.md)
 
 The Digital Brain (WDB) is a web app. You sign in with your email (you need an invitation: ask an
 admin), then **ask** questions and talk through your own work in one conversation window, browse
 every item in the **library**, see the knowledge base on a **map**, **add** what you know, and, if
-you are an admin, **review** what others share. **Search** from any page. **About** explains how WDB
-reads items and answers, who sees what, how it is checked and its limits. Nothing needs installing.
+you are an admin, **review** what others share. **Search** from any page. The **`?`** button in the
+top bar opens a short **Quickstart** overview anytime (new users also see a small checklist in the
+sidebar that hides once finished), and **About** explains how WDB reads items and answers, who sees
+what, how it is checked and its limits. Nothing needs installing.
 
 ## Ask
 
 **Ask** opens a new conversation. Type a question in plain words, in any language, and press Enter
-(Shift+Enter adds a line). Your conversations are listed on the left, newest first; open one to go
-on with it, or **New conversation** to start again. On a smaller screen the list opens from
-**Conversations** above the thread. **Search your conversations**, above the list, keeps those whose
-name or messages hold every word you type. Above a conversation, **Rename** gives it a name of your
-own and **Pin** keeps it at the top of the list, under **Pinned**.
+(Shift+Enter adds a line). While WDB is answering, press **Stop** (in the composer or beside the
+progress message) to cancel the request and put your message—and any attached draft—straight back
+in the box so you can edit or resend it. Your conversations are listed on the left, newest first;
+open one to go on with it, or **New conversation** to start again. On a smaller screen the list
+opens from **Conversations** above the thread, and the main menu opens from **`☰`** on the right
+of the top bar. **Search your conversations**, above the list, keeps those whose name or messages
+hold every word you type. Above a conversation, **Rename** gives it a name of your own and **Pin**
+keeps it at the top of the list, under **Pinned**.
 
 The first answer to a question opens with one line saying what it is based on, then up to four parts,
 each headed by where it comes from:
@@ -59,9 +64,9 @@ it. Nobody else's private items or conversations ever appear.
 
 ## Light or dark
 
-The sun or moon button in the top bar, beside your account, sets the look: **Light**, **Dark**, or
-**Match this device** (the starting choice, which follows your computer's or phone's setting). It
-is remembered in this browser.
+The sun or moon button in the top bar, beside your account (or at the bottom of the **`☰`** menu on
+smaller screens), sets the look: **Light**, **Dark**, or **Match this device** (**Auto**), which
+follows your computer's or phone's setting. It is remembered in this browser.
 
 ## Library
 
@@ -79,16 +84,25 @@ hold all your words; capitals and accents do not matter. Narrow the list by **Ty
 **Map** shows how the knowledge base is structured: every thing WDB found in the items you may see
 (people, organisations, places, projects, publications, datasets, species, topics) and the links
 between them. Each dot's colour is its category, named in the panel beside it; a bigger dot is
-mentioned in more items. Things linked more to each other than to the rest form a **cluster**, drawn
-as a white sheet named by its main topic; things with no link sit together under **Not linked to
-anything**.
+mentioned in more items. Things linked more to each other than to the rest form a **cluster**,
+framed by a translucent card named by its main topic (click a frame's title to highlight that
+cluster). Unlinked things are listed in the panel under **Not linked** and can be shown on the
+canvas with **Show unlinked**; **Hide cross-cluster links** / **Show cross-cluster links** toggles
+links spanning between clusters.
 
-The panel lists the clusters, the **bridges** (things that link one cluster to another), the **thin
-clusters** (resting on two items or fewer) and the things not linked. Untick a category to hide it;
-type in **Find a thing** to go to one. Choose a thing, on the map or in a list, to light it and its
-links (**Two links out** reaches one step further) and to read its links with their quotes and the
-items that mention it; **Ask about this** starts a conversation about it. **List** shows the same
-things as tables, cluster by cluster, for reading or with a screen reader.
+Hover any dot or line for a quick preview card, or click any line to read the exact quote and open
+the source item. The panel lists the clusters, the **bridges** (things that link one cluster to
+another), the **thin clusters** (resting on two items or fewer) and the things not linked. Use
+**Clear all**, **Select all**, or individual category checkboxes to filter the map; type in **Find
+a thing** to jump straight to one; or choose **Find how two things connect** to highlight the
+shortest recorded path between any two things and read each step with its quote.
+
+Choose a thing, on the map or in a list, to highlight its connections (**Direct** or **Up to 2
+steps**) and read its links with their quotes and the items that mention it. Use **Focus view** to
+arrange just that thing and its neighbourhood in clean concentric rings with relation labels on the
+lines (**Full map** returns to the whole map), or **Find connection** to trace a path from it to
+another thing. **List** shows the same things as tables, cluster by cluster, for reading or with a
+screen reader.
 
 ## Overview
 
@@ -135,8 +149,9 @@ holding its value. If it is not, WDB says what to fix and you can add it again.
 
 WDB reads each item: it writes a short summary, works out what the item is about, and finds the
 connections it states, each with the sentence that states it. Open an item (from **Add**, or from
-an answer's reference) to see all this: things named by one sentence share a row, and each name
-opens that thing on the Map. Its state is shown in words:
+an answer's reference) to see all this: things named by one sentence share a row, each name opens
+that thing on the Map, and **See on Map** highlights every thing the item mentions together. Its
+state is shown in words:
 
 | State | Means |
 |---|---|

@@ -70,23 +70,24 @@ export interface BatchApprovalResult {
 }
 
 /**
- * Approve each selected row independently so one failure never cancels the rest; returns the
- * failed items (kept selected for retry) and the plain-words outcome message.
+ * Approve each selected row independently and sequentially so one failure never cancels the rest
+ * and concurrent approvals never collide on shared entities; returns the failed items (kept
+ * selected for retry) and the plain-words outcome message.
  */
 export async function approveBatch<T extends { id: string }>(
   rows: T[],
   nameOf: (row: T) => string,
   approve: (id: string) => Promise<unknown>,
 ): Promise<BatchApprovalResult> {
-  const results = await Promise.allSettled(rows.map((r) => approve(r.id)));
   const failed: BatchApprovalFailure[] = [];
-  for (let i = 0; i < rows.length; i++) {
-    const res = results[i];
-    if (res.status === "rejected") {
+  for (const row of rows) {
+    try {
+      await approve(row.id);
+    } catch (reason) {
       failed.push({
-        id: rows[i].id,
-        name: nameOf(rows[i]),
-        error: res.reason instanceof Error ? res.reason.message : String(res.reason),
+        id: row.id,
+        name: nameOf(row),
+        error: reason instanceof Error ? reason.message : String(reason),
       });
     }
   }

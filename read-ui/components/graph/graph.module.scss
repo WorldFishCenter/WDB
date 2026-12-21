@@ -17,7 +17,8 @@
 }
 
 .panel {
-  background: var(--wf-paper);
+  background: var(--wf-surface-float);
+  backdrop-filter: saturate(160%) blur(10px);
   border: 1px solid var(--wf-rule);
   border-radius: var(--wf-radius-md);
   box-shadow: var(--wf-shadow-soft);

@@ -1,5 +1,7 @@
 // Below $compact the brand and search shrink so the inline nav fits beside them.
 // Below $mobile the inline nav and secondary utilities move into the slide-over MobileNav drawer.
+@use "../styles/controls" as ui;
+
 $compact: 1150px;
 $mobile: 860px;
 
@@ -521,6 +523,7 @@ $mobile: 860px;
   inset: 0;
   z-index: 200;
   background: var(--wf-scrim);
+  backdrop-filter: blur(2px);
 }
 
 .drawer {
@@ -628,31 +631,19 @@ $mobile: 860px;
 }
 
 .themeSeg {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-track);
+  @include ui.segmented;
 }
 
 .themeSegBtn {
-  height: 26px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--wf-radius-sm);
-  background: none;
-  color: var(--wf-ink-muted);
-  font-size: var(--wf-text-caption);
-  font-weight: 500;
-
-  &:hover {
-    color: var(--wf-ink);
+  @include ui.seg-btn;
+  & {
+    padding: 0 10px;
+    font-size: var(--wf-text-caption);
   }
 }
 
 .themeSegOn {
-  background: var(--wf-raised);
-  color: var(--wf-ink);
-  box-shadow: var(--wf-shadow-seg);
+  @include ui.seg-on;
 }
 
 .drawerVersion {
