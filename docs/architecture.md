@@ -342,17 +342,25 @@ picks the tools for each message (`wdb_api.app`):
 - a draft arrives with it (attached, dropped, pasted, or an idea's **Consult about this**): the
   draft becomes the conversation's context and the reply is the opening below, on the person's
   message, or on the opening question when they wrote none. A conversation holds one draft;
-- a message in a conversation with no draft that is the person's own work (T53): an idea, plan,
-  proposal or paper written into the box rather than brought, whatever its length and even when it
-  ends by asking what the knowledge base holds. One small Claude call (`consult_kind`) reads each
-  such message and says question or draft, about $0.002; it is its own call so that answering a
-  question, and so the scorecard, never changes. A draft becomes the conversation's draft and the
-  reply is the opening below on that message; the notice says what WDB took it for. Before, the window decided by how text arrived (a file, a paste over 2,000 characters),
-  so an idea typed in was answered as a question;
-- the conversation's first message, read as a question, with no draft: `answer()`, exactly as a
-  question was answered before T32, shown as an answer (the scorecard measures the same call);
+- a message in a conversation with no draft is read by one small Claude call (`consult_kind`, about
+  $0.002; its own call so answering a factual question, and so the scorecard, never changes) as one
+  of three kinds:
+  - **draft** (T53): the person's own substantive work (an idea, plan, proposal or paper written
+    into the box rather than brought), whatever its length and even when it ends by asking what the
+    knowledge base holds. It becomes the conversation's draft and the reply is the opening below on
+    that message; the notice says what WDB took it for;
+  - **consult**: a feasibility, strategy, design or handover question that needs WDB to reason over
+    what the knowledge base holds rather than look up one recorded fact. WDB runs a consultation
+    turn without attaching a draft (so one can still be brought later): it decomposes the message
+    into concrete factual questions for `answer()`, states the cited facts it found, and adds
+    marked advice grounded in them. If the knowledge base holds zero evidence on what was asked,
+    WDB skips composing and returns an honest refusal with no advice;
+  - **question**: a direct factual, relational or numeric lookup. On the conversation's first turn
+    with no draft, it goes straight to `answer()`, exactly as before T32, shown as an answer (the
+    scorecard measures the same call);
 - any later message: a consultation turn, so "it" and "that project" resolve from the earlier turns.
-  Without a draft the document slot says there is none; the prompts are the same.
+  Without a draft the document slot says there is none, and if the conversation still holds zero
+  knowledge-base evidence WDB refuses without advice.
 
 Questions are therefore kept as conversations too, private and deleted only by their owner. The
 window sets each turn as an entry headed by the person's words, the answer or reply below with its

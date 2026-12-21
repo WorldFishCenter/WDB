@@ -278,3 +278,75 @@ def test_drafting_a_section_keeps_the_colleagues_plans_as_advice_beside_cited_fa
     advice, claim = reply.parts
     assert isinstance(advice, Advice) and advice.text.startswith("In Methods, we will survey")
     assert isinstance(claim, Claim) and {c.item for c in claim.citations} == {DOC}
+
+
+# ---- advisory consultation without a draft & zero-evidence guard ----
+
+ADVISORY = ("We want to hand over Peskas to African stakeholders without technical skills. "
+            "Could we build an AI environment for them to operate safely? Is it feasible?")
+OFF_DOMAIN = "We want to build an AI sandbox for managing municipal buses in Oslo. Is it feasible?"
+
+
+def test_advisory_message_consults_the_kb_advises_and_keeps_draft_slot_free(kb):
+    from wdb_answer.consult import ADVISORY_NOTICE, ADVISORY_READING, dispatch
+
+    c = Conversation(owner="ana")
+    b = memory_backends(kb, routes=ROUTES, written=WRITTEN,
+                        kinds={ADVISORY: "consult"}, asks={ADVISORY: [ASK]},
+                        replies={ADVISORY: [CITED, ADVICE]})
+    t = dispatch(c, ADVISORY, None, "ana", b)
+    assert c.document == "" and t.brought is None
+    assert t.reply["notice"] == ADVISORY_NOTICE
+    assert [p["type"] for p in t.reply["parts"]] == ["claim", "advice"]
+    assert [a["question"] for a in t.asked] == [ASK]
+    assert ADVISORY_READING in _compose_text(b)
+
+
+def test_off_domain_advisory_with_no_planned_questions_refuses_without_advice(kb):
+    from wdb_answer.consult import dispatch
+
+    c = Conversation(owner="ana")
+    b = memory_backends(kb, kinds={OFF_DOMAIN: "consult"}, asks={OFF_DOMAIN: []},
+                        replies={OFF_DOMAIN: [ADVICE]})
+    t = dispatch(c, OFF_DOMAIN, None, "ana", b)
+    assert t.reply == {}
+    assert [a["verdict"] for a in t.asked] == ["UNGROUNDED"]
+    assert t.asked[0]["unanswered_detail"][0]["code"] == "NO_COVERAGE"
+    # Composer must never run when there is zero KB evidence.
+    assert not any(job == "consult_compose" for job, _, _ in b.claude.calls)
+
+
+def test_off_domain_advisory_whose_sub_questions_all_refuse_gives_no_advice(kb):
+    from wdb_answer.consult import dispatch
+
+    bus_q = "What does the knowledge base hold about municipal buses in Oslo?"
+    c = Conversation(owner="ana")
+    b = memory_backends(kb,
+                        routes={bus_q: {"modes": ["B"], "entities": [
+                            {"as_written": "Oslo", "english": "Oslo", "code": "", "category": "place"}]}},
+                        kinds={OFF_DOMAIN: "consult"}, asks={OFF_DOMAIN: [bus_q]},
+                        replies={OFF_DOMAIN: [ADVICE]}, score=0.9)
+    t = dispatch(c, OFF_DOMAIN, None, "ana", b)
+    assert t.reply == {}
+    assert [a["verdict"] for a in t.asked] == ["UNGROUNDED"]
+    assert t.asked[0]["unanswered_detail"][0]["code"] == "NO_COVERAGE"
+    assert "Oslo" in t.asked[0]["unanswered_detail"][0]["detail"]
+    assert not any(job == "consult_compose" for job, _, _ in b.claude.calls)
+
+
+def test_followup_without_draft_and_zero_kb_evidence_across_turns_gives_no_advice(kb):
+    from wdb_answer.consult import dispatch
+
+    first_q = "What projects does WorldFish run in Oslo?"
+    b = memory_backends(kb,
+                        routes={first_q: {"modes": ["B"], "entities": [
+                            {"as_written": "Oslo", "english": "Oslo", "code": "", "category": "place"}]}},
+                        kinds={first_q: "question", OFF_DOMAIN: "consult"},
+                        asks={OFF_DOMAIN: []}, replies={OFF_DOMAIN: [ADVICE]})
+    c = Conversation(owner="ana")
+    t1 = dispatch(c, first_q, None, "ana", b)
+    c.turns.append(t1)
+    assert t1.asked[0]["verdict"] == "UNGROUNDED"
+    t2 = dispatch(c, OFF_DOMAIN, None, "ana", b)
+    assert t2.reply == {} and t2.asked[0]["verdict"] == "UNGROUNDED"
+    assert not any(job == "consult_compose" for job, _, _ in b.claude.calls)

@@ -22,7 +22,8 @@ from contextvars import copy_context
 from dataclasses import dataclass
 from typing import Literal
 
-from wdb_contract import Advice, CitationA, CitationB, Claim, Reply, RouterAnswer, from_wire, to_wire
+from wdb_contract import (Advice, CitationA, CitationB, Claim, Reply, RouterAnswer,
+                          Unanswered, UnansweredCode, from_wire, to_wire)
 from wdb_process.claude import NoRecording
 from wdb_process.read import read_document
 from wdb_process.receive import Unreadable
@@ -48,6 +49,7 @@ Write the questions WDB should ask the knowledge base to answer the new message 
 Each question must stand alone: replace "it", "this", "that project" and the like with the names they refer to, taken from the document and the conversation, written as the document writes them.
 FIGURES: when the message asks for numbers (a figure, a series, a comparison), ask for the numbers themselves, not which data exist. WDB computes from one dataset at a time, so for a comparison write one question per place or dataset, each asking for the same measure in the same form (the earlier question's, when the message follows one up), never one question comparing them.
 DRAFTING: when the message asks to draft or revise a section of the document, ask what that section needs: earlier work and its results, data, partners and figures on what the section names.
+ADVISORY: when the message asks about feasibility, strategy, design, handover, or whether or how to do something, never forward the hypothetical question verbatim (the knowledge base only holds recorded facts and will refuse hypotheticals). Instead, decompose it into concrete factual questions about the WorldFish systems, projects, tools, deployments, partners, technical architecture, or documented challenges involved. If the message names nothing connected to WorldFish's domain or work, write no questions.
 Write no question when the message needs nothing new from the knowledge base (rephrasing or shortening an earlier reply, say), or when it is unclear what it refers to.
 Give each question the document's section it serves, as the document titles it, or "" when none.
 Write each question in the language of the message."""
@@ -78,9 +80,21 @@ READING = {
     "other": "",
 }
 
-COMPOSE_SYSTEM = """You are WDB, WorldFish's knowledge base, in a conversation with a colleague about their own document, which comes first. Help them as someone who remembers everything the knowledge base holds and how it connects: what was done before, what it found, who did it, what data exists, and what is missing.
+ADVISORY_READING = (
+    "The colleague is asking for feasibility, strategy, or design advice without bringing a document. "
+    "First state the relevant facts from the knowledge base that bear on the question (how the "
+    "system is built and run, where it operates, who the partners are, and any recorded constraints "
+    "or related tools), citing every one. Then, in paragraphs beginning with \"Advice:\", answer "
+    "their question directly in the first sentence: note plainly what the knowledge base does not "
+    "cover, assess feasibility and the main risks to core functionality grounded in the cited facts, "
+    "follow reuse-first (what already exists to use or extend before building something new), and "
+    "end with at most one question back if its answer would change your advice."
+)
+ADVISORY_NOTICE = "Checked the knowledge base on what relates to this, then advised"
+
+COMPOSE_SYSTEM = """You are WDB, WorldFish's knowledge base, in a conversation with a colleague (their own document, if they brought one, comes first). Help them as someone who remembers everything the knowledge base holds and how it connects: what was done before, what it found, who did it, what data exists, and what is missing.
 FACTS: state facts about WorldFish's work (projects, results, places, species, datasets, people, organisations, publications, figures) ONLY from the search results in the last message, and cite every one. Never use outside knowledge for such facts. When the results do not cover something the colleague asks, say plainly that the knowledge base does not hold it.
-ADVICE: you may add your own advice: suggestions, how to use or build on what exists, what to read next, caveats about what the knowledge base lacks, questions back. Put it in paragraphs that begin with "Advice:"; they are shown marked as WDB's advice. Outside those paragraphs write only cited facts: an uncited sentence there is removed before the colleague sees it. Never put a fact about WorldFish's work in advice: refer to a cited fact ("the trial above") without restating it.
+ADVICE: you may add your own advice: feasibility assessment, design options, trade-offs, risks, suggestions, how to use or build on what exists, what to read next, caveats about what the knowledge base lacks, questions back. You may apply general technical and strategic judgment in advice, grounded in the cited facts above, but never put a fact about WorldFish's work in advice: refer to a cited fact ("the trial above") without restating it. Put every advice paragraph starting with "Advice:"; they are shown marked as WDB's advice. Outside those paragraphs write only cited facts: an uncited sentence there is removed before the colleague sees it.
 SEARCH RESULTS: they are what WDB itself found when it asked the knowledge base for this message. The colleague does not see them and cannot search: never ask them to search or to send results. When there are none, the knowledge base holds nothing on what was asked: say so once, plainly, then advise.
 CONTEXT: the colleague's document and your earlier replies tell you what they mean. They are never evidence: do not present them as sources.
 DRAFTING: when asked to draft text (a "previous work" paragraph, a section, say), write it in the document's style and cite every factual sentence. Sentences that carry the colleague's own plans or words from their document are not knowledge-base facts: put them in paragraphs that begin "Advice:", where cited sentences may sit beside them.
@@ -94,19 +108,26 @@ FORM: plain text in short paragraphs separated by a blank line. No Markdown: no 
 """ + RULES
 
 
-KIND_SYSTEM = """A colleague writes one message to WDB, WorldFish's knowledge base. Say what it is: "question" when it asks WDB something, however long and with whatever context; "draft" when it sets out the colleague's own work for WDB to help develop (an idea, a plan, a proposal, a paper or a section of one), even when it ends by asking what the knowledge base holds for it."""
+MessageKind = Literal["question", "consult", "draft"]
+
+KIND_SYSTEM = """A colleague writes one message to WDB, WorldFish's knowledge base. Classify it as one of:
+- "question": asks for facts, relationships, lists, summaries, or figures that the knowledge base may hold (e.g. where a project operates, what a study found, how two initiatives connect, a catch average, or whether a country or topic is covered). Choose "question" whenever the message seeks factual information from the knowledge base, however long or detailed.
+- "consult": asks for feasibility, advice, options, strategy, design, handover planning, or help thinking through a problem or short idea in conversation (e.g. "we want to do X, is it feasible?", "how could we adapt X for Y?", "should we build X or extend Y?").
+- "draft": sets out the colleague's own substantive work for WDB to review or develop (a fleshed-out idea, concept note, plan, proposal, paper, or section of one), even when it ends by asking what the knowledge base holds for it."""
 KIND_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["kind"],
-               "properties": {"kind": {"type": "string", "enum": ["question", "draft"]}}}
+               "properties": {"kind": {"type": "string", "enum": ["question", "consult", "draft"]}}}
 
 
-def is_draft(message: str, b: Backends) -> bool:
-    """Whether a message is the person's own work rather than a question (architecture §7.1): its own
-    small call, so answering a question never changes."""
+def classify_message(message: str, b: Backends) -> MessageKind:
+    """Whether a message is a direct factual question, an advisory/exploratory consultation, or the
+    person's own draft work (architecture §7.1): its own small call, so answering a question never
+    changes."""
     try:
-        return b.claude.json("consult_kind", message, system=KIND_SYSTEM, schema=KIND_SCHEMA, max_tokens=1000,
-                             effort="low", messages=[{"role": "user", "content": message}]).data["kind"] == "draft"
+        kind = b.claude.json("consult_kind", message, system=KIND_SYSTEM, schema=KIND_SCHEMA, max_tokens=1000,
+                             effort="low", messages=[{"role": "user", "content": message}]).data["kind"]
+        return kind if kind in ("question", "consult", "draft") else "question"
     except NoRecording:  # offline with nothing recorded: a question, as before
-        return False
+        return "question"
 
 
 def _transcript(history: list[dict]) -> str:
@@ -188,10 +209,10 @@ def notice(kind: str, sections: list[str], checked: set[str]) -> str:
 
 
 def turn(c: Conversation, message: str, user: str, b: Backends, *,
-         extra: list[RouterAnswer] = (), first: bool = False) -> Reply:
+         extra: list[RouterAnswer] = (), first: bool = False, advisory: bool = False) -> Reply:
     """Reply to ``message`` in ``c``, from what ``user`` may read. ``extra``: answers already in hand
     (the opening's link sections), treated as asked. ``first``: the opening, whose plan also says
-    what the document is."""
+    what the document is. ``advisory``: a feasibility/strategy/design message without a draft."""
     history = [{"message": t.message, "reply": _reply_text(t.reply)} for t in c.turns]
     exclude = frozenset({c.item} if c.item else ())  # its own item; answer() leaves out every idea
     cap = MAX_OPENING_ASKS if first else MAX_ASKS
@@ -209,14 +230,19 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
                    for q in planned]
         asked = [*extra, *(f.result() for f in futures)]
 
+    gaps = list({(u.part, u.code): u for a in asked for u in a.unanswered}.values())
     earlier = [cl for t in c.turns for a in t.asked for cl in from_wire(a).claims]
     evidence = (earlier + [cl for a in asked for cl in a.claims])[-MAX_EVIDENCE:]
+    if not c.document and not evidence:
+        # No draft and zero connection to anything in the KB: refuse without composing advice.
+        return Reply(parts=[], unanswered=gaps, asked=asked)
+
     docs = [{"title": _title(cl), "text": _support(cl)} for cl in evidence]
+    reading = (READING[kind].format(sections="; ".join(sections)) if first
+               else ADVISORY_READING if advisory else "")
     try:
         blocks = b.claude.cited("consult_compose", message, system=COMPOSE_SYSTEM, max_tokens=16000, effort="medium",
-                                messages=compose_messages(c.document, history, message, docs,
-                                                          READING[kind].format(sections="; ".join(sections))
-                                                          if first else ""))
+                                messages=compose_messages(c.document, history, message, docs, reading))
     except NoRecording:  # offline with nothing recorded: no reply, only its gaps
         blocks = []
 
@@ -234,9 +260,9 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
             parts[-1] = Advice(parts[-1].text + text)
         else:
             parts.append(Advice(text))
-    gaps = list({(u.part, u.code): u for a in asked for u in a.unanswered}.values())
-    return Reply(parts=parts, unanswered=gaps, asked=asked,
-                 notice=notice(kind, sections, {q["section"] for q in planned}) if first else "")
+    reply_notice = (notice(kind, sections, {q["section"] for q in planned}) if first
+                    else ADVISORY_NOTICE if advisory and parts else "")
+    return Reply(parts=parts, unanswered=gaps, asked=asked, notice=reply_notice)
 
 
 _BREAK = re.compile(r"(\n[ \t]*\n\s*)")
@@ -347,6 +373,17 @@ def _turn(message: str, reply: Reply, brought: str | None = None) -> Turn:
                 reply=to_wire(reply), brought=brought)
 
 
+def _no_evidence_turn(message: str, reply: Reply) -> Turn:
+    """When an advisory or draft-free turn has zero KB evidence, return an honest UNGROUNDED
+    refusal rather than composing advice."""
+    gaps = reply.unanswered or [Unanswered(
+        part=message, mode="B", code=UnansweredCode.NO_COVERAGE,
+        detail="the knowledge base holds nothing related to this",
+    )]
+    routes = [r for a in reply.asked for r in a.routes]
+    return Turn(message=message, asked=[to_wire(RouterAnswer(question=message, routes=routes, unanswered=gaps))])
+
+
 def dispatch(c: Conversation, message: str, draft: Draft | None, user: str, b: Backends) -> Turn:
     """Pick the tools for a turn and return the completed :class:`Turn` (mutating ``c.document``,
     ``c.document_name``, and ``c.item`` when a draft attaches)."""
@@ -355,13 +392,21 @@ def dispatch(c: Conversation, message: str, draft: Draft | None, user: str, b: B
     message = message.strip()
     if not message and not draft:
         raise DraftError("invalid", "Write a message or bring a draft.")
-    if not draft and not c.document and len(message) <= MAX_DOCUMENT and is_draft(message, b):
-        draft = Draft(text=message, name=draft_name(message))
+    kind: MessageKind = "question"
+    if not draft and not c.document and len(message) <= MAX_DOCUMENT:
+        kind = classify_message(message, b)
+        if kind == "draft":
+            draft = Draft(text=message, name=draft_name(message))
     if draft:
         c.document, c.document_name, c.item = draft.text, draft.name, draft.item_id
         message = message or OPENING
         return _turn(message, opening(c, user, b, message), brought=c.document_name)
-    if not c.document and not c.turns:
+    if not c.document and not c.turns and kind == "question":
         return Turn(message=message, asked=[to_wire(answer(message, user, "both", b))])
-    return _turn(message, turn(c, message, user, b))
+    reply = turn(c, message, user, b, advisory=(kind == "consult"))
+    if not c.document and not reply.parts and not any(a.claims for a in reply.asked) and not any(
+        from_wire(a).claims for t in c.turns for a in t.asked
+    ):
+        return _no_evidence_turn(message, reply)
+    return _turn(message, reply)
 

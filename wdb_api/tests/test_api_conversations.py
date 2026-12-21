@@ -173,6 +173,8 @@ def test_a_turn_kept_in_the_old_wire_form_comes_back_in_todays(c, kb):
 
 SHORT_IDEA = "Idea: SMS price signals for fish traders from Peskas data. Anything to build on?"
 LONG_ASK = "What has Peskas recorded at landing sites in Mozambique, " + "and in which districts, " * 30 + "since 2020?"
+ADVISORY_ASK = "We want to hand over Peskas to African stakeholders with an AI environment. Is it feasible?"
+OFF_DOMAIN_ASK = "Could we build an AI sandbox for Oslo buses?"
 
 
 def test_an_idea_written_in_the_box_is_read_as_the_draft_whatever_its_length(make_client, kb):
@@ -192,6 +194,27 @@ def test_an_idea_written_in_the_box_is_read_as_the_draft_whatever_its_length(mak
     t = _turn(c, conv, message=SHORT_IDEA).json()
     assert t["reply"]["notice"] and c.get(f"/conversations/{conv['id']}").json()["document"] == SHORT_IDEA
     assert _turn(c, conv, message=SHORT_IDEA).json()["reply"]["notice"] == ""
+
+
+def test_an_advisory_message_consults_the_kb_or_refuses_when_nothing_connects(make_client, kb):
+    c = make_client(memory_backends(kb, routes={ASK: ROUTE},
+                                    kinds={ADVISORY_ASK: "consult", OFF_DOMAIN_ASK: "consult"},
+                                    asks={ADVISORY_ASK: [ASK], OFF_DOMAIN_ASK: []},
+                                    written={ASK: [{"text": "Peskas records catch.",
+                                                    "citations": [{"index": 0, "cited_text": QUOTE}]}]},
+                                    replies={ADVISORY_ASK: REPLY, OFF_DOMAIN_ASK: REPLY}))
+    conv = _start(c, message=ADVISORY_ASK)
+    (t,) = conv["turns"]
+    assert conv["document"] == "" and t["brought"] is None
+    assert t["reply"]["notice"].startswith("Checked the knowledge base")
+    assert [p["type"] for p in t["reply"]["parts"]] == ["claim", "advice"]
+    # Because no draft was attached, a real draft can still be brought later in the conversation.
+    assert _turn(c, conv, text=DOCUMENT).status_code == 200
+
+    # Zero connection to the KB: honest refusal, no advice.
+    off = _start(c, message=OFF_DOMAIN_ASK)
+    (ot,) = off["turns"]
+    assert ot["reply"] == {} and ot["asked"][0]["verdict"] == "UNGROUNDED"
 
 
 def test_turn_cost_is_captured_across_threads_persisted_and_omitted_on_replay(make_client, kb):
