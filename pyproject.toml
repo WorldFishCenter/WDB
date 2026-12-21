@@ -23,6 +23,7 @@ dependencies = [
     "pymongo>=4.15",                 # the store on Atlas
     "google-cloud-storage>=3.0",     # item files in GCS
     "google-cloud-tasks>=2.19",      # the processing queue
+    "mcp>=2.4",                      # the Claude connector (wdb_mcp), its own service
 ]
 
 [project.optional-dependencies]
@@ -33,14 +34,14 @@ dev = [
 
 [tool.setuptools]
 # Flat layout: each top-level dir is a package of the single `wdb` distribution.
-packages = ["wdb_contract", "wdb_store", "wdb_process", "wdb_answer", "wdb_api", "cost_sim", "scorecard"]
+packages = ["wdb_contract", "wdb_store", "wdb_process", "wdb_answer", "wdb_api", "wdb_mcp", "cost_sim", "scorecard"]
 
 [tool.setuptools.package-data]
 wdb_answer = ["GUIDELINES.md"]  # the answering guidelines every prompt reads
 
 [tool.pytest.ini_options]
 # `--import-mode=importlib`: two suites share a test file name (test_search.py).
-testpaths = ["wdb_contract/tests", "wdb_store/tests", "wdb_process/tests", "wdb_answer/tests", "wdb_api/tests", "scorecard/tests"]
+testpaths = ["wdb_contract/tests", "wdb_store/tests", "wdb_process/tests", "wdb_answer/tests", "wdb_api/tests", "wdb_mcp/tests", "scorecard/tests"]
 addopts = "--import-mode=importlib"
 markers = [
     "live: calls real model APIs; self-skips when unavailable",

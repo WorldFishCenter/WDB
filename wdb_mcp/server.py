@@ -1,0 +1,336 @@
+"""WDB's read tools for Claude: the evidence WDB's answering reads, with no model call.
+
+Claude answers; these tools hand it what the knowledge base holds, through the engines and gates
+WDB's own answering uses (:mod:`wdb_answer`), so WDB spends no Anthropic credit on it. Every read is
+in the caller's scope (:func:`wdb_store.scope.scope_filter`), and the caller is the verified token's
+Clerk id, never an argument. Ideas are never evidence: no search, link or dataset tool returns one.
+A gate's refusal comes back as ``status: "refused"`` with its code, and nothing in its place.
+"""
+
+import json
+from collections.abc import Callable
+from typing import Annotated, Any, Literal, NotRequired, TypedDict
+from urllib.parse import urlparse
+
+from mcp.server import MCPServer
+from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.auth.settings import AuthSettings
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
+from pydantic import BaseModel, Field
+from starlette.applications import Starlette
+
+from wdb_answer import Backends, connections, ideas, numbers, passages
+from wdb_answer.cite import label, source_name
+from wdb_answer.route import match
+from wdb_contract import UnansweredCode, __version__
+from wdb_store.models import Item, Link, Scope, Thing
+
+from .auth import ClerkVerifier
+
+WEB = "https://wdb.worldfish.digital/items/"
+MAX_CHARS = 100_000  # Claude takes a tool result of up to ~150,000 characters
+SCOPES = ["openid", "offline_access"]  # what Claude asks Clerk for: the sign-in, and a refresh token
+READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+
+INSTRUCTIONS = """WDB is WorldFish's shared knowledge base: reports, papers, datasets, notes and ideas, and the links between the projects, places, species, people and organisations they name.
+Each result names the item it comes from (title, as_of date, url on wdb.worldfish.digital).
+A search the knowledge base cannot ground comes back refused, with its reason and no passages.
+A link with basis "inferred" was concluded from its item, not stated in it.
+An item of kind "idea" is a colleague's proposal, not evidence."""
+
+ScopeArg = Annotated[Scope, Field(description='"org": approved organisation material; "mine": the '
+                                              'caller\'s own; "both": either')]
+
+
+class Entity(BaseModel):
+    """A specific thing a question names."""
+    as_written: str = Field(description="The name exactly as the question writes it")
+    english: str = Field("", description='Its usual English or scientific name ("tilápia" gives "tilapia")')
+    code: str = Field("", description='Its standard code if it has one: "iso3166:MZ", "asfis:TLP", "doi:10.…"')
+
+
+class Source(TypedDict):
+    """The item a fact comes from: cite it by title and as_of, and link the reader to url."""
+    item_id: str
+    title: str
+    source_file: str
+    as_of: str
+    url: str
+
+
+class Outcome(TypedDict):
+    status: Literal["answered", "refused"]
+    code: NotRequired[str]    # why it was refused (wdb_contract.UnansweredCode)
+    reason: NotRequired[str]
+    notice: NotRequired[str]
+
+
+class Found(TypedDict):
+    id: str
+    name: str
+    category: str
+    aliases: list[str]
+    codes: list[str]
+    description: str
+    visibility: str
+
+
+class Resolved(TypedDict):
+    matched_things: list[Found]
+    missing_entities: list[str]
+
+
+class Edge(Source):
+    subject: str
+    subject_id: str
+    relation: str
+    object: str
+    object_id: str
+    basis: Literal["extracted", "inferred", "curated"]
+    quote: str
+    note: NotRequired[str]    # a curated link's why, who added it and when
+
+
+class Connections(Outcome):
+    connected: NotRequired[bool]
+    verified_negative: NotRequired[bool]
+    edges: NotRequired[list[Edge]]
+    unknown_ids: NotRequired[list[str]]
+
+
+class Hit(Source):
+    text: str
+    location: str
+    score: float
+
+
+class Passages(Outcome):
+    passages: NotRequired[list[Hit]]
+
+
+class Dataset(Source):
+    summary: str
+    grain: str                # what one row records
+    columns: list[dict[str, Any]]
+
+
+class Datasets(TypedDict):
+    datasets: list[Dataset]
+    notice: NotRequired[str]
+
+
+class Rows(Source, Outcome):
+    sql: str
+    rows: list[dict[str, Any]]
+    row_count: int
+    grain: str
+    assumptions: list[str]
+    chart: dict[str, Any] | None
+
+
+class ItemPage(Source):
+    kind: str
+    type: str
+    state: str
+    visibility: str
+    summary: str
+    authors: list[str]
+    date: str
+    language: str
+    link: str                 # the web page or repository it was read from
+    grain: str
+    columns: list[dict[str, Any]]
+    links: list[dict[str, Any]]
+    versions: list[dict[str, str]]
+    notice: NotRequired[str]
+
+
+def token_user() -> str:
+    """The signed-in person's Clerk user id, from the access token the transport verified."""
+    token = get_access_token()
+    if token is None or not token.subject:
+        raise ToolError("Sign in to WDB first.")
+    return token.subject
+
+
+def _source(item: Item) -> dict:
+    return {"item_id": item.id, "title": label(item), "source_file": source_name(item),
+            "as_of": item.as_of, "url": WEB + item.id}
+
+
+def _thing(t: Thing) -> dict:
+    return t.model_dump(mode="json", by_alias=False, include={"id", "name", "category", "aliases", "codes",
+                                                              "description", "visibility"})
+
+
+def _support(lk: Link) -> dict:
+    """What states a link: its item's words, or a curated link's note with who added it and when."""
+    return {"quote": lk.quote} | ({"note": connections.said(lk)} if lk.basis == "curated" else {})
+
+
+def _refused(code: UnansweredCode, reason: str, **more) -> dict:
+    return {"status": "refused", "code": code.value, "reason": reason} | more
+
+
+def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[], str] = token_user) -> MCPServer:
+    """The connector over ``b``. With ``verifier`` every HTTP request needs a Clerk access token for
+    ``verifier.audience``, and the server publishes its protected-resource metadata (RFC 9728).
+    ``caller`` names the reader; tests pass one."""
+    auth = None if verifier is None else AuthSettings(
+        issuer_url=verifier.issuer, resource_server_url=verifier.audience, scopes_supported=SCOPES,
+        validate_token_resource=False)  # the verifier checks the audience itself
+    mcp = MCPServer("wdb", title="WDB", version=__version__, instructions=INSTRUCTIONS,
+                    website_url="https://wdb.worldfish.digital", token_verifier=verifier, auth=auth)
+
+    @mcp.tool(title="Find things by name", annotations=READ)
+    def wdb_resolve_entities(entities: list[Entity], scope: ScopeArg = "both") -> Resolved:
+        """The things in the knowledge base (projects, places, species, people, organisations,
+        publications, datasets) that the given names refer to, matched by name, alias or standard code,
+        else by meaning. missing_entities lists the names it holds nothing for. The ids feed
+        wdb_query_connections."""
+        routed = match(b.store, caller(), scope, [e.model_dump() for e in entities], b.embedder, b.reranker)
+        return {"matched_things": [_thing(t) for t in routed.things],
+                "missing_entities": [e["as_written"] for e in routed.missing]}
+
+    @mcp.tool(title="Links around things", annotations=READ)
+    def wdb_query_connections(
+            thing_ids: Annotated[list[str], Field(min_length=1, description="Thing ids from wdb_resolve_entities")],
+            scope: ScopeArg = "both") -> Connections:
+        """The links the knowledge base records around one thing, or between several (directly, or
+        through one thing or item between them), stated links first, at most 150. Each link names the
+        item that states it and its basis: extracted (stated in the item), curated (added by a person,
+        with their note) or inferred (concluded, not stated). Between several things with no such path,
+        verified_negative is true: the knowledge base records no connection between them."""
+        user = caller()
+        g = connections.load(b.store, user, scope, ideas(b.store, user, scope))
+        anchors = [t for t in dict.fromkeys(thing_ids) if t in g.names]
+        unknown = [t for t in thing_ids if t not in g.names]
+        if not anchors:
+            return _refused(UnansweredCode.NO_ENTITY_MATCH, "the knowledge base holds none of these things "
+                                                            "in this scope", unknown_ids=unknown)
+        links = connections.subgraph(g, anchors)
+        names = " and ".join(g.names[a] for a in anchors)
+        several = len(anchors) > 1
+        if not links and not several:
+            return _refused(UnansweredCode.NO_RELATIONSHIP,
+                            f"the knowledge base holds {names} but records no link for it", unknown_ids=unknown)
+        if not links:
+            return {"status": "answered", "code": UnansweredCode.NOT_CONNECTED.value, "connected": False,
+                    "verified_negative": True, "edges": [], "unknown_ids": unknown,
+                    "reason": f"the knowledge base records no connection between {names}: no direct link, "
+                              "no path through one thing or item"}
+        notes = []
+        if n := sum(not connections.stated(lk) for lk in links):
+            notes.append(f"{n} of {len(links)} links are inferred: concluded from their item, not stated in it.")
+        if several and not any({lk.subject, lk.object} <= set(anchors) for lk in links):
+            via = list(dict.fromkeys(g.names[x] for lk in links for x in (lk.subject, lk.object) if x not in anchors))
+            notes.append(f"No link joins {names} directly; they meet only through {', '.join(via[:5])}"
+                         f"{' and others' if len(via) > 5 else ''}. A shared place, organisation or topic is "
+                         "not by itself a working relationship.")
+        if len(links) == connections.MAX_EDGES:
+            notes.append(f"Cut at {connections.MAX_EDGES} links, stated ones first.")
+        edges = [{"subject": g.names[lk.subject], "subject_id": lk.subject, "relation": lk.relation,
+                  "object": g.names[lk.object], "object_id": lk.object, "basis": lk.basis}
+                 | _support(lk) | _source(g.items[lk.item]) for lk in links]
+        return ({"status": "answered", "edges": edges, "unknown_ids": unknown}
+                | ({"connected": True, "verified_negative": False} if several else {})
+                | ({"notice": " ".join(notes)} if notes else {}))
+
+    @mcp.tool(title="Search the documents", annotations=READ)
+    def wdb_search_passages(
+            question: str,
+            entities: Annotated[list[Entity], Field(description="Every specific thing the question names")] = [],
+            scope: ScopeArg = "both") -> Passages:
+        """Passages from the knowledge base's documents that answer the question, by keyword and
+        meaning, reranked, best first, at most 8, verbatim with their location. Refused, with no
+        passages, when nothing matched (NO_PASSAGE), the best passage scores below WDB's floor
+        (THIN_RETRIEVAL), or no passage covers a thing the question names (NO_COVERAGE): that check
+        needs the entities."""
+        user = caller()
+        routed = match(b.store, user, scope, [e.model_dump() for e in entities], b.embedder, b.reranker)
+        hits, items = passages.search(b.store, user, scope, question, b.embedder, b.reranker,
+                                      k=passages.TOP_K, exclude=ideas(b.store, user, scope))
+        if why := passages.gate(b.store, user, scope, hits, routed.things, routed.missing, items):
+            return _refused(*why)
+        return {"status": "answered",
+                "passages": [{"text": p.text, "location": passages._location(p), "score": round(s, 3)}
+                             | _source(items[p.item]) for p, s in hits]}
+
+    @mcp.tool(title="List the datasets", annotations=READ)
+    def wdb_list_datasets(scope: ScopeArg = "both") -> Datasets:
+        """The datasets wdb_query_dataset can query: what one row records (grain), and each column's
+        type, meaning and values (domain)."""
+        found = sorted((d for d in b.store.items(caller(), scope, kind="dataset") if d.table), key=lambda d: d.id)
+        out = [_source(d) | {"summary": d.summary, "grain": d.grain or "", "columns": d.table} for d in found]
+        if len(json.dumps(out, ensure_ascii=False)) <= MAX_CHARS:
+            return {"datasets": out}
+        bare = [d | {"columns": [{k: c.get(k) for k in ("name", "type", "meaning")} for c in d["columns"]]}
+                for d in out]
+        return {"datasets": bare, "notice": "Too many datasets to list each column's values here; "
+                                            "wdb_get_item gives one dataset's columns in full."}
+
+    @mcp.tool(title="Query a dataset", annotations=READ)
+    def wdb_query_dataset(
+            item_id: Annotated[str, Field(description="A dataset's item_id from wdb_list_datasets")],
+            sql: Annotated[str, Field(description="One DuckDB SELECT (WITH allowed) over the table t, which "
+                                                  "holds the dataset")],
+            assumptions: Annotated[list[str], Field(description="Every assumption the query makes: a "
+                                                                "denominator, a filter, a unit")] = []) -> Rows:
+        """The rows of one SELECT over one dataset, run with file access off and settings locked. More
+        than 50 rows is an error, never a cut result. The result carries the SQL, the dataset's grain
+        and the assumptions given, and a chart spec when the rows' shape suits one. No matching rows
+        is refused (EMPTY_RESULT)."""
+        found = [d for d in b.store.items(caller(), "both", item_id=item_id, kind="dataset") if d.table]
+        if not found:
+            raise ToolError("No dataset with that id that you may read: wdb_list_datasets lists them.")
+        d = found[0]
+        try:
+            rows = numbers.run(numbers._read_parquet(b.files, d), sql)
+        except numbers.QueryError as e:
+            raise ToolError(f"The query failed: {e}") from None
+        figure = numbers.chart(rows, sql)
+        out = _source(d) | {"status": "answered", "sql": sql.strip(), "rows": rows, "row_count": len(rows),
+                            "grain": d.grain or "", "assumptions": assumptions,
+                            "chart": figure.spec if figure else None}
+        if not rows or all(r.get("n") == 0 for r in rows):
+            return out | _refused(UnansweredCode.EMPTY_RESULT, f"no rows in {d.title} match the query")
+        return out
+
+    @mcp.tool(title="Open an item", annotations=READ)
+    def wdb_get_item(item_id: str) -> ItemPage:
+        """One item the caller may open: its description, type, dates, a dataset's columns, the links
+        found in it with their quotes (at most 150), and when each earlier version was read."""
+        # ponytail: an admin opens items here as a member does; admin reads come with the curator tools
+        found = b.store.open_items(caller(), False, item_id=item_id)
+        if not found:
+            raise ToolError("No such item.")  # never says that a private item exists
+        item = found[0]
+        links = b.store.item_links(item.id)
+        ends = list({x for lk in links for x in (lk.subject, lk.object)} - {item.id})
+        names = {t.id: t.name for t in b.store.things_by_ids(ends)} | {item.id: label(item)}
+        out = _source(item) | {
+            "kind": item.kind or "", "type": item.type or "", "state": item.state.value,
+            "visibility": item.visibility, "summary": item.summary, "authors": item.authors,
+            "date": item.date or "", "language": item.language or "", "link": item.url or "",
+            "grain": item.grain or "", "columns": item.table or [],
+            "links": [{"subject": names.get(lk.subject, lk.subject), "relation": lk.relation,
+                       "object": names.get(lk.object, lk.object), "basis": lk.basis} | _support(lk)
+                      for lk in links[:connections.MAX_EDGES]],
+            "versions": [{"received": v.received, "replaced": v.replaced} for v in item.versions]}
+        notes = ([f"Showing {connections.MAX_EDGES} of its {len(links)} links."] if len(links) > connections.MAX_EDGES else []) + (
+            ["This is an idea: a colleague's proposal, not evidence."] if item.kind == "idea" else [])
+        return out | ({"notice": " ".join(notes)} if notes else {})
+
+    return mcp
+
+
+def http_app(b: Backends, url: str, issuer: str, jwks_url: str | None = None) -> Starlette:
+    """The connector served at ``url``, the connector URL exactly as Claude is given it: the tokens'
+    audience, the metadata's ``resource``, the only Host accepted and the route served. Stateless with
+    JSON responses, so any Cloud Run instance serves any request and the service scales to zero."""
+    where = urlparse(url)
+    return build(b, ClerkVerifier(issuer, url, jwks_url)).streamable_http_app(
+        streamable_http_path=where.path, stateless_http=True, json_response=True,
+        transport_security=TransportSecuritySettings(allowed_hosts=[where.netloc]))

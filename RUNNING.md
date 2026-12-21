@@ -77,6 +77,20 @@ access list.
 started, and the reading of added items (describe, extract, match) on lines of their own; cache
 writes and reads are priced at their own rates (signed in: get a token with `await Clerk.session.getToken()` in the web app's console).
 
+**Claude connector** — [`wdb_mcp`](wdb_mcp/) is a remote MCP server that Claude reaches with the
+person's own Clerk sign-in. Its tools only read, in the reader's scope, and call no model (Voyage
+alone, for search). It is its own service, so the API is not changed for it:
+
+```bash
+WDB_MCP_URL=http://localhost:8001/mcp CLERK_ISSUER=<Clerk Frontend API URL> \
+  uv run --env-file .env uvicorn wdb_mcp.app:app --port 8001
+```
+
+`WDB_MCP_URL` is the connector URL exactly as Claude is given it: Clerk must issue tokens with it as
+`aud`, so the same URL is added in Clerk as an MCP server (dashboard → **Agents** → **MCP servers**),
+with client ID metadata documents on (**OAuth applications** → **Settings** → **Client onboarding**).
+Without a token the server answers 401 and names its metadata, `/.well-known/oauth-protected-resource/mcp`.
+
 ## Deploy
 
 GCP project `worldfish-ai-services`, region `europe-west1` (with Atlas and the `wdb-kb` bucket).
