@@ -22,12 +22,12 @@ const ONE: Record<Category, string> = {
 const SHOWN = 8; // rows of a long panel list before "Show all"
 const REGION = 3; // a cluster gets its own drawn region from this many things
 
-type Focus = { thing: string } | { cluster: number } | null;
+type Focus = { thing: string } | { cluster: number } | { item: string } | null;
 
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** The whole knowledge base a reader may see, as clusters of things, with a list of the same data. */
-export function MapView({ thing: asked }: { thing?: string }) {
+export function MapView({ thing: asked, item: askedItem }: { thing?: string; item?: string }) {
   const [data, setData] = useState<MapData | null>(() => graphQuery().peek() ?? null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<"map" | "list">("map");
@@ -40,12 +40,19 @@ export function MapView({ thing: asked }: { thing?: string }) {
   }, []);
   const model = useMemo(() => (data ? analyse(data) : null), [data]);
   const thing = focus && "thing" in focus ? focus.thing : null;
+  const focusedItem = focus && "item" in focus ? focus.item : null;
 
-  // Search everywhere opens a thing here: chosen once the map has it, and again when another is asked for.
+  // Search everywhere opens a thing here; an item page's "See on Map" opens all things of that item.
   const [opened, setOpened] = useState<string | undefined>();
-  if (asked && asked !== opened && data?.things.some((t) => t.id === asked)) {
-    setOpened(asked);
-    setFocus({ thing: asked });
+  const target = asked ? `thing:${asked}` : askedItem ? `item:${askedItem}` : undefined;
+  if (target && target !== opened && data) {
+    if (asked && data.things.some((t) => t.id === asked)) {
+      setOpened(target);
+      setFocus({ thing: asked });
+    } else if (askedItem && data.things.some((t) => t.items.includes(askedItem))) {
+      setOpened(target);
+      setFocus({ item: askedItem });
+    }
   }
 
   if (error) return <div className={m.notice} role="alert">The map could not load: {error}</div>;
@@ -89,6 +96,9 @@ export function MapView({ thing: asked }: { thing?: string }) {
         {thing ? (
           <ThingPanel model={model} data={data} id={thing} depth={depth} setDepth={setDepth}
                       onSelect={(t) => setFocus({ thing: t })} onBack={() => setFocus(null)} />
+        ) : focusedItem ? (
+          <ItemPanel model={model} data={data} id={focusedItem}
+                     onSelect={(t) => setFocus({ thing: t })} onBack={() => setFocus(null)} />
         ) : (
           <Overview model={model} data={data} hidden={hidden} setHidden={setHidden} focus={focus} onFocus={setFocus} />
         )}
@@ -169,6 +179,7 @@ function Canvas({ model, data, focus, depth, hidden, onFocus }: {
     if (!cy) return;
     let lit: Set<string> | null = null;
     if (focus && "thing" in focus) lit = neighbourhood(model, focus.thing, depth);
+    else if (focus && "item" in focus) lit = new Set(data.things.filter((t) => t.items.includes(focus.item)).map((t) => t.id));
     else if (focus) lit = new Set(model.clusters[focus.cluster].things);
     cy.batch(() => {
       cy.elements().removeClass("faded hl sel lit");
@@ -182,6 +193,8 @@ function Canvas({ model, data, focus, depth, hidden, onFocus }: {
       if (focus && "thing" in focus) {
         cy.getElementById(focus.thing).addClass("sel");
         on.not(".sel").sort((a, b) => b.data("items") - a.data("items")).slice(0, 15).addClass("lit");
+      } else if (focus && "item" in focus) {
+        on.sort((a, b) => b.data("items") - a.data("items")).slice(0, 20).addClass("lit");
       }
     });
     onScreen(cy);
@@ -192,7 +205,7 @@ function Canvas({ model, data, focus, depth, hidden, onFocus }: {
     const fit = { eles: on.length === 1 ? on : on.union(on.parents()), padding: on.length === 1 ? 160 : 40 };
     if (reduced()) cy.fit(fit.eles, fit.padding);
     else cy.animate({ fit }, { duration: 250, easing: "ease-out-cubic" });
-  }, [focus, depth, model]);
+  }, [focus, depth, model, data]);
 
   const zoom = (f: number) => {
     const cy = cyRef.current;
@@ -504,6 +517,71 @@ function Rows<T>({ items, render, className = m.rows }: {
   );
 }
 
+// ---------------------------------------------------------------- the panel, one item
+function ItemPanel({ model, data, id, onSelect, onBack }: {
+  model: MapModel; data: MapData; id: string; onSelect: (id: string) => void; onBack: () => void;
+}) {
+  const item = data.items[id];
+  const things = useMemo(
+    () => data.things.filter((t) => t.items.includes(id)).sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name)),
+    [data.things, id],
+  );
+  const links = useMemo(
+    () => data.links.filter((l) => l.item === id && model.byId.has(l.subject) && model.byId.has(l.object)),
+    [data.links, model.byId, id],
+  );
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => ref.current?.focus(), [id]);
+
+  return (
+    <div className={m.sections}>
+      <button type="button" className={m.linkBtn} onClick={onBack}>Back to the whole map</button>
+      <header className={m.thingHead}>
+        <h2 ref={ref} tabIndex={-1} className={m.thingName}>{item?.title || "Item"}</h2>
+        <p className={m.muted}>
+          {count(things.length, "thing")} on the map · {count(links.length, "link")} stated
+        </p>
+        <Link href={`/items/${id}`} className={m.ask}>Open item page</Link>
+      </header>
+
+      <section aria-labelledby="map-item-things">
+        <h3 id="map-item-things" className={m.h2}>What it is about</h3>
+        {things.length ? (
+          <Rows items={things} render={(t) => (
+            <button type="button" className={m.row} onClick={() => onSelect(t.id)}>
+              <span className={m.rowName}><Swatch category={t.category} /> {t.name}</span>
+              <span className={m.muted}>{ONE[t.category]}</span>
+            </button>
+          )} />
+        ) : <p className={m.empty}>No thing on the map is linked to this item.</p>}
+      </section>
+
+      {links.length > 0 && (
+        <section aria-labelledby="map-item-links">
+          <h3 id="map-item-links" className={m.h2}>Links stated by this item</h3>
+          <Rows items={links} className={m.links} render={(l) => {
+            const s = model.byId.get(l.subject)!;
+            const o = model.byId.get(l.object)!;
+            return (
+              <div className={m.link}>
+                <p className={m.fact}>
+                  <button type="button" className={m.thingLink} onClick={() => onSelect(s.id)}>
+                    <Swatch category={s.category} /> {s.name}
+                  </button>{" "}
+                  <span className={l.basis === "inferred" ? m.relInferred : m.rel}>{l.relation}</span>{" "}
+                  <button type="button" className={m.thingLink} onClick={() => onSelect(o.id)}>
+                    <Swatch category={o.category} /> {o.name}
+                  </button>
+                </p>
+              </div>
+            );
+          }} />
+        </section>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- the panel, one thing
 function ThingPanel({ model, data, id, depth, setDepth, onSelect, onBack }: {
   model: MapModel; data: MapData; id: string; depth: 1 | 2; setDepth: (d: 1 | 2) => void;
@@ -536,16 +614,22 @@ function ThingPanel({ model, data, id, depth, setDepth, onSelect, onBack }: {
 
       {links.length > 0 && (
         <div className={m.depth}>
-          <span id="map-depth">Light up</span>
+          <span id="map-depth">Show</span>
           <div className={m.segmented} role="group" aria-labelledby="map-depth">
             {([1, 2] as const).map((d) => (
-              <button key={d} type="button" aria-pressed={depth === d}
-                      className={`${m.segBtn} ${depth === d ? m.segOn : ""}`} onClick={() => setDepth(d)}>
-                {d === 1 ? "Its links" : "Two links out"}
+              <button
+                key={d}
+                type="button"
+                aria-pressed={depth === d}
+                title={d === 1 ? "Directly connected to this" : "Also include connections of connections"}
+                className={`${m.segBtn} ${depth === d ? m.segOn : ""}`}
+                onClick={() => setDepth(d)}
+              >
+                {d === 1 ? "Direct" : "Up to 2 steps"}
               </button>
             ))}
           </div>
-          <span className={m.muted}>{count(near, "thing")}</span>
+          <span className={m.muted}>{near} connected</span>
         </div>
       )}
 

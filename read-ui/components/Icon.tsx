@@ -30,7 +30,8 @@ export type IconName =
   | "sun" //    the light theme
   | "moon" //   the dark theme
   | "screen" // the device's theme
-  | "chevron"; // a menu that opens below
+  | "chevron" // a menu that opens below
+  | "help"; //   quickstart & help menu
 
 const PATHS: Record<IconName, React.ReactNode> = {
   sun: (
@@ -40,6 +41,13 @@ const PATHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   chevron: <path d="m6 9 6 6 6-6" />,
+  help: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.25a2.5 2.5 0 0 1 4.8.9c0 1.6-2.3 2.1-2.3 3.35" />
+      <path d="M12 16.75h.01" />
+    </>
+  ),
   moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />,
   screen: (
     <>

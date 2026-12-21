@@ -8,10 +8,13 @@ import { getAddSnapshot, subscribeAdd } from "@/lib/addStore";
 import type { AdminCounts } from "@/lib/admin";
 import { activeAddCount, activeChatCount, selectActivity, type Health } from "@/lib/appRuntime";
 import { getChatSnapshot, subscribeChat } from "@/lib/chatStore";
+import { evaluateWelcomeOnLoad, markQuickstartStep, openWelcome } from "@/lib/quickstartStore";
 import { getTasksSnapshot, subscribeTasks } from "@/lib/tasksStore";
 import { APP_VERSION, formatVersion } from "@/lib/version";
 import { BrandMark } from "./BrandMark";
 import { Icon } from "./Icon";
+import { MobileNav } from "./MobileNav";
+import { WelcomeDialog } from "./quickstart/WelcomeDialog";
 import { SearchPalette } from "./search/SearchPalette";
 import { ThemeMenu } from "./ThemeMenu";
 import { useHeaderStatus } from "./useAppState";
@@ -34,6 +37,20 @@ const ADMIN = [
 ];
 const ABOUT = { href: "/about", label: "About" };
 
+function sectionLabel(pathname: string): string {
+  if (pathname === "/" || pathname.startsWith("/c/")) return "Ask";
+  if (pathname.startsWith("/library")) return "Library";
+  if (pathname.startsWith("/map")) return "Map";
+  if (pathname.startsWith("/overview")) return "Overview";
+  if (pathname.startsWith("/add")) return "Add";
+  if (pathname.startsWith("/review")) return "Review";
+  if (pathname.startsWith("/feedback")) return "Feedback";
+  if (pathname.startsWith("/duplicates")) return "Duplicates";
+  if (pathname.startsWith("/about")) return "About";
+  if (pathname.startsWith("/items/")) return "Item";
+  return "";
+}
+
 /**
  * The one app bar for every view: the product name, where you can go, and — in plain words — the
  * state of the service, checked here so every view shows it. `health` fixes it (the offline
@@ -45,6 +62,7 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
   const { user } = useUser();
   const admin = user?.publicMetadata?.role === "admin";
   const [searching, setSearching] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const mac = useSyncExternalStore(() => () => {}, () => /Mac|iPhone|iPad/.test(navigator.userAgent), () => false);
   const chat = useSyncExternalStore(subscribeChat, getChatSnapshot, getChatSnapshot);
   const add = useSyncExternalStore(subscribeAdd, getAddSnapshot, getAddSnapshot);
@@ -52,25 +70,46 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
   const chatActive = activeChatCount(chat);
   const addActive = activeAddCount(add);
   const counts = health !== undefined || !admin ? null : headerStatus.adminCounts;
+  const adminTotal = (counts?.review ?? 0) + (counts?.duplicates ?? 0);
   const currentHealth = health !== undefined ? health : headerStatus.health;
   const version = formatVersion(APP_VERSION, currentHealth?.version);
+  const mobileTitle = sectionLabel(pathname);
 
   const activity = selectActivity(pathname, chat, add, tasks);
 
-  // Cmd+K or Ctrl+K opens Search everywhere from any page, and closes it again.
+  // Cmd+K or Ctrl+K (or checklist trigger) opens Search everywhere from any page.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSearching((o) => !o);
+        setSearching((o) => {
+          if (!o) markQuickstartStep("search");
+          return !o;
+        });
       }
     };
+    const onOpenSearch = () => {
+      markQuickstartStep("search");
+      setSearching(true);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("wdb:open-search", onOpenSearch);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("wdb:open-search", onOpenSearch);
+    };
   }, []);
 
+  // Auto-open the Welcome dialog once for brand-new users (0 conversations) on Ask.
+  const conversationCount = chat.list?.length ?? null;
+  useEffect(() => {
+    if (health !== undefined || conversationCount === null) return;
+    evaluateWelcomeOnLoad(pathname, conversationCount);
+  }, [health, pathname, conversationCount]);
+
   return (
-    <header className={styles.bar}>
+    <>
+      <header className={styles.bar}>
       <div className={styles.inner}>
         <div className={styles.brandGroup}>
           <Link href="/" className={styles.brand} aria-label="WorldFish Digital Brain, home">
@@ -82,6 +121,7 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
               WDB
             </span>
           </Link>
+          {mobileTitle && <span className={styles.mobilePage}>{mobileTitle}</span>}
           {version.label && (
             <Link
               href="/about#contact"
@@ -127,19 +167,53 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
               )}
             </span>
           )}
-          <button type="button" className={styles.search} onClick={() => setSearching(true)}
+          <button type="button" className={styles.search} onClick={() => (markQuickstartStep("search"), setSearching(true))}
             aria-label="Search everywhere" aria-keyshortcuts="Meta+K Control+K">
             <Icon name="search" size={16} />
             <span className={styles.searchText}>Search</span>
             <kbd className={styles.searchKey}>{mac ? "⌘K" : "Ctrl K"}</kbd>
           </button>
           {status ?? <ApiStatus health={currentHealth} />}
-          <ThemeMenu />
+          <span className={styles.desktopOnly}>
+            <button
+              type="button"
+              className={styles.iconBtn}
+              onClick={openWelcome}
+              aria-label="Quickstart"
+              title="Quickstart"
+            >
+              <Icon name="help" size={16} />
+            </button>
+            <ThemeMenu />
+          </span>
           <UserButton />
+          <button
+            type="button"
+            className={`${styles.iconBtn} ${styles.mobileMenuBtn}`}
+            onClick={() => setNavOpen(true)}
+            aria-label="Open navigation"
+            aria-expanded={navOpen}
+          >
+            <Icon name="menu" size={17} />
+            {admin && adminTotal > 0 && <span className={styles.mobileMenuDot} aria-hidden />}
+          </button>
         </div>
       </div>
+      </header>
       <SearchPalette open={searching} onClose={() => setSearching(false)} />
-    </header>
+      {health === undefined && <WelcomeDialog />}
+      <MobileNav
+        open={navOpen}
+        onClose={() => setNavOpen(false)}
+        pathname={pathname}
+        admin={admin}
+        counts={counts}
+        chatActive={chatActive}
+        addActive={addActive}
+        versionLabel={version.label}
+        versionTitle={version.title}
+      />
+    </>
   );
 }
 

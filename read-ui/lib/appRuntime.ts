@@ -6,8 +6,9 @@
 
 import { adminCounts, adminCountsQuery, type AdminCounts } from "./admin";
 import { dismissLastCreated, onAddPathChange, resetAddStore, type AddState } from "./addStore";
-import { activeChatTarget, dismissReady, onChatPathChange, resetChatStore, type ChatState } from "./chatStore";
+import { dismissReady, activeChatTarget, onChatPathChange, resetChatStore, type ChatState } from "./chatStore";
 import { setSessionUser } from "./coreClient";
+import { onQuickstartPathChange, syncQuickstartUser } from "./quickstartStore";
 import { dismissTask, onTasksPathChange, resetTasksStore, type BackgroundTask } from "./tasksStore";
 
 export interface Health {
@@ -92,6 +93,7 @@ let activeUserId: string | null | undefined = undefined;
 /** Update the active Clerk user id; resets every module store when switching to a different user. */
 export function onUserChange(userId: string | null): void {
   setSessionUser(userId);
+  syncQuickstartUser(userId);
   if (activeUserId !== undefined && activeUserId !== userId) {
     resetChatStore();
     resetAddStore();
@@ -106,6 +108,7 @@ export function onPathChange(pathname: string): void {
   onChatPathChange(pathname);
   onAddPathChange(pathname);
   onTasksPathChange(pathname);
+  onQuickstartPathChange(pathname);
 }
 
 /** Reset runtime user tracking (for tests). */

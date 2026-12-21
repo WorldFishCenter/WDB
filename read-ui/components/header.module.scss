@@ -1,5 +1,7 @@
-// Below this the brand and search shrink, so the nav's links fit beside them (it needs ~430 px for an admin).
+// Below $compact the brand and search shrink so the inline nav fits beside them.
+// Below $mobile the inline nav and secondary utilities move into the slide-over MobileNav drawer.
 $compact: 1150px;
+$mobile: 860px;
 
 .bar {
   position: sticky;
@@ -20,17 +22,33 @@ $compact: 1150px;
   align-items: center;
   gap: var(--wf-space-6);
 
-  @media (max-width: 640px) {
+  @media (max-width: $mobile) {
     padding: 0 var(--wf-space-4);
-    gap: var(--wf-space-4);
+    gap: var(--wf-space-3);
   }
 }
 
 .brandGroup {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
   flex: none;
+}
+
+.mobilePage {
+  display: none;
+  font-size: var(--wf-text-body);
+  font-weight: 600;
+  color: var(--wf-ink);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @media (max-width: $mobile) {
+    display: inline;
+  }
 }
 
 .brand {
@@ -98,8 +116,8 @@ $compact: 1150px;
     display: inline;
   }
 
-  // On a phone the mark alone, so every link fits beside the search and the account.
-  @media (max-width: 420px) {
+  // On mobile the current section title sits beside the mark instead of repeating WDB.
+  @media (max-width: $mobile) {
     display: none;
   }
 }
@@ -111,6 +129,10 @@ $compact: 1150px;
   gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
+
+  @media (max-width: $mobile) {
+    display: none;
+  }
 }
 
 .navLink {
@@ -459,4 +481,188 @@ $compact: 1150px;
 
 .dot_down {
   background: var(--wf-danger);
+}
+
+.desktopOnly {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wf-space-3);
+
+  @media (max-width: $mobile) {
+    display: none;
+  }
+}
+
+// Declared after .iconBtn so display: none wins on desktop (> $mobile).
+.mobileMenuBtn {
+  display: none;
+  position: relative;
+
+  @media (max-width: $mobile) {
+    display: inline-flex;
+  }
+}
+
+.mobileMenuDot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--wf-ink);
+  box-shadow: 0 0 0 2px var(--wf-paper);
+}
+
+// ---- Mobile slide-over navigation drawer (≤ $mobile) ----
+
+.drawerScrim {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: var(--wf-scrim);
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 210;
+  width: min(312px, 86vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--wf-paper);
+  border-left: 1px solid var(--wf-rule-strong);
+  box-shadow: var(--wf-shadow-3);
+}
+
+.drawerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wf-space-2);
+  height: var(--wf-header-h);
+  padding: 0 var(--wf-space-3) 0 var(--wf-space-4);
+  border-bottom: 1px solid var(--wf-rule);
+  flex: none;
+}
+
+.drawerBrandText {
+  font-size: var(--wf-text-meta);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--wf-ink);
+}
+
+.drawerScroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--wf-space-3) var(--wf-space-3) var(--wf-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--wf-space-5);
+}
+
+.drawerSection {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+.drawerLabel {
+  margin: 0 0 4px;
+  padding: 0 10px;
+  font-size: var(--wf-text-caption);
+  font-weight: 600;
+  color: var(--wf-ink-faint);
+}
+
+.drawerItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wf-space-2);
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--wf-radius-md);
+  background: none;
+  color: var(--wf-ink-2);
+  font-size: var(--wf-text-body);
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--wf-ground);
+    color: var(--wf-ink);
+  }
+}
+
+.drawerItemActive {
+  background: var(--wf-track);
+  color: var(--wf-ink);
+
+  &:hover {
+    background: var(--wf-track);
+  }
+}
+
+.drawerFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wf-space-3);
+  padding: var(--wf-space-3) var(--wf-space-4);
+  border-top: 1px solid var(--wf-rule);
+  background: var(--wf-ground);
+  flex: none;
+}
+
+.themeSeg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--wf-radius-md);
+  background: var(--wf-track);
+}
+
+.themeSegBtn {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--wf-radius-sm);
+  background: none;
+  color: var(--wf-ink-muted);
+  font-size: var(--wf-text-caption);
+  font-weight: 500;
+
+  &:hover {
+    color: var(--wf-ink);
+  }
+}
+
+.themeSegOn {
+  background: var(--wf-raised);
+  color: var(--wf-ink);
+  box-shadow: var(--wf-shadow-seg);
+}
+
+.drawerVersion {
+  font-size: var(--wf-text-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--wf-ink-faint);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--wf-ink-muted);
+    text-decoration: underline;
+  }
 }
