@@ -139,3 +139,18 @@
   font-size: var(--wf-text-meta);
   color: var(--wf-ink-3);
 }
+
+.sideLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--wf-doc);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--wf-accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}

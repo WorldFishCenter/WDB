@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { Draft, Message } from "@/lib/conversations";
+import { openWelcome } from "@/lib/quickstartStore";
 import a from "@/components/answer/answer.module.scss";
 import { Composer } from "./Composer";
 import c from "./chat.module.scss";
@@ -99,13 +100,17 @@ export function Intro({
                 WDB’s advice
               </dt>
               <dd>
-                When you bring a draft, WDB may suggest what to build on. Its advice is labelled, apart from what the
-                knowledge base holds.
+                When you ask a feasibility or strategy question, or bring a draft, WDB may add clearly labelled advice
+                grounded in what the knowledge base holds.
               </dd>
             </div>
           </dl>
           <p className={styles.sideMore}>
-            Something missing? <Link href="/add">Add it to the knowledge base</Link>.
+            New here?{" "}
+            <button type="button" className={styles.sideLink} onClick={openWelcome}>
+              Open quickstart
+            </button>
+            . Something missing? <Link href="/add">Add it to the knowledge base</Link>.
           </p>
         </aside>
       </div>

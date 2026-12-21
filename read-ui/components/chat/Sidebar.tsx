@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { Icon } from "@/components/Icon";
+import { Checklist } from "@/components/quickstart/Checklist";
 import { groups, listConversations, type ConversationSummary } from "@/lib/conversations";
 import s from "@/components/ingestion/ingest.module.scss";
 import { NEW, useChat } from "@/components/useAppState";
@@ -68,6 +69,8 @@ export function Sidebar() {
           placeholder="Search your conversations"
           aria-label="Search your conversations"
         />
+
+        {!searching && <Checklist onCloseDrawer={() => setDrawer(false)} />}
 
         {pending[NEW] && !pending[NEW].done && (
           <Link href="/" className={c.sideRow} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setDrawer(false)}>
