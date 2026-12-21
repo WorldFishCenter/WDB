@@ -49,7 +49,8 @@ def _location(p: Passage) -> str:
 
 
 def gate(store: Store, user: str, scope: Scope, hits: list[tuple[Passage, float]],
-         things: list[Thing], missing: list[dict]) -> tuple[UnansweredCode, str] | None:
+         things: list[Thing], missing: list[dict],
+         items: dict[str, Item] | None = None) -> tuple[UnansweredCode, str] | None:
     """Why Mode B must refuse, or None if it may answer."""
     if not hits:
         return UnansweredCode.NO_PASSAGE, "no passage in the knowledge base matched"
@@ -57,7 +58,11 @@ def gate(store: Store, user: str, scope: Scope, hits: list[tuple[Passage, float]
     if best < FLOOR:
         return UnansweredCode.THIN_RETRIEVAL, (f"best passage scored {best:.2f}, below the "
                                                f"floor {FLOOR:.2f}: too thin to answer")
-    text = " ".join(flat(p.text) for p, _ in hits)
+    # Match what the reranker read: each passage together with its item's title and summary.
+    text = " ".join(
+        flat(f"{items[p.item].title} {items[p.item].summary} {p.text}" if items and p.item in items else p.text)
+        for p, _ in hits
+    )
     absent = [e["as_written"] for e in missing
               if not any(n and flat(n) in text for n in (e["as_written"], e["english"]))]
     if absent:
@@ -77,7 +82,7 @@ def gate(store: Store, user: str, scope: Scope, hits: list[tuple[Passage, float]
 def answer(store: Store, user: str, scope: Scope, question: str, things: list[Thing], missing: list[dict],
            embedder, reranker, claude: Claude, exclude: frozenset[str] = frozenset()) -> Answer:
     hits, items = search(store, user, scope, question, embedder, reranker, k=TOP_K, exclude=exclude)
-    if why := gate(store, user, scope, hits, things, missing):
+    if why := gate(store, user, scope, hits, things, missing, items):
         return refusal(question, "B", *why)
 
     passages = [p for p, _ in hits]

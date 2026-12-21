@@ -27,7 +27,7 @@ Ask every mode the question needs: a question asking for facts and a figure asks
 
 List every specific thing the question names: a person, organisation, place, project or initiative, publication, dataset or species. Do not list general topics (aquaculture, nutrition, catch, gear) as entities. For each give:
 - as_written: exactly as it appears in the question;
-- english: its usual English or scientific name ("tilápia" gives "tilapia"; the same as as_written when already English);
+- english: its usual English or scientific name ("tilápia" gives "tilapia"; demonyms and misspellings give the place name, e.g. "Kenyan" gives "Kenya", "africani" gives "Africa"; the same as as_written when already English);
 - code: a standard code when it has one ("iso3166:MZ" for a country, "asfis:TLP" for a species, "doi:10.…" for a paper), otherwise "";
 - category: one of person, organisation, place, project, publication, dataset, species."""
 

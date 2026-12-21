@@ -18,7 +18,7 @@ from typing import Any
 
 from wdb_contract import Route, RouterAnswer, merge
 from wdb_process.claude import Claude, LiveClaude
-from wdb_store.models import Scope
+from wdb_store.models import Scope, Thing
 from wdb_store.store import Store
 
 from . import connections, numbers, passages
@@ -55,10 +55,10 @@ def ideas(store: Store, user: str, scope: Scope) -> frozenset[str]:
     return frozenset(i.id for i in store.items(user, scope, brief=True, kind="idea"))
 
 
-def answer(question: str, user: str, scope: Scope, b: Backends,
-           exclude: frozenset[str] = frozenset()) -> RouterAnswer:
-    """``exclude``: other items that are never evidence for this answer (a consultation's own item).
-    Ideas never are: every mode answers without them."""
+def _answer(question: str, user: str, scope: Scope, b: Backends,
+            exclude: frozenset[str] = frozenset()) -> tuple[RouterAnswer, list[Thing]]:
+    """Run :func:`answer` and also return the matched :class:`Thing` anchors (for callers such as
+    consulting that surface related colleagues' ideas without re-routing)."""
     exclude = exclude | ideas(b.store, user, scope)
     routed = route(b.store, user, scope, question, b.claude, b.embedder, b.reranker)
     named = ", ".join(t.name for t in routed.things) or "nothing found"
@@ -81,4 +81,11 @@ def answer(question: str, user: str, scope: Scope, b: Backends,
             futures = [pool.submit(copy_context().run, run) for run in jobs]
             for f in futures:
                 merge(ra, f.result())
-    return ra
+    return ra, routed.things
+
+
+def answer(question: str, user: str, scope: Scope, b: Backends,
+           exclude: frozenset[str] = frozenset()) -> RouterAnswer:
+    """``exclude``: other items that are never evidence for this answer (a consultation's own item).
+    Ideas never are: every mode answers without them."""
+    return _answer(question, user, scope, b, exclude)[0]

@@ -1,6 +1,6 @@
 # Using the WorldFish Digital Brain
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue) · [CHANGELOG](CHANGELOG.md)
+![Version](https://img.shields.io/badge/version-1.0.1-blue) · [CHANGELOG](CHANGELOG.md)
 
 The Digital Brain (WDB) is a web app. You sign in with your email (you need an invitation: ask an
 admin), then **ask** questions and talk through your own work in one conversation window, browse

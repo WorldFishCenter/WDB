@@ -292,3 +292,19 @@ export const MODE_WORD: Record<Mode, string> = {
   B: "From documents",
   C: "Computed from data",
 };
+
+/** Known KB entity names the router matched on an answer's routes, deduplicated in order. */
+export function matchedNames(answer: Pick<RouterAnswer, "routes">): string[] {
+  const seen = new Set<string>();
+  for (const r of answer.routes) {
+    const i = r.reason.indexOf("names:");
+    if (i < 0) continue;
+    const raw = r.reason.slice(i + "names:".length).trim();
+    if (!raw || raw.toLowerCase() === "nothing found") continue;
+    for (const part of raw.split(",")) {
+      const name = part.trim();
+      if (name) seen.add(name);
+    }
+  }
+  return [...seen];
+}

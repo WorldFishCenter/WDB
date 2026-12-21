@@ -14,6 +14,7 @@ import {
   groupDigits,
   headlineNumber,
   marginEntries,
+  matchedNames,
   stackNotes,
   linkCitations,
   parseCiteHref,
@@ -214,4 +215,18 @@ test("formatCell groups amounts but not periods or codes", () => {
     ["23,456.75", "1,234", "2001", "51234", "Beira", "—"],
   );
   assert.equal(columnWords("avg_catch_per_trip_kg"), "avg catch per trip kg");
+});
+
+test("matchedNames extracts deduplicated KB entity names from routes and ignores nothing found", () => {
+  assert.deepEqual(
+    matchedNames({
+      routes: [
+        { mode: "A", reason: "connections; names: Peskas, Mozambique" },
+        { mode: "B", reason: "passages; names: Peskas, Kenya" },
+      ],
+    }),
+    ["Peskas", "Mozambique", "Kenya"],
+  );
+  assert.deepEqual(matchedNames({ routes: [{ mode: "B", reason: "passages; names: nothing found" }] }), []);
+  assert.deepEqual(matchedNames({ routes: [{ mode: "B", reason: "signal: impact/effect" }] }), []);
 });
