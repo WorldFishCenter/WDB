@@ -289,6 +289,16 @@ OFF_DOMAIN = "We want to build an AI sandbox for managing municipal buses in Osl
 
 def test_advisory_message_consults_the_kb_advises_and_keeps_draft_slot_free(kb):
     from wdb_answer.consult import ADVISORY_NOTICE, ADVISORY_READING, dispatch
+    from wdb_store.models import Item, State
+    from wdb_store.store import _doc
+
+    store, _ = kb
+    bob_idea = "c" * 32
+    store._insert("items", [_doc(Item(id=bob_idea, owner="bob", owner_name="Bob",
+                                      state=State.ORG, visibility="org", kind="idea",
+                                      title="AI helper for Peskas", summary="AI helper"))])
+    store.add_links(bob_idea, [Link(id="bi1", subject=bob_idea, relation="about", object="peskas",
+                                    quote="Peskas", **LINK)])
 
     c = Conversation(owner="ana")
     b = memory_backends(kb, routes=ROUTES, written=WRITTEN,
@@ -300,6 +310,10 @@ def test_advisory_message_consults_the_kb_advises_and_keeps_draft_slot_free(kb):
     assert [p["type"] for p in t.reply["parts"]] == ["claim", "advice"]
     assert [a["question"] for a in t.asked] == [ASK]
     assert ADVISORY_READING in _compose_text(b)
+    # Colleagues' shared ideas about the matched entities are listed as ideas, never cited.
+    assert t.reply["ideas"] == [{"item": bob_idea, "title": "AI helper for Peskas",
+                                 "by": "Bob", "shares": ["Peskas"]}]
+    assert all(ct["item"] != bob_idea for p in t.reply["parts"] if p["type"] == "claim" for ct in p["citations"])
 
 
 def test_off_domain_advisory_with_no_planned_questions_refuses_without_advice(kb):

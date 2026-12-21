@@ -1,3 +1,25 @@
+# WDB 1.0.1
+
+WDB can now help you think through ideas, feasibility and strategy questions using what WorldFish
+already knows—while staying honest when the knowledge base has nothing to build on.
+
+* **NEW Think through feasibility and strategy questions.** Ask open-ended questions like *"Is it
+  feasible to…?"* or *"How could we…?"* without attaching a document. WDB checks the knowledge base
+  for relevant background, cites what it finds, and adds clearly labelled advice grounded in those
+  sources—while leaving room to attach a draft later in the conversation.
+* **NEW No guesswork on unfamiliar topics.** If a question has no connection to anything in the
+  knowledge base, WDB says so plainly and does not offer invented advice.
+* **NEW Related colleague ideas.** When WDB helps you think through a topic, it also surfaces
+  related ideas shared by colleagues (shown separately, never treated as evidence).
+* **IMPROVED Smarter matching and clearer refusals.** Recognises regional adjectives and small
+  typos (such as *"Kenyan"* or *"African"*) better, and when WDB knows about a topic but cannot
+  answer your exact question, it says so instead of claiming the topic isn't covered.
+* **IMPROVED Smoother multitasking across pages.** Uploads, answers and review actions keep running
+  in the background with a status indicator as you move around the app, alongside a live session
+  cost view.
+
+---
+
 # WDB 1.0.0
 
 The first full platform release of the **WorldFish Digital Brain** — moving from a local,

@@ -30,7 +30,7 @@ from wdb_process.receive import Unreadable
 from wdb_store import gate
 from wdb_store.models import Conversation, Turn
 
-from . import Backends, answer, connections
+from . import Backends, _answer, answer, connections
 from .cite import RULES, sentences, verify_cited_blocks
 from .idea import by_meaning, link_sections, related_ideas
 from .route import route
@@ -226,9 +226,11 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
     kind, sections = plan.get("kind", "other"), plan.get("sections", [])
     # The questions are independent: asked side by side, a turn takes as long as its slowest one.
     with ThreadPoolExecutor(max_workers=cap) as pool:
-        futures = [pool.submit(copy_context().run, answer, q["question"], user, SCOPE, b, exclude=exclude)
+        futures = [pool.submit(copy_context().run, _answer, q["question"], user, SCOPE, b, exclude)
                    for q in planned]
-        asked = [*extra, *(f.result() for f in futures)]
+        results = [f.result() for f in futures]
+    asked = [*extra, *(ra for ra, _ in results)]
+    anchors = list({t.id: t for _, ts in results for t in ts}.values())
 
     gaps = list({(u.part, u.code): u for a in asked for u in a.unanswered}.values())
     earlier = [cl for t in c.turns for a in t.asked for cl in from_wire(a).claims]
@@ -262,7 +264,8 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
             parts.append(Advice(text))
     reply_notice = (notice(kind, sections, {q["section"] for q in planned}) if first
                     else ADVISORY_NOTICE if advisory and parts else "")
-    return Reply(parts=parts, unanswered=gaps, asked=asked, notice=reply_notice)
+    colleagues_ideas = related_ideas(b.store, user, anchors, exclude) if advisory and parts and anchors else []
+    return Reply(parts=parts, unanswered=gaps, asked=asked, notice=reply_notice, ideas=colleagues_ideas)
 
 
 _BREAK = re.compile(r"(\n[ \t]*\n\s*)")

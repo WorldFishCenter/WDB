@@ -120,6 +120,22 @@ def test_the_passage_gate_refuses(kb, entities, score, code):
     assert [u.code for u in ans.unanswered] == [code]
 
 
+def test_the_passage_gate_checks_item_title_and_summary_for_missing_entities(kb):
+    store, _ = kb
+    store.update_item(DOC, {"summary": "Small-scale fisheries monitoring across East Africa."})
+    q = "How does Peskas support African stakeholders?"
+    ans = answer(q, "ana", "org", backends(
+        kb,
+        routes={q: {"modes": ["B"], "entities": [
+            entity("Peskas", category="project"),
+            entity("africani", english="Africa", category="place"),
+        ]}},
+        written={q: _written(QUOTE)},
+        score=0.9,
+    ))
+    assert ans.verdict is Verdict.GROUNDED
+
+
 def plan(sql, **kw):
     return {"outcome": "query", "item": DATA, "sql": sql, "description": "Average catch per trip in Beira:",
             "assumptions": [], "reason": "", "candidates": []} | kw
