@@ -77,6 +77,22 @@ access list.
 started, and the reading of added items (describe, extract, match) on lines of their own; cache
 writes and reads are priced at their own rates (signed in: get a token with `await Clerk.session.getToken()` in the web app's console).
 
+**Claude connector** — [`wdb_mcp`](wdb_mcp/) is a remote MCP server that Claude reaches with the
+person's own Clerk sign-in. Its tools only read, in the reader's scope, and call no model (Voyage
+alone, for search). It is its own service, so the API is not changed for it:
+
+```bash
+WDB_MCP_URL=http://localhost:8001/mcp CLERK_ISSUER=<Clerk Frontend API URL> \
+  uv run --env-file .env uvicorn wdb_mcp.app:app --port 8001
+```
+
+`WDB_MCP_URL` is the connector URL exactly as Claude is given it: the tokens' audience, the only
+host the server answers and the route it serves. Clerk issues such tokens once its instance has, in
+`/instance/oauth_application_settings`, `client_id_metadata_documents_advertised` (Claude registers
+itself with a client ID metadata document) and `aud_claim_enabled` (the token's `aud` is the URL Claude
+asks for); dynamic client registration stays off. Without a token the server answers 401 and names
+its metadata, `/.well-known/oauth-protected-resource/mcp`.
+
 ## Deploy
 
 GCP project `worldfish-ai-services`, region `europe-west1` (with Atlas and the `wdb-kb` bucket).
@@ -90,6 +106,7 @@ GCP project `worldfish-ai-services`, region `europe-west1` (with Atlas and the `
 | Atlas access | all egress leaves through Cloud NAT `wdb-nat` (router `wdb-router`) from the static IP `wdb-egress`, the only address on Atlas's access list for Cloud Run |
 | Sign-in | Clerk application `WDB`, production instance on `wdb.worldfish.digital` as a secondary application, since another app holds the root domain (Frontend API `clerk.wdb.worldfish.digital`; DNS: the five CNAMEs Clerk lists under Domains), set up like development (invitation-only, email code, the session-token claims above); the API's `CLERK_JWKS_URL` points at it and `CLERK_AUTHORIZED_PARTIES` is `https://wdb.worldfish.digital` |
 | Web app | Vercel project `wdb` (team `worldfish`, root `read-ui/`) at `https://wdb.worldfish.digital`, its functions in `cdg1` (Paris, [read-ui/vercel.json](read-ui/vercel.json)) next to the API; `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` (Clerk's production instance) and `WDB_API_URL` in its production environment settings; DNS: `wdb` CNAME to the value Vercel shows under Domains |
+| Claude connector | Cloud Run `wdb-mcp`, the API's image built from its branch (`wdb/mcp:<commit>`) and started as `uvicorn wdb_mcp.app:app`; runs as service account `wdb-mcp`, which reads only `WDB_MONGODB_URI`, `VOYAGE_API_KEY` and the `wdb-kb` bucket; same egress as the API; public, but every MCP call checks a Clerk access token; deployed by hand, never by CI |
 | Deploy from GitHub | [ci.yaml](.github/workflows/ci.yaml) signs in to Google with Workload Identity Federation (pool `github`, provider `wdb-github`, only this repository's `main`) as service account `wdb-deploy`; no key is stored in GitHub |
 
 Every push to `main` ships both. Vercel builds the web app. GitHub Actions
@@ -142,6 +159,21 @@ P=worldfish-ai-services; IMG=europe-west1-docker.pkg.dev/$P/wdb/api:$(git rev-pa
 gcloud builds submit --project $P --region europe-west1 --tag $IMG .   # .gcloudignore keeps the KB out
 gcloud run deploy wdb-api --project $P --region europe-west1 --image $IMG
 .github/smoke.sh https://wdb-api-lhktrrddha-ew.a.run.app
+```
+
+The connector, by hand from a clean checkout of its branch (connector URL
+`https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp`; it signs in on Clerk's development instance until the pilot):
+
+```bash
+P=worldfish-ai-services; IMG=europe-west1-docker.pkg.dev/$P/wdb/mcp:$(git rev-parse HEAD)
+gcloud builds submit --project $P --region europe-west1 --tag $IMG .
+gcloud run deploy wdb-mcp --project $P --region europe-west1 --image $IMG \
+  --service-account wdb-mcp@$P.iam.gserviceaccount.com \
+  --command uvicorn --args wdb_mcp.app:app,--host,0.0.0.0,--port,8080 \
+  --network default --subnet default --vpc-egress all-traffic \
+  --set-secrets WDB_MONGODB_URI=WDB_MONGODB_URI:latest,VOYAGE_API_KEY=VOYAGE_API_KEY:latest \
+  --set-env-vars WDB_MCP_URL=https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp,CLERK_ISSUER=https://gentle-ant-2423.clerk.accounts.dev \
+  --allow-unauthenticated --cpu 1 --memory 1Gi --cpu-boost --min-instances 0 --max-instances 3 --timeout 300
 ```
 
 Change a secret with
