@@ -93,6 +93,13 @@ itself with a client ID metadata document) and `aud_claim_enabled` (the token's 
 asks for); dynamic client registration stays off. Without a token the server answers 401 and names
 its metadata, `/.well-known/oauth-protected-resource/mcp`.
 
+Claude answers with WDB's rules through the skill [`wdb_mcp/wdb-brain/SKILL.md`](wdb_mcp/wdb-brain/SKILL.md):
+[GUIDELINES.md](wdb_answer/GUIDELINES.md) and the honesty rules word for word (a test fails when they
+differ), how to use the tools, and consulting on a draft. Package it with
+`cd wdb_mcp && zip -r -X /tmp/wdb-brain.zip wdb-brain` and upload the zip: on a personal plan under
+**Customize** → **Skills**; on Team an owner, under **Organization settings** → **Plugins & skills**.
+Skills need **Code execution and file creation** on (**Settings** → **Capabilities**).
+
 ## Deploy
 
 GCP project `worldfish-ai-services`, region `europe-west1` (with Atlas and the `wdb-kb` bucket).
