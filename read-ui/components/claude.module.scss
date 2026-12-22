@@ -47,8 +47,8 @@
   color: var(--wf-ink-2);
 }
 
-// Under the Ask box: the other way to ask, in Claude's orange (the owner's choice) with dark text,
-// which reads at 5.9:1 where white would not (3.1:1). Fixed colours: the same in both themes.
+// Under the Ask box: the other way to ask, in a deeper shade of Claude's orange (the owner's choice) so
+// white text reads at 5.0:1 (4.5:1 needed; on #d97757 it is 3.1:1). Fixed colours: the same in both themes.
 .alt {
   display: flex;
   flex-wrap: wrap;
@@ -61,13 +61,13 @@
 
 .ask {
   @include ui.btn($small: true);
-  border-color: #d97757;
-  background: #d97757;
-  color: #141413;
+  border-color: #b4532f;
+  background: #b4532f;
+  color: #fff;
 
   &:hover:not(:disabled) {
-    border-color: #c96442;
-    background: #c96442;
-    color: #141413;
+    border-color: #a84e2c;
+    background: #a84e2c;
+    color: #fff;
   }
 }
