@@ -113,13 +113,15 @@ GCP project `worldfish-ai-services`, region `europe-west1` (with Atlas and the `
 | Atlas access | all egress leaves through Cloud NAT `wdb-nat` (router `wdb-router`) from the static IP `wdb-egress`, the only address on Atlas's access list for Cloud Run |
 | Sign-in | Clerk application `WDB`, production instance on `wdb.worldfish.digital` as a secondary application, since another app holds the root domain (Frontend API `clerk.wdb.worldfish.digital`; DNS: the five CNAMEs Clerk lists under Domains), set up like development (invitation-only, email code, the session-token claims above); the API's `CLERK_JWKS_URL` points at it and `CLERK_AUTHORIZED_PARTIES` is `https://wdb.worldfish.digital` |
 | Web app | Vercel project `wdb` (team `worldfish`, root `read-ui/`) at `https://wdb.worldfish.digital`, its functions in `cdg1` (Paris, [read-ui/vercel.json](read-ui/vercel.json)) next to the API; `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` (Clerk's production instance) and `WDB_API_URL` in its production environment settings; DNS: `wdb` CNAME to the value Vercel shows under Domains |
-| Claude connector | Cloud Run `wdb-mcp`, the API's image built from its branch (`wdb/mcp:<commit>`) and started as `uvicorn wdb_mcp.app:app`; runs as service account `wdb-mcp`, which reads only `WDB_MONGODB_URI`, `VOYAGE_API_KEY` and the `wdb-kb` bucket; same egress as the API; public, but every MCP call checks a Clerk access token; deployed by hand, never by CI |
+| Claude connector | Cloud Run `wdb-mcp`, the API's image started as `uvicorn wdb_mcp.app:app`; runs as service account `wdb-mcp`, which reads only `WDB_MONGODB_URI`, `VOYAGE_API_KEY` and the `wdb-kb` bucket; same egress as the API; public, but every MCP call checks a Clerk access token; deployed with the API |
 | Deploy from GitHub | [ci.yaml](.github/workflows/ci.yaml) signs in to Google with Workload Identity Federation (pool `github`, provider `wdb-github`, only this repository's `main`) as service account `wdb-deploy`; no key is stored in GitHub |
 
-Every push to `main` ships both. Vercel builds the web app. GitHub Actions
+Every push to `main` ships all three. Vercel builds the web app. GitHub Actions
 ([ci.yaml](.github/workflows/ci.yaml)) runs the [tests](#tests), builds the API image, deploys
 `wdb-api` and runs [.github/smoke.sh](.github/smoke.sh): `/health` is ok, and every API path the
-web app calls answers 401 signed out, never 404. A pull request runs the same tests. The deploy
+web app calls answers 401 signed out, never 404. It then deploys the same image to `wdb-mcp`, which
+keeps its own entrypoint, account, secrets and sign-in, and checks that its metadata answers and an
+unsigned call gets 401. A pull request runs the same tests. The deploy
 job runs once the repository variable `GCP_WIF_PROVIDER` is set (it is, since 2026-12-18).
 
 ### Versioning and releases
@@ -145,6 +147,10 @@ gcloud run services add-iam-policy-binding wdb-api --project $P --region $R \
   --member serviceAccount:$D --role roles/run.developer                    # deploy this one service
 gcloud iam service-accounts add-iam-policy-binding wdb-api@$P.iam.gserviceaccount.com --project $P \
   --member serviceAccount:$D --role roles/iam.serviceAccountUser           # it runs as wdb-api
+gcloud run services add-iam-policy-binding wdb-mcp --project $P --region $R \
+  --member serviceAccount:$D --role roles/run.developer                    # and the connector
+gcloud iam service-accounts add-iam-policy-binding wdb-mcp@$P.iam.gserviceaccount.com --project $P \
+  --member serviceAccount:$D --role roles/iam.serviceAccountUser           # it runs as wdb-mcp
 gcloud iam workload-identity-pools create github --project $P --location global
 gcloud iam workload-identity-pools providers create-oidc wdb-github --project $P --location global \
   --workload-identity-pool github --issuer-uri https://token.actions.githubusercontent.com \
@@ -168,9 +174,10 @@ gcloud run deploy wdb-api --project $P --region europe-west1 --image $IMG
 .github/smoke.sh https://wdb-api-lhktrrddha-ew.a.run.app
 ```
 
-The connector, by hand from a clean checkout of its branch (connector URL
-`https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp`, signing in on Clerk's production instance; for a trial on the
-development one, set `CLERK_ISSUER` to its Frontend API, `https://gentle-ant-2423.clerk.accounts.dev`):
+The connector's service, created once by hand (CI deploys it after that; to try a branch, deploy its
+image the same way). Connector URL `https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp`, signing in on Clerk's
+production instance; for a trial on the development one, set `CLERK_ISSUER` to its Frontend API,
+`https://gentle-ant-2423.clerk.accounts.dev`:
 
 ```bash
 P=worldfish-ai-services; IMG=europe-west1-docker.pkg.dev/$P/wdb/mcp:$(git rev-parse HEAD)

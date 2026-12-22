@@ -64,3 +64,11 @@ jobs:
       - run: gcloud run deploy wdb-api --project $PROJECT --region $REGION --image "$IMG" --quiet
       - name: Smoke check
         run: .github/smoke.sh "$(gcloud run services describe wdb-api --project $PROJECT --region $REGION --format 'value(status.url)')"
+      # The Claude connector: the same image as its own service, which keeps its entrypoint, account,
+      # secrets and sign-in settings (RUNNING.md → Deploy).
+      - run: gcloud run deploy wdb-mcp --project $PROJECT --region $REGION --image "$IMG" --quiet
+      - name: Connector smoke check
+        run: |
+          url=$(gcloud run services describe wdb-mcp --project $PROJECT --region $REGION --format 'value(status.url)')
+          curl -fsS -m 30 --retry 5 --retry-all-errors "$url/.well-known/oauth-protected-resource/mcp" | grep -q '"resource"'
+          test "$(curl -s -o /dev/null -m 30 -w '%{http_code}' -X POST "$url/mcp")" = 401
