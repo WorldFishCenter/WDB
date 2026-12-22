@@ -8,6 +8,8 @@ A gate's refusal comes back as ``status: "refused"`` with its code, and nothing 
 """
 
 import json
+import logging
+import time
 from collections.abc import Callable
 from dataclasses import asdict
 from typing import Annotated, Any, Literal, NotRequired, TypedDict
@@ -35,6 +37,7 @@ from .auth import ClerkVerifier
 WEB = "https://wdb.worldfish.digital/items/"
 MAX_CHARS = 100_000  # Claude takes a tool result of up to ~150,000 characters
 SCOPES = ["openid", "offline_access"]  # what Claude asks Clerk for: the sign-in, and a refresh token
+log = logging.getLogger("wdb_mcp")
 READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
 
 INSTRUCTIONS = """WDB is WorldFish's shared knowledge base: reports, papers, datasets, notes and ideas, and the links between the projects, places, species, people and organisations they name.
@@ -208,6 +211,26 @@ def _section(s: RouterAnswer) -> dict:
     return out
 
 
+async def timed(ctx, call_next):
+    """A line when a tool call starts and one when it ends, with how long it took and how it ended
+    (ok, error, or WDB's code: refused, not connected, empty): a call that hangs shows as a start
+    with no end. Never its arguments or its result: they may be a reader's private words."""
+    if ctx.method != "tools/call":
+        return await call_next(ctx)
+    tool, start, outcome = (ctx.params or {}).get("name", "?"), time.monotonic(), "cancelled"
+    log.info("tool=%s started", tool)
+    try:
+        result = await call_next(ctx)
+        wire = result if isinstance(result, dict) else result.model_dump(by_alias=True)
+        outcome = "error" if wire.get("isError") else (wire.get("structuredContent") or {}).get("code") or "ok"
+        return result
+    except BaseException as e:
+        outcome = type(e).__name__
+        raise
+    finally:
+        log.info("tool=%s outcome=%s ms=%d", tool, outcome, (time.monotonic() - start) * 1000)
+
+
 def _refused(code: UnansweredCode, reason: str, **more) -> dict:
     return {"status": "refused", "code": code.value, "reason": reason} | more
 
@@ -220,7 +243,8 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         issuer_url=verifier.issuer, resource_server_url=verifier.audience, scopes_supported=SCOPES,
         validate_token_resource=False)  # the verifier checks the audience itself
     mcp = MCPServer("wdb", title="WDB", version=__version__, instructions=INSTRUCTIONS,
-                    website_url="https://wdb.worldfish.digital", token_verifier=verifier, auth=auth)
+                    website_url="https://wdb.worldfish.digital", token_verifier=verifier, auth=auth,
+                    middleware=[timed])
 
     @mcp.tool(title="Find things by name", annotations=READ)
     def wdb_resolve_entities(entities: list[Entity], scope: ScopeArg = "both") -> Resolved:

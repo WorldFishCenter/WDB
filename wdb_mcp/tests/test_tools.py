@@ -185,3 +185,14 @@ def test_the_library_lists_what_the_reader_may_read(kb):
     assert BOBS in {i["item_id"] for i in ask(kb, "bob", "wdb_browse_library")["items"]}
     page = ask(kb, "ana", "wdb_browse_library", limit=1)
     assert page["total"] == 3 and len(page["items"]) == 1
+
+
+def test_each_call_logs_its_tool_time_and_outcome_but_never_its_words(kb, caplog):
+    caplog.set_level("INFO", logger="wdb_mcp")
+    ask(kb, "ana", "wdb_search_passages", score=0.5, question="secret plans")
+    ask(kb, "ana", "wdb_get_item", item_id=BOBS)
+    lines = [r.getMessage() for r in caplog.records if r.name == "wdb_mcp"]
+    assert lines[0] == "tool=wdb_search_passages started"
+    assert lines[1].startswith("tool=wdb_search_passages outcome=THIN_RETRIEVAL ms=")
+    assert lines[3].startswith("tool=wdb_get_item outcome=error ms=")
+    assert not any("secret" in line or BOBS in line for line in lines)
