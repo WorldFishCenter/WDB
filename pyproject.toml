@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wdb"
-version = "1.0.2"
+version = "1.1.0"
 description = "WDB — WorldFish shared knowledge brain: items on Atlas and GCS, answered with citations"
 requires-python = ">=3.14,<3.15"
 
@@ -38,6 +38,7 @@ packages = ["wdb_contract", "wdb_store", "wdb_process", "wdb_answer", "wdb_api",
 
 [tool.setuptools.package-data]
 wdb_answer = ["GUIDELINES.md"]  # the answering guidelines every prompt reads
+wdb_mcp = ["wdb-brain/*"]       # the skill the connector serves for download
 
 [tool.pytest.ini_options]
 # `--import-mode=importlib`: two suites share a test file name (test_search.py).

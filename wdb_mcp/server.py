@@ -7,8 +7,14 @@ Clerk id, never an argument. Ideas are never evidence: no search, link or datase
 A gate's refusal comes back as ``status: "refused"`` with its code, and nothing in its place.
 """
 
+import io
 import json
+import logging
+import time
+import zipfile
 from collections.abc import Callable
+from dataclasses import asdict
+from pathlib import Path
 from typing import Annotated, Any, Literal, NotRequired, TypedDict
 from urllib.parse import urlparse
 
@@ -20,18 +26,24 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import Response
 
-from wdb_answer import Backends, connections, ideas, numbers, passages
+from wdb_answer import Backends, connections, idea, ideas, numbers, passages
 from wdb_answer.cite import label, source_name
 from wdb_answer.route import match
-from wdb_contract import UnansweredCode, __version__
-from wdb_store.models import Item, Link, Scope, Thing
+from wdb_api.catalog import Browse, browse_library
+from wdb_contract import RouterAnswer, UnansweredCode, __version__, to_wire
+from wdb_store.gate import Caller
+from wdb_store.models import Item, ItemType, Link, Scope, Thing
 
 from .auth import ClerkVerifier
 
 WEB = "https://wdb.worldfish.digital/items/"
+SKILL = Path(__file__).parent / "wdb-brain"
 MAX_CHARS = 100_000  # Claude takes a tool result of up to ~150,000 characters
 SCOPES = ["openid", "offline_access"]  # what Claude asks Clerk for: the sign-in, and a refresh token
+log = logging.getLogger("wdb_mcp")
 READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
 
 INSTRUCTIONS = """WDB is WorldFish's shared knowledge base: reports, papers, datasets, notes and ideas, and the links between the projects, places, species, people and organisations they name.
@@ -130,6 +142,30 @@ class Rows(Source, Outcome):
     chart: dict[str, Any] | None
 
 
+class DraftContext(TypedDict):
+    named_things: list[Found]           # the things the draft names, as WDB knows them
+    near_things: list[Found]            # the things it is about by meaning without naming them
+    sections: dict[str, dict[str, Any]]  # datasets, people, initiatives, gaps: each in WDB's answer form
+    ideas: list[dict[str, Any]]         # colleagues' ideas about the same things: never evidence
+
+
+class Listed(Source):
+    kind: str
+    type: str
+    summary: str
+    places: list[str]
+    connections: int
+    added_by: str
+    added: str
+    visibility: str
+
+
+class Library(TypedDict):
+    total: int
+    items: list[Listed]
+    facets: dict[str, list[dict[str, Any]]]   # what each filter can take, with how many items
+
+
 class ItemPage(Source):
     kind: str
     type: str
@@ -170,6 +206,47 @@ def _support(lk: Link) -> dict:
     return {"quote": lk.quote} | ({"note": connections.said(lk)} if lk.basis == "curated" else {})
 
 
+def _section(s: RouterAnswer) -> dict:
+    """A section in WDB's answer form (:mod:`wdb_contract.wire`), each citation with its item's url;
+    the map's associations, which repeat the citations, left out."""
+    out = {k: v for k, v in to_wire(s).items()
+           if k not in ("associations", "figures", "routes", "modes_fired", "modes_grounded")}
+    for claim in out["claims"]:
+        for c in claim["citations"]:
+            c["url"] = WEB + c["item"]
+    return out
+
+
+async def timed(ctx, call_next):
+    """A line when a tool call starts and one when it ends, with how long it took and how it ended
+    (ok, error, or WDB's code: refused, not connected, empty): a call that hangs shows as a start
+    with no end. Never its arguments or its result: they may be a reader's private words."""
+    if ctx.method != "tools/call":
+        return await call_next(ctx)
+    tool, start, outcome = (ctx.params or {}).get("name", "?"), time.monotonic(), "cancelled"
+    log.info("tool=%s started", tool)
+    try:
+        result = await call_next(ctx)
+        wire = result if isinstance(result, dict) else result.model_dump(by_alias=True)
+        outcome = "error" if wire.get("isError") else (wire.get("structuredContent") or {}).get("code") or "ok"
+        return result
+    except BaseException as e:
+        outcome = type(e).__name__
+        raise
+    finally:
+        log.info("tool=%s outcome=%s ms=%d", tool, outcome, (time.monotonic() - start) * 1000)
+
+
+def skill_zip() -> bytes:
+    """The wdb-brain skill as Claude uploads it: its folder, zipped."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(SKILL.rglob("*")):
+            if f.is_file():
+                z.write(f, f.relative_to(SKILL.parent).as_posix())
+    return out.getvalue()
+
+
 def _refused(code: UnansweredCode, reason: str, **more) -> dict:
     return {"status": "refused", "code": code.value, "reason": reason} | more
 
@@ -182,7 +259,15 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         issuer_url=verifier.issuer, resource_server_url=verifier.audience, scopes_supported=SCOPES,
         validate_token_resource=False)  # the verifier checks the audience itself
     mcp = MCPServer("wdb", title="WDB", version=__version__, instructions=INSTRUCTIONS,
-                    website_url="https://wdb.worldfish.digital", token_verifier=verifier, auth=auth)
+                    website_url="https://wdb.worldfish.digital", token_verifier=verifier, auth=auth,
+                    middleware=[timed])
+
+    @mcp.custom_route("/wdb-brain.zip", methods=["GET"])
+    async def skill(request: Request) -> Response:
+        """The skill for the web app's Download button: public, as the repository is, and always the
+        one these tools are described in."""
+        return Response(skill_zip(), media_type="application/zip",
+                        headers={"Content-Disposition": 'attachment; filename="wdb-brain.zip"'})
 
     @mcp.tool(title="Find things by name", annotations=READ)
     def wdb_resolve_entities(entities: list[Entity], scope: ScopeArg = "both") -> Resolved:
@@ -322,6 +407,56 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         notes = ([f"Showing {connections.MAX_EDGES} of its {len(links)} links."] if len(links) > connections.MAX_EDGES else []) + (
             ["This is an idea: a colleague's proposal, not evidence."] if item.kind == "idea" else [])
         return out | ({"notice": " ".join(notes)} if notes else {})
+
+    @mcp.tool(title="What WDB holds on a draft", annotations=READ)
+    def wdb_check_draft_context(
+            text: Annotated[str, Field(min_length=1, max_length=200_000,
+                                       description="The draft, or the parts of it that say what it is about")],
+            entities: Annotated[list[Entity], Field(description="Every specific thing the draft names")] = [],
+            exclude_item_id: Annotated[str, Field(description="The draft's own item id, when it is in WDB, "
+                                                              "so it is not evidence about itself")] = "") -> DraftContext:
+        """What WDB holds around a draft (a proposal, concept note, plan or paper), read from the links
+        with no model: the datasets that cover its places and species, the people and partners linked
+        to what it names, other initiatives one or two links away, and what WDB lacks on it. Each
+        section is in WDB's answer form: claims with the links that cite them, or what it could not
+        answer and why. Colleagues' ideas about the same things come apart, as ideas, never evidence."""
+        user = caller()
+        routed = match(b.store, user, idea.SCOPE, [e.model_dump() for e in entities], b.embedder, b.reranker)
+        near = idea.by_meaning(b.store, user, text, b.embedder, b.reranker)
+        g = connections.load(b.store, user, idea.SCOPE, frozenset({exclude_item_id}) - {""})
+        key = {q: k for k, q in idea.QUESTIONS.items()}
+        named = {t.id for t in routed.things}
+        about = list({t.id: t for t in [*routed.things, *near]}.values())
+        return {"named_things": [_thing(t) for t in routed.things],
+                "near_things": [_thing(t) for t in near if t.id not in named],
+                "sections": {key[s.question]: _section(s) for s in idea.link_sections(
+                    b.store, user, routed.things, routed.missing, near, graph=g)},
+                "ideas": [asdict(i) | {"shares": list(i.shares), "url": WEB + i.item}
+                          for i in idea.related_ideas(b.store, user, about, graph=g)]}
+
+    @mcp.tool(title="Browse the Library", annotations=READ)
+    def wdb_browse_library(
+            q: Annotated[str, Field(description="Words that must all be in an item's title, summary or the "
+                                                "things it names")] = "",
+            type: Annotated[ItemType | None, Field(description="Only items of this type")] = None,
+            place: Annotated[str, Field(description="Only items naming this place: its thing id")] = "",
+            owner: Annotated[str, Field(description="Only items this person added: an id from facets.owners")] = "",
+            since: Annotated[Literal["any", "week", "month", "older"],
+                             Field(description="Added in the last week or month, or before (older)")] = "any",
+            sort: Literal["newest", "oldest", "connected"] = "newest",
+            offset: Annotated[int, Field(ge=0)] = 0,
+            limit: Annotated[int, Field(ge=1, le=50)] = 25) -> Library:
+        """The items the caller may read, as WDB's Library lists them: one page, the total that match,
+        and what each filter can take. Ideas are listed too, by kind: a colleague's proposal, never
+        evidence."""
+        page = browse_library(b.store, Caller(caller()), Browse(
+            q=q, type=type, place=place, owner=owner, since=since, sort=sort, offset=offset, limit=limit))
+        return {"total": page.total, "facets": page.facets, "items": [
+            _source(e.item) | {"kind": e.item.kind or "", "type": e.item.type or "", "summary": e.item.summary,
+                               "places": e.places, "connections": e.connections, "added_by": e.item.owner_name,
+                               "added": e.item.history[0].at[:10] if e.item.history else "",
+                               "visibility": e.item.visibility}
+            for e in page.entries]}
 
     return mcp
 

@@ -1,0 +1,89 @@
+// "Use WDB in Claude": the dialog's steps, the connector address, and the Ask page's button.
+// The dialog itself is the Quickstart's (quickstart.module.scss); DESIGN.md's controls, no colour of its own.
+
+@use "../styles/controls" as ui;
+
+.steps {
+  display: grid;
+  gap: var(--wf-space-3);
+  margin: 0 0 var(--wf-space-3);
+  padding-left: var(--wf-space-5);
+  font-size: var(--wf-text-body);
+  line-height: 1.55;
+  color: var(--wf-ink-2);
+
+  strong {
+    color: var(--wf-ink);
+  }
+}
+
+.address {
+  display: flex;
+  align-items: center;
+  gap: var(--wf-space-2);
+  margin-top: var(--wf-space-2);
+
+  code {
+    flex: 1;
+    min-width: 0;
+    padding: var(--wf-space-1) var(--wf-space-2);
+    border: 1px solid var(--wf-rule);
+    border-radius: var(--wf-radius-md);
+    background: var(--wf-ground);
+    font-family: var(--wf-font-mono);
+    font-size: var(--wf-text-meta);
+    overflow-wrap: anywhere;
+  }
+}
+
+.copy {
+  @include ui.btn($small: true);
+}
+
+.help {
+  margin: 0 0 var(--wf-space-5);
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-3);
+}
+
+.then {
+  margin: 0;
+  font-size: var(--wf-text-body);
+  line-height: 1.55;
+  color: var(--wf-ink-2);
+}
+
+// Under the Ask box: the other way to ask, in a deeper shade of Claude's orange (the owner's choice) so
+// white text reads at 5.0:1 (4.5:1 needed; on #d97757 it is 3.1:1). Fixed colours: the same in both themes.
+.alt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wf-space-2) var(--wf-space-3);
+  margin-top: var(--wf-space-3);
+  font-size: var(--wf-text-meta);
+  color: var(--wf-ink-3);
+}
+
+@mixin claude {
+  border-color: #b4532f;
+  background: #b4532f;
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    border-color: #a84e2c;
+    background: #a84e2c;
+    color: #fff;
+  }
+}
+
+.ask {
+  @include ui.btn($small: true);
+  @include claude;
+}
+
+// The dialog's Open Claude: the same colours, at the dialog's regular size.
+.openClaude {
+  @include ui.btn;
+  @include claude;
+}

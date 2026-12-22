@@ -28,6 +28,7 @@ import {
   isCurrentPath,
   sectionLabel,
 } from "./MobileNav";
+import { ClaudeDialog } from "./ClaudeDialog";
 import { WelcomeDialog } from "./quickstart/WelcomeDialog";
 import { SearchPalette } from "./search/SearchPalette";
 import { ThemeMenu } from "./ThemeMenu";
@@ -188,6 +189,7 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
       </header>
       <SearchPalette open={searching} onClose={() => setSearching(false)} />
       {health === undefined && <WelcomeDialog />}
+      <ClaudeDialog />
       <MobileNav
         open={navOpen}
         onClose={() => setNavOpen(false)}

@@ -482,6 +482,31 @@ document + earlier turns + message
 Consulting delivers Phase 4's grounded chat and its `draft` answer kind (as `Advice`). The
 workspace editor and the Word export stay in Phase 4.
 
+### 7.2 Answering in Claude (T54)
+
+People can ask from their own Claude instead of Ask. Claude answers; WDB serves the evidence through
+`wdb_mcp`, a remote MCP server on its own Cloud Run service (`wdb-mcp`), so the API is not changed
+for it (D11).
+
+- **Who is asking.** Claude signs the person in with their WDB account through Clerk (OAuth, with
+  client ID metadata documents). Each request carries an access token issued for the connector's URL,
+  its `aud`; the reader is that token's Clerk id, never a tool argument. An admin reads as a member does.
+- **Read tools, no model.** Eight tools wrap the engines answering uses: things by name (the router's
+  matching), the links around things (Mode A's subgraph and verified negative), passages (Mode B's
+  search and refusal gate), the datasets and one DuckDB query (Mode C's sandbox), one item, the
+  Library, and what the knowledge base holds around a draft (§7.1's sections, colleagues' ideas
+  apart). Every read is in the reader's scope; ideas are never evidence; a gate's refusal comes back
+  with its code and nothing in its place. No tool calls a model, so answering in Claude spends no
+  Anthropic credit.
+- **WDB's rules.** The `wdb-brain` skill (`wdb_mcp/wdb-brain/SKILL.md`) gives Claude
+  [GUIDELINES.md](../wdb_answer/GUIDELINES.md) and the honesty rules word for word (a test fails when
+  they differ), when to use each tool, and how to cite, refuse and consult. The connector serves it at
+  `/wdb-brain.zip`.
+- **Weaker than Ask.** Claude writes the prose, so no mechanical check drops an uncited sentence, and
+  the model and its updates are Claude's. The refusal gates and the skill carry the rules; the
+  scorecard run through the connector measures the gap before Ask could be retired.
+- **Logged.** Each tool call's name, time and outcome, never its arguments or result.
+
 ---
 
 ## 8. When the rules change: full reprocess

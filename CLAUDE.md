@@ -15,11 +15,13 @@ thing per real-world entity, every link traceable to the quote that states it. K
 | Tasks, status, decisions, scorecard results | [docs/platform-roadmap.md](docs/platform-roadmap.md) |
 | Commands, environment, services | [RUNNING.md](RUNNING.md) |
 | Using the web app | [USER_GUIDE.md](USER_GUIDE.md) |
+| Using WDB in Claude (the connector) | [WDB_IN_CLAUDE.md](WDB_IN_CLAUDE.md) |
 
 ## Where things live
 
 - **The application** — `wdb_store` (Atlas + GCS), `wdb_process` (reading an item), `wdb_answer`
-  (answering), `wdb_contract` (the answer shape), `wdb_api` (FastAPI), `read-ui/` (Next.js),
+  (answering), `wdb_contract` (the answer shape), `wdb_api` (FastAPI), `wdb_mcp` (the Claude
+  connector: its own service, read-only, no model calls), `read-ui/` (Next.js),
   `scorecard/`, `cost_sim/` (cost tracking).
 - **Items** — on MongoDB Atlas (`items`, `passages`, `things`, `links`, `settings`) and one GCS
   object per item (`wdb-kb` bucket).

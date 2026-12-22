@@ -1,6 +1,6 @@
 {
   "name": "wdb-read-ui",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "description": "WDB web app \u2014 ask (answers set as an annotated paper: passages in the margin, computed figures, links), add and review items, over the WDB API.",
   "engines": {

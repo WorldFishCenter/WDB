@@ -93,6 +93,13 @@ itself with a client ID metadata document) and `aud_claim_enabled` (the token's 
 asks for); dynamic client registration stays off. Without a token the server answers 401 and names
 its metadata, `/.well-known/oauth-protected-resource/mcp`.
 
+Claude answers with WDB's rules through the skill [`wdb_mcp/wdb-brain/SKILL.md`](wdb_mcp/wdb-brain/SKILL.md):
+[GUIDELINES.md](wdb_answer/GUIDELINES.md) and the honesty rules word for word (a test fails when they
+differ), how to use the tools, and consulting on a draft. The connector serves it zipped at
+`/wdb-brain.zip` (the web app's **Ask in Claude** dialog links to it). People upload it in Claude's
+settings, where skills are added (in December 2026, **Settings** → **Plugins** → **Add**, as for the
+connector); on Team an owner provisions it for everyone. Skills need Claude's code execution on.
+
 ## Deploy
 
 GCP project `worldfish-ai-services`, region `europe-west1` (with Atlas and the `wdb-kb` bucket).
@@ -162,7 +169,8 @@ gcloud run deploy wdb-api --project $P --region europe-west1 --image $IMG
 ```
 
 The connector, by hand from a clean checkout of its branch (connector URL
-`https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp`; it signs in on Clerk's development instance until the pilot):
+`https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp`, signing in on Clerk's production instance; for a trial on the
+development one, set `CLERK_ISSUER` to its Frontend API, `https://gentle-ant-2423.clerk.accounts.dev`):
 
 ```bash
 P=worldfish-ai-services; IMG=europe-west1-docker.pkg.dev/$P/wdb/mcp:$(git rev-parse HEAD)
@@ -172,7 +180,7 @@ gcloud run deploy wdb-mcp --project $P --region europe-west1 --image $IMG \
   --command uvicorn --args wdb_mcp.app:app,--host,0.0.0.0,--port,8080 \
   --network default --subnet default --vpc-egress all-traffic \
   --set-secrets WDB_MONGODB_URI=WDB_MONGODB_URI:latest,VOYAGE_API_KEY=VOYAGE_API_KEY:latest \
-  --set-env-vars WDB_MCP_URL=https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp,CLERK_ISSUER=https://gentle-ant-2423.clerk.accounts.dev \
+  --set-env-vars WDB_MCP_URL=https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp,CLERK_ISSUER=https://clerk.wdb.worldfish.digital \
   --allow-unauthenticated --cpu 1 --memory 1Gi --cpu-boost --min-instances 0 --max-instances 3 --timeout 300
 ```
 

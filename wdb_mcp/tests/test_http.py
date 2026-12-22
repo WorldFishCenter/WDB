@@ -1,15 +1,17 @@
 """The connector over HTTP, as Claude reaches it: Clerk access tokens checked offline against the
 root conftest's key pair, and what a request without a good one gets back."""
 
+import io
 import os
 import time
+import zipfile
 
 import jwt
 import pytest
 from starlette.testclient import TestClient
 
 from wdb_answer.fixtures import BOBS, DOC, memory_backends, memory_kb
-from wdb_mcp.server import SCOPES, http_app
+from wdb_mcp.server import SCOPES, SKILL, http_app
 
 ISSUER = "https://clerk.example.test"
 URL = "http://testserver/mcp"
@@ -92,3 +94,10 @@ def test_a_tool_reads_as_the_tokens_user(client, token):
 
     assert opens("bob", BOBS) and not opens("ana", BOBS)
     assert opens("ana", DOC)
+
+
+def test_the_skill_downloads_as_claude_uploads_it_without_signing_in(client):
+    r = client.get("/wdb-brain.zip")
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    assert r.status_code == 200 and z.namelist() == ["wdb-brain/SKILL.md"]
+    assert z.read("wdb-brain/SKILL.md") == (SKILL / "SKILL.md").read_bytes()
