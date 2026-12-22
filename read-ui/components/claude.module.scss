@@ -65,8 +65,7 @@
   color: var(--wf-ink-3);
 }
 
-.ask {
-  @include ui.btn($small: true);
+@mixin claude {
   border-color: #b4532f;
   background: #b4532f;
   color: #fff;
@@ -76,4 +75,15 @@
     background: #a84e2c;
     color: #fff;
   }
+}
+
+.ask {
+  @include ui.btn($small: true);
+  @include claude;
+}
+
+// The dialog's Open Claude: the same colours, at the dialog's regular size.
+.openClaude {
+  @include ui.btn;
+  @include claude;
 }

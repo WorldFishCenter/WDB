@@ -135,7 +135,7 @@ export function ClaudeDialog() {
 
         <div className={q.dialogFoot}>
           <div className={q.footLeft}>
-            <a className={q.primaryBtn} href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">
+            <a className={c.openClaude} href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">
               Open Claude <Icon name="external" size={14} />
             </a>
           </div>
