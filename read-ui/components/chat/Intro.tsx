@@ -3,6 +3,8 @@
 import Link from "next/link";
 import type { Draft, Message } from "@/lib/conversations";
 import { openWelcome } from "@/lib/quickstartStore";
+import { openClaude } from "@/components/ClaudeDialog";
+import cl from "@/components/claude.module.scss";
 import a from "@/components/answer/answer.module.scss";
 import { Composer } from "./Composer";
 import c from "./chat.module.scss";
@@ -114,6 +116,12 @@ export function Intro({
             </button>
             . Something missing? <Link href="/add">Add it to the knowledge base</Link>.
           </p>
+          <div className={cl.entry}>
+            <p>Using Claude? Ask WDB from there too, with the same sources and rules.</p>
+            <button type="button" className={cl.open} onClick={openClaude}>
+              Use WDB in Claude
+            </button>
+          </div>
         </aside>
       </div>
     </div>

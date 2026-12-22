@@ -6,17 +6,24 @@ same knowledge base as the WDB web app, and the same rules about who sees what.
 
 ## Before you start (once)
 
-1. **A seat on WorldFish's Claude Team.** Ask your Claude Team owner.
-2. **A WDB account.** WDB is by invitation: ask a WDB admin.
-3. **Connect WDB to Claude.** Open [claude.ai/customize/connectors](https://claude.ai/customize/connectors),
-   find **WDB** and click **Connect**. Sign in with your WDB email and the code it sends you. This
-   connects Claude on the web, the desktop app and your phone.
-4. **Check the WDB skill is on.** Under **Customize → Skills**, **wdb-brain** should be switched on. It
-   is what makes Claude cite WDB the way WDB does.
+You need a Claude account (a paid plan for step 3) and a WDB account: WDB is by invitation, so ask a
+WDB admin. In the WDB web app, **Use WDB in Claude** (on the Ask page, or in the menu on a phone) has
+everything below, with a button to copy the address.
 
-On a personal Claude plan instead of the Team: ask a WDB admin for the connector's address and add it
-under **Customize → Connectors → Add custom connector**. Then, under **Settings → Privacy**, turn off
-**Help improve Claude** before you ask about WorldFish's work.
+1. **Add WDB to Claude.** In Claude, open
+   [Customize → Connectors](https://claude.ai/customize/connectors), choose **Add custom connector**,
+   name it WDB and paste this address:
+   `https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp`
+   Then click **Connect** and sign in with your WDB email and the code it sends you. This connects
+   Claude on the web, the desktop app and your phone.
+2. **Keep your chats private.** On a personal plan, under **Settings → Privacy**, turn off
+   **Help improve Claude**.
+3. **Add WDB's rules.** [Download the WDB skill](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-brain.zip)
+   and upload it under **Customize → Skills**. Skills need **Code execution and file creation** on,
+   under **Settings → Capabilities**. The skill is what makes Claude cite WDB the way WDB does.
+
+Later, on WorldFish's Claude Team, the Team owner adds WDB and its skill for everyone, and you only
+click **Connect**.
 
 ## Asking
 
@@ -50,8 +57,8 @@ Things you can ask:
   another person's private items.
 - **Claude cannot change WDB.** To add or review items, use the WDB web app.
 - **Figures come from one dataset at a time**, at most 50 rows per answer.
-- **Privacy:** on WorldFish's Claude Team, chats are not used to train Claude. WDB checks your account
-  on every request and keeps no copy of your chats.
+- **Privacy:** with **Help improve Claude** off, or on WorldFish's Claude Team, chats are not used to
+  train Claude. WDB checks your account on every request and keeps no copy of your chats.
 
 ## Something wrong?
 

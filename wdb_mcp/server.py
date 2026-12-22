@@ -7,11 +7,14 @@ Clerk id, never an argument. Ideas are never evidence: no search, link or datase
 A gate's refusal comes back as ``status: "refused"`` with its code, and nothing in its place.
 """
 
+import io
 import json
 import logging
 import time
+import zipfile
 from collections.abc import Callable
 from dataclasses import asdict
+from pathlib import Path
 from typing import Annotated, Any, Literal, NotRequired, TypedDict
 from urllib.parse import urlparse
 
@@ -23,6 +26,8 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import Response
 
 from wdb_answer import Backends, connections, idea, ideas, numbers, passages
 from wdb_answer.cite import label, source_name
@@ -35,6 +40,7 @@ from wdb_store.models import Item, ItemType, Link, Scope, Thing
 from .auth import ClerkVerifier
 
 WEB = "https://wdb.worldfish.digital/items/"
+SKILL = Path(__file__).parent / "wdb-brain"
 MAX_CHARS = 100_000  # Claude takes a tool result of up to ~150,000 characters
 SCOPES = ["openid", "offline_access"]  # what Claude asks Clerk for: the sign-in, and a refresh token
 log = logging.getLogger("wdb_mcp")
@@ -231,6 +237,16 @@ async def timed(ctx, call_next):
         log.info("tool=%s outcome=%s ms=%d", tool, outcome, (time.monotonic() - start) * 1000)
 
 
+def skill_zip() -> bytes:
+    """The wdb-brain skill as Claude uploads it: its folder, zipped."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(SKILL.rglob("*")):
+            if f.is_file():
+                z.write(f, f.relative_to(SKILL.parent).as_posix())
+    return out.getvalue()
+
+
 def _refused(code: UnansweredCode, reason: str, **more) -> dict:
     return {"status": "refused", "code": code.value, "reason": reason} | more
 
@@ -245,6 +261,13 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
     mcp = MCPServer("wdb", title="WDB", version=__version__, instructions=INSTRUCTIONS,
                     website_url="https://wdb.worldfish.digital", token_verifier=verifier, auth=auth,
                     middleware=[timed])
+
+    @mcp.custom_route("/wdb-brain.zip", methods=["GET"])
+    async def skill(request: Request) -> Response:
+        """The skill for the web app's Download button: public, as the repository is, and always the
+        one these tools are described in."""
+        return Response(skill_zip(), media_type="application/zip",
+                        headers={"Content-Disposition": 'attachment; filename="wdb-brain.zip"'})
 
     @mcp.tool(title="Find things by name", annotations=READ)
     def wdb_resolve_entities(entities: list[Entity], scope: ScopeArg = "both") -> Resolved:
