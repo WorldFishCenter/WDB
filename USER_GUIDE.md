@@ -1,6 +1,6 @@
 # Using the WorldFish Digital Brain
 
-![Version](https://img.shields.io/badge/version-1.0.2-blue) · [CHANGELOG](CHANGELOG.md)
+![Version](https://img.shields.io/badge/version-1.1.0-blue) · [CHANGELOG](CHANGELOG.md)
 
 The Digital Brain (WDB) is a web app. You sign in with your email (you need an invitation: ask an
 admin), then **ask** questions and talk through your own work in one conversation window, browse
@@ -51,6 +51,10 @@ Under every answer and reply:
   **Send feedback**. An admin then sees that one answer: your message, WDB's answer and your reason,
   never the rest of the conversation or who you are. The form says so before you send. **Withdraw**
   takes the feedback back.
+
+**Ask in Claude**, under the question box, shows how to ask WDB from your own Claude instead, on the
+web, the desktop app or your phone: the same knowledge base and the same rules on who sees what,
+every fact cited with a link back to its item here. See [Using WDB in Claude](WDB_IN_CLAUDE.md).
 
 ## Search everywhere
 

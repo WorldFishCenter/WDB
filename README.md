@@ -1,6 +1,6 @@
 # WDB — WorldFish Digital Brain
 
-![Version](https://img.shields.io/badge/version-1.0.2-blue) · [CHANGELOG](CHANGELOG.md)
+![Version](https://img.shields.io/badge/version-1.1.0-blue) · [CHANGELOG](CHANGELOG.md)
 
 One place to ask questions across all of WorldFish's initiatives: their datasets, documents, notes
 and ideas. You add material in the web app; WDB reads it, finds what it is about and how it
@@ -8,7 +8,8 @@ connects to everything else, and answers questions only from what you are allowe
 every part of an answer citing its source. What the knowledge base does not cover is said plainly,
 never filled in.
 
-**Using it:** [USER_GUIDE.md](USER_GUIDE.md) · **Running it:** [RUNNING.md](RUNNING.md) ·
+**Using it:** [USER_GUIDE.md](USER_GUIDE.md) · **In Claude:** [WDB_IN_CLAUDE.md](WDB_IN_CLAUDE.md) ·
+**Running it:** [RUNNING.md](RUNNING.md) ·
 **How it works:** [docs/architecture.md](docs/architecture.md) · **Plan and status:**
 [docs/platform-roadmap.md](docs/platform-roadmap.md)
 
@@ -42,6 +43,7 @@ never filled in.
 | [`wdb_answer/`](wdb_answer) | answering: routing, connections (with the cite-check), passages, numbers |
 | [`wdb_contract/`](wdb_contract) | the answer shape every part shares |
 | [`wdb_api/`](wdb_api) | the FastAPI service the web app calls, with Clerk sign-in |
+| [`wdb_mcp/`](wdb_mcp) | the Claude connector: read-only tools Claude answers from, with Clerk sign-in, and the skill with WDB's answer rules |
 | [`read-ui/`](read-ui) | the Next.js web app: Ask, Map, Add, Review, item pages |
 | [`scorecard/`](scorecard) | measures answering on reviewed reference questions |
 | [`cost_sim/`](cost_sim) | records each model call's tokens and cost |

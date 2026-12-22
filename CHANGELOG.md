@@ -1,3 +1,19 @@
+# WDB 1.1.0
+
+Ask WDB from Claude, on the web, the desktop app or your phone, with the same sources and the same
+rules on who sees what. Ask in WDB stays as it is.
+
+* **NEW Ask in Claude.** Under the question box, **Ask in Claude** shows how to add WDB to your own
+  Claude once: the address to copy, WDB's answer rules to download, and the privacy setting to turn
+  off. Claude then looks things up in WDB and cites every fact with a link back to its item here.
+* **NEW Bring a draft to Claude.** Ask Claude what WDB holds on your proposal or concept note:
+  datasets on its places and species, people and partners, related projects and what is missing,
+  with colleagues' ideas shown apart, never as evidence.
+* **NEW A guide to WDB in Claude** ([WDB_IN_CLAUDE.md](WDB_IN_CLAUDE.md)): setting up, asking,
+  reading an answer's sources, and privacy.
+
+---
+
 # WDB 1.0.2
 
 Easier onboarding for new colleagues, cleaner mobile navigation, a smoother and more explorable
