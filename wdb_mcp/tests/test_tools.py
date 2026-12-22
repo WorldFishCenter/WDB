@@ -62,10 +62,14 @@ def test_another_users_private_material_never_reaches_a_tool(kb):
     assert BOBDATA not in items(ask(kb, "ana", "wdb_list_datasets"), "datasets")
     assert "No dataset" in ask(kb, "ana", "wdb_query_dataset", item_id=BOBDATA, sql="SELECT COUNT(*) AS n FROM t")
     assert ask(kb, "ana", "wdb_get_item", item_id=BOBS).endswith(": No such item.")
+    draft = dict(text="A pilot at Secret Lagoon.", entities=[{"as_written": "Secret Lagoon"}])
+    seen = lambda r: {t["id"] for t in r["named_things"] + r["near_things"]}  # noqa: E731
+    assert "secret" not in seen(ask(kb, "ana", "wdb_check_draft_context", **draft))
     # Bob reads his own
     assert BOBS in items(ask(kb, "bob", "wdb_search_passages", question=q, scope="mine"), "passages")
     assert BOBS in items(ask(kb, "bob", "wdb_query_connections", thing_ids=["secret"]), "edges")
     assert ask(kb, "bob", "wdb_get_item", item_id=BOBS)["visibility"] == "private"
+    assert "secret" in seen(ask(kb, "bob", "wdb_check_draft_context", **draft))
 
 
 def test_ideas_are_never_evidence(kb):
@@ -120,9 +124,9 @@ def test_things_with_no_path_are_a_verified_negative(kb):
     assert r["verified_negative"] and r["code"] == "NOT_CONNECTED" and r["edges"] == []
 
 
-def test_things_met_only_through_a_third_say_so(kb):
+def test_things_met_only_through_a_third_say_so_and_are_not_called_connected(kb):
     r = ask(kb, "ana", "wdb_query_connections", thing_ids=[DOC, "mz"])
-    assert r["connected"] and "only through Peskas" in r["notice"]
+    assert "connected" not in r and not r["verified_negative"] and "only through Peskas" in r["notice"]
 
 
 def test_a_query_returns_its_rows_with_sql_grain_and_chart(kb):
@@ -137,7 +141,7 @@ def test_a_query_returns_its_rows_with_sql_grain_and_chart(kb):
     ("COPY t TO 'out.csv'", "only one SELECT"),                 # no writing out
     ("SELECT 1; SELECT 2", "only one SELECT"),
     ("SELECT * FROM range(100)", "more than 50 rows"),           # never a cut result
-    ("SELECT nope FROM t", "The query failed"),
+    ("SELECT nope FROM t", "EXECUTION_FAILED: the query failed"),
 ])
 def test_the_sandbox_refuses_anything_but_one_small_select(kb, sql, error):
     assert error in ask(kb, "ana", "wdb_query_dataset", item_id=DATA, sql=sql)
@@ -146,6 +150,7 @@ def test_the_sandbox_refuses_anything_but_one_small_select(kb, sql, error):
 def test_no_matching_rows_is_refused(kb):
     r = ask(kb, "ana", "wdb_query_dataset", item_id=DATA, sql="SELECT COUNT(*) AS n FROM t WHERE site = 'Nowhere'")
     assert r["status"] == "refused" and r["code"] == "EMPTY_RESULT"
+    assert not {"rows", "row_count", "sql", "chart"} & r.keys()       # nothing in the refusal's place
 
 
 def test_datasets_list_their_columns_and_drop_values_when_too_long(kb, monkeypatch):
@@ -172,7 +177,7 @@ def test_a_draft_gets_what_wdb_holds_on_it_with_ideas_apart(kb):
     assert "Atlantis" in [u["part"] for u in r["sections"]["gaps"]["unanswered_detail"]]
     cited = {c["item"] for s in r["sections"].values() for cl in s["claims"] for c in cl["citations"]}
     assert not cited & {IDEA, BOBS}                          # ideas and others' private items are no evidence
-    assert [(i["item"], i["shares"]) for i in r["ideas"]] == [(IDEA, ["Peskas"])]
+    assert [(i["item"], i["shares"]) for i in r["ideas"]] == [(IDEA, ["Peskas"])] and "not evidence" in r["notice"]
     # the draft's own item is not evidence about itself
     r = ask(kb, "ana", "wdb_check_draft_context", exclude_item_id=DATA, **draft)
     assert r["sections"]["datasets"]["unanswered_detail"][0]["code"] == "NO_RELATIONSHIP"
@@ -181,6 +186,7 @@ def test_a_draft_gets_what_wdb_holds_on_it_with_ideas_apart(kb):
 def test_the_library_lists_what_the_reader_may_read(kb):
     r = ask(kb, "ana", "wdb_browse_library")
     assert {i["item_id"] for i in r["items"]} == {DOC, DATA, IDEA} and r["total"] == 3
+    assert "Ideas on this page: 1" in r["notice"]
     assert [i["item_id"] for i in ask(kb, "ana", "wdb_browse_library", q="catch")["items"]] == [DATA]
     assert BOBS in {i["item_id"] for i in ask(kb, "bob", "wdb_browse_library")["items"]}
     page = ask(kb, "ana", "wdb_browse_library", limit=1)
@@ -194,5 +200,18 @@ def test_each_call_logs_its_tool_time_and_outcome_but_never_its_words(kb, caplog
     lines = [r.getMessage() for r in caplog.records if r.name == "wdb_mcp"]
     assert lines[0] == "tool=wdb_search_passages started"
     assert lines[1].startswith("tool=wdb_search_passages outcome=THIN_RETRIEVAL ms=")
+    assert lines[1].endswith(" voyage_tokens=0")  # the offline embedder spends none
     assert lines[3].startswith("tool=wdb_get_item outcome=error ms=")
     assert not any("secret" in line or BOBS in line for line in lines)
+
+
+def test_a_reader_past_the_search_budget_is_told_so(kb, monkeypatch):
+    monkeypatch.setattr(server, "VOYAGE_CALLS", 2)
+
+    async def go():
+        async with Client(server.build(memory_backends(kb), caller=lambda: "ana")) as c:
+            searches = [await c.call_tool("wdb_search_passages", {"question": "Peskas"}) for _ in range(3)]
+            return searches, await c.call_tool("wdb_list_datasets", {})
+    (*within, past), other = anyio.run(go)
+    assert not any(r.is_error for r in within) and past.is_error and "Too many searches" in past.content[0].text
+    assert not other.is_error                                         # only searches spend the budget

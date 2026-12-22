@@ -16,7 +16,8 @@ the menu on a phone), has everything below, with a button to copy the address an
    Then connect it and sign in with your WDB email and the code it sends you. This connects Claude on
    the web, the desktop app and your phone.
 2. **Keep your chats private.** On a personal plan, turn off the privacy setting that lets Anthropic
-   use your chats to improve Claude.
+   use your chats to improve Claude, and ask about sensitive private data only with WorldFish's
+   approval.
 3. **Add WDB's rules.** [Download the WDB skill](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-brain.zip)
    and upload it in Claude's settings, where skills are added. Skills need Claude's code execution
    turned on. The skill is what makes Claude cite WDB the way WDB does.
@@ -62,6 +63,8 @@ Things you can ask:
   another person's private items.
 - **Claude cannot change WDB.** To add or review items, use the WDB web app.
 - **Figures come from one dataset at a time**, at most 50 rows per answer.
+- **Searches are limited** to 60 every 10 minutes for each person, so a chat that loops cannot run up
+  WDB's search bill. A normal chat stays well under it.
 - **Privacy:** with that privacy setting off, or on WorldFish's Claude Team, chats are not used to
   train Claude. WDB checks your account on every request and keeps no copy of your chats.
 

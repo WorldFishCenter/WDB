@@ -57,6 +57,7 @@ def test_the_metadata_names_this_url_and_clerk(client):
     assert meta["resource"] == URL
     assert meta["authorization_servers"] == [ISSUER]
     assert meta["scopes_supported"] == SCOPES
+    assert client.get("/.well-known/oauth-protected-resource").json() == meta   # and at the root, for older clients
 
 
 @pytest.mark.parametrize("bad", [

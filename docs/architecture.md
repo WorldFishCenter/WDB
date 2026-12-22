@@ -493,12 +493,13 @@ for it (D11).
   client ID metadata documents). Each request carries an access token issued for the connector's URL,
   its `aud`; the reader is that token's Clerk id, never a tool argument. An admin reads as a member does.
 - **Read tools, no model.** Eight tools wrap the engines answering uses: things by name (the router's
-  matching), the links around things (Mode A's subgraph and verified negative), passages (Mode B's
-  search and refusal gate), the datasets and one DuckDB query (Mode C's sandbox), one item, the
-  Library, and what the knowledge base holds around a draft (§7.1's sections, colleagues' ideas
+  matching), the links around things (Mode A's gate, subgraph and verified negative), passages (Mode B's
+  search and refusal gate), the datasets and one DuckDB query (Mode C's sandbox and empty-result
+  check), one item (its page's reads), the Library, and what the knowledge base holds around a draft (§7.1's sections, colleagues' ideas
   apart). Every read is in the reader's scope; ideas are never evidence; a gate's refusal comes back
-  with its code and nothing in its place. No tool calls a model, so answering in Claude spends no
-  Anthropic credit.
+  with its code and nothing in its place. Things that meet only through a third thing are not called
+  connected: Mode A leaves that to its reasoner, and in Claude it is Claude's to judge from the links.
+  No tool calls a model, so answering in Claude spends no Anthropic credit.
 - **WDB's rules.** The `wdb-brain` skill (`wdb_mcp/wdb-brain/SKILL.md`) gives Claude
   [GUIDELINES.md](../wdb_answer/GUIDELINES.md) and the honesty rules word for word (a test fails when
   they differ), when to use each tool, and how to cite, refuse and consult. The connector serves it at
@@ -506,7 +507,9 @@ for it (D11).
 - **Weaker than Ask.** Claude writes the prose, so no mechanical check drops an uncited sentence, and
   the model and its updates are Claude's. The refusal gates and the skill carry the rules; the
   scorecard run through the connector measures the gap before Ask could be retired.
-- **Logged.** Each tool call's name, time and outcome, never its arguments or result.
+- **Logged and capped.** Each tool call's name, time, outcome and the Voyage tokens it spent, never its
+  arguments or result. A reader's searches (the three tools that call Voyage) are capped at 60 per 10
+  minutes on each instance.
 
 ---
 

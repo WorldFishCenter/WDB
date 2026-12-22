@@ -10,14 +10,17 @@ A gate's refusal comes back as ``status: "refused"`` with its code, and nothing 
 import io
 import json
 import logging
+import threading
 import time
 import zipfile
+from collections import defaultdict, deque
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Any, Literal, NotRequired, TypedDict
 from urllib.parse import urlparse
 
+from fastapi import HTTPException
 from mcp.server import MCPServer
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.settings import AuthSettings
@@ -28,21 +31,25 @@ from pydantic import BaseModel, Field
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import Response
+from starlette.routing import Route
 
 from wdb_answer import Backends, connections, idea, ideas, numbers, passages
 from wdb_answer.cite import label, source_name
 from wdb_answer.route import match
 from wdb_api.catalog import Browse, browse_library
+from wdb_api.items import public_thing, read_item
 from wdb_contract import RouterAnswer, UnansweredCode, __version__, to_wire
 from wdb_store.gate import Caller
-from wdb_store.models import Item, ItemType, Link, Scope, Thing
+from wdb_store.models import Item, ItemType, Link, Scope
 
 from .auth import ClerkVerifier
 
-WEB = "https://wdb.worldfish.digital/items/"
+SITE = "https://wdb.worldfish.digital"
+WEB = f"{SITE}/items/"
 SKILL = Path(__file__).parent / "wdb-brain"
 MAX_CHARS = 100_000  # Claude takes a tool result of up to ~150,000 characters
 SCOPES = ["openid", "offline_access"]  # what Claude asks Clerk for: the sign-in, and a refresh token
+VOYAGE_CALLS, VOYAGE_WINDOW = 60, 600  # searches per reader per 10 minutes: stops a runaway loop, not a long session
 log = logging.getLogger("wdb_mcp")
 READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
 
@@ -134,12 +141,12 @@ class Datasets(TypedDict):
 
 
 class Rows(Source, Outcome):
-    sql: str
-    rows: list[dict[str, Any]]
-    row_count: int
-    grain: str
-    assumptions: list[str]
-    chart: dict[str, Any] | None
+    sql: NotRequired[str]
+    rows: NotRequired[list[dict[str, Any]]]
+    row_count: NotRequired[int]
+    grain: NotRequired[str]
+    assumptions: NotRequired[list[str]]
+    chart: NotRequired[dict[str, Any] | None]
 
 
 class DraftContext(TypedDict):
@@ -147,6 +154,7 @@ class DraftContext(TypedDict):
     near_things: list[Found]            # the things it is about by meaning without naming them
     sections: dict[str, dict[str, Any]]  # datasets, people, initiatives, gaps: each in WDB's answer form
     ideas: list[dict[str, Any]]         # colleagues' ideas about the same things: never evidence
+    notice: NotRequired[str]
 
 
 class Listed(Source):
@@ -164,6 +172,7 @@ class Library(TypedDict):
     total: int
     items: list[Listed]
     facets: dict[str, list[dict[str, Any]]]   # what each filter can take, with how many items
+    notice: NotRequired[str]
 
 
 class ItemPage(Source):
@@ -196,11 +205,6 @@ def _source(item: Item) -> dict:
             "as_of": item.as_of, "url": WEB + item.id}
 
 
-def _thing(t: Thing) -> dict:
-    return t.model_dump(mode="json", by_alias=False, include={"id", "name", "category", "aliases", "codes",
-                                                              "description", "visibility"})
-
-
 def _support(lk: Link) -> dict:
     """What states a link: its item's words, or a curated link's note with who added it and when."""
     return {"quote": lk.quote} | ({"note": connections.said(lk)} if lk.basis == "curated" else {})
@@ -217,24 +221,32 @@ def _section(s: RouterAnswer) -> dict:
     return out
 
 
-async def timed(ctx, call_next):
-    """A line when a tool call starts and one when it ends, with how long it took and how it ended
-    (ok, error, or WDB's code: refused, not connected, empty): a call that hangs shows as a start
-    with no end. Never its arguments or its result: they may be a reader's private words."""
-    if ctx.method != "tools/call":
-        return await call_next(ctx)
-    tool, start, outcome = (ctx.params or {}).get("name", "?"), time.monotonic(), "cancelled"
-    log.info("tool=%s started", tool)
-    try:
-        result = await call_next(ctx)
-        wire = result if isinstance(result, dict) else result.model_dump(by_alias=True)
-        outcome = "error" if wire.get("isError") else (wire.get("structuredContent") or {}).get("code") or "ok"
-        return result
-    except BaseException as e:
-        outcome = type(e).__name__
-        raise
-    finally:
-        log.info("tool=%s outcome=%s ms=%d", tool, outcome, (time.monotonic() - start) * 1000)
+def timed(b: Backends):
+    """Middleware: a line when a tool call starts and one when it ends, with how long it took, how it
+    ended (ok, error, or WDB's code: refused, not connected, empty) and the Voyage tokens it spent: a
+    call that hangs shows as a start with no end. Never its arguments or its result: they may be a
+    reader's private words."""
+    def voyage_tokens() -> int:
+        # ponytail: the backends' running totals, so calls overlapping on one instance count each other's tokens
+        return sum(getattr(x, "tokens", 0) for x in (b.embedder, b.reranker))
+
+    async def middleware(ctx, call_next):
+        if ctx.method != "tools/call":
+            return await call_next(ctx)
+        tool, start, outcome, before = (ctx.params or {}).get("name", "?"), time.monotonic(), "cancelled", voyage_tokens()
+        log.info("tool=%s started", tool)
+        try:
+            result = await call_next(ctx)
+            wire = result if isinstance(result, dict) else result.model_dump(by_alias=True)
+            outcome = "error" if wire.get("isError") else (wire.get("structuredContent") or {}).get("code") or "ok"
+            return result
+        except BaseException as e:
+            outcome = type(e).__name__
+            raise
+        finally:
+            log.info("tool=%s outcome=%s ms=%d voyage_tokens=%d", tool, outcome, (time.monotonic() - start) * 1000,
+                     voyage_tokens() - before)
+    return middleware
 
 
 def skill_zip() -> bytes:
@@ -259,8 +271,24 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         issuer_url=verifier.issuer, resource_server_url=verifier.audience, scopes_supported=SCOPES,
         validate_token_resource=False)  # the verifier checks the audience itself
     mcp = MCPServer("wdb", title="WDB", version=__version__, instructions=INSTRUCTIONS,
-                    website_url="https://wdb.worldfish.digital", token_verifier=verifier, auth=auth,
-                    middleware=[timed])
+                    website_url=SITE, token_verifier=verifier, auth=auth,
+                    middleware=[timed(b)])
+    recent: defaultdict[str, deque[float]] = defaultdict(deque)
+    lock = threading.Lock()
+
+    def voyage_caller() -> str:
+        """The reader, with this call counted against their search budget; a call past it is an error."""
+        # ponytail: in memory per instance, so each wdb-mcp instance allows the budget; a shared counter if that matters
+        user, now = caller(), time.monotonic()
+        with lock:
+            calls = recent[user]
+            while calls and now - calls[0] > VOYAGE_WINDOW:
+                calls.popleft()
+            if len(calls) >= VOYAGE_CALLS:
+                raise ToolError(f"Too many searches: WDB answers {VOYAGE_CALLS} every {VOYAGE_WINDOW // 60} "
+                                "minutes for each reader.")
+            calls.append(now)
+        return user
 
     @mcp.custom_route("/wdb-brain.zip", methods=["GET"])
     async def skill(request: Request) -> Response:
@@ -275,8 +303,8 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         publications, datasets) that the given names refer to, matched by name, alias or standard code,
         else by meaning. missing_entities lists the names it holds nothing for. The ids feed
         wdb_query_connections."""
-        routed = match(b.store, caller(), scope, [e.model_dump() for e in entities], b.embedder, b.reranker)
-        return {"matched_things": [_thing(t) for t in routed.things],
+        routed = match(b.store, voyage_caller(), scope, [e.model_dump() for e in entities], b.embedder, b.reranker)
+        return {"matched_things": [public_thing(t) for t in routed.things],
                 "missing_entities": [e["as_written"] for e in routed.missing]}
 
     @mcp.tool(title="Links around things", annotations=READ)
@@ -287,29 +315,27 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         through one thing or item between them), stated links first, at most 150. Each link names the
         item that states it and its basis: extracted (stated in the item), curated (added by a person,
         with their note) or inferred (concluded, not stated). Between several things with no such path,
-        verified_negative is true: the knowledge base records no connection between them."""
+        verified_negative is true: the knowledge base records no connection between them. connected is
+        true when a link joins them directly; when they meet only through other things, the notice
+        names those and connected is left out."""
         user = caller()
         g = connections.load(b.store, user, scope, ideas(b.store, user, scope))
         anchors = [t for t in dict.fromkeys(thing_ids) if t in g.names]
         unknown = [t for t in thing_ids if t not in g.names]
-        if not anchors:
-            return _refused(UnansweredCode.NO_ENTITY_MATCH, "the knowledge base holds none of these things "
-                                                            "in this scope", unknown_ids=unknown)
-        links = connections.subgraph(g, anchors)
+        links = connections.subgraph(g, anchors) if anchors else []
+        if why := connections.gate(g, anchors, links):
+            code, reason = why
+            if code is not UnansweredCode.NOT_CONNECTED:
+                return _refused(code, reason, unknown_ids=unknown)
+            return {"status": "answered", "code": code.value, "connected": False, "verified_negative": True,
+                    "edges": [], "unknown_ids": unknown, "reason": reason}
         names = " and ".join(g.names[a] for a in anchors)
         several = len(anchors) > 1
-        if not links and not several:
-            return _refused(UnansweredCode.NO_RELATIONSHIP,
-                            f"the knowledge base holds {names} but records no link for it", unknown_ids=unknown)
-        if not links:
-            return {"status": "answered", "code": UnansweredCode.NOT_CONNECTED.value, "connected": False,
-                    "verified_negative": True, "edges": [], "unknown_ids": unknown,
-                    "reason": f"the knowledge base records no connection between {names}: no direct link, "
-                              "no path through one thing or item"}
+        direct = any({lk.subject, lk.object} <= set(anchors) for lk in links)
         notes = []
         if n := sum(not connections.stated(lk) for lk in links):
             notes.append(f"{n} of {len(links)} links are inferred: concluded from their item, not stated in it.")
-        if several and not any({lk.subject, lk.object} <= set(anchors) for lk in links):
+        if several and not direct:
             via = list(dict.fromkeys(g.names[x] for lk in links for x in (lk.subject, lk.object) if x not in anchors))
             notes.append(f"No link joins {names} directly; they meet only through {', '.join(via[:5])}"
                          f"{' and others' if len(via) > 5 else ''}. A shared place, organisation or topic is "
@@ -319,8 +345,9 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         edges = [{"subject": g.names[lk.subject], "subject_id": lk.subject, "relation": lk.relation,
                   "object": g.names[lk.object], "object_id": lk.object, "basis": lk.basis}
                  | _support(lk) | _source(g.items[lk.item]) for lk in links]
-        return ({"status": "answered", "edges": edges, "unknown_ids": unknown}
-                | ({"connected": True, "verified_negative": False} if several else {})
+        # Meeting through a third thing is no verdict on a relationship: Mode A leaves that to its reasoner.
+        verdict = {"verified_negative": False} | ({"connected": True} if direct else {}) if several else {}
+        return ({"status": "answered", "edges": edges, "unknown_ids": unknown} | verdict
                 | ({"notice": " ".join(notes)} if notes else {}))
 
     @mcp.tool(title="Search the documents", annotations=READ)
@@ -333,7 +360,7 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         passages, when nothing matched (NO_PASSAGE), the best passage scores below WDB's floor
         (THIN_RETRIEVAL), or no passage covers a thing the question names (NO_COVERAGE): that check
         needs the entities."""
-        user = caller()
+        user = voyage_caller()
         routed = match(b.store, user, scope, [e.model_dump() for e in entities], b.embedder, b.reranker)
         hits, items = passages.search(b.store, user, scope, question, b.embedder, b.reranker,
                                       k=passages.TOP_K, exclude=ideas(b.store, user, scope))
@@ -365,8 +392,9 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
                                                                 "denominator, a filter, a unit")] = []) -> Rows:
         """The rows of one SELECT over one dataset, run with file access off and settings locked. More
         than 50 rows is an error, never a cut result. The result carries the SQL, the dataset's grain
-        and the assumptions given, and a chart spec when the rows' shape suits one. No matching rows
-        is refused (EMPTY_RESULT)."""
+        and the assumptions given, and a chart spec when the rows' shape suits one. A query that fails
+        returns its error, coded EXECUTION_FAILED; no matching rows is refused (EMPTY_RESULT), with no
+        rows."""
         found = [d for d in b.store.items(caller(), "both", item_id=item_id, kind="dataset") if d.table]
         if not found:
             raise ToolError("No dataset with that id that you may read: wdb_list_datasets lists them.")
@@ -374,27 +402,24 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         try:
             rows = numbers.run(numbers.read_parquet(b.files, d), sql)
         except numbers.QueryError as e:
-            raise ToolError(f"The query failed: {e}") from None
+            raise ToolError(f"{UnansweredCode.EXECUTION_FAILED.value}: the query failed: {e}") from None
+        if numbers.empty(rows):
+            return _source(d) | _refused(UnansweredCode.EMPTY_RESULT, f"no rows in {d.title} match the query")
         figure = numbers.chart(rows, sql)
-        out = _source(d) | {"status": "answered", "sql": sql.strip(), "rows": rows, "row_count": len(rows),
-                            "grain": d.grain or "", "assumptions": assumptions,
-                            "chart": figure.spec if figure else None}
-        if not rows or all(r.get("n") == 0 for r in rows):
-            return out | _refused(UnansweredCode.EMPTY_RESULT, f"no rows in {d.title} match the query")
-        return out
+        return _source(d) | {"status": "answered", "sql": sql.strip(), "rows": rows, "row_count": len(rows),
+                             "grain": d.grain or "", "assumptions": assumptions,
+                             "chart": figure.spec if figure else None}
 
     @mcp.tool(title="Open an item", annotations=READ)
     def wdb_get_item(item_id: str) -> ItemPage:
         """One item the caller may open: its description, type, dates, a dataset's columns, the links
         found in it with their quotes (at most 150), and when each earlier version was read."""
         # ponytail: an admin opens items here as a member does; admin reads come with the curator tools
-        found = b.store.open_items(caller(), False, item_id=item_id)
-        if not found:
-            raise ToolError("No such item.")  # never says that a private item exists
-        item = found[0]
-        links = b.store.item_links(item.id)
-        ends = list({x for lk in links for x in (lk.subject, lk.object)} - {item.id})
-        names = {t.id: t.name for t in b.store.things_by_ids(ends)} | {item.id: label(item)}
+        try:
+            item, links, things = read_item(b.store, Caller(caller()), item_id)
+        except HTTPException:
+            raise ToolError("No such item.") from None  # never says that a private item exists
+        names = {t.id: t.name for t in things} | {item.id: label(item)}
         out = _source(item) | {
             "kind": item.kind or "", "type": item.type or "", "state": item.state.value,
             "visibility": item.visibility, "summary": item.summary, "authors": item.authors,
@@ -420,19 +445,21 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         to what it names, other initiatives one or two links away, and what WDB lacks on it. Each
         section is in WDB's answer form: claims with the links that cite them, or what it could not
         answer and why. Colleagues' ideas about the same things come apart, as ideas, never evidence."""
-        user = caller()
+        user = voyage_caller()
         routed = match(b.store, user, idea.SCOPE, [e.model_dump() for e in entities], b.embedder, b.reranker)
         near = idea.by_meaning(b.store, user, text, b.embedder, b.reranker)
         g = connections.load(b.store, user, idea.SCOPE, frozenset({exclude_item_id}) - {""})
-        key = {q: k for k, q in idea.QUESTIONS.items()}
+        section_key = {q: k for k, q in idea.QUESTIONS.items()}
         named = {t.id for t in routed.things}
         about = list({t.id: t for t in [*routed.things, *near]}.values())
-        return {"named_things": [_thing(t) for t in routed.things],
-                "near_things": [_thing(t) for t in near if t.id not in named],
-                "sections": {key[s.question]: _section(s) for s in idea.link_sections(
-                    b.store, user, routed.things, routed.missing, near, graph=g)},
-                "ideas": [asdict(i) | {"shares": list(i.shares), "url": WEB + i.item}
-                          for i in idea.related_ideas(b.store, user, about, graph=g)]}
+        found = [asdict(i) | {"shares": list(i.shares), "url": WEB + i.item}
+                 for i in idea.related_ideas(b.store, user, about, graph=g)]
+        return ({"named_things": [public_thing(t) for t in routed.things],
+                 "near_things": [public_thing(t) for t in near if t.id not in named],
+                 "sections": {section_key[s.question]: _section(s) for s in idea.link_sections(
+                     b.store, user, routed.things, routed.missing, near, graph=g)},
+                 "ideas": found}
+                | ({"notice": "The ideas are colleagues' proposals on the same things, not evidence."} if found else {}))
 
     @mcp.tool(title="Browse the Library", annotations=READ)
     def wdb_browse_library(
@@ -451,12 +478,14 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         evidence."""
         page = browse_library(b.store, Caller(caller()), Browse(
             q=q, type=type, place=place, owner=owner, since=since, sort=sort, offset=offset, limit=limit))
+        n = sum(e.item.kind == "idea" for e in page.entries)
         return {"total": page.total, "facets": page.facets, "items": [
             _source(e.item) | {"kind": e.item.kind or "", "type": e.item.type or "", "summary": e.item.summary,
                                "places": e.places, "connections": e.connections, "added_by": e.item.owner_name,
                                "added": e.item.history[0].at[:10] if e.item.history else "",
                                "visibility": e.item.visibility}
-            for e in page.entries]}
+            for e in page.entries]} | ({"notice": f"Ideas on this page: {n}. An idea is a colleague's proposal, "
+                                                  "not evidence."} if n else {})
 
     return mcp
 
@@ -466,6 +495,10 @@ def http_app(b: Backends, url: str, issuer: str, jwks_url: str | None = None) ->
     audience, the metadata's ``resource``, the only Host accepted and the route served. Stateless with
     JSON responses, so any Cloud Run instance serves any request and the service scales to zero."""
     where = urlparse(url)
-    return build(b, ClerkVerifier(issuer, url, jwks_url)).streamable_http_app(
+    app = build(b, ClerkVerifier(issuer, url, jwks_url)).streamable_http_app(
         streamable_http_path=where.path, stateless_http=True, json_response=True,
         transport_security=TransportSecuritySettings(allowed_hosts=[where.netloc]))
+    # RFC 9728 puts the metadata under the URL's path; a client that looks for it at the root finds it there too.
+    meta = next(r for r in app.routes if getattr(r, "path", "").startswith("/.well-known/oauth-protected-resource"))
+    app.router.routes.append(Route("/.well-known/oauth-protected-resource", meta.endpoint, methods=["GET", "OPTIONS"]))
+    return app
