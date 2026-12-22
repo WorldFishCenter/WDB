@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Draft, Message } from "@/lib/conversations";
 import { openWelcome } from "@/lib/quickstartStore";
-import { openClaude } from "@/components/ClaudeDialog";
+import { askInClaude, openClaude } from "@/components/ClaudeDialog";
 import cl from "@/components/claude.module.scss";
 import a from "@/components/answer/answer.module.scss";
 import { Composer } from "./Composer";
@@ -53,6 +53,15 @@ export function Intro({
             </div>
           )}
           <Composer onSend={onSend} busy={false} large canAttach initialDraft={about} restore={restore} />
+          <div className={cl.alt}>
+            <span>Prefer Claude? Ask WDB there, with the same sources.</span>
+            <button type="button" className={cl.ask} onClick={askInClaude}>
+              Ask in Claude
+            </button>
+            <button type="button" className={cl.how} onClick={openClaude}>
+              How it works
+            </button>
+          </div>
 
           <h2 className={styles.examplesTitle}>Try a question</h2>
           <ul className={styles.examples}>
@@ -116,12 +125,6 @@ export function Intro({
             </button>
             . Something missing? <Link href="/add">Add it to the knowledge base</Link>.
           </p>
-          <div className={cl.entry}>
-            <p>Using Claude? Ask WDB from there too, with the same sources and rules.</p>
-            <button type="button" className={cl.open} onClick={openClaude}>
-              Use WDB in Claude
-            </button>
-          </div>
         </aside>
       </div>
     </div>

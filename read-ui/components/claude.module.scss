@@ -47,17 +47,31 @@
   color: var(--wf-ink-2);
 }
 
-// The Ask page's entry: one line and a button under the sidebar's notes.
-.entry {
-  margin: var(--wf-space-4) 0 0;
+// Under the Ask box: the other way to ask, in Claude's orange (the owner's choice) with dark text,
+// which reads at 5.9:1 where white would not (3.1:1). Fixed colours: the same in both themes.
+.alt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wf-space-2) var(--wf-space-3);
+  margin-top: var(--wf-space-3);
   font-size: var(--wf-text-meta);
   color: var(--wf-ink-3);
+}
 
-  p {
-    margin: 0 0 var(--wf-space-2);
+.ask {
+  @include ui.btn($small: true);
+  border-color: #d97757;
+  background: #d97757;
+  color: #141413;
+
+  &:hover:not(:disabled) {
+    border-color: #c96442;
+    background: #c96442;
+    color: #141413;
   }
 }
 
-.open {
-  @include ui.btn;
+.how {
+  @include ui.text-btn;
 }

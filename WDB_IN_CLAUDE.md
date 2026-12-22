@@ -7,8 +7,9 @@ same knowledge base as the WDB web app, and the same rules about who sees what.
 ## Before you start (once)
 
 You need a Claude account (a paid plan for step 3) and a WDB account: WDB is by invitation, so ask a
-WDB admin. In the WDB web app, **Use WDB in Claude** (on the Ask page, or in the menu on a phone) has
-everything below, with a button to copy the address.
+WDB admin. In the WDB web app, **How it works** beside **Ask in Claude**, under the question box (or
+**Use WDB in Claude** in the menu on a phone), has everything below, with a button to copy the address.
+Once you are set up, **Ask in Claude** opens Claude directly.
 
 1. **Add WDB to Claude.** In Claude, open
    [Customize → Connectors](https://claude.ai/customize/connectors), choose **Add custom connector**,

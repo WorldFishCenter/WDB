@@ -9,10 +9,17 @@ import q from "./quickstart/quickstart.module.scss";
 export const CONNECTOR_URL = "https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp";
 const SKILL_URL = new URL("/wdb-brain.zip", CONNECTOR_URL).href;
 const OPEN = "wdb:open-claude";
+const READY = "wdb:claude-ready"; // set once the reader has opened Claude from the dialog
 
 /** Opens the dialog from anywhere: the Ask page, the mobile menu. */
 export function openClaude() {
   window.dispatchEvent(new Event(OPEN));
+}
+
+/** The Ask page's button: Claude itself once the reader has been through the setup, the setup before. */
+export function askInClaude() {
+  if (localStorage.getItem(READY)) window.open("https://claude.ai/new", "_blank", "noopener,noreferrer");
+  else openClaude();
 }
 
 /** How to ask WDB from Claude: connect once, add WDB's rules, keep chats private (WDB_IN_CLAUDE.md). */
@@ -123,7 +130,13 @@ export function ClaudeDialog() {
 
         <div className={q.dialogFoot}>
           <div className={q.footLeft}>
-            <a className={q.primaryBtn} href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">
+            <a
+              className={q.primaryBtn}
+              href="https://claude.ai/new"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => localStorage.setItem(READY, "1")}
+            >
               Open Claude <Icon name="external" size={14} />
             </a>
           </div>
