@@ -241,6 +241,20 @@ def _listing(question: str, g: Graph, links: list[Link], why: str) -> Answer:
                   path=f"reasoning→enumeration (downgraded: {why})")
 
 
+def gate(g: Graph, anchors: list[str], links: list[Link]) -> tuple[UnansweredCode, str] | None:
+    """Why Mode A must refuse before any reasoning, or None if it may read ``links``.
+    NOT_CONNECTED is the verified negative: an answer, not a gap."""
+    if not anchors:
+        return UnansweredCode.NO_ENTITY_MATCH, "the question names nothing the knowledge base holds"
+    if links:
+        return None
+    if len(anchors) == 1:
+        return UnansweredCode.NO_RELATIONSHIP, f"the knowledge base holds {g.names[anchors[0]]} but records no link for it"
+    pair = " and ".join(g.names[a] for a in anchors)
+    return UnansweredCode.NOT_CONNECTED, (f"the knowledge base records no connection between {pair} "
+                                          "(no direct link, no path through one thing or item).")
+
+
 def answer(store: Store, user: str, scope: Scope, question: str, things: list[Thing],
            claude: Claude, exclude: frozenset[str] = frozenset()) -> Answer:
     if not things:
@@ -248,19 +262,11 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
                        "the question names nothing the knowledge base holds")
     g = load(store, user, scope, exclude)
     anchors = [t.id for t in things if t.id in g.names]
-    if not anchors:
-        return refusal(question, "A", UnansweredCode.NO_ENTITY_MATCH,
-                       "the question names nothing the knowledge base holds")
-    links = subgraph(g, anchors)
-    if not links:
-        if len(anchors) == 1:
-            return refusal(question, "A", UnansweredCode.NO_RELATIONSHIP,
-                           f"the knowledge base holds {g.names[anchors[0]]} but records no link for it")
-        pair = " and ".join(g.names[a] for a in anchors)
-        ans = refusal(question, "A", UnansweredCode.NOT_CONNECTED,
-                      f"the knowledge base records no connection between {pair} "
-                      f"(no direct link, no path through one thing or item).")
-        ans.negative, ans.path = True, "reasoning"
+    links = subgraph(g, anchors) if anchors else []
+    if why := gate(g, anchors, links):
+        ans = refusal(question, "A", *why)
+        if why[0] is UnansweredCode.NOT_CONNECTED:
+            ans.negative, ans.path = True, "reasoning"
         return ans
 
     sid, shown, triples = view(g, anchors, links)

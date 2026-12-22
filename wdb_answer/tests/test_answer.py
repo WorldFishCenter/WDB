@@ -2,7 +2,7 @@
 
 import pytest
 
-from wdb_answer import answer
+from wdb_answer import answer, numbers
 from wdb_answer.fixtures import DATA, DOC, QUOTE, memory_backends, memory_kb, parquet
 from wdb_answer.numbers import QueryError, chart, run
 from wdb_contract import UnansweredCode, Verdict, render
@@ -222,6 +222,12 @@ def test_numbers_refuse_rather_than_guess(kb, sql, code):
 def test_only_one_select_over_the_dataset_runs(sql):
     with pytest.raises(QueryError):
         run(parquet(), sql)
+
+
+def test_a_query_running_past_the_limit_is_stopped(monkeypatch):
+    monkeypatch.setattr(numbers, "TIMEOUT", 0.2)
+    with pytest.raises(QueryError, match="ran longer"):
+        run(parquet(), "SELECT sum(a.range * b.range) FROM range(100000) a, range(100000) b")
 
 
 def test_a_reasoned_no_with_no_direct_link_is_a_verified_negative(kb):

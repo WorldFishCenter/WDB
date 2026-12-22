@@ -295,7 +295,8 @@ question → router → connections · passages · numbers → answer contract �
   domains and grain, runs SQL with DuckDB over the Parquet copy, and cites the query and its result
   rows. It aggregates at the unit the question asks for, collapsing finer rows to it first, and its
   citation says what one row of the dataset is (`grain`) and what the query assumed (`assumptions`).
-  An empty or unresolvable query is a refusal, never a guessed number.
+  An empty or unresolvable query is a refusal, never a guessed number. A query runs with file
+  access off, as one SELECT, for at most 30 seconds, and returns at most 50 rows.
 - **Answer contract** (`wdb_contract`). Unchanged rules: every claim cites; a gap is stated, typed
   and never back-filled. One change: a citation points to an **item** (id, title, location) instead
   of a path in the knowledge-base folder, with the item's `as_of` date, which the web app shows beside it.
