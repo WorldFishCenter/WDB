@@ -17,7 +17,7 @@ LINK = dict(rule_version=1, basis="extracted", model="m")
 @pytest.fixture
 def kb():
     """The answering fixtures' knowledge base, plus Bob's private passage, thing, link and dataset,
-    and Carol's idea shared with the organisation."""
+    Carol's idea shared with the organisation, and the dataset's place."""
     store, files = memory_kb()
     store._insert("items", [_doc(Item(id=BOBDATA, owner="bob", state=State.PRIVATE, visibility="private",
                                       title="Bob's catch", kind="dataset", table=TABLE)),
@@ -33,6 +33,9 @@ def kb():
                                       embedding=[1.0, 0.0])])
     store.add_links(IDEA, [Link(id="l5", subject="peskas", relation="could expand to", object="kenya",
                                 quote="Peskas should cover Kenya.", **LINK)])
+    store.add_links(DATA, [Link(id="l6", subject=DATA, relation="about", object="mz", quote="Beira", **LINK)])
+    for d in store.data["items"].values():  # when each was added, as the Library sorts and filters them
+        d["history"] = [{"state": d["state"], "at": "2026-12-01T00:00:00+00:00", "actor": d["owner"]}]
     return store, files
 
 
@@ -157,3 +160,28 @@ def test_an_item_shows_its_links_by_name(kb):
     r = ask(kb, "ana", "wdb_get_item", item_id=DOC)
     assert {(lk["subject"], lk["relation"], lk["object"]) for lk in r["links"]} == {
         ("Peskas overview", "about", "Peskas"), ("Peskas", "operates in", "Mozambique")}
+
+
+def test_a_draft_gets_what_wdb_holds_on_it_with_ideas_apart(kb):
+    draft = dict(text="We propose to extend Peskas in Mozambique and Atlantis.",
+                 entities=[{"as_written": n} for n in ("Peskas", "Mozambique", "Atlantis")])
+    r = ask(kb, "ana", "wdb_check_draft_context", **draft)
+    assert {t["id"] for t in r["named_things"]} == {"peskas", "mz"}
+    (claim,) = r["sections"]["datasets"]["claims"]
+    assert {c["item"] for c in claim["citations"]} == {DATA} and claim["citations"][0]["url"].endswith(DATA)
+    assert "Atlantis" in [u["part"] for u in r["sections"]["gaps"]["unanswered_detail"]]
+    cited = {c["item"] for s in r["sections"].values() for cl in s["claims"] for c in cl["citations"]}
+    assert not cited & {IDEA, BOBS}                          # ideas and others' private items are no evidence
+    assert [(i["item"], i["shares"]) for i in r["ideas"]] == [(IDEA, ["Peskas"])]
+    # the draft's own item is not evidence about itself
+    r = ask(kb, "ana", "wdb_check_draft_context", exclude_item_id=DATA, **draft)
+    assert r["sections"]["datasets"]["unanswered_detail"][0]["code"] == "NO_RELATIONSHIP"
+
+
+def test_the_library_lists_what_the_reader_may_read(kb):
+    r = ask(kb, "ana", "wdb_browse_library")
+    assert {i["item_id"] for i in r["items"]} == {DOC, DATA, IDEA} and r["total"] == 3
+    assert [i["item_id"] for i in ask(kb, "ana", "wdb_browse_library", q="catch")["items"]] == [DATA]
+    assert BOBS in {i["item_id"] for i in ask(kb, "bob", "wdb_browse_library")["items"]}
+    page = ask(kb, "ana", "wdb_browse_library", limit=1)
+    assert page["total"] == 3 and len(page["items"]) == 1

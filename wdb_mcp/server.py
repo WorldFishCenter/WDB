@@ -9,6 +9,7 @@ A gate's refusal comes back as ``status: "refused"`` with its code, and nothing 
 
 import json
 from collections.abc import Callable
+from dataclasses import asdict
 from typing import Annotated, Any, Literal, NotRequired, TypedDict
 from urllib.parse import urlparse
 
@@ -21,11 +22,13 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 from starlette.applications import Starlette
 
-from wdb_answer import Backends, connections, ideas, numbers, passages
+from wdb_answer import Backends, connections, idea, ideas, numbers, passages
 from wdb_answer.cite import label, source_name
 from wdb_answer.route import match
-from wdb_contract import UnansweredCode, __version__
-from wdb_store.models import Item, Link, Scope, Thing
+from wdb_api.catalog import Browse, browse_library
+from wdb_contract import RouterAnswer, UnansweredCode, __version__, to_wire
+from wdb_store.gate import Caller
+from wdb_store.models import Item, ItemType, Link, Scope, Thing
 
 from .auth import ClerkVerifier
 
@@ -130,6 +133,30 @@ class Rows(Source, Outcome):
     chart: dict[str, Any] | None
 
 
+class DraftContext(TypedDict):
+    named_things: list[Found]           # the things the draft names, as WDB knows them
+    near_things: list[Found]            # the things it is about by meaning without naming them
+    sections: dict[str, dict[str, Any]]  # datasets, people, initiatives, gaps: each in WDB's answer form
+    ideas: list[dict[str, Any]]         # colleagues' ideas about the same things: never evidence
+
+
+class Listed(Source):
+    kind: str
+    type: str
+    summary: str
+    places: list[str]
+    connections: int
+    added_by: str
+    added: str
+    visibility: str
+
+
+class Library(TypedDict):
+    total: int
+    items: list[Listed]
+    facets: dict[str, list[dict[str, Any]]]   # what each filter can take, with how many items
+
+
 class ItemPage(Source):
     kind: str
     type: str
@@ -168,6 +195,17 @@ def _thing(t: Thing) -> dict:
 def _support(lk: Link) -> dict:
     """What states a link: its item's words, or a curated link's note with who added it and when."""
     return {"quote": lk.quote} | ({"note": connections.said(lk)} if lk.basis == "curated" else {})
+
+
+def _section(s: RouterAnswer) -> dict:
+    """A section in WDB's answer form (:mod:`wdb_contract.wire`), each citation with its item's url;
+    the map's associations, which repeat the citations, left out."""
+    out = {k: v for k, v in to_wire(s).items()
+           if k not in ("associations", "figures", "routes", "modes_fired", "modes_grounded")}
+    for claim in out["claims"]:
+        for c in claim["citations"]:
+            c["url"] = WEB + c["item"]
+    return out
 
 
 def _refused(code: UnansweredCode, reason: str, **more) -> dict:
@@ -322,6 +360,56 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         notes = ([f"Showing {connections.MAX_EDGES} of its {len(links)} links."] if len(links) > connections.MAX_EDGES else []) + (
             ["This is an idea: a colleague's proposal, not evidence."] if item.kind == "idea" else [])
         return out | ({"notice": " ".join(notes)} if notes else {})
+
+    @mcp.tool(title="What WDB holds on a draft", annotations=READ)
+    def wdb_check_draft_context(
+            text: Annotated[str, Field(min_length=1, max_length=200_000,
+                                       description="The draft, or the parts of it that say what it is about")],
+            entities: Annotated[list[Entity], Field(description="Every specific thing the draft names")] = [],
+            exclude_item_id: Annotated[str, Field(description="The draft's own item id, when it is in WDB, "
+                                                              "so it is not evidence about itself")] = "") -> DraftContext:
+        """What WDB holds around a draft (a proposal, concept note, plan or paper), read from the links
+        with no model: the datasets that cover its places and species, the people and partners linked
+        to what it names, other initiatives one or two links away, and what WDB lacks on it. Each
+        section is in WDB's answer form: claims with the links that cite them, or what it could not
+        answer and why. Colleagues' ideas about the same things come apart, as ideas, never evidence."""
+        user = caller()
+        routed = match(b.store, user, idea.SCOPE, [e.model_dump() for e in entities], b.embedder, b.reranker)
+        near = idea.by_meaning(b.store, user, text, b.embedder, b.reranker)
+        g = connections.load(b.store, user, idea.SCOPE, frozenset({exclude_item_id}) - {""})
+        key = {q: k for k, q in idea.QUESTIONS.items()}
+        named = {t.id for t in routed.things}
+        about = list({t.id: t for t in [*routed.things, *near]}.values())
+        return {"named_things": [_thing(t) for t in routed.things],
+                "near_things": [_thing(t) for t in near if t.id not in named],
+                "sections": {key[s.question]: _section(s) for s in idea.link_sections(
+                    b.store, user, routed.things, routed.missing, near, graph=g)},
+                "ideas": [asdict(i) | {"shares": list(i.shares), "url": WEB + i.item}
+                          for i in idea.related_ideas(b.store, user, about, graph=g)]}
+
+    @mcp.tool(title="Browse the Library", annotations=READ)
+    def wdb_browse_library(
+            q: Annotated[str, Field(description="Words that must all be in an item's title, summary or the "
+                                                "things it names")] = "",
+            type: Annotated[ItemType | None, Field(description="Only items of this type")] = None,
+            place: Annotated[str, Field(description="Only items naming this place: its thing id")] = "",
+            owner: Annotated[str, Field(description="Only items this person added: an id from facets.owners")] = "",
+            since: Annotated[Literal["any", "week", "month", "older"],
+                             Field(description="Added in the last week or month, or before (older)")] = "any",
+            sort: Literal["newest", "oldest", "connected"] = "newest",
+            offset: Annotated[int, Field(ge=0)] = 0,
+            limit: Annotated[int, Field(ge=1, le=50)] = 25) -> Library:
+        """The items the caller may read, as WDB's Library lists them: one page, the total that match,
+        and what each filter can take. Ideas are listed too, by kind: a colleague's proposal, never
+        evidence."""
+        page = browse_library(b.store, Caller(caller()), Browse(
+            q=q, type=type, place=place, owner=owner, since=since, sort=sort, offset=offset, limit=limit))
+        return {"total": page.total, "facets": page.facets, "items": [
+            _source(e.item) | {"kind": e.item.kind or "", "type": e.item.type or "", "summary": e.item.summary,
+                               "places": e.places, "connections": e.connections, "added_by": e.item.owner_name,
+                               "added": e.item.history[0].at[:10] if e.item.history else "",
+                               "visibility": e.item.visibility}
+            for e in page.entries]}
 
     return mcp
 
