@@ -10,24 +10,29 @@ You need a Claude account (a paid plan for step 3) and a WDB account: WDB is by 
 WDB admin. In the WDB web app, **Ask in Claude**, under the question box (or **Use WDB in Claude** in
 the menu on a phone), has everything below, with a button to copy the address and one to open Claude.
 
-1. **Add WDB to Claude.** In Claude, open
-   [Customize → Connectors](https://claude.ai/customize/connectors), choose **Add custom connector**,
-   name it WDB and paste this address:
+1. **Add WDB to Claude.** In Claude's settings, add a custom connector, name it WDB and paste this
+   address:
    `https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp`
-   Then click **Connect** and sign in with your WDB email and the code it sends you. This connects
-   Claude on the web, the desktop app and your phone.
-2. **Keep your chats private.** On a personal plan, under **Settings → Privacy**, turn off
-   **Help improve Claude**.
+   Then connect it and sign in with your WDB email and the code it sends you. This connects Claude on
+   the web, the desktop app and your phone.
+2. **Keep your chats private.** On a personal plan, turn off the privacy setting that lets Anthropic
+   use your chats to improve Claude.
 3. **Add WDB's rules.** [Download the WDB skill](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-brain.zip)
-   and upload it under **Customize → Skills**. Skills need **Code execution and file creation** on,
-   under **Settings → Capabilities**. The skill is what makes Claude cite WDB the way WDB does.
+   and upload it in Claude's settings, where skills are added. Skills need Claude's code execution
+   turned on. The skill is what makes Claude cite WDB the way WDB does.
+
+Claude's menus change from time to time, so these steps name what to do rather than where to click.
+In December 2026 connectors and skills are both under **Settings → Plugins → Add**. When that no longer
+matches, Anthropic's help has the current steps for
+[custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+and [skills](https://support.claude.com/en/articles/12512180-using-skills-in-claude).
 
 Later, on WorldFish's Claude Team, the Team owner adds WDB and its skill for everyone, and you only
 click **Connect**.
 
 ## Asking
 
-1. In a chat, click **+** → **Connectors** and switch **WDB** on.
+1. In a chat, switch **WDB** on among its connectors.
 2. Ask in plain words, in any language. Say "in WDB" when you want only what WDB holds.
 3. The first time Claude uses WDB it asks your permission. Its WDB tools only read, so
    **Allow always** is safe.
@@ -57,7 +62,7 @@ Things you can ask:
   another person's private items.
 - **Claude cannot change WDB.** To add or review items, use the WDB web app.
 - **Figures come from one dataset at a time**, at most 50 rows per answer.
-- **Privacy:** with **Help improve Claude** off, or on WorldFish's Claude Team, chats are not used to
+- **Privacy:** with that privacy setting off, or on WorldFish's Claude Team, chats are not used to
   train Claude. WDB checks your account on every request and keeps no copy of your chats.
 
 ## Something wrong?

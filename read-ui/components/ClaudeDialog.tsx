@@ -9,6 +9,11 @@ import q from "./quickstart/quickstart.module.scss";
 export const CONNECTOR_URL = "https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp";
 const SKILL_URL = new URL("/wdb-brain.zip", CONNECTOR_URL).href;
 const OPEN = "wdb:open-claude";
+// Anthropic keeps these current as Claude's menus change; the steps here name the actions, not the menus.
+const HELP = {
+  connectors: "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
+  skills: "https://support.claude.com/en/articles/12512180-using-skills-in-claude",
+};
 
 /** Opens the dialog from anywhere: the Ask page, the mobile menu. */
 export function openClaude() {
@@ -80,12 +85,8 @@ export function ClaudeDialog() {
         <p className={q.signsTitle}>Set up once</p>
         <ol className={c.steps}>
           <li>
-            <strong>Add WDB to Claude.</strong> In Claude, open{" "}
-            <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">
-              Customize → Connectors
-            </a>
-            , choose <em>Add custom connector</em>, name it WDB and paste this address. Then click <em>Connect</em> and
-            sign in with your WDB email.
+            <strong>Add WDB to Claude.</strong> In Claude’s settings, add a custom connector, name it WDB and paste
+            this address. Then connect it and sign in with your WDB email.
             <span className={c.address}>
               <code>{CONNECTOR_URL}</code>
               <button type="button" className={c.copy} onClick={copy}>
@@ -94,23 +95,34 @@ export function ClaudeDialog() {
             </span>
           </li>
           <li>
-            <strong>Keep your chats private.</strong> On a personal plan, turn off <em>Help improve Claude</em> under{" "}
-            <em>Settings → Privacy</em>.
+            <strong>Keep your chats private.</strong> On a personal plan, turn off the privacy setting that lets
+            Anthropic use your chats to improve Claude.
           </li>
           <li>
             <strong>Add WDB’s rules.</strong>{" "}
             <a href={SKILL_URL} download>
               Download the WDB skill
             </a>{" "}
-            and upload it in Claude under <em>Customize → Skills</em> (paid plans). Skills need{" "}
-            <em>Code execution and file creation</em> on, under <em>Settings → Capabilities</em>.
+            and upload it in Claude’s settings, where skills are added (paid plans). Skills need Claude’s code
+            execution turned on.
           </li>
         </ol>
+        <p className={c.help}>
+          Claude’s menus change from time to time. Anthropic’s help has the current steps for{" "}
+          <a href={HELP.connectors} target="_blank" rel="noopener noreferrer">
+            custom connectors
+          </a>{" "}
+          and{" "}
+          <a href={HELP.skills} target="_blank" rel="noopener noreferrer">
+            skills
+          </a>
+          .
+        </p>
 
         <p className={q.signsTitle}>Then ask</p>
         <p className={c.then}>
-          In a chat, click <em>+ → Connectors</em> and switch WDB on. Ask in plain words, in any language; say “in WDB”
-          when you want only what WDB holds.
+          In a chat, switch WDB on among its connectors. Ask in plain words, in any language; say “in WDB” when you want
+          only what WDB holds.
         </p>
 
         <div className={q.privacyStrip}>

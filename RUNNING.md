@@ -96,9 +96,9 @@ its metadata, `/.well-known/oauth-protected-resource/mcp`.
 Claude answers with WDB's rules through the skill [`wdb_mcp/wdb-brain/SKILL.md`](wdb_mcp/wdb-brain/SKILL.md):
 [GUIDELINES.md](wdb_answer/GUIDELINES.md) and the honesty rules word for word (a test fails when they
 differ), how to use the tools, and consulting on a draft. The connector serves it zipped at
-`/wdb-brain.zip` (the web app's **Use WDB in Claude** dialog links to it), and people upload the zip: on a personal plan under
-**Customize** → **Skills**; on Team an owner, under **Organization settings** → **Plugins & skills**.
-Skills need **Code execution and file creation** on (**Settings** → **Capabilities**).
+`/wdb-brain.zip` (the web app's **Ask in Claude** dialog links to it). People upload it in Claude's
+settings, where skills are added (in December 2026, **Settings** → **Plugins** → **Add**, as for the
+connector); on Team an owner provisions it for everyone. Skills need Claude's code execution on.
 
 ## Deploy
 
