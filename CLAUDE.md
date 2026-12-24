@@ -49,7 +49,8 @@ goes in only where the scorecard shows no loss.
   site/species/subject. A dataset's grain is a subject, not a shape.
 - **One thing per real-world entity** (`wdb_process/things.py`): a new mention is matched on
   arrival (standard code → candidates → Claude) before a thing is created, and every merge is
-  logged so an admin can undo it.
+  logged so an admin can undo it. A whole and its part are two things joined by `part of`
+  (`extract.PART_OF`, [architecture §4.4](docs/architecture.md#44-wholes-and-their-parts-t57)), never merged.
 
 Change either rule in code with a test, then reprocess.
 

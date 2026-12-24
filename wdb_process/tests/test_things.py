@@ -162,16 +162,17 @@ def _peskas(*names, aliases=()):
 
 
 def test_a_name_the_owner_already_knows_as_a_things_name_or_alias_is_that_thing(store, run):
-    # Live bug, 2026-12-19: "Peskas Mozambique" was an alias of "Peskas Mozambique data pipeline",
-    # yet a later item made a second thing of it. A known name now settles it before Claude.
+    # Live bug, 2026-12-19: three items each made their own "Peskas Kenya". A thing's known name now
+    # settles it before Claude; a project known only by an alias goes to Claude, because a part held
+    # its whole's name as one (live, 2026-12-24: "Peskas Mozambique" on the pipeline, T57).
     run("ana", "a.md", b"# Peskas\n\nPeskas Mozambique data pipeline.",
-        _peskas("Peskas Mozambique data pipeline", aliases=["Peskas Mozambique", "Peskas Moçambique"]))
-    matcher = Matcher()  # would say "new"
-    item = run("ana", "b.md", b"# Peskas\n\npeskas.mozambique and PESKAS Mocambique.",
-               _peskas("peskas.mozambique", "PESKAS Mocambique"), matcher)
-    assert [t.name for t in store.all_things()] == ["Peskas Mozambique data pipeline"]
-    assert matcher.asked == []
-    assert {m.method for m in store.merges(item.id)} == {"name"}
+        _peskas("Peskas Mozambique data pipeline", aliases=["peskas-mz", "Peskas Mozambique"]))
+    matcher = Matcher(same={"peskas-mz": "Peskas Mozambique data pipeline"})
+    item = run("ana", "b.md", b"# Peskas\n\nPESKAS Mozambique data-pipeline, peskas-mz and Peskas Mozambique.",
+               _peskas("PESKAS Mozambique data-pipeline", "peskas-mz", "Peskas Mozambique"), matcher)
+    assert sorted(t.name for t in store.all_things()) == ["Peskas Mozambique", "Peskas Mozambique data pipeline"]
+    assert matcher.asked == ["peskas-mz", "Peskas Mozambique"]
+    assert sorted(m.method for m in store.merges(item.id)) == ["model", "name"]
 
 
 def test_a_known_name_never_reaches_another_users_private_thing_nor_one_whose_codes_differ(store, run):
@@ -433,7 +434,7 @@ def test_a_tool_an_item_only_uses_is_a_topic_not_a_project():
     # A project is work WorldFish or its partners run: a survey app or a data repository is not one,
     # so it never counts as an initiative a draft connects to (wdb_answer.idea).
     one = " ".join(SYSTEM.split())
-    assert "project (initiatives, programmes and platforms that WorldFish or its partners run)" in one
+    assert "project (initiatives, programmes and platforms that WorldFish or its partners run, and their parts" in one
     assert "a tool or service an item only uses, such as a survey app or a data repository" in one
 
 
@@ -496,3 +497,36 @@ def test_ambiguous_homonyms_and_place_alias_matches_go_to_claude_instead_of_auto
     run("ana", "seychelles.md", b"# Seychelles\n\nVictoria port landings.", ext2, store2_matcher)
     assert store2_matcher.asked == ["Victoria"] and "Victoria Island" in store2_matcher.offered
     assert any(t.name == "Victoria" for t in store.all_things())
+
+
+def test_part_of_is_written_one_way_and_holds_only_between_two_projects():
+    # Architecture §4.4: "part of" is the one relation between things the code reads.
+    from wdb_process.extract import PART_OF, check, part_of
+
+    source = "Peskas Kenya is part of Peskas, in Kenya."
+    found = {"things": [_thing("project", "Peskas", "Peskas"), _thing("project", "Peskas Kenya", "Peskas Kenya"),
+                        _thing("place", "Kenya", "in Kenya")],
+             "relations": [{"subject": "Peskas Kenya", "relation": "Is  Part Of", "object": "Peskas",
+                            "basis": "extracted", "quote": "Peskas Kenya is part of Peskas"},
+                           {"subject": "Peskas Kenya", "relation": "operates in", "object": "Kenya",
+                            "basis": "extracted", "quote": "in Kenya"}]}
+    _, relations, _ = check(found, source)
+    assert [r["relation"] for r in relations] == [PART_OF, "operates in"]
+    assert part_of(PART_OF, "project", "project")
+    assert not part_of(PART_OF, "place", "place") and not part_of("includes", "project", "project")
+
+
+def test_a_part_and_its_whole_one_item_states_are_never_one_thing(store, run):
+    # Live, 2026-12-24: a whole held its part's name as an alias, so the part's mentions landed on it.
+    run("ana", "a.md", b"# Peskas\n\nPeskas.", _peskas("Peskas", aliases=["Peskas Kenya"]))
+    matcher = Matcher(same={"Peskas Kenya": "Peskas"})  # Claude takes the part for the whole
+    ext = {"things": [_thing("project", "Peskas", "Peskas"), _thing("project", "Peskas Kenya", "Peskas Kenya")],
+           "relations": [{"subject": "Peskas Kenya", "relation": "part of", "object": "Peskas",
+                          "basis": "extracted", "quote": "Peskas Kenya is part of Peskas"}]}
+    item = run("ana", "b.md", b"# Peskas\n\nPeskas Kenya is part of Peskas.", ext, matcher)
+    assert matcher.asked == ["Peskas Kenya"]  # an alias alone never merges a project
+    names = _names(store)
+    assert sorted(names.values()) == ["Peskas", "Peskas Kenya"]
+    assert [(names[lk.subject], lk.relation, names[lk.object]) for lk in _links(store, item)
+            if lk.relation != "about"] == [("Peskas Kenya", "part of", "Peskas")]
+    assert [m.mention["name"] for m in store.merges(item.id)] == ["Peskas"]

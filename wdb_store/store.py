@@ -513,6 +513,29 @@ class Store:
             return gone
         return self._run_tx(_do)
 
+    def next_rule_version(self) -> int:
+        """Start making every thing again (architecture §4.4), in one transaction, and return the new
+        rule version. Passages, curated links and the items' records of the steps before things move
+        to it; things and the links processing found stay in the old version, which no read sees, so
+        reading the items again makes them afresh. Merges undo things of the old version only, so
+        they are deleted. ``ValueError`` while an item is read."""
+        def _do(s: Any) -> int:
+            if self._find("items", {"state": State.PROCESSING.value}, s, skip=("text", "table", "steps")):
+                raise ValueError("An item is being read: start once it is done.")
+            old = self.rule_version()
+            new = old + 1
+            self._update("passages", {"rule_version": old}, {"$set": {"rule_version": new}}, s)
+            self._update("links", {"$and": [{"rule_version": old}, {"basis": "curated"}]},
+                         {"$set": {"rule_version": new}}, s)
+            for d in self._find("items", {}, s, skip=("text", "table")):
+                steps = {k: v | {"rule_version": new} if k != "things" and v.get("rule_version") == old else v
+                         for k, v in (d.get("steps") or {}).items()}
+                self._update("items", {"_id": d["_id"]}, {"$set": {"steps": steps}}, s)
+            self._delete("merges", {"rule_version": old}, s)
+            self._replace("settings", {"_id": "rule_version", "value": new}, s)
+            return new
+        return self._run_tx(_do)
+
     def save_move(self, item: Item) -> None:
         """Save a moved item and copy its visibility onto its passages and links, in one
         transaction; an organisation item makes the things it names organisation things.

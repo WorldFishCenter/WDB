@@ -24,13 +24,14 @@ from wdb_store.store import Store
 
 from .claude import Claude, ClaudeStopped, NoRecording
 from .embed import Embedder
+from .extract import part_of
 from .things import fold, thing_text
 
 # Possible duplicates (T51):
 # - Exact canonical name match (with non-disagreeing codes) enters the candidate shortlist.
 # - Alias-only overlap requires ALIAS_ALIKE so homonyms ("Pemba" MZ vs "Pemba Island" TZ at 0.74)
-#   and parent/child or method/application alias leaks (0.78) are filtered out early, while sibling
-#   country components ("Peskas Kenya data pipeline" vs "Peskas Kenya" at 0.84) still reach review.
+#   and parent/child or method/application alias leaks (0.78) are filtered out early; a pair a
+#   "part of" link joins is never listed (architecture §4.4).
 # - Meaning-only overlap (no shared name) requires ALIKE (0.93).
 ALIKE = 0.93
 ALIAS_ALIKE = 0.80
@@ -46,20 +47,20 @@ You review candidate duplicate entity pairs for WorldFish's knowledge base. Each
 existing records (A and B) with their category, name, aliases, standard codes, and description.
 For each pair, decide whether A and B are genuinely the SAME real-world entity (duplicate=true) \
 or two DIFFERENT real-world entities (duplicate=false), and give a short plain-English reason \
-(one brief clause, e.g. "Same country deployment (pipeline and dashboard)" or "Different countries: \
+(one brief clause, e.g. "Same organisation, abbreviated" or "Different countries: \
 Mozambique vs Zanzibar").
 
 Rules:
 - Homonyms are NEVER duplicates: two different places or people with the same name in different \
 countries or regions (e.g. Pemba in Mozambique vs Pemba Island in Zanzibar) -> duplicate=false.
-- A parent/umbrella platform vs one specific country deployment (e.g. global Peskas vs Peskas \
-Timor-Leste) -> duplicate=false.
+- A whole and its part, or two parts of one whole, are different things: a platform vs one \
+country deployment (e.g. global Peskas vs Peskas Timor-Leste), a country deployment vs its data \
+pipeline or dashboard (e.g. "Peskas Kenya" vs "Peskas Kenya data pipeline"), a project vs the \
+dataset it produced -> duplicate=false.
 - A general method or concept vs a specific domain application that uses it (e.g. Linear \
 programming vs Least-cost feed formulation) -> duplicate=false.
-- Distinct technical components of the SAME country-level project deployment (e.g. "Peskas Kenya \
-data pipeline" and "Peskas Kenya" dashboard, or a repository name and its project name for the \
-same tool like "coasts" and "Peskas Coasts") -> duplicate=true, so the country deployment is one \
-record while keeping all its elements and aliases visible.
+- A repository's name and the project part whose code it holds (e.g. "peskas.kenya.data.pipeline" \
+and "Peskas Kenya data pipeline") -> duplicate=true.
 - The same person, organisation, place, species, or topic under different spellings, languages, \
 abbreviations, or code formats -> duplicate=true.
 - When unsure whether two records are truly the same entity, set duplicate=false."""
@@ -203,9 +204,12 @@ def possible_duplicates(store: Store, embedder: Embedder, files=None,
     # Across categories only the same name: extraction can file one entity as a project and a dataset (T56).
     pairs += [(x, y) for group in named.values() for x, y in combinations(group, 2)
               if x[0].category != y[0].category]
+    category = {t.id: t.category for t in all_things}
+    parted = {frozenset((lk.subject, lk.object)) for lk in store.all_links()
+              if part_of(lk.relation, category.get(lk.subject, ""), category.get(lk.object, ""))}
     things = []
     for (a, ca, na, va), (b, cb, nb, vb) in pairs:
-        if _codes_disagree(a, b):
+        if _codes_disagree(a, b) or frozenset((a.id, b.id)) in parted:
             continue
         same_canonical = bool(ca) and ca == cb
         name = min(na & nb, default=None)

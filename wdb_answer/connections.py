@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 from wdb_contract import Answer, CitationA, Claim, UnansweredCode, refusal
 from wdb_process.claude import Claude, NoRecording
+from wdb_process.extract import part_of
 from wdb_store.models import Item, Link, Scope, Thing
 from wdb_store.store import Store
 
@@ -19,7 +20,7 @@ from .cite import RULES, label, source_name
 MAX_EDGES = 150  # a subgraph the reasoner reads whole; stated links first when it is cut
 
 NOTE = """The links below were extracted from the items in the knowledge base; [INFERRED] links are concluded, not stated.
-If the things the question names meet only through a generic shared thing (a country, an organisation, a broad topic), set connected to false.
+If the things the question names meet only through a generic shared thing (a country, an organisation, a broad topic) or a whole they are both parts of, set connected to false.
 """ + RULES
 
 SYSTEM_PROMPT = """\
@@ -49,6 +50,11 @@ through a generic shared concept and decline to call it a substantive relationsh
 like "shares", "partnership", or "feeds into" for edges whose relation/rationale actually states \
 that (a shared dataset, one tool documented by another, the same site/species/measurement \
 subject). Name the substantive connections; do not upgrade a generic co-occurrence into one.
+7. A "part of" edge says its source is a part of its target (a country deployment of a platform, \
+a pipeline or an app of a deployment), and the subgraph holds the parts of the things the question \
+names. What an edge records about a part is recorded about that part: name the part, and do not \
+state it of the whole as if the whole did it directly. Two things that are both parts of one \
+whole meet through a shared parent (rule 5): they are not connected unless another edge joins them.
 
 Return ONE JSON object with keys:
   answer        : your prose answer (explain the relationship, grounded only in the edges)
@@ -104,6 +110,7 @@ class Graph:
     links: list[Link]
     names: dict[str, str]          # thing or item id → what a reader calls it
     items: dict[str, Item]
+    categories: dict[str, str] = field(default_factory=dict)   # thing id → its category
     adj: dict[str, list[Link]] = field(default_factory=lambda: defaultdict(list))
 
     def __post_init__(self) -> None:
@@ -119,7 +126,34 @@ class Graph:
         """Return a view of this graph with links from ``item_ids`` omitted."""
         if not item_ids:
             return self
-        return Graph([lk for lk in self.links if lk.item not in item_ids], self.names, self.items)
+        return Graph([lk for lk in self.links if lk.item not in item_ids], self.names, self.items,
+                     self.categories)
+
+    def is_part(self, link: Link) -> bool:
+        return part_of(link.relation, self.categories.get(link.subject, ""),
+                       self.categories.get(link.object, ""))
+
+    def part_links(self, ids: list[str], *, up: bool = False, within: set[str] | None = None) -> list[Link]:
+        """The "part of" links below ``ids`` (above them, with ``up``) at any depth, inside
+        ``within`` when given; a loop ends (architecture §4.4)."""
+        out, todo, seen = [], list(ids), set(ids)
+        while todo:
+            x = todo.pop(0)
+            for lk in self.adj[x]:
+                if not self.is_part(lk) or (lk.subject if up else lk.object) != x:
+                    continue
+                y = lk.object if up else lk.subject
+                if within is None or y in within:
+                    out.append(lk)
+                    if y not in seen:
+                        seen.add(y)
+                        todo.append(y)
+        return out
+
+    def family(self, ids: list[str], *, up: bool = False) -> list[str]:
+        """``ids`` and the things below them (above, with ``up``) through "part of", nearest first."""
+        return list(dict.fromkeys([*ids, *(lk.object if up else lk.subject
+                                           for lk in self.part_links(ids, up=up))]))
 
     def citation(self, link: Link) -> CitationA:
         item = self.items[link.item]
@@ -136,30 +170,58 @@ class Graph:
 
 def load(store: Store, user: str, scope: Scope, exclude: frozenset[str] = frozenset()) -> Graph:
     items = {i.id: i for i in store.items(user, scope, brief=True) if i.id not in exclude}
-    names = {t.id: t.name for t in store.things(user, scope, brief=True)} | {i: label(it) for i, it in items.items()}
+    things = store.things(user, scope, brief=True)
+    names = {t.id: t.name for t in things} | {i: label(it) for i, it in items.items()}
     links = [lk for lk in store.links(user, scope)
              if lk.subject in names and lk.object in names and lk.item in items]
-    return Graph(links, names, items)
+    return Graph(links, names, items, {t.id: t.category for t in things})
+
+
+def families(g: Graph, anchors: list[str]) -> dict[str, list[str]]:
+    """Each named thing with its parts at any depth (architecture §4.4), less the family of another
+    named thing below it, so "Peskas and Peskas Kenya" meet on the link between them."""
+    fam = {a: g.family([a]) for a in anchors}
+    for a in anchors:
+        for b in anchors:
+            if b != a and b in fam[a]:
+                below = set(fam[b]) - {a}
+                fam[a] = [x for x in fam[a] if x not in below]
+    return fam
+
+
+def direct(g: Graph, anchors: list[str], links: list[Link]) -> bool:
+    """A link joins two named things directly: one or its part to another or its part."""
+    whose = {m: a for a, members in families(g, anchors).items() for m in members}
+    return any(lk.subject in whose and lk.object in whose and whose[lk.subject] != whose[lk.object]
+               for lk in links)
 
 
 def subgraph(g: Graph, anchors: list[str]) -> list[Link]:
-    """One thing: its links. Several: the links between each pair, directly or through one thing or
-    item between them (two things one item is about are connected through that item)."""
+    """One thing: its links and its parts'. Several: the links between each pair's families (a thing
+    and its parts), directly or through one thing or item between them (two things one item is
+    about are connected through that item), with the "part of" links that tie each part met to the
+    named thing. "Part of" links come first, then stated ones, when the subgraph is cut."""
+    fam = families(g, anchors)
     if len(anchors) == 1:
-        found = list(g.adj[anchors[0]])
+        found = [lk for m in fam[anchors[0]] for lk in g.adj[m]]
     else:
         found = []
         for i, a in enumerate(anchors):
             for b in anchors[i + 1:]:
-                for la in g.adj[a]:
-                    x = g.other(la, a)
-                    if x == b:
-                        found.append(la)
-                    for lb in g.adj[x] if x not in (a, b) else ():
-                        if g.other(lb, x) == b:
-                            found += [la, lb]
+                ends_a, ends_b = set(fam[a]), set(fam[b])
+                for x in fam[a]:
+                    for la in g.adj[x]:
+                        y = g.other(la, x)
+                        if y in ends_b:
+                            found.append(la)
+                        for lb in g.adj[y] if y not in ends_a | ends_b else ():
+                            if g.other(lb, y) in ends_b:
+                                found += [la, lb]
+        met = {e for lk in found for e in (lk.subject, lk.object)}
+        found += [lk for a in anchors
+                  for lk in g.part_links([m for m in fam[a] if m in met and m != a], up=True, within=set(fam[a]))]
     seen, out = set(), []
-    for link in sorted(found, key=lambda lk: not stated(lk)):
+    for link in sorted(found, key=lambda lk: (not g.is_part(lk), not stated(lk))):
         if link.id not in seen:
             seen.add(link.id)
             out.append(link)
@@ -282,8 +344,7 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
     if failed:
         return _listing(question, g, links, f"cite-check failed [{','.join(failed)}]")
 
-    direct = any({lk.subject, lk.object} <= set(anchors) for lk in links)
-    if out.get("connected") is False and len(anchors) > 1 and not direct:
+    if out.get("connected") is False and len(anchors) > 1 and not direct(g, anchors, links):
         # The reasoner judged the paths between them no connection, and no link joins them directly:
         # a verified negative, stated with what they meet through rather than as claims.
         via = [g.names[n] for n in dict.fromkeys(e for lk in links for e in (lk.subject, lk.object))

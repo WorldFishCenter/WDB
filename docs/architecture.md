@@ -147,7 +147,8 @@ Both follow the **format-blind rule**: connect on content, never on file shape o
 
 ### 4.4 Wholes and their parts (T57)
 
-**Designed 2026-12-24 from the owner's answers; not built.** A platform or package of work and what
+**Designed 2026-12-24 from the owner's answers, approved the same day; built, the rebuild below not
+yet run.** A platform or package of work and what
 lives within it (a country deployment, an app, a portal, a pipeline, a repository) were each a flat
 record, with nothing between them the code could follow, and three rules flattened them: extraction
 named a part by its whole's name, matching on arrival joined any thing holding one of a mention's
@@ -195,8 +196,11 @@ country deployment's pipeline and dashboard were one record). A whole and its pa
 things, and so are two parts of one whole. A repository's name and the part whose code it holds are
 still one thing. A pair joined by a "part of" link is never listed.
 
-**Answering.** One walk, `parts(thing)` in `connections.py`, gives the things below a thing through
-"part of" links, at any depth. Everything that answers about a named thing reads it with its parts:
+**Answering.** One walk, `Graph.part_links` in `connections.py`, follows "part of" links down (or up)
+at any depth; `Graph.family` gives a thing with the things below it, and `families` each named
+thing's, less another named thing's below it. Mode B, which never loads the whole graph, walks down
+with one narrow read per level (`passages.with_parts`). Everything that answers about a named thing
+reads it with its parts:
 - **Mode A.** Each anchor stands for itself and its parts. With one anchor, the subgraph holds the
   anchor's links and its parts' links. With several, it holds the links between two anchors'
   families, directly or through one thing or item, plus the "part of" chain that ties each member to
@@ -220,18 +224,18 @@ needs no code because `WDB_MONGODB_URI` names the database; rollback is pointing
 within one week, between two of the Monday link checks (T50).
 1. On the live store, count the things, links, curated links, links admins removed, dismissed
    duplicate pairs and possible duplicates.
-2. Copy `wdb` to `wdb_t57` (`mongodump`, `mongorestore`), then run `ensure_indexes()` and
-   `ensure_search_indexes()` on the copy, because a restore does not bring back Atlas Search
-   indexes.
-3. On the copy, save the things, merges and links to the private knowledge base. Delete the things,
-   the merges, the links processing found (curated ones stay) and the dismissed duplicate pairs.
-   Set the rule version to 2, restamp the passages and the items' step records with it (T57
-   changes neither), and move the store version.
+2. Copy `wdb` to `wdb_t57`, collection by collection, then run `ensure_indexes()` and
+   `ensure_search_indexes()` on the copy, because a copy does not bring the Atlas Search indexes.
+   The live database, untouched, is the saved state.
+3. `python -m wdb_process.rebuild start` on the copy (`Store.next_rule_version`): rule version 2.
+   Passages, curated links and the items' step records before things move to it (T57 changes
+   none of them), the merges of version 1 are deleted, and version 1's things and found links stay
+   where no read sees them.
 4. Run `python -m wdb_process.reread` with the copy's URI on every item in use: a dry run, then
    `--go`. At T55 this cost $5.51 for 48 items.
-5. Carry the curated links over: each end goes to the new thing of its category that holds its old
-   name, and a link with an end that matches nothing is listed for the owner. T57 builds this, the
-   piece §8 still lacks.
+5. `python -m wdb_process.rebuild carry`: each curated link's ends go to the one new thing of their
+   category holding the old name (its canonical name first), and a link with an end that matches
+   none is listed for the owner. This is the piece §8 still lacks.
 6. Run the checks on the copy and compare them with step 1:
    - §11's checks;
    - no "part of" loop;
@@ -256,12 +260,13 @@ Tests run offline on Replay backends and cover:
 - matching never makes a part and its whole one thing, and a project's alias-only hit goes to
   Claude;
 - the Duplicates page skips a part and its whole;
-- `parts()` at depth, with a loop;
+- the walk at depth, and a loop that ends;
 - Mode A's families, its cut order and the negative for two parts of one whole;
 - Mode B's gate with an item about a part;
 - T27's initiatives without the named thing's family;
 - a curated "part of" between non-projects is refused;
-- curated links are carried over.
+- the next rule version and curated links carried over, and the rebuild refusing the live
+  database.
 
 ---
 
@@ -295,8 +300,10 @@ safely.
    format-blind rule is in the instructions and checked automatically afterwards.
 6. **Match.** Each thing found is matched against the things the item's owner may read: same
    standard code → same thing; else a thing of its category that already holds one of its names,
-   case, accents and punctuation aside, unless their codes disagree (T51); otherwise a few close
-   candidates by meaning (Atlas Vector Search), and Claude decides "same" or "new". The names are
+   case, accents and punctuation aside, unless their codes disagree (T51), though a place, person
+   or project held by an alias alone goes to Claude (§4.4); otherwise a few close
+   candidates by meaning (Atlas Vector Search), and Claude decides "same" or "new". A part and its
+   whole that the item states never become one thing (§4.4). The names are
    read again just before a new thing is made, so an item read at the same time that made it
    meanwhile is found. Every merge is logged and can be undone. A private item's
    other names for an organisation thing wait in the log until the item is approved; at approval
@@ -346,7 +353,8 @@ An item's `state`, moved only by `gate.apply()`:
 - **Duplicates** (T51). An admin's **Duplicates** page lists possible duplicates; nothing merges by
   itself. Things: pairs of one category the same readers read, with a name in common or at least
   0.93 alike in meaning (their text embedded afresh), and pairs of two categories with the same
-  name (T56); Claude's review then drops homonyms and a whole vs its part. The kept thing keeps
+  name (T56); a pair a "part of" link joins is never listed (§4.4), and Claude's review then drops
+  homonyms, a whole vs its part and two parts of one whole. The kept thing keeps
   its category; the merge log holds the other's. Items: pairs sharing most of their wording
   (passages) or near-identical summaries; a copy is deleted, never merged. An admin keeps one of two
   things (`Store.merge_things`): the other's links, curated ones included, item merges, names,
@@ -404,7 +412,8 @@ question → router → connections · passages · numbers → answer contract �
   matched against `things` by name, alias and code — so a question in Portuguese or Swahili finds
   the same things. No initiative lists anywhere.
 - **Connections (Mode A).** Reads the links in scope into a small in-memory graph (a few thousand
-  links need no graph database) and reasons over it. Its cite-check verifies every cited link
+  links need no graph database) and reasons over it; a named thing is read with its parts (§4.4).
+  Its cite-check verifies every cited link
   exists, and now each link carries a quote. A curated link counts as stated (`EXTRACTED`), and
   its citation reads "Curated by <name>, <date>: <note>", so a reader sees a person stated it.
 - **Passages (Mode B).** Keyword and meaning search in Atlas, filtered by scope, then reranked.

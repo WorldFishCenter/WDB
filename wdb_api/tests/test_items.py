@@ -153,7 +153,9 @@ def test_curated_links_are_added_edited_and_removed_by_who_may_edit_the_item(as_
 
     body = {"subject": things["Peskas"], "relation": "works in", "object": things["Mozambique"],
             "note": "I ran its Pemba survey."}
+    # "Part of" joins two projects (architecture §4.4): Mozambique is a place, however it is written.
     for bad in ({"relation": "same format as"}, {"relation": "similar to"}, {"note": " "},
+                {"relation": "part of"}, {"relation": "Is  Part Of"},
                 {"object": things["Peskas"]}, {"object": beas}, {"object": "no such thing"}):
         assert ana.post(f"/items/{note}/links", json=body | bad).status_code == 400, bad
     assert bea.post(f"/items/{note}/links", json=body).status_code == 404

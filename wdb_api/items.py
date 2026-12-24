@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from wdb_answer import Backends
 from wdb_process import process
 from wdb_process.duplicates import cached_duplicates, claim_refresh, peek_counts, release_refresh
-from wdb_process.extract import format_blind
+from wdb_process.extract import PART_OF, as_part_of, format_blind, part_of
 from wdb_process.receive import Unreadable, receive, receive_link
 from wdb_process.refresh import display_name, is_version_name, refresh, version_name
 from wdb_process.things import undo_merge
@@ -435,7 +435,11 @@ def _curated(store: Store, by: Caller, item: Item, body: CuratedBody, **fields) 
         raise HTTPException(400, "A connection joins two different things.")
     if why := format_blind(relation, relation=True):
         raise HTTPException(400, f"Not a connection WDB keeps: {why}.")
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    if (relation := as_part_of(relation)) == PART_OF:
+        cats = {t.id: t.category for t in store.things_by_ids([body.subject, body.object])}
+        if not part_of(relation, cats.get(body.subject, ""), cats.get(body.object, "")):
+            raise HTTPException(400, "“Part of” joins two projects, from the part to its whole.")
+    now =datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     return Link(rule_version=store.rule_version(), subject=body.subject, relation=relation,
                 object=body.object, note=note, basis="curated", model="", author=by.user,
                 author_name=by.name, at=now, **fields)

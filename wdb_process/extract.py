@@ -27,7 +27,8 @@ things.
 A thing is a real-world entity that another item could also mention. Each gets one category:
 - person; organisation (funders, partners, ministries, companies); place (countries, regions, \
 districts, sites, water bodies); project (initiatives, programmes and platforms that WorldFish \
-or its partners run); publication (a paper, report or book the item cites or is); dataset (a \
+or its partners run, and their parts: a country deployment, an app, a portal, a pipeline or a \
+repository of one); publication (a paper, report or book the item cites or is); dataset (a \
 named data collection); species (an organism or group of organisms); topic (everything else: \
 gear, nutrients, methods, policies, and a tool or service an item only uses, such as a survey app \
 or a data repository…).
@@ -40,6 +41,12 @@ functions, languages, libraries, services it runs on).
 ("Peskas", not "the Peskas platform"), the full name of an organisation or place, the common \
 English name of a species. Other names the item uses go in aliases (other languages, \
 abbreviations, scientific names).
+- A whole and its parts are different things. The bare name is the whole's: a part is named as \
+itself, with its whole's name in it where the item gives one ("Peskas Kenya", "Peskas Kenya data \
+pipeline"), never by its whole's bare name. A repository's name is an alias of the part whose code \
+it holds, not of the whole. Never give a part its whole's name as an alias, or a whole its part's. \
+What a project produced (a dataset, a database) is named as itself, never by the name of what \
+produced it.
 - codes: the standard codes you are sure of, as "scheme:value": iso3166 (country, e.g. \
 "iso3166:MZ"), gaul (FAO GAUL unit), asfis (FAO ASFIS 3-alpha species code, e.g. "asfis:TLN"), \
 fishbase (FishBase species id), doi, ror, orcid. Leave it empty rather than guess a code.
@@ -51,7 +58,10 @@ Relations: the connections the item states between two things you listed (e.g. P
 in → Mozambique), each thing named exactly as you named it in your list, with a short relation \
 in plain words, basis \
 "extracted" when the item states it or "inferred" when you conclude it from what it states, and \
-an exact quote.
+an exact quote. When one project is a part of another (a country deployment of a platform, an app \
+or a pipeline of a deployment), state it from the part to its nearest whole with exactly the \
+relation "part of". What a project produced is not a part of it: state it as the item says it \
+("produces").
 
 Format-blind rule. Connect things only on what they mean: the same study, shared variables, one \
 feeding another, the same site, species or subject. Never list a thing, or a relation, whose basis \
@@ -99,6 +109,21 @@ SCHEMA = {
 
 class ExtractError(Exception):
     """The call returned no usable extraction; the message is the reason its owner sees."""
+
+
+# ---- wholes and their parts (architecture §4.4) ----
+
+PART_OF = "part of"  # the one relation between things the code reads: a part to its nearest whole
+
+
+def as_part_of(relation: str) -> str:
+    """``relation``, with "is part of" (any case or spacing) written as :data:`PART_OF`."""
+    return PART_OF if _norm(relation) in (PART_OF, "is part of") else relation
+
+
+def part_of(relation: str, subject_category: str, object_category: str) -> bool:
+    """A link is *part of* only between two projects; between other things it is plain text."""
+    return relation == PART_OF and subject_category == object_category == "project"
 
 
 # ---- the format-blind rule, as code ----
@@ -183,5 +208,5 @@ def check(found: dict, source: str) -> tuple[list[dict], list[dict], dict]:
         elif not quoted(r["quote"], source):
             dropped["unquoted"] += 1
         else:
-            relations.append({**r, "subject": s, "object": o})
+            relations.append({**r, "subject": s, "object": o, "relation": as_part_of(r["relation"])})
     return things, relations, dropped

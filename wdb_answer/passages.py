@@ -9,6 +9,7 @@ from __future__ import annotations
 from wdb_contract import Answer, CitationB, Claim, UnansweredCode, refusal
 from wdb_process.claude import Claude, NoRecording
 from wdb_process.embed import Embedder, Reranker
+from wdb_process.extract import PART_OF, part_of
 from wdb_store.models import Item, Passage, Scope, Thing
 from wdb_store.store import Store
 
@@ -44,6 +45,21 @@ def search(store: Store, user: str, scope: Scope, question: str, embedder: Embed
     return top, items
 
 
+def with_parts(store: Store, user: str, scope: Scope, ids: list[str]) -> list[str]:
+    """``ids`` and the things below them through "part of" in scope, at any depth (architecture
+    §4.4): one narrow read per level, never the whole graph."""
+    seen, frontier = dict.fromkeys(ids), set(ids)
+    while frontier:
+        lks = [lk for lk in store.links(user, scope, touching_things=sorted(frontier))
+               if lk.relation == PART_OF and lk.object in frontier]
+        cat = {t.id: t.category for t in store.things(user, scope, brief=True, thing_ids={lk.subject for lk in lks}
+                                                      | {lk.object for lk in lks})}
+        frontier = {lk.subject for lk in lks if lk.subject not in seen
+                    and part_of(lk.relation, cat.get(lk.subject, ""), cat.get(lk.object, ""))}
+        seen.update(dict.fromkeys(sorted(frontier)))
+    return list(seen)
+
+
 def location(p: Passage) -> str:
     return ", ".join(f"{k} {v}" for k, v in p.location.items()) if p.location else ""
 
@@ -68,7 +84,8 @@ def gate(store: Store, user: str, scope: Scope, hits: list[tuple[Passage, float]
     if absent:
         return UnansweredCode.NO_COVERAGE, f"the knowledge base holds nothing on {', '.join(absent)}"
     if things:
-        ids = [t.id for t in things]
+        # An item about one of a named thing's parts is about it too (architecture §4.4).
+        ids = with_parts(store, user, scope, [t.id for t in things])
         about = {lk.item for lk in store.links(user, scope, touching_things=ids)}
         # A passage naming the thing counts too, so a link extraction missed cannot refuse it.
         names = {flat(n) for t in things for n in (t.name, *t.aliases) if n.strip()}

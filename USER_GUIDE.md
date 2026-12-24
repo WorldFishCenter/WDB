@@ -184,7 +184,9 @@ after.
 relate ("works in", "funds") and why. It is shown and cited with your name and the date, and
 answers treat it as stated. You can edit or remove it while you can edit the item; once the item
 is in the organisation, an admin can. A connection is about what things are, never a file's shape
-or format.
+or format. **Part of**, offered in the relation box, joins a project to the project it belongs to
+(a country deployment to its platform, a pipeline to its deployment): a question about the whole
+then reads what is known about the part.
 
 **As of**, at the top of an item's page, says when its content is from: the source's own date when
 WDB knows it (a repository's last change, a web page's last update, or the date the item states),
