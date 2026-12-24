@@ -85,7 +85,7 @@ export function ClaudeDialog() {
             <a href={SKILL_URL} download>
               Download the WDB skill
             </a>{" "}
-            and upload it in Claude’s settings, where skills are added (paid plans). Skills need Claude’s code
+            and upload it in Claude’s settings, where skills are added. Skills need Claude’s code
             execution turned on.
           </li>
         </ol>
