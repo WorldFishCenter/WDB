@@ -205,8 +205,10 @@ reads it with its parts:
   anchor's links and its parts' links. With several, it holds the links between two anchors'
   families, directly or through one thing or item, plus the "part of" chain that ties each member to
   its anchor. A link that joins two families directly counts as direct, so it gives no verified
-  negative. When the subgraph is cut at 150 links, one link per "part of" pair is kept first, then
-  stated links, then the other items stating a "part of" pair. The reasoner's
+  negative. The reasoner reads up to 450 links (`REASONER_EDGES`), so a whole as big as Peskas (575
+  links with its parts) reaches its parts' facts; the connector's links tool still returns 150. When
+  either is cut, one link per "part of" pair is kept first, then stated links, then the other items
+  stating a "part of" pair. The reasoner's
   prompt says what a "part of" edge means (a fact about a part is a fact about part of the whole,
   so name the part). It also says that two parts of one whole meet through a shared parent (rule
   5). The connector's links tool (§7.2) reads the same subgraph.

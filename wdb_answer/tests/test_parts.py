@@ -143,3 +143,20 @@ def test_a_things_own_name_outranks_another_things_alias(kb):
                       Thing(id="fasa", rule_version=1, category="project", name="FASA", visibility="org")])
     routed = match(store, "ana", "org", [{"as_written": "FASA", "english": "FASA", "code": ""}], None, None)
     assert [t.id for t in routed.things] == ["fasa"]
+
+
+def test_mode_a_reads_a_big_wholes_parts_past_the_connectors_cut(kb):
+    # Live rebuild, 2026-12-24: Peskas's own links filled the 150-link cut, so a dataset its part
+    # produces never reached the reasoner and "Which datasets are produced by Peskas?" lost one.
+    store, _ = kb
+    store.add_things([Thing(id=f"t{i}", rule_version=1, category="topic", name=f"Topic {i}", visibility="org")
+                      for i in range(connections.MAX_EDGES)])
+    store.add_links(DOC, [Link(id=f"o{i}", subject="peskas", relation="covers", object=f"t{i}", quote="q", **LINK)
+                          for i in range(connections.MAX_EDGES)])
+    g = connections.load(store, "ana", "org")
+    part = ("Peskas Kenya data pipeline", "operates in", "Kenya")
+    assert part not in _said(g, connections.subgraph(g, ["peskas"]))  # the connector's cut
+    q = "What does Peskas cover?"
+    ans = answer(q, "ana", "org", memory_backends(kb, routes={q: {"modes": ["A"], "entities": [
+        {"as_written": "Peskas", "english": "Peskas", "code": "", "category": "project"}]}}))
+    assert part in {(c.subject, c.relation, c.object) for cl in ans.claims for c in cl.citations}

@@ -17,7 +17,10 @@ from wdb_store.store import Store
 
 from .cite import RULES, label, source_name
 
-MAX_EDGES = 150  # a subgraph the reasoner reads whole; stated links first when it is cut
+MAX_EDGES = 150  # the links the connector returns (wdb_mcp): its tool output stays small
+# The links the reasoner reads whole. ponytail: one count, measured on the largest whole (Peskas: 575
+# links with its parts, T57); pick parts' links by the question if a whole outgrows it.
+REASONER_EDGES = 450
 
 NOTE = """The links below were extracted from the items in the knowledge base; [INFERRED] links are concluded, not stated.
 If the things the question names meet only through a generic shared thing (a country, an organisation, a broad topic) or a whole they are both parts of, set connected to false.
@@ -196,7 +199,7 @@ def direct(g: Graph, anchors: list[str], links: list[Link]) -> bool:
                for lk in links)
 
 
-def subgraph(g: Graph, anchors: list[str]) -> list[Link]:
+def subgraph(g: Graph, anchors: list[str], cap: int = MAX_EDGES) -> list[Link]:
     """One thing: its links and its parts'. Several: the links between each pair's families (a thing
     and its parts), directly or through one thing or item between them (two things one item is
     about are connected through that item), with the "part of" links that tie each part met to the
@@ -234,7 +237,7 @@ def subgraph(g: Graph, anchors: list[str]) -> list[Link]:
         if link.id not in seen:
             seen.add(link.id)
             out.append(link)
-    return out[:MAX_EDGES]
+    return out[:cap]
 
 
 def view(g: Graph, anchors: list[str], links: list[Link]):
@@ -333,7 +336,7 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
                        "the question names nothing the knowledge base holds")
     g = load(store, user, scope, exclude)
     anchors = [t.id for t in things if t.id in g.names]
-    links = subgraph(g, anchors) if anchors else []
+    links = subgraph(g, anchors, REASONER_EDGES) if anchors else []
     if why := gate(g, anchors, links):
         ans = refusal(question, "A", *why)
         if why[0] is UnansweredCode.NOT_CONNECTED:
