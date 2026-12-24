@@ -212,9 +212,11 @@ def test_things_the_same_readers_read_with_a_name_in_common_or_alike_are_possibl
         return [[1.0, 0.0] if "Water" in t else [0.0, 1.0] for t in texts]
 
     pairs = possible_duplicates(store, water_apart)["things"]
-    assert [({p["a"].name, p["b"].name}, p["name"]) for p in pairs] == [
-        ({"Peskas Kenya", "peskas.kenya"}, "peskas kenya"), ({"Water quality", "Water-quality monitoring"}, None)]
-    assert pairs[1]["alike"] == 1.0
+    # The place is paired with both projects by its name alone (T56); Bea's private one with none.
+    assert sorted((p["a"].category, p["b"].category, p["name"]) for p in pairs) == [
+        ("project", "place", "peskas kenya"), ("project", "place", "peskas kenya"),
+        ("project", "project", "peskas kenya"), ("topic", "topic", None)]
+    assert pairs[-1]["alike"] == 1.0
 
 
 def test_items_sharing_most_of_their_wording_are_listed_as_possible_duplicates(store, run, embedder):

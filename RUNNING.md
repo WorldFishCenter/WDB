@@ -225,6 +225,14 @@ uv run --env-file .env python -m wdb_process.reread ITEM_ID ...        # what ea
 uv run --env-file .env python -m wdb_process.reread --go ITEM_ID ...   # read them again, and what it cost
 ```
 
+Reading again can leave things no link, set-aside link or merge names any more; questions and new
+mentions still find them. To delete them (about 30 s to list; refused while an item is being read):
+
+```bash
+uv run --env-file .env python -m wdb_process.prune        # lists them; changes nothing
+uv run --env-file .env python -m wdb_process.prune --go   # saves them to knowledge_base/.backups/, then deletes them
+```
+
 Asking costs nothing (one request to the source, a few to GitHub when a repository was pushed);
 each changed item costs what adding it did (describe, extract, match). Without `GITHUB_TOKEN`
 ([below](#deploy)), GitHub answers 60 requests an hour from WDB's one address, enough for about a

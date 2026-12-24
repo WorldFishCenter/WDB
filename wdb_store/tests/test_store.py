@@ -234,6 +234,23 @@ def test_two_things_merge_only_when_the_same_readers_read_both(store):
         store.merge_things(one.id, two.id, "admin")
 
 
+def test_only_things_nothing_names_are_dropped_and_never_while_an_item_is_read(store):
+    (item,), (linked,) = _twins(store, "u")
+    merged, aside, alone = (Thing(rule_version=1, category="topic", name=n, owners=["u"]) for n in "mal")
+    store.add_things([merged, aside, alone])
+    store._insert("merges", [Merge(item=item.id, thing=merged.id, mention={}, method="name", rule_version=1,
+                                   at="t", aliases=[], codes=[]).model_dump(mode="json")])
+    store._insert("removed_links", [Link(rule_version=1, subject=linked.id, relation="feeds", object=aside.id,
+                                         basis="extracted", model="m").model_dump(mode="json")])
+    assert [d["_id"] for d in store.unnamed_things()] == [alone.id]
+
+    with pytest.raises(ValueError):  # the item is still being read
+        store.drop_unnamed_things([alone.id])
+    store._update("items", {"_id": item.id}, {"$set": {"state": "private"}})
+    assert store.drop_unnamed_things([alone.id, linked.id]) == [alone.id]
+    assert store.things_by_ids([alone.id]) == [] and len(store.things_by_ids([linked.id, merged.id, aside.id])) == 3
+
+
 def test_putting_a_curated_link_again_replaces_it_and_only_curated_links_are_put(store):
     item = gate.receive("u")
     store.add_item(item)
