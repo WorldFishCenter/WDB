@@ -48,7 +48,8 @@ Africa."), not what this item says about it.
 - quote: words copied exactly from the item that show it is about this thing.
 
 Relations: the connections the item states between two things you listed (e.g. Peskas — operates \
-in → Mozambique), by their position in your list, with a short relation in plain words, basis \
+in → Mozambique), each thing named exactly as you named it in your list, with a short relation \
+in plain words, basis \
 "extracted" when the item states it or "inferred" when you conclude it from what it states, and \
 an exact quote.
 
@@ -85,9 +86,9 @@ SCHEMA = {
             "additionalProperties": False,
             "required": ["subject", "relation", "object", "basis", "quote"],
             "properties": {
-                "subject": {"type": "integer"},
+                "subject": {"type": "string"},
                 "relation": {"type": "string"},
-                "object": {"type": "integer"},
+                "object": {"type": "string"},
                 "basis": {"type": "string", "enum": ["extracted", "inferred"]},
                 "quote": {"type": "string"},
             },
@@ -158,25 +159,29 @@ def prompt(item: Item, body: str) -> str:
 def check(found: dict, source: str) -> tuple[list[dict], list[dict], dict]:
     """The things and relations that pass both checks, and how many of each were dropped."""
     dropped = {"format_blind": 0, "unquoted": 0}
-    keep: dict[int, int] = {}  # position in Claude's list → position in ours
     things: list[dict] = []
-    for i, t in enumerate(found["things"]):
+    for t in found["things"]:
         if t["category"] == "topic" and any(format_blind(n, relation=False)
                                             for n in (t["name"], *t["aliases"])):
             dropped["format_blind"] += 1
         elif not quoted(t["quote"], source):
             dropped["unquoted"] += 1
         else:
-            keep[i] = len(things)
             things.append({**t, "codes": sorted({c for c in map(_code, t["codes"]) if c})})
+    # Relations name their things: Claude miscounted positions in a long list and linked neighbours.
+    # ponytail: two kept things with one name resolve to the first; the category would tell them apart
+    at: dict[str, int] = {}
+    for i, t in enumerate(things):
+        at.setdefault(_norm(t["name"]), i)
     relations = []
     for r in found["relations"]:
-        if r["subject"] not in keep or r["object"] not in keep or r["subject"] == r["object"]:
-            continue  # names a thing that was dropped, or none
+        s, o = at.get(_norm(r["subject"])), at.get(_norm(r["object"]))
+        if s is None or o is None or s == o:
+            continue  # names a thing that was dropped or not listed, or one thing twice
         if format_blind(r["relation"], relation=True):
             dropped["format_blind"] += 1
         elif not quoted(r["quote"], source):
             dropped["unquoted"] += 1
         else:
-            relations.append({**r, "subject": keep[r["subject"]], "object": keep[r["object"]]})
+            relations.append({**r, "subject": s, "object": o})
     return things, relations, dropped
