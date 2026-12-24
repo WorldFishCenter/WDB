@@ -38,11 +38,11 @@ EXTRACT_MD = {
         _thing("species", "Octopus", "octopus catches doubled"),        # not in the text: dropped
     ],
     "relations": [
-        {"subject": 0, "relation": "operates in", "object": 1, "basis": "extracted",
+        {"subject": "Peskas", "relation": "operates in", "object": "Mozambique", "basis": "extracted",
          "quote": "Peskas monitors small-scale fisheries in Mozambique"},
-        {"subject": 0, "relation": "is similar to", "object": 2, "basis": "inferred",
+        {"subject": "Peskas", "relation": "is similar to", "object": "Nile tilapia", "basis": "inferred",
          "quote": "Peskas"},                                            # similarity: refused
-        {"subject": 0, "relation": "stores", "object": 3, "basis": "extracted",
+        {"subject": "Peskas", "relation": "stores", "object": "Long-format table", "basis": "extracted",
          "quote": "long format"},                                       # names a refused thing
     ],
 }
@@ -388,6 +388,43 @@ def test_a_datasets_grain_names_a_subject_extraction_may_connect_on(store, files
                                            topic("Long-format catch table", "catch_kg")],
                                 "relations": []}, source)
     assert [t["name"] for t in things] == ["Fishing trip"] and dropped["format_blind"] == 1
+
+
+def test_a_relation_joins_the_things_it_names_not_their_neighbours():
+    # Live, relations named things by position in a long list and Claude miscounted, so a link
+    # joined the thing listed just before the one its quote names.
+    from wdb_process.extract import check
+
+    source = "Peskas reads two surveys: the catch survey and, from 2024, the market survey."
+    found = {"things": [_thing("project", "Peskas", "Peskas reads two surveys"),
+                        _thing("dataset", "Gear survey", "the gear survey"),        # not in the text: dropped
+                        _thing("dataset", "Catch survey", "the catch survey"),
+                        _thing("dataset", "Market survey", "the market survey")],
+             "relations": [{"subject": "PESKAS", "relation": "reads", "object": "market  survey",
+                            "basis": "extracted", "quote": "from 2024, the market survey"},
+                           {"subject": "Peskas", "relation": "reads", "object": "Gear survey",  # dropped thing
+                            "basis": "extracted", "quote": "Peskas reads two surveys"},
+                           {"subject": "Peskas", "relation": "reads", "object": "Price survey",  # not listed
+                            "basis": "extracted", "quote": "Peskas reads two surveys"}]}
+    things, relations, dropped = check(found, source)
+    assert [(things[r["subject"]]["name"], r["relation"], things[r["object"]]["name"]) for r in relations] == [
+        ("Peskas", "reads", "Market survey")]
+    assert dropped == {"format_blind": 0, "unquoted": 1}
+
+
+def test_an_unchanged_item_is_read_again_only_when_forced(store, files, run, embedder):
+    from wdb_process.things import things
+
+    item = run("ana", "peskas.md", MD, EXTRACT_MD)
+    again = _StepClaude({"extract": {item.content_hash: {**EXTRACT_MD, "relations": []}}}, store, Matcher())
+
+    def relations():
+        return [lk.relation for lk in _links(store, item) if lk.relation != "about"]
+
+    things(store, files, item.id, again, embedder)
+    assert relations() == ["operates in"] and again.calls == []
+    things(store, files, item.id, again, embedder, force=True)
+    assert relations() == []
 
 
 def test_a_tool_an_item_only_uses_is_a_topic_not_a_project():

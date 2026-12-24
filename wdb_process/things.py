@@ -119,14 +119,16 @@ def _merge(store: Store, item: Item, thing: Thing, mention: dict, method: str,
                             rule_version=store.rule_version(), at=_now(), aliases=aliases, codes=free))
 
 
-def things(store: Store, files, item_id: str, claude: Claude, embedder: Embedder) -> Item:
-    """Extract, match and link an item once per content, rule version and models; needs passages."""
+def things(store: Store, files, item_id: str, claude: Claude, embedder: Embedder,
+           *, force: bool = False) -> Item:
+    """Extract, match and link an item once per content, rule version and models, or again with
+    ``force``; needs passages."""
     item = store.get_item(item_id)
     rv = store.rule_version()
     want = {"content_hash": item.content_hash, "rule_version": rv,
             "model": model(store, "extract"),
             "match_model": model(store, "match"), "embedder": embedder.model}
-    if is_done(item, "things", want):
+    if not force and is_done(item, "things", want):
         return item
     if not is_done(item, "passages", {"content_hash": item.content_hash, "rule_version": rv}):
         raise RuntimeError(f"Item {item_id} has no passages under the current rule version.")
