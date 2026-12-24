@@ -493,6 +493,26 @@ class Store:
             self._delete("items", {"_id": item_id}, s)
         self._run_tx(_do)
 
+    def unnamed_things(self, session: Any = None, *, skip: tuple[str, ...] = ()) -> list[dict]:
+        """The things no link, set-aside link or merge names (T56): reading an item again can leave
+        some behind, which questions and new mentions still find."""
+        named = {d[end] for coll in ("links", "removed_links")
+                 for d in self._find(coll, {}, session, skip=("quote",)) for end in ("subject", "object")}
+        named |= {d["thing"] for d in self._find("merges", {}, session, skip=("mention",))}
+        return self._find("things", {"_id": {"$nin": list(named)}}, session, skip=skip)
+
+    def drop_unnamed_things(self, ids: list[str]) -> list[str]:
+        """Delete those of ``ids`` that nothing names yet, in one transaction, and return them.
+        ``ValueError`` while an item is read: its new things have no links until it is done."""
+        def _do(s: Any) -> list[str]:
+            if self._find("items", {"state": State.PROCESSING.value}, s, skip=("text", "table", "steps")):
+                raise ValueError("An item is being read: delete once it is done.")
+            wanted = set(ids)
+            gone = [d["_id"] for d in self.unnamed_things(s, skip=("embedding",)) if d["_id"] in wanted]
+            self._delete("things", {"_id": {"$in": gone}}, s)
+            return gone
+        return self._run_tx(_do)
+
     def save_move(self, item: Item) -> None:
         """Save a moved item and copy its visibility onto its passages and links, in one
         transaction; an organisation item makes the things it names organisation things.

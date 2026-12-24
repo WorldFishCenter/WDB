@@ -11,6 +11,8 @@ rules on who sees what. Ask in WDB stays as it is.
   with colleagues' ideas shown apart, never as evidence.
 * **NEW A guide to WDB in Claude** ([WDB_IN_CLAUDE.md](WDB_IN_CLAUDE.md)): setting up, asking,
   reading an answer's sources, and privacy.
+* **IMPROVED Duplicates across kinds.** One name filed under two kinds, such as a project and a
+  dataset, now shows on the admins' Duplicates page and can be merged and undone.
 
 ---
 

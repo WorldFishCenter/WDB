@@ -227,7 +227,9 @@ An item's `state`, moved only by `gate.apply()`:
 
 - **Duplicates** (T51). An admin's **Duplicates** page lists possible duplicates; nothing merges by
   itself. Things: pairs of one category the same readers read, with a name in common or at least
-  0.93 alike in meaning (their text embedded afresh). Items: pairs sharing most of their wording
+  0.93 alike in meaning (their text embedded afresh), and pairs of two categories with the same
+  name, listed first and not sent to Claude's review, which takes another category for another
+  entity (T56). The kept thing keeps its category; the merge log holds the other's. Items: pairs sharing most of their wording
   (passages) or near-identical summaries; a copy is deleted, never merged. An admin keeps one of two
   things (`Store.merge_things`): the other's links, curated ones included, item merges, names,
   codes and readers move to it and it goes; a link between the two is set aside; the merge is

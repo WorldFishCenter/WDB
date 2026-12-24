@@ -1,8 +1,11 @@
 """Versioned duplicates cache, filtering (disagreeing codes, homonym thresholds, LLM review)
 and admin pair dismissal."""
 
+import json
+
 from wdb_process.claude import JsonReply
 from wdb_process.duplicates import CACHE_KEY, CACHE_SCHEMA, cached_duplicates, peek_counts, possible_duplicates
+from wdb_process.things import undo_merge
 from wdb_store.models import Thing
 from wdb_store.store import MemoryStore
 
@@ -148,3 +151,33 @@ def test_dismissing_pair_hides_it_and_drops_count_without_recomputing_cache():
     store.undismiss_duplicate(doc["_id"])
     assert peek_counts(store)[:2] == (1, True)
     assert len(cached_duplicates(store, emb)["things"]) == 1 and emb.calls == 1
+
+
+def test_one_name_under_two_categories_is_listed_unreviewed_merges_into_the_kept_category_and_undoes():
+    store = MemoryStore()
+    store.add_things([
+        Thing(id="c1", rule_version=1, category="project", name="Reef Census", visibility="org"),
+        Thing(id="c2", rule_version=1, category="dataset", name="reef census", aliases=["Reef census table"],
+              visibility="org"),
+        # Alike in meaning but named otherwise: across categories only the same name is listed.
+        Thing(id="c3", rule_version=1, category="topic", name="Reef census methods", visibility="org"),
+        Thing(id="p1", rule_version=1, category="place", name="Pemba", visibility="org"),
+        Thing(id="p2", rule_version=1, category="place", name="Pemba", visibility="org"),
+    ])
+
+    class _SaysNo:  # the review is asked about one category's pairs only
+        def json(self, job, key, **kw):
+            pairs = json.loads(kw["messages"][0]["content"])
+            assert [p["a"]["name"] for p in pairs] == ["Pemba"]
+            return JsonReply(data={"decisions": [{"pair": 0, "duplicate": False, "reason": ""}]}, model="m")
+
+    found = possible_duplicates(store, _SameEmbedder(), claude=_SaysNo())
+    assert [{p["a"].id, p["b"].id} for p in found["things"]] == [{"c1", "c2"}]
+
+    merge = store.merge_things("c1", "c2", "admin")
+    kept, = store.things_by_ids(["c1"])
+    assert (kept.category, kept.aliases) == ("project", ["Reef census table"])
+    undo_merge(store, _SameEmbedder(), merge.id, "admin")
+    back, = store.things_by_ids(["c2"])
+    assert (back.category, back.name) == ("dataset", "reef census")
+    assert store.things_by_ids(["c1"])[0].aliases == []

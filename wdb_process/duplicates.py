@@ -181,31 +181,41 @@ def possible_duplicates(store: Store, embedder: Embedder, files=None,
                         claude: Claude | None = None) -> dict:
     """What an admin may want to merge, delete, or dismiss (T51); nothing merges by itself.
 
-    ``things``: pairs of one category that the same readers read (only those can merge), excluding
-    pairs whose standard codes disagree, selected by exact canonical name, alias overlap at
+    ``things``: pairs that the same readers read (only those can merge), excluding pairs whose
+    standard codes disagree, selected by exact canonical name, alias overlap at
     :data:`ALIAS_ALIKE`, or meaning at :data:`ALIKE`, then optionally verified by Claude so
-    homonyms and parent/child records are filtered out.
+    homonyms and parent/child records are filtered out. Across categories only the same name is
+    listed, first and unverified (T56).
     ``items``: pairs whose passages share :data:`SAME_TEXT` of their wording, or whose summaries
     :data:`SAME_SUMMARY` (another version of a report, the PDF and the Word file of one text)."""
     all_things = store.all_things()
     vectors = _thing_vectors(all_things, embedder, files=files)
     groups: dict[tuple, list[tuple[Thing, str, set[str], list[float]]]] = defaultdict(list)
+    named: dict[tuple, list[tuple[Thing, str, set[str], list[float]]]] = defaultdict(list)
     for t, v in zip(all_things, vectors):
         canon = fold(t.name)
-        groups[(t.category, t.readers())].append((t, canon, {fold(n) for n in (t.name, *t.aliases)} - {""}, _unit(v)))
+        entry = (t, canon, {fold(n) for n in (t.name, *t.aliases)} - {""}, _unit(v))
+        groups[(t.category, t.readers())].append(entry)
+        if canon:
+            named[(canon, t.readers())].append(entry)
+    # ponytail: every pair of one category, ~0.3 s for 500 things; Atlas Vector Search per thing past ~5,000.
+    pairs = [p for group in groups.values() for p in combinations(group, 2)]
+    # Across categories only the same name: extraction can file one entity as a project and a dataset (T56).
+    pairs += [(x, y) for group in named.values() for x, y in combinations(group, 2)
+              if x[0].category != y[0].category]
     things = []
-    for group in groups.values():
-        # ponytail: every pair of one category, ~0.3 s for 500 things; Atlas Vector Search per thing past ~5,000.
-        for (a, ca, na, va), (b, cb, nb, vb) in combinations(group, 2):
-            if _codes_disagree(a, b):
-                continue
-            same_canonical = bool(ca) and ca == cb
-            name = min(na & nb, default=None)
-            alike = sum(map(operator.mul, va, vb))
-            if same_canonical or (name is not None and alike >= ALIAS_ALIKE) or alike >= ALIKE:
-                things.append({"a": a, "b": b, "name": name, "alike": round(alike, 3), "reason": ""})
+    for (a, ca, na, va), (b, cb, nb, vb) in pairs:
+        if _codes_disagree(a, b):
+            continue
+        same_canonical = bool(ca) and ca == cb
+        name = min(na & nb, default=None)
+        alike = sum(map(operator.mul, va, vb))
+        if same_canonical or (name is not None and alike >= ALIAS_ALIKE) or alike >= ALIKE:
+            things.append({"a": a, "b": b, "name": name, "alike": round(alike, 3), "reason": ""})
     things.sort(key=lambda p: (p["name"] is None, -p["alike"]))
-    things = _review_things(things, claude)
+    # The review reads another category as another entity, so a name found under two goes to the admin as is.
+    across = [p for p in things if p["a"].category != p["b"].category]
+    things = across + _review_things([p for p in things if p["a"].category == p["b"].category], claude)
 
     items = [i for i in store.open_items("", True, brief=True) if i.state.value in LISTED_STATES]
     text: dict[str, list[str]] = defaultdict(list)
