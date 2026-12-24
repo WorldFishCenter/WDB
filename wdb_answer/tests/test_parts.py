@@ -118,3 +118,15 @@ def test_the_opening_reads_a_named_thing_with_its_parts_and_lists_no_part_or_who
     for named in ("peskas", "ke"):
         assert sections(named) == (["Ines maintains Peskas Kenya data pipeline"],
                                    ["Peskas Kenya data pipeline reads Fish Tracks"])
+
+
+def test_many_items_stating_one_part_never_crowd_out_the_wholes_own_links():
+    # Live rebuild, 2026-12-24: 150 copies of a few "part of" links filled Peskas's subgraph, so
+    # its own links (the datasets it produces) were cut and two scorecard questions failed.
+    lk = dict(rule_version=1, basis="extracted", model="m", quote="q")
+    links = [Link(id=f"p{i}", subject="ke", relation="part of", object="peskas", item=f"i{i}", **lk)
+             for i in range(connections.MAX_EDGES)]
+    links.append(Link(id="own", subject="peskas", relation="produces", object="trips", item="i0", **lk))
+    g = connections.Graph(links, {"peskas": "Peskas", "ke": "Peskas Kenya", "trips": "Trips"}, {},
+                          {"peskas": "project", "ke": "project", "trips": "dataset"})
+    assert [lk.id for lk in connections.subgraph(g, ["peskas"])][:2] == ["p0", "own"]

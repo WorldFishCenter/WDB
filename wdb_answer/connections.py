@@ -200,7 +200,9 @@ def subgraph(g: Graph, anchors: list[str]) -> list[Link]:
     """One thing: its links and its parts'. Several: the links between each pair's families (a thing
     and its parts), directly or through one thing or item between them (two things one item is
     about are connected through that item), with the "part of" links that tie each part met to the
-    named thing. "Part of" links come first, then stated ones, when the subgraph is cut."""
+    named thing. When the subgraph is cut, one link per "part of" pair comes first, then stated
+    links, the other items stating a "part of" pair after the rest (many items state the same one),
+    then inferred links."""
     fam = families(g, anchors)
     if len(anchors) == 1:
         found = [lk for m in fam[anchors[0]] for lk in g.adj[m]]
@@ -220,8 +222,15 @@ def subgraph(g: Graph, anchors: list[str]) -> list[Link]:
         met = {e for lk in found for e in (lk.subject, lk.object)}
         found += [lk for a in anchors
                   for lk in g.part_links([m for m in fam[a] if m in met and m != a], up=True, within=set(fam[a]))]
+    pairs, chain, rest = set(), [], []
+    for lk in found:
+        if g.is_part(lk) and (lk.subject, lk.object) not in pairs:
+            pairs.add((lk.subject, lk.object))
+            chain.append(lk)
+        else:
+            rest.append(lk)
     seen, out = set(), []
-    for link in sorted(found, key=lambda lk: (not g.is_part(lk), not stated(lk))):
+    for link in [*chain, *sorted(rest, key=lambda lk: (not stated(lk), g.is_part(lk)))]:
         if link.id not in seen:
             seen.add(link.id)
             out.append(link)
