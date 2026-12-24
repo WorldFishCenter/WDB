@@ -216,6 +216,15 @@ switching it on, or to see what a week would cost, ask every source without chan
 uv run --env-file .env python -m wdb_process.refresh   # each changed or unreachable link, and the cost of reading the changed ones
 ```
 
+An item that did not change is never read again, so its links stay as the extraction of the day
+found them. To read chosen items' things and links again (people's own links stay; links someone
+removed are forgotten, and the estimate counts them):
+
+```bash
+uv run --env-file .env python -m wdb_process.reread ITEM_ID ...        # what each would cost; changes nothing
+uv run --env-file .env python -m wdb_process.reread --go ITEM_ID ...   # read them again, and what it cost
+```
+
 Asking costs nothing (one request to the source, a few to GitHub when a repository was pushed);
 each changed item costs what adding it did (describe, extract, match). Without `GITHUB_TOKEN`
 ([below](#deploy)), GitHub answers 60 requests an hour from WDB's one address, enough for about a

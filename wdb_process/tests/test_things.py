@@ -412,6 +412,21 @@ def test_a_relation_joins_the_things_it_names_not_their_neighbours():
     assert dropped == {"format_blind": 0, "unquoted": 1}
 
 
+def test_an_unchanged_item_is_read_again_only_when_forced(store, files, run, embedder):
+    from wdb_process.things import things
+
+    item = run("ana", "peskas.md", MD, EXTRACT_MD)
+    again = _StepClaude({"extract": {item.content_hash: {**EXTRACT_MD, "relations": []}}}, store, Matcher())
+
+    def relations():
+        return [lk.relation for lk in _links(store, item) if lk.relation != "about"]
+
+    things(store, files, item.id, again, embedder)
+    assert relations() == ["operates in"] and again.calls == []
+    things(store, files, item.id, again, embedder, force=True)
+    assert relations() == []
+
+
 def test_a_tool_an_item_only_uses_is_a_topic_not_a_project():
     # A project is work WorldFish or its partners run: a survey app or a data repository is not one,
     # so it never counts as an initiative a draft connects to (wdb_answer.idea).
