@@ -171,6 +171,7 @@ relation, read as text as today.
 | Two parts of one whole | Not connected by it. A shared whole is a shared parent, so Mode A answers with its verified negative ("they meet only through Peskas") and shows the two "part of" links. Only a link between the two parts connects them. |
 | What a project produced | Not a part, and no second fixed relation. A dataset or database is its own thing, named as itself, with the relation its item states ("produces"), read one step away as today. |
 | T51's merged components | Split by making every thing again under the new rules, on a copy of the database (below). No merge is undone by hand. |
+| Guessed "part of" | Followed like stated ones (owner, after the rebuild: 88 of 202 were inferred). Answers mark each as inferred, and following only stated ones would drop, for one, a country's pipeline from questions about the country deployment. |
 | By hand | An owner or admin states "part of" as a curated link (T24). T57 adds no category edit. If the rebuild's report shows a part filed as a topic, a follow-up adds an admin control for a thing's category, kept across rebuilds as `type_by` keeps an item's type. |
 
 **Extraction** (`extract.SYSTEM`, the first rule). The bare name is the whole's. A part is named as
