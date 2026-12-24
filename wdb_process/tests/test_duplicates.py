@@ -153,7 +153,7 @@ def test_dismissing_pair_hides_it_and_drops_count_without_recomputing_cache():
     assert len(cached_duplicates(store, emb)["things"]) == 1 and emb.calls == 1
 
 
-def test_one_name_under_two_categories_is_listed_unreviewed_merges_into_the_kept_category_and_undoes():
+def test_one_name_under_two_categories_is_reviewed_merges_into_the_kept_category_and_undoes():
     store = MemoryStore()
     store.add_things([
         Thing(id="c1", rule_version=1, category="project", name="Reef Census", visibility="org"),
@@ -161,18 +161,20 @@ def test_one_name_under_two_categories_is_listed_unreviewed_merges_into_the_kept
               visibility="org"),
         # Alike in meaning but named otherwise: across categories only the same name is listed.
         Thing(id="c3", rule_version=1, category="topic", name="Reef census methods", visibility="org"),
-        Thing(id="p1", rule_version=1, category="place", name="Pemba", visibility="org"),
-        Thing(id="p2", rule_version=1, category="place", name="Pemba", visibility="org"),
     ])
+    assert [{p["a"].id, p["b"].id} for p in possible_duplicates(store, _SameEmbedder())["things"]] == [{"c1", "c2"}]
 
-    class _SaysNo:  # the review is asked about one category's pairs only
+    class _Review:  # a system and its dataset of one name are two things: the review drops such a pair
+        def __init__(self, duplicate):
+            self.duplicate = duplicate
+
         def json(self, job, key, **kw):
-            pairs = json.loads(kw["messages"][0]["content"])
-            assert [p["a"]["name"] for p in pairs] == ["Pemba"]
-            return JsonReply(data={"decisions": [{"pair": 0, "duplicate": False, "reason": ""}]}, model="m")
+            (pair,) = json.loads(kw["messages"][0]["content"])
+            assert {pair["a"]["category"], pair["b"]["category"]} == {"project", "dataset"}
+            return JsonReply(data={"decisions": [{"pair": 0, "duplicate": self.duplicate, "reason": ""}]}, model="m")
 
-    found = possible_duplicates(store, _SameEmbedder(), claude=_SaysNo())
-    assert [{p["a"].id, p["b"].id} for p in found["things"]] == [{"c1", "c2"}]
+    assert possible_duplicates(store, _SameEmbedder(), claude=_Review(False))["things"] == []
+    assert len(possible_duplicates(store, _SameEmbedder(), claude=_Review(True))["things"]) == 1
 
     merge = store.merge_things("c1", "c2", "admin")
     kept, = store.things_by_ids(["c1"])

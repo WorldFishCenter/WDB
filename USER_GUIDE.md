@@ -292,7 +292,7 @@ into the scorecard in the knowledge base yourself: scorecard questions never go 
 The **Duplicates** page lists what may be the same, and merges nothing by itself. It takes up to
 half a minute to look. **Things** pairs two things that share a name (case, accents and punctuation
 aside) or mean nearly the same, with how alike they are; only things the same people can read are
-paired. One name filed under two kinds (a project and a dataset, say) is paired too, first. Press
+paired. One name filed under two kinds (a project and a dataset, say) is paired too. Press
 **Keep this one** on the one to keep: it keeps its kind, the other's names, codes and connections
 move to it and the other goes. **Merged** lists those merges; **Undo** puts the other thing back as it was.
 **Items** pairs items that share most of their wording or summary, such as two versions of a report

@@ -185,7 +185,7 @@ def possible_duplicates(store: Store, embedder: Embedder, files=None,
     standard codes disagree, selected by exact canonical name, alias overlap at
     :data:`ALIAS_ALIKE`, or meaning at :data:`ALIKE`, then optionally verified by Claude so
     homonyms and parent/child records are filtered out. Across categories only the same name is
-    listed, first and unverified (T56).
+    a candidate (T56).
     ``items``: pairs whose passages share :data:`SAME_TEXT` of their wording, or whose summaries
     :data:`SAME_SUMMARY` (another version of a report, the PDF and the Word file of one text)."""
     all_things = store.all_things()
@@ -213,9 +213,7 @@ def possible_duplicates(store: Store, embedder: Embedder, files=None,
         if same_canonical or (name is not None and alike >= ALIAS_ALIKE) or alike >= ALIKE:
             things.append({"a": a, "b": b, "name": name, "alike": round(alike, 3), "reason": ""})
     things.sort(key=lambda p: (p["name"] is None, -p["alike"]))
-    # The review reads another category as another entity, so a name found under two goes to the admin as is.
-    across = [p for p in things if p["a"].category != p["b"].category]
-    things = across + _review_things([p for p in things if p["a"].category == p["b"].category], claude)
+    things = _review_things(things, claude)
 
     items = [i for i in store.open_items("", True, brief=True) if i.state.value in LISTED_STATES]
     text: dict[str, list[str]] = defaultdict(list)
