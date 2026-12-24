@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import c from "./claude.module.scss";
 import q from "./quickstart/quickstart.module.scss";
+import { useModalDialog } from "./quickstart/useModalDialog";
 
 /** The WDB connector's address, exactly as Claude is given it (wdb-mcp on Cloud Run, RUNNING.md). */
 export const CONNECTOR_URL = "https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp";
@@ -24,8 +25,6 @@ export function openClaude() {
 export function ClaudeDialog() {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const show = () => setOpen(true);
@@ -33,19 +32,8 @@ export function ClaudeDialog() {
     return () => window.removeEventListener(OPEN, show);
   }, []);
 
-  useEffect(() => {
-    const el = dialogRef.current;
-    if (!el) return;
-    if (open && !el.open) {
-      openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      el.showModal();
-    } else if (!open && el.open) {
-      el.close();
-      openerRef.current?.focus();
-    }
-  }, [open]);
-
   const close = () => setOpen(false);
+  const dialog = useModalDialog(open, close);
 
   const copy = async () => {
     await navigator.clipboard.writeText(CONNECTOR_URL);
@@ -55,17 +43,10 @@ export function ClaudeDialog() {
 
   return (
     <dialog
-      ref={dialogRef}
+      {...dialog}
       className={q.dialog}
       aria-labelledby="wdb-claude-title"
       aria-describedby="wdb-claude-lead"
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-      onClick={(e) => {
-        if (e.target === dialogRef.current) close();
-      }}
     >
       <div className={q.dialogBody}>
         <div className={q.dialogHead}>
@@ -96,7 +77,8 @@ export function ClaudeDialog() {
           </li>
           <li>
             <strong>Keep your chats private.</strong> On a personal plan, turn off the privacy setting that lets
-            Anthropic use your chats to improve Claude.
+            Anthropic use your chats to improve Claude, and ask about sensitive private data only with WorldFish’s
+            approval.
           </li>
           <li>
             <strong>Add WDB’s rules.</strong>{" "}

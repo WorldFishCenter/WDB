@@ -359,6 +359,8 @@ A reader's setting in the top bar (sun or moon button): Light, Dark, or Match th
 
 **The Map Key Rule.** The Map alone colours things by category, with eight hues of its own (people rose #d0587e, organisations cyan #0092b8, places orange #d2741c, projects blue #2f6fd0, publications olive #6f9a2a, datasets magenta #b8509f, species gold #b5862a, topics purple #7a5cc7; checked for colour-blind separation on white), mirrored in read-ui/lib/mapData.ts. They are not evidence colours and never leave the Map; every hue sits beside its category's name (the panel's category counts are the key and the filter), so the Three Jobs Rule still holds wherever an answer is read. Links on the Map are grey hairlines, inferred ones dashed ochre (The Dashed Lead Rule).
 
+**The Claude Button Rule.** The two buttons that open Claude (Ask in Claude under the question box, and Open Claude in its dialog) are filled in a deeper Claude orange, #b4532f (#a84e2c on hover), with white text at 5.0:1, the same in both themes: the owner's choice. It marks the way out to Claude, not evidence, and never leaves those two buttons; each names Claude in its words, so the Three Jobs Rule still holds wherever an answer is read.
+
 **The Advice Voice Rule.** In a consultation reply, what the knowledge base holds is set in the reading voice with a numbered Reference Blue marker, its source in the margin; WDB's own advice is set inline, smaller (0.86em) and in Ink 3, with no colour, rule or marker, and each run of it opens with a visible label, "WDB's advice:" in 600 Ink 2. No key explains the difference: the label says it where it applies. Ochre is never used for advice: advice is not a gap to fill.
 
 ## Typography

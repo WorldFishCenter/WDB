@@ -91,7 +91,8 @@ host the server answers and the route it serves. Clerk issues such tokens once i
 `/instance/oauth_application_settings`, `client_id_metadata_documents_advertised` (Claude registers
 itself with a client ID metadata document) and `aud_claim_enabled` (the token's `aud` is the URL Claude
 asks for); dynamic client registration stays off. Without a token the server answers 401 and names
-its metadata, `/.well-known/oauth-protected-resource/mcp`.
+its metadata, `/.well-known/oauth-protected-resource/mcp` (served at `/.well-known/oauth-protected-resource`
+too, for clients that look there). Each tool call logs its name, outcome, time and Voyage tokens.
 
 Claude answers with WDB's rules through the skill [`wdb_mcp/wdb-brain/SKILL.md`](wdb_mcp/wdb-brain/SKILL.md):
 [GUIDELINES.md](wdb_answer/GUIDELINES.md) and the honesty rules word for word (a test fails when they
