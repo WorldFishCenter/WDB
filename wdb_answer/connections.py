@@ -18,8 +18,10 @@ from wdb_store.store import Store
 from .cite import RULES, label, source_name
 
 MAX_EDGES = 150  # the links the connector returns (wdb_mcp): its tool output stays small
-# The links the reasoner reads whole. ponytail: one count, measured on the largest whole (Peskas: 575
-# links with its parts, T57); pick parts' links by the question if a whole outgrows it.
+# The links the reasoner reads about one named thing, its parts included. Between several it reads
+# the paths between them, cut at MAX_EDGES: more links there drew it from the path asked about (T57).
+# ponytail: one count, measured on the largest whole (Peskas: 575 links with its parts); pick parts'
+# links by the question if a whole outgrows it.
 REASONER_EDGES = 450
 
 NOTE = """The links below were extracted from the items in the knowledge base; [INFERRED] links are concluded, not stated.
@@ -336,7 +338,7 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
                        "the question names nothing the knowledge base holds")
     g = load(store, user, scope, exclude)
     anchors = [t.id for t in things if t.id in g.names]
-    links = subgraph(g, anchors, REASONER_EDGES) if anchors else []
+    links = subgraph(g, anchors, REASONER_EDGES if len(anchors) == 1 else MAX_EDGES) if anchors else []
     if why := gate(g, anchors, links):
         ans = refusal(question, "A", *why)
         if why[0] is UnansweredCode.NOT_CONNECTED:

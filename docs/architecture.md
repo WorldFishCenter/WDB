@@ -147,8 +147,8 @@ Both follow the **format-blind rule**: connect on content, never on file shape o
 
 ### 4.4 Wholes and their parts (T57)
 
-**Designed 2026-12-24 from the owner's answers, approved the same day; built, the rebuild below not
-yet run.** A platform or package of work and what
+**Designed 2026-12-24 from the owner's answers, approved the same day; built, rebuilt on a copy and
+scored the same day (results in the [T57 row](platform-roadmap.md#status)); not yet switched.** A platform or package of work and what
 lives within it (a country deployment, an app, a portal, a pipeline, a repository) were each a flat
 record, with nothing between them the code could follow, and three rules flattened them: extraction
 named a part by its whole's name, matching on arrival joined any thing holding one of a mention's
@@ -205,8 +205,10 @@ reads it with its parts:
   anchor's links and its parts' links. With several, it holds the links between two anchors'
   families, directly or through one thing or item, plus the "part of" chain that ties each member to
   its anchor. A link that joins two families directly counts as direct, so it gives no verified
-  negative. The reasoner reads up to 450 links (`REASONER_EDGES`), so a whole as big as Peskas (575
-  links with its parts) reaches its parts' facts; the connector's links tool still returns 150. When
+  negative. About one named thing the reasoner reads up to 450 links (`REASONER_EDGES`), so a whole
+  as big as Peskas (575 links with its parts) reaches its parts' facts; between several named things,
+  and in the connector's links tool, the cut stays at 150 (more links there drew the reasoner away
+  from the path the question asks about). When
   either is cut, one link per "part of" pair is kept first, then stated links, then the other items
   stating a "part of" pair. The reasoner's
   prompt says what a "part of" edge means (a fact about a part is a fact about part of the whole,
@@ -227,9 +229,10 @@ needs no code because `WDB_MONGODB_URI` names the database; rollback is pointing
 within one week, between two of the Monday link checks (T50).
 1. On the live store, count the things, links, curated links, links admins removed, dismissed
    duplicate pairs and possible duplicates.
-2. Copy `wdb` to `wdb_t57`, collection by collection, then run `ensure_indexes()` and
-   `ensure_search_indexes()` on the copy, because a copy does not bring the Atlas Search indexes.
-   The live database, untouched, is the saved state.
+2. Copy `wdb` to `wdb_t57`, collection by collection. The live database, untouched, is the saved
+   state. The cluster allows three Atlas Search indexes and `wdb` holds them all, so the copy cannot
+   have its own: steps 3 to 7 run on a copy in MongoDB Atlas Local (`mongodump`, `mongorestore`,
+   then `ensure_indexes()` and `ensure_search_indexes()`), which has no such limit.
 3. `python -m wdb_process.rebuild start` on the copy (`Store.next_rule_version`): rule version 2.
    Passages, curated links and the items' step records before things move to it (T57 changes
    none of them), the merges of version 1 are deleted, and version 1's things and found links stay
@@ -251,12 +254,17 @@ within one week, between two of the Monday link checks (T50).
    them: a whole answered from a part's item, two parts expected unconnected, and a question about
    a part alone. The change passes when it is not worse than T55's run: 59/69 correct, refusal
    recall 15/15, no errors, connection questions 11/13, and no question worse.
-8. The owner reads the report and approves the switch:
+8. The owner reads the report and approves the switch, made with the release that deploys the new
+   code (services deploy from `main`): the code reads the old data and the old code the new, but new
+   items must be read under the new rules.
    - adding is paused from the copy to the switch;
    - the live `conversations` collection is copied over the copy's;
+   - the rebuilt copy is restored into `wdb_t57` on Atlas, and the three search indexes move there
+     from `wdb` (search is down for the minutes they take to build);
    - `WDB_MONGODB_URI` is pointed at `wdb_t57`, and `wdb-api` and `wdb-mcp` are redeployed with
      the new code.
-   Rollback points the URI back at `wdb`, which is dropped after a month.
+   Rollback points the URI back at `wdb` and moves the search indexes back; `wdb` is dropped after
+   a month.
 
 Tests run offline on Replay backends and cover:
 - extraction's "part of" written one way;
