@@ -340,7 +340,7 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         if why := passages.gate(b.store, user, scope, hits, routed.things, routed.missing, items):
             return _refused(*why)
         return {"status": "answered",
-                "passages": [{"text": p.text, "location": passages._location(p), "score": round(s, 3)}
+                "passages": [{"text": p.text, "location": passages.location(p), "score": round(s, 3)}
                              | _source(items[p.item]) for p, s in hits]}
 
     @mcp.tool(title="List the datasets", annotations=READ)
@@ -372,7 +372,7 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
             raise ToolError("No dataset with that id that you may read: wdb_list_datasets lists them.")
         d = found[0]
         try:
-            rows = numbers.run(numbers._read_parquet(b.files, d), sql)
+            rows = numbers.run(numbers.read_parquet(b.files, d), sql)
         except numbers.QueryError as e:
             raise ToolError(f"The query failed: {e}") from None
         figure = numbers.chart(rows, sql)

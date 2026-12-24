@@ -57,7 +57,7 @@ def _row(item: Item, by: Caller) -> dict:
     return _item(item) | {"can": asdict(gate.allowed(item, by))}
 
 
-def _thing(t: Thing) -> dict:
+def public_thing(t: Thing) -> dict:
     # Never owners (who has private items about it) nor the embedding.
     return t.model_dump(mode="json", by_alias=False, include={"id", "category", "name", "aliases",
                                                               "codes", "description", "visibility"})
@@ -74,6 +74,14 @@ def _open(store: Store, by: Caller, item_id: str) -> Item:
     if not found:
         raise HTTPException(404, "No such item.")
     return found[0]
+
+
+def read_item(store: Store, by: Caller, item_id: str) -> tuple[Item, list[Link], list[Thing]]:
+    """An item ``by`` may open (404 otherwise), its links and the things they name: what its page
+    reads, and the Claude connector's ``wdb_get_item``."""
+    item = _open(store, by, item_id)
+    links = store.item_links(item.id)
+    return item, links, store.things_by_ids(list({e for l in links for e in (l.subject, l.object)} - {item.id}))
 
 
 def _process(b: Backends, item_id: str, last: bool = True) -> Item | None:
@@ -305,7 +313,7 @@ def search(store: StoreDep, by: By, q: str = "", limit: Annotated[int, Query(ge=
     return {
         "items": [_row(i, by) for i in found.items],
         "total_items": found.total_items,
-        "things": [_thing(t) for t in found.things],
+        "things": [public_thing(t) for t in found.things],
         "conversations": [{"id": c.id, "title": c.title, "created": c.created} for c in found.conversations],
     }
 
@@ -330,14 +338,12 @@ def review(store: StoreDep, by: By,
 @router.get("/items/{item_id}")
 def page(item_id: str, store: StoreDep, by: By) -> dict:
     """An item's page: its description, the links found and the things they name, its merges."""
-    item = _open(store, by, item_id)
-    links = store.item_links(item.id)
-    ends = list({e for l in links for e in (l.subject, l.object)} - {item.id})
+    item, links, things = read_item(store, by, item_id)
     mine = by.admin or by.user == item.owner
     return {
         "item": _item(item),
         "links": [_link(l) | {"can_remove": gate.can_remove_link(item, l, by)} for l in links],
-        "things": {t.id: _thing(t) for t in store.things_by_ids(ends)},
+        "things": {t.id: public_thing(t) for t in things},
         "merges": [m.model_dump(mode="json", by_alias=False, include={
             "id", "thing", "mention", "method", "model", "at", "applied"})
                    for m in store.merges(item.id)] if mine else [],
@@ -351,7 +357,7 @@ def graph(store: StoreDep, by: By) -> dict:
     mention it (an item's "about" links, and the links it states between things), ideas included."""
     data = catalog.graph_data(store, by)
     return {
-        "things": [_thing(t) | {"items": item_ids} for t, item_ids in data.things],
+        "things": [public_thing(t) | {"items": item_ids} for t, item_ids in data.things],
         "links": [_link(lk) | {"item": lk.item} for lk in data.links],
         "items": {i: {"title": item.title, "kind": item.kind} for i, item in data.items.items()},
     }
@@ -411,7 +417,7 @@ def linkable(item_id: str, store: StoreDep, by: By, q: str = "") -> list[dict]:
     """Things a curated link on this item may join, whose name or other names hold ``q``; with no
     ``q``, the things the item already links."""
     item = _editable(store, by, item_id)
-    return [_thing(t) for t in catalog.linkable_things(store, item, q=q)]
+    return [public_thing(t) for t in catalog.linkable_things(store, item, q=q)]
 
 
 class CuratedBody(BaseModel):
@@ -581,11 +587,11 @@ def duplicates(b: BackendsDep, by: By) -> dict:
     pair_thing_ids = {t.id for p in found["things"] for t in (p["a"], p["b"])}
     item_counts = b.store.thing_item_counts(pair_thing_ids)
     return {
-        "things": [p | {"a": _thing(p["a"]) | {"items": item_counts.get(p["a"].id, 0)},
-                        "b": _thing(p["b"]) | {"items": item_counts.get(p["b"].id, 0)}}
+        "things": [p | {"a": public_thing(p["a"]) | {"items": item_counts.get(p["a"].id, 0)},
+                        "b": public_thing(p["b"]) | {"items": item_counts.get(p["b"].id, 0)}}
                    for p in found["things"]],
         "items": [p | {"a": _item(p["a"]), "b": _item(p["b"])} for p in found["items"]],
-        "merged": [{"id": m.id, "kept": _thing(things_by_id[m.thing]) if m.thing in things_by_id else None,
+        "merged": [{"id": m.id, "kept": public_thing(things_by_id[m.thing]) if m.thing in things_by_id else None,
                     "gone": {k: m.mention[k] for k in ("name", "category")}, "at": m.at}
                    for m in merged],
         "dismissed": dismissed,
@@ -631,7 +637,7 @@ def remove_thing_alias(thing_id: str, alias: str, store: StoreDep, by: By) -> di
         thing = store.remove_thing_alias(thing_id, alias)
     except (LookupError, ValueError) as e:
         raise HTTPException(404, str(e)) from e
-    return {"thing": _thing(thing)}
+    return {"thing": public_thing(thing)}
 
 
 class MergeBody(BaseModel):
@@ -664,4 +670,4 @@ def undo(merge_id: str, b: BackendsDep, by: By) -> dict:
         raise HTTPException(404, str(e)) from e
     except ValueError as e:
         raise HTTPException(409, str(e)) from e
-    return {"thing": _thing(thing)}
+    return {"thing": public_thing(thing)}

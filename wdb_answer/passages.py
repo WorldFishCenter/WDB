@@ -44,7 +44,7 @@ def search(store: Store, user: str, scope: Scope, question: str, embedder: Embed
     return top, items
 
 
-def _location(p: Passage) -> str:
+def location(p: Passage) -> str:
     return ", ".join(f"{k} {v}" for k, v in p.location.items()) if p.location else ""
 
 
@@ -98,7 +98,7 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
     def _cite(idx: int, quote: str) -> CitationB:
         p = passages[idx]
         item = items[p.item]
-        return CitationB(source_file=source_name(item), note="", location=_location(p),
+        return CitationB(source_file=source_name(item), note="", location=location(p),
                          quote=quote, nodes=(), item=item.id, title=item.title, as_of=item.as_of)
 
     pieces = verify_cited_blocks(blocks, [p.text for p in passages], _cite)
