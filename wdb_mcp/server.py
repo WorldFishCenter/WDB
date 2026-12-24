@@ -312,7 +312,8 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
             thing_ids: Annotated[list[str], Field(min_length=1, description="Thing ids from wdb_resolve_entities")],
             scope: ScopeArg = "both") -> Connections:
         """The links the knowledge base records around one thing, or between several (directly, or
-        through one thing or item between them), stated links first, at most 150. Each link names the
+        through one thing or item between them), each thing read with its parts (the projects
+        "part of" it, at any depth), "part of" and stated links first, at most 150. Each link names the
         item that states it and its basis: extracted (stated in the item), curated (added by a person,
         with their note) or inferred (concluded, not stated). Between several things with no such path,
         verified_negative is true: the knowledge base records no connection between them. connected is
@@ -331,7 +332,7 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
                     "edges": [], "unknown_ids": unknown, "reason": reason}
         names = " and ".join(g.names[a] for a in anchors)
         several = len(anchors) > 1
-        direct = any({lk.subject, lk.object} <= set(anchors) for lk in links)
+        direct = connections.direct(g, anchors, links)
         notes = []
         if n := sum(not connections.stated(lk) for lk in links):
             notes.append(f"{n} of {len(links)} links are inferred: concluded from their item, not stated in it.")

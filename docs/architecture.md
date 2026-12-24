@@ -145,6 +145,140 @@ Two layers, as decided in [D10](platform-roadmap.md#d10-wdbs-own-extraction-and-
 
 Both follow the **format-blind rule**: connect on content, never on file shape or format.
 
+### 4.4 Wholes and their parts (T57)
+
+**Designed 2026-12-24 from the owner's answers, approved the same day; built, rebuilt on a copy and
+scored the same day (results in the [T57 row](platform-roadmap.md#status)); not yet switched.** A platform or package of work and what
+lives within it (a country deployment, an app, a portal, a pipeline, a repository) were each a flat
+record, with nothing between them the code could follow, and three rules flattened them: extraction
+named a part by its whole's name, matching on arrival joined any thing holding one of a mention's
+names, and the duplicates review counted a country deployment's components as one thing. A part
+holding its whole's name as an alias then caught every later mention of the whole, and a question
+naming a country deployment resolved to its pipeline.
+
+**The relation.** *Part of* is the one relation between things that the code reads: a link
+`part —part of→ whole` from a part to its nearest whole, with its quote and basis like any link
+(extracted, inferred or curated). It is a link whose `relation` is exactly `part of`
+(`extract.PART_OF`) between two things of category `project`. No field or collection is added. A
+"part of" between things of other categories (a district and its country) stays an ordinary
+relation, read as text as today.
+
+| Question | Owner's answer |
+|---|---|
+| How deep | Any depth. Each part names its nearest whole (Peskas Kenya data pipeline —part of→ Peskas Kenya —part of→ Peskas). Answering walks the chain down and skips a thing it has seen, so a loop ends. Depth is never stored. |
+| Which categories | Project to project, and no new category. A part is a project: the extraction prompt's *project* names an initiative's country deployments, apps, portals, pipelines and repositories. A tool an item only uses stays a topic. Places and organisations nest in free text as today, until a question needs more. |
+| A whole's question | Includes its parts' links and items at every depth, never upward. A question about a part shows the part's own "part of" link, not the whole's other items. |
+| Two parts of one whole | Not connected by it. A shared whole is a shared parent, so Mode A answers with its verified negative ("they meet only through Peskas") and shows the two "part of" links. Only a link between the two parts connects them. |
+| What a project produced | Not a part, and no second fixed relation. A dataset or database is its own thing, named as itself, with the relation its item states ("produces"), read one step away as today. |
+| T51's merged components | Split by making every thing again under the new rules, on a copy of the database (below). No merge is undone by hand. |
+| By hand | An owner or admin states "part of" as a curated link (T24). T57 adds no category edit. If the rebuild's report shows a part filed as a topic, a follow-up adds an admin control for a thing's category, kept across rebuilds as `type_by` keeps an item's type. |
+
+**Extraction** (`extract.SYSTEM`, the first rule). The bare name is the whole's. A part is named as
+itself, with its whole's name in it where the item gives one ("Peskas Kenya", "Peskas Kenya data
+pipeline"), never by the whole's bare name. A repository's name is an alias of the part whose code
+it holds, not of the whole. Neither a part nor its whole gets the other's name as an alias. What a
+project produced is named as itself, never by its producer's name. A project that is part of
+another is stated from the part to its nearest whole, with exactly "part of"; `check()` writes "is
+part of" as `part of`.
+
+**Matching on arrival** (`things.py`, the second rule).
+- `named()` treats a project as it treats a place or a person: a hit on an alias alone, with no
+  shared code, goes to Claude instead of merging, because a part holding its whole's name is such a
+  hit.
+- `MATCH_SYSTEM` adds a whole and its part (a platform and one country deployment, a deployment and
+  its pipeline) to the things that are alike but not the same.
+- A part and its whole stated by one item never become one thing. Every match is decided before
+  anything merges, and a "part of" whose two ends resolved to one thing makes the part a new thing.
+  Today such a relation is dropped silently.
+
+**Duplicates** (`duplicates.py`, the third rule). `REVIEW_SYSTEM` loses its component rule (a
+country deployment's pipeline and dashboard were one record). A whole and its part are different
+things, and so are two parts of one whole. A repository's name and the part whose code it holds are
+still one thing. A pair joined by a "part of" link is never listed.
+
+**Answering.** One walk, `Graph.part_links` in `connections.py`, follows "part of" links down (or up)
+at any depth; `Graph.family` gives a thing with the things below it, and `families` each named
+thing's, less another named thing's below it. Mode B, which never loads the whole graph, walks down
+with one narrow read per level (`passages.with_parts`). Everything that answers about a named thing
+reads it with its parts:
+- **Mode A.** Each anchor stands for itself and its parts. With one anchor, the subgraph holds the
+  anchor's links and its parts' links. With several, it holds the links between two anchors'
+  families, directly or through one thing or item, plus the "part of" chain that ties each member to
+  its anchor. A link that joins two families directly counts as direct, so it gives no verified
+  negative. About one named thing the reasoner reads up to 450 links (`REASONER_EDGES`), so a whole
+  as big as Peskas (575 links with its parts) reaches its parts' facts; between several named things,
+  and in the connector's links tool, the cut stays at 150 (more links there drew the reasoner away
+  from the path the question asks about). When
+  either is cut, one link per "part of" pair is kept first, then stated links, then the other items
+  stating a "part of" pair. The reasoner's
+  prompt says what a "part of" edge means (a fact about a part is a fact about part of the whole,
+  so name the part). It also says that two parts of one whole meet through a shared parent (rule
+  5). The connector's links tool (§7.2) reads the same subgraph.
+- **Mode B.** Its gate counts an item about one of a named thing's parts as being about the thing.
+- **The opening (T27).** Its sections read a named thing with its parts. A named thing's parts and
+  wholes are never listed as other initiatives.
+- **The router and Mode C** do not change.
+
+**By hand.** A curated link (T24) whose relation is "part of" is the fixed relation. The item page's
+relation box offers it, and the API refuses one that does not join two projects.
+
+**Rebuild, checks and scorecard.** Reading items again in place (T55's `reread`) cannot split a
+merged thing: the thing keeps the names it was given, and the name match puts each mention back on
+it. The full reprocess (§8) is not built. The rebuild therefore runs on a copy of the database, which
+needs no code because `WDB_MONGODB_URI` names the database; rollback is pointing it back. It runs
+within one week, between two of the Monday link checks (T50).
+1. On the live store, count the things, links, curated links, links admins removed, dismissed
+   duplicate pairs and possible duplicates.
+2. Copy `wdb` to `wdb_t57`, collection by collection. The live database, untouched, is the saved
+   state. The cluster allows three Atlas Search indexes and `wdb` holds them all, so the copy cannot
+   have its own: steps 3 to 7 run on a copy in MongoDB Atlas Local (`mongodump`, `mongorestore`,
+   then `ensure_indexes()` and `ensure_search_indexes()`), which has no such limit.
+3. `python -m wdb_process.rebuild start` on the copy (`Store.next_rule_version`): rule version 2.
+   Passages, curated links and the items' step records before things move to it (T57 changes
+   none of them), the merges of version 1 are deleted, and version 1's things and found links stay
+   where no read sees them.
+4. Run `python -m wdb_process.reread` with the copy's URI on every item in use: a dry run, then
+   `--go`. At T55 this cost $5.51 for 48 items.
+5. `python -m wdb_process.rebuild carry`: each curated link's ends go to the one new thing of their
+   category holding the old name (its canonical name first), and a link with an end that matches
+   none is listed for the owner. This is the piece §8 still lacks.
+6. Run the checks on the copy and compare them with step 1:
+   - §11's checks;
+   - no "part of" loop;
+   - no part holding its whole's name, and no whole holding a part's;
+   - each Peskas country deployment and its pipeline and dashboard are distinct things joined by
+     "part of";
+   - the Duplicates page and the count of things.
+7. Run the scorecard with the copy's URI: the connection questions first, then all of them. Three
+   new connection questions on wholes and parts, written into the private knowledge base, run with
+   them: a whole answered from a part's item, two parts expected unconnected, and a question about
+   a part alone. The change passes when it is not worse than T55's run: 59/69 correct, refusal
+   recall 15/15, no errors, connection questions 11/13, and no question worse.
+8. The owner reads the report and approves the switch, made with the release that deploys the new
+   code (services deploy from `main`): the code reads the old data and the old code the new, but new
+   items must be read under the new rules.
+   - adding is paused from the copy to the switch;
+   - the live `conversations` collection is copied over the copy's;
+   - the rebuilt copy is restored into `wdb_t57` on Atlas, and the three search indexes move there
+     from `wdb` (search is down for the minutes they take to build);
+   - `WDB_MONGODB_URI` is pointed at `wdb_t57`, and `wdb-api` and `wdb-mcp` are redeployed with
+     the new code.
+   Rollback points the URI back at `wdb` and moves the search indexes back; `wdb` is dropped after
+   a month.
+
+Tests run offline on Replay backends and cover:
+- extraction's "part of" written one way;
+- matching never makes a part and its whole one thing, and a project's alias-only hit goes to
+  Claude;
+- the Duplicates page skips a part and its whole;
+- the walk at depth, and a loop that ends;
+- Mode A's families, its cut order and the negative for two parts of one whole;
+- Mode B's gate with an item about a part;
+- T27's initiatives without the named thing's family;
+- a curated "part of" between non-projects is refused;
+- the next rule version and curated links carried over, and the rebuild refusing the live
+  database.
+
 ---
 
 ## 5. Adding an item
@@ -177,8 +311,10 @@ safely.
    format-blind rule is in the instructions and checked automatically afterwards.
 6. **Match.** Each thing found is matched against the things the item's owner may read: same
    standard code → same thing; else a thing of its category that already holds one of its names,
-   case, accents and punctuation aside, unless their codes disagree (T51); otherwise a few close
-   candidates by meaning (Atlas Vector Search), and Claude decides "same" or "new". The names are
+   case, accents and punctuation aside, unless their codes disagree (T51), though a place, person
+   or project held by an alias alone goes to Claude (§4.4); otherwise a few close
+   candidates by meaning (Atlas Vector Search), and Claude decides "same" or "new". A part and its
+   whole that the item states never become one thing (§4.4). The names are
    read again just before a new thing is made, so an item read at the same time that made it
    meanwhile is found. Every merge is logged and can be undone. A private item's
    other names for an organisation thing wait in the log until the item is approved; at approval
@@ -228,7 +364,8 @@ An item's `state`, moved only by `gate.apply()`:
 - **Duplicates** (T51). An admin's **Duplicates** page lists possible duplicates; nothing merges by
   itself. Things: pairs of one category the same readers read, with a name in common or at least
   0.93 alike in meaning (their text embedded afresh), and pairs of two categories with the same
-  name (T56); Claude's review then drops homonyms and a whole vs its part. The kept thing keeps
+  name (T56); a pair a "part of" link joins is never listed (§4.4), and Claude's review then drops
+  homonyms, a whole vs its part and two parts of one whole. The kept thing keeps
   its category; the merge log holds the other's. Items: pairs sharing most of their wording
   (passages) or near-identical summaries; a copy is deleted, never merged. An admin keeps one of two
   things (`Store.merge_things`): the other's links, curated ones included, item merges, names,
@@ -286,7 +423,8 @@ question → router → connections · passages · numbers → answer contract �
   matched against `things` by name, alias and code — so a question in Portuguese or Swahili finds
   the same things. No initiative lists anywhere.
 - **Connections (Mode A).** Reads the links in scope into a small in-memory graph (a few thousand
-  links need no graph database) and reasons over it. Its cite-check verifies every cited link
+  links need no graph database) and reasons over it; a named thing is read with its parts (§4.4).
+  Its cite-check verifies every cited link
   exists, and now each link carries a quote. A curated link counts as stated (`EXTRACTED`), and
   its citation reads "Curated by <name>, <date>: <note>", so a reader sees a person stated it.
 - **Passages (Mode B).** Keyword and meaning search in Atlas, filtered by scope, then reranked.
@@ -526,6 +664,7 @@ Curated links (§6) are written under the version they were made in, between tha
 things: the reprocess must carry them over by matching their ends to the new things, or they drop
 out of answers when the version switches (not built yet). Items
 added meanwhile are processed under both versions. Old versions are deleted after a month.
+Until this is built, T57's rebuild (§4.4) runs on a copy of the database and switches by its URI.
 
 ---
 

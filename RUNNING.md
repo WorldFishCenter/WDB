@@ -233,6 +233,18 @@ uv run --env-file .env python -m wdb_process.prune        # lists them; changes 
 uv run --env-file .env python -m wdb_process.prune --go   # saves them to knowledge_base/.backups/, then deletes them
 ```
 
+Reading again keeps the things an item names, with the names merges gave them. To make every thing
+again under changed extraction rules (T57, [architecture §4.4](docs/architecture.md#44-wholes-and-their-parts-t57)),
+work on a copy of the database: set `WDB_MONGODB_URI` to the copy in front of the command (it
+wins over `.env`'s); both commands refuse the live `wdb`. Each says what it would do; `--go` does it.
+
+```bash
+export COPY='mongodb+srv://…/wdb_t57?…'   # the live URI with the copy's database name
+WDB_MONGODB_URI=$COPY uv run --env-file .env python -m wdb_process.rebuild start --go       # next rule version: passages and curated links move to it, merges go
+WDB_MONGODB_URI=$COPY uv run --env-file .env python -m wdb_process.reread --go ITEM_ID ...  # every item in use: makes every thing afresh
+WDB_MONGODB_URI=$COPY uv run --env-file .env python -m wdb_process.rebuild carry --go       # curated links follow their ends' names to the new things
+```
+
 Asking costs nothing (one request to the source, a few to GitHub when a repository was pushed);
 each changed item costs what adding it did (describe, extract, match). Without `GITHUB_TOKEN`
 ([below](#deploy)), GitHub answers 60 requests an hour from WDB's one address, enough for about a

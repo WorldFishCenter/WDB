@@ -183,3 +183,20 @@ def test_one_name_under_two_categories_is_reviewed_merges_into_the_kept_category
     back, = store.things_by_ids(["c2"])
     assert (back.category, back.name) == ("dataset", "reef census")
     assert store.things_by_ids(["c1"])[0].aliases == []
+
+
+def test_a_part_and_its_whole_are_never_possible_duplicates():
+    # T51's review kept a country deployment and its pipeline as one record (architecture §4.4).
+    from wdb_store.models import Item, Link, State
+    from wdb_store.store import _doc
+
+    store = MemoryStore()
+    store._insert("items", [_doc(Item(id="doc", owner="ana", state=State.ORG, visibility="org"))])
+    store.add_things([
+        Thing(id="ke", rule_version=1, category="project", name="Peskas Kenya", visibility="org"),
+        Thing(id="pipe", rule_version=1, category="project", name="Peskas Kenya data pipeline",
+              aliases=["Peskas Kenya"], visibility="org")])
+    assert len(possible_duplicates(store, _SameEmbedder())["things"]) == 1
+    store.add_links("doc", [Link(id="p", rule_version=1, subject="pipe", relation="part of", object="ke",
+                                 quote="q", basis="extracted", model="m")])
+    assert possible_duplicates(store, _SameEmbedder())["things"] == []

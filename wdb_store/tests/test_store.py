@@ -427,3 +427,30 @@ def test_gcs_download_url_reuses_valid_credentials():
     creds.valid = False
     assert gf.download_url("a" * 32, "r.pdf", filename="r.pdf") == "https://signed"
     assert refreshes == 2 and signed[-1] == "tok-2"
+
+
+def test_a_new_rule_version_keeps_passages_curated_links_and_step_records_and_drops_merges(store):
+    # T57's rebuild (architecture §4.4): reading the items again then makes every thing afresh.
+    item = gate.receive("u")
+    store.add_item(item)
+    store.add_passages(item.id, [Passage(rule_version=1, text="t")])
+    whole, part = (Thing(rule_version=1, category="project", name=n, owners=["u"]) for n in ("Peskas", "Peskas Kenya"))
+    store.add_things([whole, part])
+    store.add_links(item.id, [
+        Link(id="found", rule_version=1, subject=item.id, relation="about", object=whole.id, basis="extracted", model="m"),
+        Link(id="mine", rule_version=1, subject=part.id, relation="part of", object=whole.id, basis="curated",
+             model="", note="n", author="u", at="2026-12-20")])
+    store._update("items", {"_id": item.id}, {"$set": {"steps": {"passages": {"rule_version": 1},
+                                                                  "things": {"rule_version": 1}}}})
+    store._insert("merges", [Merge(item=item.id, thing=whole.id, mention={}, method="name", rule_version=1,
+                                   at="t", aliases=[], codes=[]).model_dump(mode="json")])
+    with pytest.raises(ValueError):  # the item is still being read
+        store.next_rule_version()
+    gate.apply(store, item.id, "ready", by=None)
+
+    assert store.next_rule_version() == 2 and store.rule_version() == 2
+    assert store.all_things() == [] and [lk.id for lk in store.all_links()] == ["mine"]
+    assert [p.text for p in store.all_passages()] == ["t"]
+    steps = store.get_item(item.id).steps
+    assert (steps["passages"]["rule_version"], steps["things"]["rule_version"]) == (2, 1)
+    assert store.merges(item.id) == []

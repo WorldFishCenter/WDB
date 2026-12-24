@@ -128,10 +128,11 @@ export function LinkForm({ itemId, things, link, busy, onSave, onCancel }: {
       <div className={s.formGroup}>
         <label className={s.label} htmlFor="link-relation">
           Relation
-          <span className={s.labelHint}>In plain words, such as “works in” or “funds”. Never a file’s shape or format.</span>
+          <span className={s.labelHint}>In plain words, such as “works in” or “funds”; “part of” from a project to the project it belongs to. Never a file’s shape or format.</span>
         </label>
         <input id="link-relation" className={`${s.field} ${s.fieldSans}`} value={relation}
-          onChange={(e) => setRelation(e.target.value)} />
+          list="link-relations" onChange={(e) => setRelation(e.target.value)} />
+        <datalist id="link-relations"><option value="part of" /></datalist>
       </div>
       <ThingPicker itemId={itemId} label="To" value={object} onChange={setObject} />
       <div className={s.formGroup}>
