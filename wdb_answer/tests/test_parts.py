@@ -130,3 +130,16 @@ def test_many_items_stating_one_part_never_crowd_out_the_wholes_own_links():
     g = connections.Graph(links, {"peskas": "Peskas", "ke": "Peskas Kenya", "trips": "Trips"}, {},
                           {"peskas": "project", "ke": "project", "trips": "dataset"})
     assert [lk.id for lk in connections.subgraph(g, ["peskas"])][:2] == ["p0", "own"]
+
+
+def test_a_things_own_name_outranks_another_things_alias(kb):
+    # Live rebuild, 2026-12-24: "FASA" resolved to a part holding it as an alias, so a question about
+    # FASA's funders read the part and found none; live, "Peskas Kenya" resolved to its pipeline.
+    from wdb_answer.route import match
+
+    store, _ = kb
+    store.add_things([Thing(id="engine", rule_version=1, category="project", name="FASA engine", aliases=["FASA"],
+                            visibility="org"),
+                      Thing(id="fasa", rule_version=1, category="project", name="FASA", visibility="org")])
+    routed = match(store, "ana", "org", [{"as_written": "FASA", "english": "FASA", "code": ""}], None, None)
+    assert [t.id for t in routed.things] == ["fasa"]
