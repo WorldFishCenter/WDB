@@ -298,6 +298,9 @@ class Store:
             return True
         return self._run_tx(_do)
 
+    def removed_links(self, item_id: str) -> list[Link]:
+        return [Link.model_validate(d) for d in self._find("removed_links", {"item": item_id})]
+
     def removed_link(self, item_id: str, link_id: str) -> Link | None:
         docs = self._find("removed_links", {"$and": [{"_id": link_id}, {"item": item_id}]})
         return Link.model_validate(docs[0]) if docs else None

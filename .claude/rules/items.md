@@ -25,7 +25,7 @@ returns the item with a history entry appended: the history is the audit log (st
 note). A wrong actor is a 403, a wrong state a 409. Adding a state or move means declaring it there.
 
 What a reader may do with an item (`gate.allowed`: edit, share, review, retry, revise, consult, delete, restore, erase,
-download, merges) and whether they may
+download, merges, upload) and whether they may
 remove a link (`gate.can_remove_link`) come from the same tables. The API sends them and the web
 app shows them: never re-derive a permission from a state or role in a handler or a page.
 
@@ -69,7 +69,7 @@ or `fail`; a failure states what to fix (an untidy table says how). A call WDB's
 for the queue to retry, until `process(..., last=True)` on its last attempt fails it. Claude calls go through the
 unified `Claude` Protocol (`wdb_process.claude`: `LiveClaude` with `fallback=True` and `ReplayClaude`), Voyage
 through `Embedder`. Every stored link keeps its quote, basis (`extracted`/`inferred`), model and
-rule version; a curated link (T24, `Store.put_curated_link`) keeps its note, author and date instead,
+rule version; a curated link (T24, made by `extract.curated_link`, kept by `Store.put_curated_link`) keeps its note, author and date instead,
 joins only things every reader of its item may read (`Store.linkable`; the store raises `ValueError`
 otherwise), and is never replaced by reprocessing or moved
 by an undone merge; the format-blind check (`extract.format_blind`) and matching on arrival (`things`:
