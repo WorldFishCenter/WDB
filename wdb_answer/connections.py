@@ -15,7 +15,7 @@ from wdb_process.extract import part_of
 from wdb_store.models import Item, Link, Scope, Thing
 from wdb_store.store import Store
 
-from .cite import RULES, label, source_name
+from .cite import RULES, ideas, label, source_name
 
 MAX_EDGES = 150  # the links the connector returns (wdb_mcp): its tool output stays small
 # The links the reasoner reads about one named thing, its parts included. Between several it reads
@@ -331,17 +331,49 @@ def gate(g: Graph, anchors: list[str], links: list[Link]) -> tuple[UnansweredCod
                                           "(no direct link, no path through one thing or item).")
 
 
+@dataclass(frozen=True)
+class Evidence:
+    """What Mode A may read about the things asked, ideas left out (architecture §7), or why it
+    must refuse: answering's reasoner and the Claude connector both read it."""
+    graph: Graph
+    anchors: list[str]                          # the things asked that the reader's graph holds
+    unknown: list[str]                          # the things asked that it does not
+    links: list[Link]
+    refused: tuple[UnansweredCode, str] | None  # NOT_CONNECTED is a verified negative, not a gap
+    direct: bool = False                        # a link joins two of them, or their parts
+    via: list[str] = field(default_factory=list)  # the names of what they meet through
+
+
+def evidence(store: Store, user: str, scope: Scope, thing_ids: list[str], *, one_cap: int = MAX_EDGES,
+             exclude: frozenset[str] = frozenset()) -> Evidence:
+    """The links about ``thing_ids`` that ``user`` may read in ``scope``: around one thing at most
+    ``one_cap`` (the reasoner reads more, T57); between several, the paths between them, at most
+    MAX_EDGES. ``exclude``: other items that are never evidence (a consultation's own item)."""
+    g = load(store, user, scope, exclude | ideas(store, user, scope))
+    anchors = [t for t in dict.fromkeys(thing_ids) if t in g.names]
+    unknown = [t for t in thing_ids if t not in g.names]
+    links = subgraph(g, anchors, one_cap if len(anchors) == 1 else MAX_EDGES) if anchors else []
+    if why := gate(g, anchors, links):
+        return Evidence(g, anchors, unknown, links, why)
+    via = list(dict.fromkeys(g.names[x] for lk in links for x in (lk.subject, lk.object) if x not in anchors))
+    return Evidence(g, anchors, unknown, links, None, direct(g, anchors, links), via)
+
+
+def through(via: list[str]) -> str:
+    """What the things asked meet through, as a sentence names it."""
+    return f"{', '.join(via[:5])}{' and others' if len(via) > 5 else ''}"
+
+
 def answer(store: Store, user: str, scope: Scope, question: str, things: list[Thing],
            claude: Claude, exclude: frozenset[str] = frozenset()) -> Answer:
     if not things:
         return refusal(question, "A", UnansweredCode.NO_ENTITY_MATCH,
                        "the question names nothing the knowledge base holds")
-    g = load(store, user, scope, exclude)
-    anchors = [t.id for t in things if t.id in g.names]
-    links = subgraph(g, anchors, REASONER_EDGES if len(anchors) == 1 else MAX_EDGES) if anchors else []
-    if why := gate(g, anchors, links):
-        ans = refusal(question, "A", *why)
-        if why[0] is UnansweredCode.NOT_CONNECTED:
+    ev = evidence(store, user, scope, [t.id for t in things], one_cap=REASONER_EDGES, exclude=exclude)
+    g, anchors, links = ev.graph, ev.anchors, ev.links
+    if ev.refused:
+        ans = refusal(question, "A", *ev.refused)
+        if ev.refused[0] is UnansweredCode.NOT_CONNECTED:
             ans.negative, ans.path = True, "reasoning"
         return ans
 
@@ -358,15 +390,13 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
     if failed:
         return _listing(question, g, links, f"cite-check failed [{','.join(failed)}]")
 
-    if out.get("connected") is False and len(anchors) > 1 and not direct(g, anchors, links):
+    if out.get("connected") is False and len(anchors) > 1 and not ev.direct:
         # The reasoner judged the paths between them no connection, and no link joins them directly:
         # a verified negative, stated with what they meet through rather than as claims.
-        via = [g.names[n] for n in dict.fromkeys(e for lk in links for e in (lk.subject, lk.object))
-               if n not in anchors]
         pair = " and ".join(g.names[a] for a in anchors)
         ans = refusal(question, "A", UnansweredCode.NOT_CONNECTED,
                       f"the knowledge base records no direct connection between {pair}; they meet only "
-                      f"through {', '.join(via[:5])}{' and others' if len(via) > 5 else ''}.")
+                      f"through {through(ev.via)}.")
         ans.negative, ans.path = True, "reasoning"
         ans.associations = [g.association(lk) for lk in links]
         return ans

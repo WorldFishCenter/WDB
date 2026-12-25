@@ -22,8 +22,8 @@ from contextvars import copy_context
 from wdb_contract import Answer, Claim, Idea, Route, RouterAnswer, Unanswered, UnansweredCode, merge, refusal
 from wdb_store.models import Link, Thing
 
-from . import connections, ideas
-from .cite import label
+from . import connections
+from .cite import ideas, label
 from .route import search_matching_things
 
 SCOPE = "both"

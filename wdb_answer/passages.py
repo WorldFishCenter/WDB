@@ -6,6 +6,8 @@ refusal."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from wdb_contract import Answer, CitationB, Claim, UnansweredCode, refusal
 from wdb_process.claude import Claude, NoRecording
 from wdb_process.embed import Embedder, Reranker
@@ -13,7 +15,7 @@ from wdb_process.extract import PART_OF, part_of
 from wdb_store.models import Item, Passage, Scope, Thing
 from wdb_store.store import Store
 
-from .cite import RULES, flat, label, sentences, source_name, verify_cited_blocks
+from .cite import RULES, flat, ideas, label, sentences, source_name, verify_cited_blocks
 
 CANDIDATES = 30
 TOP_K = 8
@@ -96,12 +98,32 @@ def gate(store: Store, user: str, scope: Scope, hits: list[tuple[Passage, float]
     return None
 
 
+@dataclass(frozen=True)
+class Evidence:
+    """The passages Mode B may answer from, ideas left out (architecture §7), or why it must refuse:
+    answering and the Claude connector both read it."""
+    hits: list[tuple[Passage, float]]           # best first, with their reranker scores
+    items: dict[str, Item]                      # the brief items they are from
+    refused: tuple[UnansweredCode, str] | None
+
+
+def evidence(store: Store, user: str, scope: Scope, question: str, things: list[Thing], missing: list[dict],
+             embedder: Embedder, reranker: Reranker, exclude: frozenset[str] = frozenset()) -> Evidence:
+    """The best passages for ``question`` that ``user`` may read in ``scope``. ``things`` and
+    ``missing``: what the question names, found and not, which the coverage check needs.
+    ``exclude``: other items that are never evidence (a consultation's own item)."""
+    hits, items = search(store, user, scope, question, embedder, reranker, k=TOP_K,
+                         exclude=exclude | ideas(store, user, scope))
+    return Evidence(hits, items, gate(store, user, scope, hits, things, missing, items))
+
+
 def answer(store: Store, user: str, scope: Scope, question: str, things: list[Thing], missing: list[dict],
            embedder, reranker, claude: Claude, exclude: frozenset[str] = frozenset()) -> Answer:
-    hits, items = search(store, user, scope, question, embedder, reranker, k=TOP_K, exclude=exclude)
-    if why := gate(store, user, scope, hits, things, missing, items):
-        return refusal(question, "B", *why)
+    ev = evidence(store, user, scope, question, things, missing, embedder, reranker, exclude)
+    if ev.refused:
+        return refusal(question, "B", *ev.refused)
 
+    hits, items = ev.hits, ev.items
     passages = [p for p, _ in hits]
     results = [{"type": "search_result", "source": f"passage-{i}", "title": label(items[p.item]),
                 "content": [{"type": "text", "text": p.text}], "citations": {"enabled": True}}
