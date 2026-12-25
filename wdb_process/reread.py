@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> None:
         estimated += cost
         found = sum(lk.basis != "curated" for lk in b.store.item_links(item_id))
         # Reading again forgets which links people removed, so one found again comes back.
-        removed = len(b.store._find("removed_links", {"item": item_id}))
+        removed = len(b.store.removed_links(item_id))
         print(f"{item.title}: {found} links found, {removed} removed by hand, about ${cost:.2f}")
         if args.go:
             things(b.store, b.files, item_id, b.claude, b.embedder, force=True)

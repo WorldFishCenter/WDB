@@ -407,12 +407,13 @@ An item's `state`, moved only by `gate.apply()`:
 - **Curated links** (T24). Whoever may edit an item (owner while private, pending or returned;
   admin while pending or in the organisation) adds, edits or removes a link thing —relation→ thing
   with a note saying why. It passes the format-blind check, is stamped and scoped like any link of
-  the item, and may join only things every reader of the item may read (organisation things on an
+  the item (its rules, and a grain's, sit with the format-blind rule: `extract.curated_link`,
+  `extract.dataset_grain`, T61), and may join only things every reader of the item may read (organisation things on an
   organisation item), so it never shows one reader another's private thing; the store refuses any
   other (`Store.put_curated_link`), whoever calls it. Reprocessing and an undone merge leave it as
   its author made it.
 - **Permissions** (`gate.allowed`). What a reader may do with an item now (edit, share, review,
-  consult about it, delete, restore, erase, see its merge log) and whether they may remove a link (`gate.can_remove_link`) are worked out by
+  consult about it, delete, restore, erase, see its merge log, say its file is uploaded) and whether they may remove a link (`gate.can_remove_link`) are worked out by
   the gate from its own tables, the same ones `gate.apply()` checks. The API sends them with the
   item and the web app only shows them. Only its owner consults about an idea that is not yet the
   organisation's; anyone does once it is. Only an admin sees an item's merge log, in any state, as
@@ -726,6 +727,14 @@ Until this is built, T57's rebuild (§4.4) runs on a copy of the database and sw
 - Clerk login, the Next.js app, the Atlas connection and audit history from T10, the `wdb-kb`
   bucket from T01, the cost tracker.
 - The scorecard and its reviewed questions; offline, deterministic tests with Replay backends.
+- Each call site choosing whose Claude API key it uses (`wdb_api.claude_key.own_claude`): the
+  owner's to read an item, the asker's to answer, the admin's to review duplicates. An architecture
+  review (2026-12-25) weighed one shared lookup on `Backends` and kept these: whose key pays is each
+  call site's decision, the lookup is already one function, and the deployed setup, with no shared
+  Claude, is tested.
+- The store's conversation methods on `Store` and each storage adapter moving the version in its
+  four write primitives: the same review weighed exposing conversations apart and moving the version
+  above the adapters, and kept them, for about 8 lines saved against 17 call sites rewritten.
 
 **Removed at the switch-over (T21, done)**, in one pull request:
 

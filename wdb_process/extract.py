@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import datetime, timezone
 
-from wdb_store.models import Item
+from wdb_store.models import Item, Link
+from wdb_store.store import Store
 
 CATEGORIES = ("person", "organisation", "place", "project", "publication", "dataset", "species",
               "topic")
@@ -148,6 +150,39 @@ def format_blind(text: str, *, relation: bool) -> str | None:
     if m := _SHAPE.search(text):
         return f"shape or format is not a connection ({m.group(0)!r})"
     return None
+
+
+# ---- what a person writes (architecture §6): a curated link (T24) and a dataset's grain (T25) ----
+
+def curated_link(store: Store, subject: str, relation: str, obj: str, note: str, *, author: str,
+                 author_name: str, **fields) -> Link:
+    """A connection a person adds to an item, stamped as theirs, under the rules of a link WDB finds:
+    ``ValueError`` saying why it may not be kept. Which things it may join is the store's to check
+    (:meth:`Store.put_curated_link`)."""
+    relation, note = relation.strip(), note.strip()
+    if not (relation and note):
+        raise ValueError("A connection needs a relation and a note saying why.")
+    if subject == obj:
+        raise ValueError("A connection joins two different things.")
+    if why := format_blind(relation, relation=True):
+        raise ValueError(f"Not a connection WDB keeps: {why}.")
+    if (relation := as_part_of(relation)) == PART_OF:
+        cats = {t.id: t.category for t in store.things_by_ids([subject, obj])}
+        if not part_of(relation, cats.get(subject, ""), cats.get(obj, "")):
+            raise ValueError("“Part of” joins two projects, from the part to its whole.")
+    at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return Link(rule_version=store.rule_version(), subject=subject, relation=relation, object=obj,
+                note=note, basis="curated", model="", author=author, author_name=author_name, at=at, **fields)
+
+
+def dataset_grain(text: str, item: Item) -> str | None:
+    """What one row of ``item`` records, as a person writes it (None clears it), or ``ValueError``:
+    only a dataset has a grain, and a grain is a subject, never the table's shape."""
+    if item.table is None:
+        raise ValueError("Only a dataset has a grain.")
+    if why := format_blind(text, relation=False):
+        raise ValueError(f"Say what one row records, not the table's shape: {why}.")
+    return text.strip() or None
 
 
 # ---- the quote check ----

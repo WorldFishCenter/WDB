@@ -74,6 +74,7 @@ export interface Can {
   erase: boolean; // remove a deleted item for good (admin)
   download: boolean; // its original: the stored file, or a link's source
   merges: boolean; // see its merge log (admin)
+  upload: boolean; // say its file is uploaded (owner, while it waits to be read)
 }
 
 /** An item in a list (yours, the review queue), with what the reader may do with it. */
