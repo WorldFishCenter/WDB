@@ -483,9 +483,14 @@ question is not asked, and a key Claude refuses is said to be the reason, never 
   changing only what was asked (§7.1). Like any change to answering, an edit merges when the
   scorecard is not worse.
 - **Evidence.** What an answer may cite: the items in the reader's scope except ideas and, in a
-  consultation, the item it is about. `wdb_answer.answer()` leaves every idea out of all three
-  modes, so an idea is never cited, whether asked or consulted; people find ideas on their pages
-  and in their lists. Notes are cited with kind, author and date.
+  consultation, the item it is about. Mode A's and Mode B's evidence is one module each
+  (`connections.evidence`, `passages.evidence`, T60): it leaves every idea out itself, reads the
+  links or passages, and runs the mode's gate, returning what the mode may read or why it refuses.
+  Answering and the Claude connector's links and passages tools both read it, so neither can let an
+  idea in or skip a refusal; the one thing that varies is Mode A's cut about one thing (the reasoner
+  450 links, the connector 150). Mode C reads only datasets. An idea is never cited, whether asked
+  or consulted; people find ideas on their pages and in their lists. Notes are cited with kind,
+  author and date.
 - **What the knowledge base holds around a text** (T27, `wdb_answer/idea.py`). From the things a
   text names, and those it is about by meaning (T52): datasets about its places and species, people
   and organisations linked to what it names, and other initiatives (things of category project) one
@@ -658,9 +663,9 @@ for it (D11).
   client ID metadata documents). Each request carries an access token issued for the connector's URL,
   its `aud`; the reader is that token's Clerk id, never a tool argument. An admin reads as a member does.
 - **Read tools, no model.** Eight tools wrap the engines answering uses: things by name (the router's
-  matching), the links around things (Mode A's gate, subgraph and verified negative), passages (Mode B's
-  search and refusal gate), the datasets and one DuckDB query (Mode C's sandbox and empty-result
-  check), one item (its page's reads), the Library, and what the knowledge base holds around a draft (§7.1's sections, colleagues' ideas
+  matching), the links around things (Mode A's evidence: its subgraph, gate and verified negative), passages (Mode B's
+  evidence: its search and refusal gate), the datasets and one DuckDB query (Mode C's sandbox and empty-result
+  check), one item (the item page's read, `wdb_store.page`), the Library, and what the knowledge base holds around a draft (§7.1's sections, colleagues' ideas
   apart). Every read is in the reader's scope; ideas are never evidence; a gate's refusal comes back
   with its code and nothing in its place. Things that meet only through a third thing are not called
   connected: Mode A leaves that to its reasoner, and in Claude it is Claude's to judge from the links.

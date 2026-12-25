@@ -32,7 +32,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
-from wdb_answer import Backends, connections, idea, ideas, numbers, passages
+from wdb_answer import Backends, connections, idea, numbers, passages
 from wdb_answer.cite import label, source_name
 from wdb_answer.route import match
 from wdb_api.catalog import Browse, browse_library
@@ -318,35 +318,29 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         verified_negative is true: the knowledge base records no connection between them. connected is
         true when a link joins them directly; when they meet only through other things, the notice
         names those and connected is left out."""
-        user = caller()
-        g = connections.load(b.store, user, scope, ideas(b.store, user, scope))
-        anchors = [t for t in dict.fromkeys(thing_ids) if t in g.names]
-        unknown = [t for t in thing_ids if t not in g.names]
-        links = connections.subgraph(g, anchors) if anchors else []
-        if why := connections.gate(g, anchors, links):
-            code, reason = why
+        ev = connections.evidence(b.store, caller(), scope, thing_ids)
+        g, anchors, unknown, links = ev.graph, ev.anchors, ev.unknown, ev.links
+        if ev.refused:
+            code, reason = ev.refused
             if code is not UnansweredCode.NOT_CONNECTED:
                 return _refused(code, reason, unknown_ids=unknown)
             return {"status": "answered", "code": code.value, "connected": False, "verified_negative": True,
                     "edges": [], "unknown_ids": unknown, "reason": reason}
         names = " and ".join(g.names[a] for a in anchors)
         several = len(anchors) > 1
-        direct = connections.direct(g, anchors, links)
         notes = []
         if n := sum(not connections.stated(lk) for lk in links):
             notes.append(f"{n} of {len(links)} links are inferred: concluded from their item, not stated in it.")
-        if several and not direct:
-            via = list(dict.fromkeys(g.names[x] for lk in links for x in (lk.subject, lk.object) if x not in anchors))
-            notes.append(f"No link joins {names} directly; they meet only through {', '.join(via[:5])}"
-                         f"{' and others' if len(via) > 5 else ''}. A shared place, organisation or topic is "
-                         "not by itself a working relationship.")
+        if several and not ev.direct:
+            notes.append(f"No link joins {names} directly; they meet only through {connections.through(ev.via)}. "
+                         "A shared place, organisation or topic is not by itself a working relationship.")
         if len(links) == connections.MAX_EDGES:
             notes.append(f"Cut at {connections.MAX_EDGES} links, stated ones first.")
         edges = [{"subject": g.names[lk.subject], "subject_id": lk.subject, "relation": lk.relation,
                   "object": g.names[lk.object], "object_id": lk.object, "basis": lk.basis}
                  | _support(lk) | _source(g.items[lk.item]) for lk in links]
         # Meeting through a third thing is no verdict on a relationship: Mode A leaves that to its reasoner.
-        verdict = {"verified_negative": False} | ({"connected": True} if direct else {}) if several else {}
+        verdict = {"verified_negative": False} | ({"connected": True} if ev.direct else {}) if several else {}
         return ({"status": "answered", "edges": edges, "unknown_ids": unknown} | verdict
                 | ({"notice": " ".join(notes)} if notes else {}))
 
@@ -362,13 +356,13 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         needs the entities."""
         user = voyage_caller()
         routed = match(b.store, user, scope, [e.model_dump() for e in entities], b.embedder, b.reranker)
-        hits, items = passages.search(b.store, user, scope, question, b.embedder, b.reranker,
-                                      k=passages.TOP_K, exclude=ideas(b.store, user, scope))
-        if why := passages.gate(b.store, user, scope, hits, routed.things, routed.missing, items):
-            return _refused(*why)
+        ev = passages.evidence(b.store, user, scope, question, routed.things, routed.missing,
+                               b.embedder, b.reranker)
+        if ev.refused:
+            return _refused(*ev.refused)
         return {"status": "answered",
                 "passages": [{"text": p.text, "location": passages.location(p), "score": round(s, 3)}
-                             | _source(items[p.item]) for p, s in hits]}
+                             | _source(ev.items[p.item]) for p, s in ev.hits]}
 
     @mcp.tool(title="List the datasets", annotations=READ)
     def wdb_list_datasets(scope: ScopeArg = "both") -> Datasets:

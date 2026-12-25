@@ -9,7 +9,8 @@ from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 
-from wdb_store.models import Item
+from wdb_store.models import Item, Scope
+from wdb_store.store import Store
 
 T = TypeVar("T")
 
@@ -22,6 +23,11 @@ An item of kind "idea" is someone's proposal, not evidence: never use it to supp
 Write in the question's language."""
 
 RULES = HONESTY + "\n" + STYLE
+
+
+def ideas(store: Store, user: str, scope: Scope) -> frozenset[str]:
+    """The ideas ``user`` may read in ``scope``: never evidence for a factual claim (architecture §7)."""
+    return frozenset(i.id for i in store.items(user, scope, brief=True, kind="idea"))
 
 _ENDED = re.compile(r"(?:[.!?][\"'”’)\]]*|\n)\s*$")       # text that ends its sentence
 _END = re.compile(r"[.!?][\"'”’)\]]*(?=\s|$)|\n")         # the end of a sentence
