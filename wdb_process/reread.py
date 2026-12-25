@@ -5,6 +5,9 @@ each would cost and changes nothing; ``--go`` reads them again and says what tha
 
 from __future__ import annotations
 
+import os
+from dataclasses import replace
+
 from wdb_store import gate
 
 from .describe import build_prompt
@@ -28,11 +31,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("items", nargs="+", metavar="ITEM_ID")
     ap.add_argument("--go", action="store_true", help="read them again; without it, only the estimate")
     args = ap.parse_args(argv)
-    if not live_env():
-        raise SystemExit("Needs WDB_MONGODB_URI, ANTHROPIC_API_KEY and VOYAGE_API_KEY: "
+    if not (live_env() and os.environ.get("ANTHROPIC_API_KEY")):
+        raise SystemExit("Needs WDB_MONGODB_URI, VOYAGE_API_KEY, WDB_KEY_SECRET and your own ANTHROPIC_API_KEY: "
                          "uv run --env-file .env python -m wdb_process.reread ...")
     log = CostLog()
     b = backends_from_env(log)
+    b = replace(b, claude=b.claude_for(os.environ["ANTHROPIC_API_KEY"]))  # whoever runs it pays
     estimated = 0.0
     for item_id in args.items:
         item = b.store.get_item(item_id)

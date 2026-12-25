@@ -57,8 +57,8 @@ is done in the web app (R1); a few admins decide what enters the organisation's 
 ```
 
 Three stores, each with one job: **GCS** holds files, **Atlas** holds everything known about them,
-the **Anthropic API** does the reading and answering. DuckDB runs inside the API to compute numbers
-from tables.
+the **Anthropic API** does the reading and answering, on each person's own key (§5, T58). DuckDB runs
+inside the API to compute numbers from tables.
 
 ---
 
@@ -127,6 +127,11 @@ same query.
 they brought one, and the turns (message, the answer or the questions asked of the knowledge base,
 the reply, the draft brought with it, and the owner's rating of it, T47), whether it is pinned.
 Read only by its owner, but for the turns they rated (§7.1); never evidence, outside every scope.
+
+**`claude_keys`** — each person's own Claude API key (T58), one per Clerk user id: sealed with
+AES-GCM under `WDB_KEY_SECRET` and bound to its owner's id, its last four characters, and when it was
+added. Only the API unseals one, to call Claude for its owner; it is never sent back to the browser,
+and it is outside every scope and the store's version, as a conversation is.
 
 **`settings`** — the current rule version, model ids per job, the reprocess history, and the store's
 version: every write but a conversation's moves it, so the API reuses what it read until then.
@@ -332,10 +337,20 @@ source costs no model call. A changed one becomes the item's new version through
 `refresh` move and is read again from step 2, like anything added. A source WDB cannot reach is
 recorded on the item, which keeps the version it has; Review's admin tools list both.
 
+**Whose Claude key** (T58). WDB holds no Claude key of its own: following Anthropic's guidance for
+web apps, a person adds theirs in the web app, it stays on the back end (`claude_keys`, §4.2), and
+every Claude call runs on one person's key. An item is read with its **owner's** key, whoever moved
+it (an admin's new version, the weekly check, an admin's re-queue), so what someone added is always on
+their own bill; a question or a consultation with the **asker's**; Claude's review of possible
+duplicates (§6) with the admin's, or not at all without one. With no key nothing is added (the
+request says where to add one), and an item whose owner has none by the time it is read fails saying
+so, to be tried again once they add it. Embeddings and reranking stay on WDB's own Voyage key.
+
 Processing is triggered through a queue (Cloud Tasks) that calls the API's processing endpoint,
 so a failure that may pass (a timeout, a rate limit) is retried and the upload request returns at
 once. A call WDB's AI service refuses (no credit, a bad key) fails the item at once, and the queue's
-last attempt fails it too: no item stays in `processing` for good. In tests and on a laptop the steps
+last attempt fails it too: no item stays in `processing` for good. Claude refusing the owner's own
+key says so, and what to fix. In tests and on a laptop the steps
 run inline with Replay backends.
 
 ---
@@ -419,6 +434,9 @@ An item's `state`, moved only by `gate.apply()`:
 ```
 question → router → connections · passages · numbers → answer contract → UI
 ```
+
+Every Claude call in answering and consulting runs on the asker's own key (§5, T58); without one the
+question is not asked, and a key Claude refuses is said to be the reason, never shown as no answer.
 
 - **Router.** Claude reads the question and returns which modes to ask, and the things it names,
   matched against `things` by name, alias and code — so a question in Portuguese or Swahili finds

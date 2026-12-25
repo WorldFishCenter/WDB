@@ -22,6 +22,9 @@ locally and on Cloud Run ([RUNNING.md → Deploy](../RUNNING.md#deploy)).
 | `GET /conversations/{id}/turns/{n}/export?format=` | `text` (default), `markdown`, `docx` | the answer or reply with its numbered sources at the end (`export.py`) |
 | `GET /feedback` | admin | every rated turn, newest first: `{conversation, turn, message, asked, reply, at, feedback}`, never the owner, title or draft |
 | `PATCH /feedback/{id}/{n}` | admin, `{scorecard}` | flag a rated turn to add to the scorecard (a flag only) |
+| `GET /claude-key` | — | the caller's own Claude API key (T58) as `{hint, added}`: its last four characters and when, never the key; both null without one |
+| `POST /claude-key` | `{key}` | keep it once Anthropic accepts it (replacing the one before); `{hint, added}`; 422 when Anthropic refuses it |
+| `DELETE /claude-key` | — | 204; WDB forgets it |
 | `GET /health`  | — | `{status, version, backend: "live"\|"replay"\|"off", cost_tracking}` |
 | `GET /cost` · `/cost/report` | — | model calls and cost since startup, per turn, never its text (JSON · text) |
 
@@ -31,6 +34,10 @@ there is none): `asked` are the `RouterAnswer`s in wire form, `reply` `{parts: [
 "advice", text}], unanswered, unanswered_detail}`, `brought` the draft's name. A conversation's first
 message with no draft is answered exactly as `wdb_answer.answer` answers it: `asked` holds that one
 `RouterAnswer` and `reply` is `{}`. Any later message is a consultation turn.
+
+Claude answers on the caller's own API key (T58, [`claude_key.py`](claude_key.py)): without one,
+`POST /conversations`, its turns and `POST /items` answer 409 saying where to add it, and a key
+Anthropic refuses while answering (wrong, or out of credit) answers 400 saying so.
 
 ### Adding and reviewing ([`items.py`](items.py))
 
@@ -59,12 +66,13 @@ you may not open are both 404); every state change is `wdb_store.gate.apply`.
 
 Processing goes on the Cloud Tasks queue when `WDB_TASKS_QUEUE` is set: the queue calls
 `POST /tasks/process/{id}` with a Google identity token for `WDB_TASKS_SA`, audience `WDB_TASKS_URL`
-(anything else is 401). A call WDB's AI service refuses (a 4xx from Anthropic or Voyage other than
+(anything else is 401). An item is read with its owner's own Claude API key (T58), and without one it
+fails saying where to add it. A call WDB's AI service refuses (a 4xx from Anthropic or Voyage other than
 408, 409 or 429: no credit, a bad key) fails the item with a plain note and answers 200; any other
 error answers 500, so the queue retries, and its last attempt (`X-CloudTasks-TaskRetryCount` against
 `QUEUE_ATTEMPTS`) fails the item instead. No item is left being read. Without a queue it runs after the response, in this process, as a last attempt. It needs Atlas
-(`WDB_MONGODB_URI`; else 503) and GCS credentials; it runs live models only when both
-`ANTHROPIC_API_KEY` and `VOYAGE_API_KEY` are set, else Replay with nothing recorded, so every new
+(`WDB_MONGODB_URI`; else 503) and GCS credentials; it runs live models only when
+`VOYAGE_API_KEY` and `WDB_KEY_SECRET` are set, else Replay with nothing recorded, so every new
 item fails with "No recorded description".
 
 ### `RouterAnswer` shape (a turn's `asked`)

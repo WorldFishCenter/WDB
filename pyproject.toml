@@ -20,6 +20,7 @@ dependencies = [
     "fastapi>=0.115",                # the API (wdb_api)
     "uvicorn>=0.30",
     "pyjwt[crypto]>=2.10",           # Clerk session tokens
+    "cryptography>=44",              # people's own Claude API keys, sealed (wdb_api.claude_key)
     "pymongo>=4.15",                 # the store on Atlas
     "google-cloud-storage>=3.0",     # item files in GCS
     "google-cloud-tasks>=2.19",      # the processing queue

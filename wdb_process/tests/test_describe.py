@@ -216,9 +216,10 @@ def _refusals():
     from wdb_process.embed import VoyageError
 
     return [
+        # A person's own key (T58): they fix it; Voyage's key is WDB's.
         (_status(anthropic.BadRequestError, 400, "Your credit balance is too low to access the Anthropic API."),
-         "its credit has run out"),
-        (_status(anthropic.AuthenticationError, 401, "invalid x-api-key"), "refused its key"),
+         "your API key: its credit has run out"),
+        (_status(anthropic.AuthenticationError, 401, "invalid x-api-key"), "refused your API key"),
         (VoyageError("https://api.voyageai.com/v1/embeddings: 403 forbidden", 403), "refused its key"),
         (_status(anthropic.NotFoundError, 404, "model: claude-x"), "(error 404)"),
     ]

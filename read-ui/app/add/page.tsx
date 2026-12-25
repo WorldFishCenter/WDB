@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { KeyNeeded } from "@/components/ClaudeKeyDialog";
 import { Empty, Loading, Page, Problem, Section } from "@/components/page/Page";
 import { Icon } from "@/components/Icon";
 import { TypePicker } from "@/components/items/TypePicker";
@@ -89,6 +90,7 @@ export default function AddPage() {
   return (
     <Page title="Add to the brain" lead="A report, a dataset, a link, a note or an idea. WDB summarises and connects it.">
       <div>
+        <KeyNeeded />
         <div className={x.choice} role="group" aria-label="What are you adding?">
           {CHOICES.map((c) => (
             <button key={c.kind} type="button" aria-pressed={kind === c.kind} onClick={() => setKind(c.kind)}>

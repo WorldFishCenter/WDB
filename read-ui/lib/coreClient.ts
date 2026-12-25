@@ -6,7 +6,7 @@
 
 export const BASE = "/api/core";
 
-export type CacheTag = "items" | "admin" | "conversations";
+export type CacheTag = "items" | "admin" | "conversations" | "account";
 
 export interface Transport {
   fetch: typeof fetch;
