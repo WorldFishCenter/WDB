@@ -49,6 +49,11 @@ update it in the same change. `read-ui/fixtures/*.json` must be the current wire
 Give every refusal an `UnansweredCode` (`wdb_contract.refusal`). Assert on the code, never on the
 prose, so rewording a message breaks no test.
 
+A mode's evidence decides what it may read and its refusals: `connections.evidence` (Mode A) and
+`passages.evidence` (Mode B) leave every idea out themselves (`cite.ideas`) and run the mode's gate.
+Answering and the Claude connector (`wdb_mcp`) read them; never wire `load`, `subgraph`, `search`
+and `gate` again in a caller.
+
 ## Seams
 
 Every Claude call in processing and answering goes through `wdb_process.claude`: one `Claude` Protocol with two
