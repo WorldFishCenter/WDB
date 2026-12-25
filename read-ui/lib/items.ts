@@ -73,6 +73,7 @@ export interface Can {
   restore: boolean; // undo a deletion (admin)
   erase: boolean; // remove a deleted item for good (admin)
   download: boolean; // its original: the stored file, or a link's source
+  merges: boolean; // see its merge log (admin)
 }
 
 /** An item in a list (yours, the review queue), with what the reader may do with it. */

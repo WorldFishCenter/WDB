@@ -28,7 +28,8 @@ from wdb_process.things import undo_merge
 from wdb_store import gate
 from wdb_store.files import object_path
 from wdb_store.gate import Caller
-from wdb_store.models import Item, ItemType, Link, State, Thing, kind_of
+from wdb_store.models import Item, ItemType, Link, State, kind_of
+from wdb_store.page import item_page, public_thing
 from wdb_store.store import Store
 
 from . import catalog
@@ -58,12 +59,6 @@ def _row(item: Item, by: Caller) -> dict:
     return _item(item) | {"can": asdict(gate.allowed(item, by))}
 
 
-def public_thing(t: Thing) -> dict:
-    # Never owners (who has private items about it) nor the embedding.
-    return t.model_dump(mode="json", by_alias=False, include={"id", "category", "name", "aliases",
-                                                              "codes", "description", "visibility"})
-
-
 def _link(link: Link) -> dict:
     return link.model_dump(mode="json", by_alias=False, include={
         "id", "subject", "relation", "object", "quote", "basis", "model", "note", "author_name", "at"})
@@ -75,14 +70,6 @@ def _open(store: Store, by: Caller, item_id: str) -> Item:
     if not found:
         raise HTTPException(404, "No such item.")
     return found[0]
-
-
-def read_item(store: Store, by: Caller, item_id: str) -> tuple[Item, list[Link], list[Thing]]:
-    """An item ``by`` may open (404 otherwise), its links and the things they name: what its page
-    reads, and the Claude connector's ``wdb_get_item``."""
-    item = _open(store, by, item_id)
-    links = store.item_links(item.id)
-    return item, links, store.things_by_ids(list({e for l in links for e in (l.subject, l.object)} - {item.id}))
 
 
 def _process(b: Backends, item_id: str, last: bool = True) -> Item | None:
@@ -348,16 +335,17 @@ def review(store: StoreDep, by: By,
 @router.get("/items/{item_id}")
 def page(item_id: str, store: StoreDep, by: By) -> dict:
     """An item's page: its description, the links found and the things they name, its merges."""
-    item, links, things = read_item(store, by, item_id)
-    mine = by.admin or by.user == item.owner
+    try:
+        p = item_page(store, by, item_id)
+    except LookupError:
+        raise HTTPException(404, "No such item.") from None
     return {
-        "item": _item(item),
-        "links": [_link(l) | {"can_remove": gate.can_remove_link(item, l, by)} for l in links],
-        "things": {t.id: public_thing(t) for t in things},
+        "item": _item(p.item),
+        "links": [_link(l) | {"can_remove": gate.can_remove_link(p.item, l, by)} for l in p.links],
+        "things": {t.id: public_thing(t) for t in p.things},
         "merges": [m.model_dump(mode="json", by_alias=False, include={
-            "id", "thing", "mention", "method", "model", "at", "applied"})
-                   for m in store.merges(item.id)] if mine else [],
-        "can": asdict(gate.allowed(item, by)),
+            "id", "thing", "mention", "method", "model", "at", "applied"}) for m in p.merges],
+        "can": asdict(p.can),
     }
 
 

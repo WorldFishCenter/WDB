@@ -251,7 +251,8 @@ class Store:
                                            rule_version=thing["rule_version"], at=_now(),
                                            aliases=[], codes=[]))], s)
 
-    # ---- system reads for processing and reports; a user's request never makes these ----
+    # ---- unscoped reads, for processing, reports and admin tools; a user's request reads by id only
+    # about an item it has opened (wdb_store.page), whose links and things follow the item ----
     def item_passages(self, item_id: str) -> list[Passage]:
         query = {"$and": [{"item": item_id}, {"rule_version": self.rule_version()}]}
         return [Passage.model_validate(d) for d in self._find("passages", query)]

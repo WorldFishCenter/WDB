@@ -412,10 +412,16 @@ An item's `state`, moved only by `gate.apply()`:
   other (`Store.put_curated_link`), whoever calls it. Reprocessing and an undone merge leave it as
   its author made it.
 - **Permissions** (`gate.allowed`). What a reader may do with an item now (edit, share, review,
-  consult about it, delete, restore, erase) and whether they may remove a link (`gate.can_remove_link`) are worked out by
+  consult about it, delete, restore, erase, see its merge log) and whether they may remove a link (`gate.can_remove_link`) are worked out by
   the gate from its own tables, the same ones `gate.apply()` checks. The API sends them with the
   item and the web app only shows them. Only its owner consults about an idea that is not yet the
-  organisation's; anyone does once it is.
+  organisation's; anyone does once it is. Only an admin sees an item's merge log, in any state, as
+  only an admin undoes a merge (T59).
+- **An item's page** (`wdb_store.page`, T59). The web app's item page and the Claude connector's
+  **Open an item** read an item the same way: who may open it is decided once, at the item
+  (`scope.item_access`: their own and the organisation's; an admin, any), and its links and the
+  things they name follow it, read by id, since no scope holds a pending item's links for the
+  admin who reviews it. An item the reader may not open reads as one that does not exist.
 - `gate.apply()` sets the item's visibility from its state (`hidden` for processing, failed and
   retired and deleted; `private` for private, pending and returned; `org` for org), copies it onto its
   passages and links in the same transaction, and makes a thing `org` once an organisation item

@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, NotRequired, TypedDict
 from urllib.parse import urlparse
 
-from fastapi import HTTPException
 from mcp.server import MCPServer
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.settings import AuthSettings
@@ -37,10 +36,10 @@ from wdb_answer import Backends, connections, idea, ideas, numbers, passages
 from wdb_answer.cite import label, source_name
 from wdb_answer.route import match
 from wdb_api.catalog import Browse, browse_library
-from wdb_api.items import public_thing, read_item
 from wdb_contract import RouterAnswer, UnansweredCode, __version__, to_wire
 from wdb_store.gate import Caller
 from wdb_store.models import Item, ItemType, Link, Scope
+from wdb_store.page import item_page, public_thing
 
 from .auth import ClerkVerifier
 
@@ -417,9 +416,10 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         found in it with their quotes (at most 150), and when each earlier version was read."""
         # ponytail: an admin opens items here as a member does; admin reads come with the curator tools
         try:
-            item, links, things = read_item(b.store, Caller(caller()), item_id)
-        except HTTPException:
+            page = item_page(b.store, Caller(caller()), item_id)
+        except LookupError:
             raise ToolError("No such item.") from None  # never says that a private item exists
+        item, links, things = page.item, page.links, page.things
         names = {t.id: t.name for t in things} | {item.id: label(item)}
         out = _source(item) | {
             "kind": item.kind or "", "type": item.type or "", "state": item.state.value,
