@@ -47,11 +47,13 @@ retired, deleted) matches no scope. Things name their readers in `owners`.
 `Store` has `MemoryStore` (unit tests) and `MongoStore` (Atlas; integration tests on Atlas Local);
 `Files` has `MemoryFiles` and `GcsFiles` (one object per item, never overwritten). Pass them in.
 They, the embedder and the unified `Claude` seam (`wdb_process.claude`) sit in `wdb_answer.Backends`:
-WDB's one setup, built once (`wdb_api.wiring.backends`; tests inject theirs).
+WDB's one setup, built once (`wdb_api.wiring.backends`; tests inject theirs). Deployed, it holds no
+Claude of its own (T58): `wdb_api.claude_key.own_claude` gives it on one person's own key, the
+owner's to read an item, the asker's to answer; never call Claude through the shared setup.
 An endpoint that only reads or moves items takes the store alone (`wdb_api.wiring.store`), so a cold
 start builds no model client for it.
 
-The store keeps what it read until the store changes: every write but a conversation's moves its
+The store keeps what it read until the store changes: every write but a conversation's or a Claude key's moves its
 version (`Store._version`; on Atlas `settings.store_version`, moved after a transaction commits), and
 a kept read is keyed by its whole query, the reader's scope included. A new write primitive moves the
 version too, or reads go stale; so does a hand edit in Atlas: add 1 to `store_version` after it. Lists read items without `text`, `table` and `steps` (`brief=True`) and

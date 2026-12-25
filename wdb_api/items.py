@@ -34,6 +34,7 @@ from wdb_store.store import Store
 from . import catalog
 from .auth import Caller as Who, Role, authorized_origins, current_user, from_queue
 from .catalog import Browse
+from .claude_key import NO_KEY, own_claude, with_own_key
 from .wiring import BackendsDep, FilesDep, StoreDep, backends
 
 
@@ -85,8 +86,15 @@ def read_item(store: Store, by: Caller, item_id: str) -> tuple[Item, list[Link],
 
 
 def _process(b: Backends, item_id: str, last: bool = True) -> Item | None:
-    """Without a queue nothing retries, so every try is the last."""
-    return process(b.store, b.files, item_id, b.claude, b.embedder, last=last)
+    """Read with its owner's own Claude API key (T58): without one, the item fails saying so.
+    Without a queue nothing retries, so every try is the last."""
+    item = b.store.get_item(item_id)
+    own = own_claude(b, item.owner) if item else b
+    if own is None:
+        if item.state is not State.PROCESSING:
+            return item
+        return gate.apply(b.store, item_id, "fail", by=None, note=f"{NO_KEY} Then try again.")
+    return process(own.store, own.files, item_id, own.claude, own.embedder, last=last)
 
 
 def _enqueue(b: Backends, item_id: str, tasks: BackgroundTasks) -> None:
@@ -117,7 +125,9 @@ class AddBody(BaseModel):
 @router.post("/items")
 def add(body: AddBody, b: BackendsDep, by: By, tasks: BackgroundTasks) -> dict:
     """Add something. A file returns where the browser uploads it; a link, note or idea is
-    processed at once. The same content the user can already see returns that item instead."""
+    processed at once. The same content the user can already see returns that item instead.
+    Without a Claude API key of their own nothing is added: WDB could not read it."""
+    with_own_key(b, by.user)
     try:
         if body.kind == "file":
             if not (body.name and body.hash and body.size):
@@ -532,11 +542,17 @@ def restore_link(item_id: str, link_id: str, store: StoreDep, by: By) -> dict:
     return {"restored": link_id}
 
 
-def _refresh_duplicates_bg(request: Request, store: Store, key: tuple) -> None:
+def _reviewer(b: Backends, admin: str):
+    """Claude for the duplicates review, on the admin's own key; without one the candidates stand unreviewed."""
+    own = own_claude(b, admin)
+    return own.claude if own else None
+
+
+def _refresh_duplicates_bg(request: Request, store: Store, key: tuple, admin: str) -> None:
     """Recompute the duplicates cache in the background; never raises into the ASGI server."""
     try:
         b = backends(request)
-        cached_duplicates(b.store, b.embedder, files=b.files, claude=b.claude)
+        cached_duplicates(b.store, b.embedder, files=b.files, claude=_reviewer(b, admin))
     except Exception:
         logging.getLogger("wdb_api.items").warning("background duplicate scan failed", exc_info=True)
     finally:
@@ -555,7 +571,7 @@ def admin_counts(request: Request, store: StoreDep, by: By, tasks: BackgroundTas
     if not fresh:
         can_run = request.app.state.backends is not None or request.app.state.backend_mode == "live"
         if can_run and claim_refresh(store, key):
-            tasks.add_task(_refresh_duplicates_bg, request, store, key)
+            tasks.add_task(_refresh_duplicates_bg, request, store, key, by.user)
     return {"review": review_n, "duplicates": dup_n, "duplicates_stale": not fresh}
 
 
@@ -565,7 +581,7 @@ def duplicates(b: BackendsDep, by: By) -> dict:
     merges of two things that stand, to undo. Nothing merges by itself."""
     if not by.admin:
         raise HTTPException(403, "Only an admin reviews duplicates.")
-    found = cached_duplicates(b.store, b.embedder, files=b.files, claude=b.claude)
+    found = cached_duplicates(b.store, b.embedder, files=b.files, claude=_reviewer(b, by.user))
     merged = b.store.thing_merges()
     raw_dismissed = b.store.dismissed_duplicates()
     thing_ids = list({m.thing for m in merged}

@@ -1,4 +1,5 @@
-// "Use WDB in Claude": the dialog's steps, the connector address, and the Ask page's button.
+// "Use WDB in Claude": the dialog's steps, the connector address, and the Ask page's button; and the
+// dialog for a person's own Claude API key (ClaudeKeyDialog), which shares its steps.
 // The dialog itself is the Quickstart's (quickstart.module.scss); DESIGN.md's controls, and Claude's orange
 // on the two buttons that open Claude (The Claude Button Rule).
 
@@ -87,4 +88,15 @@
 .openClaude {
   @include ui.btn;
   @include claude;
+}
+
+// Both dialogs' steps (Set up once, Get a key) start as far below the text above them as one part is below
+// the next. A wrapper, because the title's own margin rule lives in another module and would tie with this one.
+.stepsPart {
+  margin-top: var(--wf-space-5);
+}
+
+// The key dialog: a problem sits under the field.
+.keyProblem {
+  margin-top: var(--wf-space-3);
 }

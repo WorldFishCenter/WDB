@@ -10,6 +10,28 @@ top bar opens a short **Quickstart** overview anytime (new users also see a smal
 sidebar that hides once finished), and **About** explains how WDB reads items and answers, who sees
 what, how it is checked and its limits. Nothing needs installing.
 
+## Your Claude API key
+
+WDB uses Claude to answer and to read what people add, and it does so with **your own Claude API
+key**: before you ask or add anything, add yours once. Until you do, Ask, Add and the Quickstart
+say so, with an **Add your key** button; you can also open your account menu (your picture, top
+right) and choose **Claude API key**.
+
+1. In the [Claude Console](https://platform.claude.com/keys/api-keys), open **API keys** and create a
+   key linked to you, for one workspace ([Anthropic's steps](https://platform.claude.com/docs/en/get-api-key)).
+2. Make sure that workspace's organisation has credit: Anthropic bills it for every question you ask
+   and every item you add.
+3. Paste the key in WDB and press **Save key**.
+
+WDB checks the key with Anthropic, keeps it encrypted, and never shows it again, here or anywhere: the
+dialog shows only its last four characters. **Replace** it with another key, or **Remove key**, at
+any time. What you ask runs on your key; an item you add is read on yours, including when it is read
+again later (a new version, or a link that changed). If Claude refuses your key (a wrong key, or no
+credit left), WDB says so instead of answering; fix it in the Console, then try again.
+
+Asking WDB from Claude itself ([WDB in Claude](WDB_IN_CLAUDE.md)) needs no API key: it runs on your
+Claude plan.
+
 ## Ask
 
 **Ask** opens a new conversation. Type a question in plain words, in any language, and press Enter
@@ -164,7 +186,7 @@ state is shown in words:
 | Waiting for review | you shared it; an admin will look at it |
 | Returned to you | an admin sent it back with a reason; fix it and share again |
 | In the organisation | approved: everyone's answers can use it |
-| Could not be read | the item page says why; **Try again** reads it again (when WDB's AI service was down), or add a fixed copy |
+| Could not be read | the item page says why; **Try again** reads it again (when WDB's AI service was down, or once your [Claude API key](#your-claude-api-key) works), or add a fixed copy |
 
 On your own item you can correct its title and summary.
 

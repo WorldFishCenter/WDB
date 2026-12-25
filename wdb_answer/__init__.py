@@ -38,6 +38,8 @@ class Backends:
     reranker: Any     # wdb_process.embed.Reranker
     # Deployed: puts a task for an item on Cloud Tasks, "process" or "refresh" (wdb_api.wiring).
     queue: Callable[..., None] | None = None
+    # Live: Claude on one person's own API key (wdb_api.claude_key, T58); ``claude`` is then None.
+    claude_for: Callable[[str], Claude] | None = None
 
 
 def live_backends(store: Store, files, client_factory: Callable[[str], Any] | None = None,

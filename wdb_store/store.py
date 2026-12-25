@@ -28,7 +28,7 @@ R = TypeVar("R", bound=_Record)
 T = TypeVar("T")
 RRF_K = 60  # reciprocal rank fusion's usual constant
 COLLECTIONS = ("items", "passages", "things", "links", "removed_links", "merges", "settings",
-               "conversations", "dismissed_duplicates")
+               "conversations", "dismissed_duplicates", "claude_keys")
 RULE_VERSION = 1  # until settings names another
 FOUND = {"basis": {"$in": ["extracted", "inferred"]}}  # links processing found, not curated ones
 LISTED = ("text", "table", "steps", "versions")  # the bulk of an item: its page reads them, a list does not
@@ -707,6 +707,18 @@ class Store:
 
     def flag(self, conversation_id: str, turn: int, scorecard: bool) -> None:
         self._conversations.flag(conversation_id, turn, scorecard)
+
+    # ---- a person's own Claude API key, sealed (wdb_api.claude_key, T58): unversioned, as a conversation ----
+    def claude_key(self, user: str) -> dict | None:
+        docs = self._raw_find("claude_keys", {"_id": user})
+        return docs[0] if docs else None
+
+    def set_claude_key(self, user: str, sealed: str, hint: str) -> None:
+        self._raw_delete("claude_keys", {"_id": user})
+        self._raw_insert("claude_keys", [{"_id": user, "sealed": sealed, "hint": hint, "added": _now()}])
+
+    def delete_claude_key(self, user: str) -> None:
+        self._raw_delete("claude_keys", {"_id": user})
 
     def _read(self, coll: str, model: type[R], user: str, scope: Scope, match: dict, *,
               owner_field: str = "owner", versioned: bool = True, skip: tuple[str, ...] = ()) -> list[R]:

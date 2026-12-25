@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AnswerView } from "@/components/AnswerView";
+import { KeyNeeded } from "@/components/ClaudeKeyDialog";
 import { Icon } from "@/components/Icon";
 import { ReplyView } from "@/components/consult/ReplyView";
 import { conversationCost, costDetail, formatCost, isReply, OPENING, type Conversation, type Draft, type Turn } from "@/lib/conversations";
@@ -412,11 +413,15 @@ function Waiting({
       <div className={a.row}>
         <div className={a.main}>
           {pending.error ? (
-            <div className={c.failed} role="alert">
-              <h3>That didn’t go through</h3>
-              <p>{pending.error}</p>
-              <p>Your message is back in the box below: send it again when you are ready.</p>
-            </div>
+            <>
+              <div className={c.failed} role="alert">
+                <h3>That didn’t go through</h3>
+                <p>{pending.error}</p>
+                <p>Your message is back in the box below: send it again when you are ready.</p>
+              </div>
+              {/* In the thread, not the docked box: on a phone the dock would cover the reason. */}
+              <KeyNeeded />
+            </>
           ) : (
             <>
               <p className={a.coverage}>

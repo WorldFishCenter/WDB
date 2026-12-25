@@ -11,6 +11,9 @@ rules on who sees what. Ask in WDB stays as it is.
   with colleagues' ideas shown apart, never as evidence.
 * **NEW A guide to WDB in Claude** ([WDB_IN_CLAUDE.md](WDB_IN_CLAUDE.md)): setting up, asking,
   reading an answer's sources, and privacy.
+* **NEW Your own Claude API key.** WDB answers your questions and reads what you add with your own
+  Claude API key: add it once, from the notice Ask and Add show until you do or from your account
+  menu (**Claude API key**). WDB keeps it encrypted and never shows it again ([USER_GUIDE.md](USER_GUIDE.md#your-claude-api-key)).
 * **IMPROVED Duplicates across kinds.** One name filed under two kinds, such as a project and a
   dataset, now shows on the admins' Duplicates page and can be merged and undone.
 

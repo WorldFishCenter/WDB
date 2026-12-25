@@ -59,4 +59,5 @@ changed setting needs no restart); `ReplayClaude` returns recordings by job and 
 is its settings key, its cost line and its recordings: `describe`, `extract`, `match`, `route`, `connections`, `passages`, `numbers`,
 `consult_kind`, `consult_plan`, `consult_compose`. A mode keeps its prompt, builds its messages, reads the result and
 takes its own offline path on `NoRecording`; it never builds a client. `Embedder` and `Reranker` are
-Protocols with a Voyage and a fixed adapter. All of them sit in `wdb_answer.Backends`, passed in.
+Protocols with a Voyage and a fixed adapter. All of them sit in `wdb_answer.Backends`, passed in;
+deployed, its Claude runs on the asker's own key (`wdb_api.claude_key`, T58).

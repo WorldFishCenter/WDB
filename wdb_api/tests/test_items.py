@@ -363,7 +363,7 @@ def test_with_atlas_but_no_model_keys_items_fail_honestly_and_asking_is_off(auth
     """One setup decides both: processing replays nothing recorded, answering says what it needs."""
     store, files = MemoryStore(), MemoryFiles()
     monkeypatch.setenv("WDB_MONGODB_URI", "mongodb://atlas")
-    for key in ("ANTHROPIC_API_KEY", "VOYAGE_API_KEY"):
+    for key in ("ANTHROPIC_API_KEY", "VOYAGE_API_KEY", "WDB_KEY_SECRET"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr("wdb_store.store.MongoStore", lambda uri: store)
     monkeypatch.setattr("wdb_store.files.GcsFiles", lambda: files)

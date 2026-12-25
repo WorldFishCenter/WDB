@@ -13,6 +13,7 @@ import {
   subscribeQuickstart,
 } from "@/lib/quickstartStore";
 import { BrandMark } from "../BrandMark";
+import { KeyNeeded } from "../ClaudeKeyDialog";
 import { Icon } from "../Icon";
 import q from "./quickstart.module.scss";
 import { useModalDialog } from "./useModalDialog";
@@ -83,6 +84,8 @@ export function WelcomeDialog() {
           One shared knowledge base across WorldFish’s reports, datasets and projects. Every factual claim cites its
           source, and what the knowledge base does not hold is stated plainly.
         </p>
+
+        <KeyNeeded className={q.keyNotice} />
 
         <div className={q.areas}>
           <button type="button" className={q.area} onClick={startAsking}>

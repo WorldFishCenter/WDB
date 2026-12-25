@@ -21,7 +21,9 @@ with `uv run --env-file .env …`.
 | File | Variable | What |
 |---|---|---|
 | `.env` | `WDB_MONGODB_URI` | the store on Atlas, with the database name (`/wdb`) before the `?` |
-| `.env` | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` | Claude; Voyage embeddings and reranking |
+| `.env` | `VOYAGE_API_KEY` | Voyage embeddings and reranking |
+| `.env` | `WDB_KEY_SECRET` | seals each person's own Claude API key before it is stored (T58): 32 random bytes in base64, `openssl rand -base64 32`; a key sealed under one secret cannot be read under another, so a laptop on the live Atlas needs the live one |
+| `.env` | `ANTHROPIC_API_KEY` | optional, yours: only the tools you run yourself use it (scorecard, `wdb_process.reread`); the API never reads it |
 | `.env` | `CLERK_JWKS_URL` | Clerk's Frontend API URL + `/.well-known/jwks.json` |
 | `.env` | `CLERK_AUTHORIZED_PARTIES` | origins the web app runs on; default `http://localhost:3000` |
 | `.env` | `GITHUB_TOKEN` | optional: lets a link to a private WorldFish repository on GitHub be read (a fine-grained token, read-only *Contents* and *Metadata*); public repositories need none, and without it a private one fails saying so |
@@ -49,12 +51,20 @@ uv run --env-file .env uvicorn wdb_api.app:app     # the API → :8000
 cd read-ui && npm run dev                          # the web app → http://localhost:3000
 ```
 
-`GET :8000/health` returns `"backend": "live"` when `WDB_MONGODB_URI`, `ANTHROPIC_API_KEY` and
-`VOYAGE_API_KEY` are all set; otherwise `"off"`, and `/conversations` answers 503 naming what is missing.
+`GET :8000/health` returns `"backend": "live"` when `WDB_MONGODB_URI`, `VOYAGE_API_KEY` and
+`WDB_KEY_SECRET` are all set; otherwise `"off"`, and `/conversations` answers 503 ("WDB is not fully
+set up yet") while the API's log names what is missing: a person never sees a setting's name.
 Adding works with Atlas alone but then runs Replay with nothing recorded, so every item fails
-honestly; with both API keys, **each item added costs a describe, an extract and a match call, plus
-embeddings**. Processing runs in the API process after the response; deployed, it goes on the
-Cloud Tasks queue ([Deploy](#deploy)).
+honestly.
+
+**Each person's own Claude API key** (T58). WDB holds no Claude key of its own: everyone adds theirs
+from the account menu (top right, **Claude API key**), and WDB asks Claude with the asker's key and
+reads an item with its owner's ([architecture §5](docs/architecture.md#5-adding-an-item)). Each item
+added costs its owner a describe, an extract and a match call (embeddings are WDB's, on Voyage).
+The API checks a new key with Anthropic (listing one model, free), seals it with AES-GCM under
+`WDB_KEY_SECRET`, bound to its owner, and keeps it in Atlas `claude_keys`; the browser never gets it
+back. Without a key, asking and adding answer 409 saying where to add one. Processing runs in the API
+process after the response; deployed, it goes on the Cloud Tasks queue ([Deploy](#deploy)).
 
 Browsers upload files straight to GCS through an upload session the API opens with the page's
 origin; the bucket needs no CORS rule. After upgrading, run `MongoStore(uri).ensure_indexes()` once.
@@ -108,7 +118,7 @@ GCP project `worldfish-ai-services`, region `europe-west1` (with Atlas and the `
 | Piece | What |
 |---|---|
 | API | Cloud Run `wdb-api`, image from [Dockerfile](Dockerfile) in Artifact Registry `wdb`; runs as service account `wdb-api`; public, but every endpoint except `/health` checks Clerk |
-| Secrets | Secret Manager `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `WDB_MONGODB_URI` and, optional, `GITHUB_TOKEN`, read by `wdb-api` only |
+| Secrets | Secret Manager `WDB_KEY_SECRET`, `VOYAGE_API_KEY`, `WDB_MONGODB_URI` and, optional, `GITHUB_TOKEN`, read by `wdb-api` only; no Claude key (each person adds their own, T58) |
 | Queue | Cloud Tasks `wdb-process` (3 attempts: `QUEUE_ATTEMPTS` in `wdb_api/items.py` must match) calls `POST /tasks/process/{id}` (and `/tasks/refresh/{id}`, the weekly check of one link) with a Google identity token for `wdb-api`; set by `WDB_TASKS_QUEUE`, `WDB_TASKS_URL` (the service URL), `WDB_TASKS_SA` |
 | Weekly check | Once switched on ([below](#the-weekly-check-of-links)), Cloud Scheduler job `wdb-refresh` calls `POST /tasks/refresh` with the same identity token, Mondays 03:00 UTC: one task per link on `wdb-process` |
 | Atlas access | all egress leaves through Cloud NAT `wdb-nat` (router `wdb-router`) from the static IP `wdb-egress`, the only address on Atlas's access list for Cloud Run |
@@ -190,6 +200,21 @@ gcloud run deploy wdb-mcp --project $P --region europe-west1 --image $IMG \
   --set-secrets WDB_MONGODB_URI=WDB_MONGODB_URI:latest,VOYAGE_API_KEY=VOYAGE_API_KEY:latest \
   --set-env-vars WDB_MCP_URL=https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp,CLERK_ISSUER=https://clerk.wdb.worldfish.digital \
   --allow-unauthenticated --cpu 1 --memory 1Gi --cpu-boost --min-instances 0 --max-instances 3 --timeout 300
+```
+
+**Each person's own Claude key** (T58), once, before the release that brings it reaches `main`:
+the secret that seals the keys, and the API without WDB's own Claude key. A new `WDB_KEY_SECRET` makes
+every stored key unreadable (people add theirs again), so it is made once and kept. When your `.env`
+already holds one and points at the live Atlas, give Secret Manager that same value (in place of
+`openssl rand …` below), so the laptop and the deployed API read the same keys:
+
+```bash
+P=worldfish-ai-services; R=europe-west1
+openssl rand -base64 32 | tr -d '\n' | gcloud secrets create WDB_KEY_SECRET --project $P --data-file=-
+gcloud secrets add-iam-policy-binding WDB_KEY_SECRET --project $P \
+  --member serviceAccount:wdb-api@$P.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor
+gcloud run services update wdb-api --project $P --region $R \
+  --update-secrets WDB_KEY_SECRET=WDB_KEY_SECRET:latest --remove-secrets ANTHROPIC_API_KEY
 ```
 
 Change a secret with

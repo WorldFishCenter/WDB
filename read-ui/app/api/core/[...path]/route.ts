@@ -32,10 +32,9 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     if (req.signal.aborted) {
       return new NextResponse(null, { status: 499 });
     }
-    return NextResponse.json(
-      { detail: `Could not reach the WDB API at ${API_URL}. Start it with: uv run uvicorn wdb_api.app:app` },
-      { status: 502 },
-    );
+    // Where it looked and how to start it go to the server log; the person reads a plain message.
+    console.error(`Could not reach the WDB API at ${API_URL}. Start it with: uv run uvicorn wdb_api.app:app`);
+    return NextResponse.json({ detail: "WDB could not be reached. Try again in a moment." }, { status: 502 });
   }
   const location = upstream.headers.get("location");
   if (upstream.status >= 300 && upstream.status < 400 && location) {

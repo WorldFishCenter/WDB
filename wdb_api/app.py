@@ -22,6 +22,8 @@ Every endpoint but ``/health`` and the queue's needs a signed-in user's Clerk se
   ``PATCH /feedback/{id}/{n}``); ``…/turns/{n}/export`` gives it as text, Markdown or Word.
 * Adding and reviewing: ``/items``, ``/review``, ``/merges``; the map: ``/graph``; the Library and Search
   everywhere: ``/library``, ``/search`` (:mod:`wdb_api.items`).
+* ``/claude-key`` — the caller's own Claude API key (T58): ``GET`` its last four characters,
+  ``POST`` a new one, ``DELETE`` it. Answering and reading an item use it (:mod:`wdb_api.claude_key`).
 * ``POST /tasks/process/{id}`` — the processing queue's call (a Google identity token, not Clerk).
 """
 
@@ -30,6 +32,7 @@ from __future__ import annotations
 import base64
 import binascii
 import logging
+import os
 import time
 from collections.abc import Callable
 from contextlib import asynccontextmanager
@@ -44,13 +47,15 @@ from cost_sim import report as cost_report
 from cost_sim.tracker import CallRecord, CostLog, capture_calls
 from wdb_answer import Backends, consult
 from wdb_contract import __version__, from_wire, to_wire
+from wdb_process import key_refused
 from wdb_store.models import Conversation, Feedback, Rated, Turn, TurnCost
 
 from . import export
 from .auth import Caller, Role, current_user
 from .catalog import matches
+from .claude_key import router as key_router, with_own_key
 from .items import router as items_router
-from .wiring import backends, live_env, store
+from .wiring import LIVE, backends, live_env, not_set_up, store
 
 
 # ── App factory ───────────────────────────────────────────────────────────── #
@@ -119,6 +124,7 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
         lifespan=lifespan,
     )
     app.include_router(items_router)
+    app.include_router(key_router)
     signed = [Depends(current_user)]
 
     @app.get("/health")
@@ -131,9 +137,10 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
             "cost_tracking": request.app.state.backend_mode == "live",
         }
 
-    def _backends(request: Request) -> Backends:
+    def _backends(request: Request, who: Caller) -> Backends:
+        """WDB's setup with Claude on the caller's own key (T58)."""
         _answering(request)
-        return backends(request)
+        return with_own_key(backends(request), who.id)
 
     def _store(request: Request):
         """For a conversation's reads and edits: the store alone, no model client built (:func:`store`)."""
@@ -142,8 +149,7 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
 
     def _answering(request: Request) -> None:
         if request.app.state.backend_mode == "off":
-            raise HTTPException(503, "Answering needs Atlas and the model APIs: set WDB_MONGODB_URI, "
-                                     "ANTHROPIC_API_KEY and VOYAGE_API_KEY.")
+            raise not_set_up(*(k for k in LIVE if not os.environ.get(k)))
 
     def _log_cost(request: Request, since: float, captured: list[CallRecord] | None = None) -> TurnCost | None:
         """Each turn's model calls and cost, for the cost report and the turn itself; never its text (architecture §7.1)."""
@@ -174,12 +180,14 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
     def _failed(exc: Exception) -> JSONResponse:
         # The error's type only, in the log and nowhere its text: the conversation stays with its owner.
         logging.getLogger("wdb_api.conversations").error("reply failed: %s", type(exc).__name__)
+        if note := key_refused(exc):  # the caller's own key: they can fix it
+            return JSONResponse({"error": note}, status_code=400)
         return JSONResponse({"error": "WDB could not reply this time. Try again."}, status_code=500)
 
     @app.post("/conversations")
     def start_conversation(req: MessageRequest, request: Request, who: Caller = Depends(current_user)):
         """Start a conversation with its first message, a draft, or both; it comes back with the reply."""
-        b = _backends(request)
+        b = _backends(request, who)
         draft = _resolve_draft(req, b, who)
         message = req.message.strip()
         if not message and not draft:
@@ -223,7 +231,7 @@ def create_app(backends_factory: Callable[[], Backends] | None = None) -> FastAP
                  who: Caller = Depends(current_user)):
         """Reply to the caller's next message; the turn is kept with the conversation."""
         c = _own(request, who, conversation_id)
-        b = _backends(request)
+        b = _backends(request, who)
         draft = _resolve_draft(req, b, who)
         ts, had = time.time(), c.document
         with capture_calls() as turn_recs:

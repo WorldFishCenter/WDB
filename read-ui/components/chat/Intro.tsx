@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Draft, Message } from "@/lib/conversations";
 import { openWelcome } from "@/lib/quickstartStore";
 import { openClaude } from "@/components/ClaudeDialog";
+import { KeyNeeded } from "@/components/ClaudeKeyDialog";
 import cl from "@/components/claude.module.scss";
 import a from "@/components/answer/answer.module.scss";
 import { Composer } from "./Composer";
@@ -52,6 +53,7 @@ export function Intro({
               <p>{aboutError}</p>
             </div>
           )}
+          <KeyNeeded />
           <Composer onSend={onSend} busy={false} large canAttach initialDraft={about} restore={restore} />
           <div className={cl.alt}>
             <span>Prefer Claude? Ask WDB there, with the same sources.</span>
