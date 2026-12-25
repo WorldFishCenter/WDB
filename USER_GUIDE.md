@@ -286,7 +286,8 @@ each tab: **To review** and **Deleted**. Each item shows its name, the start of 
 shared it and when; narrow the list by **Type**, **Shared by** or **Shared** (when). Open an item to
 check the summary, the connections and, for a dataset, what one row records; take off any that is
 wrong (**Not about this**, **Not right**; **Undo** puts it back), undo a wrong match (two different things taken for one), then **approve** it or
-**return** it with a reason the owner will see. To approve several at once, tick them (or **Select
+**return** it with a reason the owner will see. A wrong match found later is undone from the item's
+page too, once it is the organisation's. To approve several at once, tick them (or **Select
 all**) and press **Approve**: each is approved on its own and kept in its history; one that cannot
 be approved stays ticked, with the reason.
 

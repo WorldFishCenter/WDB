@@ -284,7 +284,7 @@ export default function ItemPageView({ params }: { params: Promise<{ id: string 
         <ConsultAbout id={id} />
       )}
 
-      {can.review && merges.length > 0 && (
+      {can.merges && merges.length > 0 && (
         <Section id="merges" title="Matched to things already known">
           <ul className={x.rows}>
             {merges.map((m) => (

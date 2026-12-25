@@ -25,7 +25,7 @@ returns the item with a history entry appended: the history is the audit log (st
 note). A wrong actor is a 403, a wrong state a 409. Adding a state or move means declaring it there.
 
 What a reader may do with an item (`gate.allowed`: edit, share, review, retry, revise, consult, delete, restore, erase,
-download) and whether they may
+download, merges) and whether they may
 remove a link (`gate.can_remove_link`) come from the same tables. The API sends them and the web
 app shows them: never re-derive a permission from a state or role in a handler or a page.
 
@@ -40,7 +40,9 @@ links, so a search never has to join back to the item.
 
 Every read of items, passages, things and links goes through `wdb_store.scope.scope_filter`:
 `org` is approved material, `mine` the reader's own, `both` either. `hidden` (processing, failed,
-retired, deleted) matches no scope. Things name their readers in `owners`.
+retired, deleted) matches no scope. Things name their readers in `owners`. An item's page
+reads its links and things by id instead (`wdb_store.page.item_page`, for the web app and the
+connector): who may open it is decided at the item (`scope.item_access`), and they follow it.
 
 ## Storage behind one interface
 

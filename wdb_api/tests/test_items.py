@@ -77,7 +77,7 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     assert {t["name"] for t in note["things"].values()} == {"Peskas", "Mozambique"}
     assert note["can"] == {"edit": True, "share": True, "review": False, "retry": False, "revise": False,
                            "consult": False, "delete": True, "restore": False, "erase": False,
-                           "download": False}
+                           "download": False, "merges": False}
 
     # Nobody else opens it, or finds it in their list; adding it again finds it.
     assert bea.get(f"/items/{note['item']['id']}").status_code == 404
@@ -88,7 +88,9 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     idea_id = ana.post("/items", json={"kind": "idea", "text": IDEA, "share": True}).json()["item"]["id"]
     idea = ana.get(f"/items/{idea_id}").json()
     assert (idea["item"]["state"], idea["item"]["kind"]) == ("pending", "idea")
-    (merge,) = idea["merges"]
+    # Its merge log is the admin's, who alone undoes a merge.
+    assert idea["merges"] == [] and not idea["can"]["merges"]
+    (merge,) = admin.get(f"/items/{idea_id}").json()["merges"]
     assert merge["mention"]["name"] == "Moçambique" and merge["method"] == "code"
 
     # The owner edits; a member cannot review.
@@ -134,7 +136,7 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     assert org["item"]["title"] == "Counting fishers" and org["merges"] == []
     assert org["can"] == {"edit": False, "share": False, "review": False, "retry": False, "revise": False,
                           "consult": True, "delete": False, "restore": False, "erase": False,
-                          "download": False}
+                          "download": False, "merges": False}
     for t in ana.get(f"/items/{note['item']['id']}").json()["things"].values():
         assert "owners" not in t and "embedding" not in t
 
