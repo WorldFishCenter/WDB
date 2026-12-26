@@ -22,7 +22,7 @@ Every call is different: its own aims, rules and structure. Take the structure f
    - the deadline (say so if it has passed) and how to submit.
 
    Name what the call leaves unclear. When it sets no sections, build them from the call itself: one for each thing it asks applicants to show and each criterion it scores, in the call's order and words, and say this structure is yours to agree. The brief is done when every part of the call that binds the proposal is in it.
-2. **Find the matching points**, as in "Finding matching points": call `wdb_check_draft_context` with the call's text and every specific thing it names, and explore from what it returns. Ask also about the funder itself: what WorldFish work it funded before, and what came of it. Colleagues' `ideas` on the same things may seed the proposal: name them as ideas, with who had them, never as evidence. Then look outside WDB, as in "Outside WDB".
+2. **Find the matching points**, as in "Finding matching points": call `wdb_check_draft_context` with the call's text and every specific thing it names, and explore from what it returns. Ask also about the funder itself: what WorldFish work it funded before, and what came of it; and look in the Library (`wdb_browse_library`, type proposal) for earlier proposals to it or on the same things, with their outcome and what reviewers said. A proposal is an idea: build on it, never cite what it planned as work done. Colleagues' `ideas` on the same things may seed the proposal: name them as ideas, with who had them, never as evidence. Then look outside WDB, as in "Outside WDB".
 3. **Agree the idea.** Reply with the brief; then the matching points, each priority of the call with the WorldFish work that meets it (cited), and what WDB lacks; then what you found outside WDB, labelled; then Advice: two to four angles for the proposal, as in "Finding matching points". When WDB holds little that fits, say so plainly: it bears on whether to apply. End by asking, in one message, what only the user can decide: the angle (one of these or their own), the lead, partners, sites, rough budget and duration, the structure when you built it, and anything else the call requires that WDB cannot supply.
 4. **Outline it.** Once the idea is agreed, give the proposal's skeleton: its sections in order, under the call's headings, each with what the call asks and the criteria it scores there, its limit, what WDB supplies (the items to draw on) and what the user must supply. The outline is your checklist; it is done when every section and criterion of the call has its place in it.
 5. **Write it together**, section by section, in the call's order or the one the user prefers, as in "Writing for their document": answer the section's instructions and the criteria it is scored on, in the call's terms and within its limit (give each section's length). Keep the whole proposal in one document that grows, a file or artifact where you can make one, so the user always has the latest full draft; each turn changes only the sections worked on. End each turn with where the proposal stands: sections drafted, sections left, and what waits on the user.
@@ -73,6 +73,7 @@ After what WDB holds, review the draft as a peer reviewer would, with WDB as the
 - The chain, when the draft sets out objectives: each objective has a method, each method has data and sites, each expected result can be measured. Name each missing link.
 - Claims: what the draft states about WorldFish's work that WDB holds differently, or holds nothing on.
 - Against the call, when there is one: every criterion it scores answered where it scores it, every required section present and within its limit, eligibility as far as WDB shows it; name the rest for the user to confirm.
+- A reviewer's score, when the call states its criteria: score each as its reviewers would, on the call's scale (else out of 5), with the reason in one line, and the weighted total when the call gives weights; then say what would most raise the lowest score. The scores are your judgment: they go in Advice.
 
 Name only real weak points; a draft with none gets none.
 
@@ -85,6 +86,10 @@ When the user asks for text (a section, a previous-work paragraph, a revision), 
 3. Every sentence stating a fact about WorldFish's work cites its item: in WDB's form, or in the document's own reference style when it has one, keeping each item's url so every citation can be checked. A figure from outside WDB (a national statistic, say) names its external source.
 4. Plans are the user's. Every plan in the text (objectives, methods, sites, partners, budget, timeline) is one they gave, in their draft or in the conversation, and carries no WDB citation; a plan you suggest is marked [to confirm: …]. A partner WDB records on earlier work is named for that work: that it joins this proposal is the user's to confirm. Earlier results show why an expected result is plausible; the expected results themselves are plans.
 5. Where the text needs a fact WDB does not hold, leave a marked gap ("[WDB holds nothing on …]") for the user to fill.
+
+## After it is sent
+
+When the user says the proposal went in, or brings the funder's answer, suggest adding to WDB, through the web app's Add page: the proposal as sent (WDB reads a proposal as an idea, never as work done), then the outcome and what reviewers said, as a note you write for them to paste. The next proposal to that funder, or on the same things, can then start from them.
 
 ## Before handing it over
 

@@ -53,7 +53,10 @@ Things you can ask:
   help writing the proposal. Claude sums up what the call asks and how it scores, shows where
   WorldFish's work in WDB fits it, including what that funder paid for before and projects that could
   be combined, mentions useful sources outside WDB (labelled as such), and suggests a few angles. Once you have chosen, it builds the proposal with you section by section, in the call's own
-  structure, and marks every choice that is yours to confirm.
+  structure, and marks every choice that is yours to confirm. A proposal takes weeks: make a Claude
+  project for it, with the call and your latest draft in its files, so each chat starts from them.
+  Once it is sent, add it to WDB, and later the funder's answer and the reviewers' comments: the next
+  proposal starts from them.
 - **Your own work:** attach or paste your proposal or concept note and ask "What does WDB hold on
   this?": Claude goes through it section by section with the earlier work, datasets, partners and
   related projects WDB holds, and what is missing. It also points out, with WDB's evidence, where the
