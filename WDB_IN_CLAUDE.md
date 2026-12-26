@@ -51,8 +51,8 @@ Things you can ask:
 - **Figures from the data:** "Using WDB's datasets, what is the average catch per trip by landing site?"
 - **A call for proposals:** paste or attach what the funder publishes (or give its link) and ask for
   help writing the proposal. Claude sums up what the call asks and how it scores, shows where
-  WorldFish's work in WDB fits it, including what that funder paid for before, and suggests a few
-  angles. Once you have chosen, it builds the proposal with you section by section, in the call's own
+  WorldFish's work in WDB fits it, including what that funder paid for before and projects that could
+  be combined, mentions useful sources outside WDB (labelled as such), and suggests a few angles. Once you have chosen, it builds the proposal with you section by section, in the call's own
   structure, and marks every choice that is yours to confirm.
 - **Your own work:** attach or paste your proposal or concept note and ask "What does WDB hold on
   this?": Claude goes through it section by section with the earlier work, datasets, partners and

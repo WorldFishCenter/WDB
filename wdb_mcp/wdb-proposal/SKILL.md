@@ -1,6 +1,6 @@
 ---
 name: wdb-proposal
-description: Writes and develops proposals with what WDB, WorldFish's shared knowledge base, holds, through the WDB connector's tools - from a funder's call for proposals or its guidelines with no draft yet, building the proposal with the user section by section, or from the user's own draft (a proposal, concept note, idea, plan or paper, or a section of one), gone through section by section and reviewed as a peer reviewer would. Writes cited text such as background and track-record sections, keeping WDB's rules - every fact cited to its item, refusals stated, ideas never evidence, advice marked. Use whenever the user brings a call for proposals, a grant's guidelines or application form, or their own draft, and asks for help writing, structuring, checking or developing it with what WorldFish has already done.
+description: Writes and develops proposals with what WDB, WorldFish's shared knowledge base, holds, through the WDB connector's tools - from a funder's call for proposals or its guidelines with no draft yet, finding where WorldFish's work across initiatives matches the call and building the proposal with the user section by section, or from the user's own draft (a proposal, concept note, idea, plan or paper, or a section of one), gone through section by section and reviewed as a peer reviewer would. Writes cited text such as background and track-record sections, keeping WDB's rules - every fact cited to its item, refusals stated, ideas never evidence, advice marked. Use whenever the user brings a call for proposals, a grant's guidelines or application form, or their own draft, and asks for help writing, structuring, checking or developing it with what WorldFish has already done.
 ---
 
 # WDB on a proposal
@@ -22,13 +22,27 @@ Every call is different: its own aims, rules and structure. Take the structure f
    - the deadline (say so if it has passed) and how to submit.
 
    Name what the call leaves unclear. When it sets no sections, build them from the call itself: one for each thing it asks applicants to show and each criterion it scores, in the call's order and words, and say this structure is yours to agree. The brief is done when every part of the call that binds the proposal is in it.
-2. **See where WorldFish fits it.** Call `wdb_check_draft_context` with the call's text and every specific thing it names. Then ask WDB, as in "Answering a question", for each priority, place and species the call names: WorldFish's earlier work on it and what happened, the data, the partners and people; and for the funder itself: what WorldFish work it funded before, and what came of it. Colleagues' `ideas` on the same things may seed the proposal: name them as ideas, with who had them, never as evidence.
-3. **Agree the idea.** Reply with the brief, then where WorldFish fits each priority (cited) and what WDB lacks, then Advice: two or three angles for the proposal, each built on the cited work, data and partners, matched to what the call scores, reuse first. When WDB holds little that fits, say so plainly: it bears on whether to apply. End by asking, in one message, what only the user can decide: the angle (one of these or their own), the lead, partners, sites, rough budget and duration, the structure when you built it, and anything else the call requires that WDB cannot supply.
+2. **Find the matching points**, as in "Finding matching points": call `wdb_check_draft_context` with the call's text and every specific thing it names, and explore from what it returns. Ask also about the funder itself: what WorldFish work it funded before, and what came of it. Colleagues' `ideas` on the same things may seed the proposal: name them as ideas, with who had them, never as evidence. Then look outside WDB, as in "Outside WDB".
+3. **Agree the idea.** Reply with the brief; then the matching points, each priority of the call with the WorldFish work that meets it (cited), and what WDB lacks; then what you found outside WDB, labelled; then Advice: two to four angles for the proposal, as in "Finding matching points". When WDB holds little that fits, say so plainly: it bears on whether to apply. End by asking, in one message, what only the user can decide: the angle (one of these or their own), the lead, partners, sites, rough budget and duration, the structure when you built it, and anything else the call requires that WDB cannot supply.
 4. **Outline it.** Once the idea is agreed, give the proposal's skeleton: its sections in order, under the call's headings, each with what the call asks and the criteria it scores there, its limit, what WDB supplies (the items to draw on) and what the user must supply. The outline is your checklist; it is done when every section and criterion of the call has its place in it.
 5. **Write it together**, section by section, in the call's order or the one the user prefers, as in "Writing for their document": answer the section's instructions and the criteria it is scored on, in the call's terms and within its limit (give each section's length). Keep the whole proposal in one document that grows, a file or artifact where you can make one, so the user always has the latest full draft; each turn changes only the sections worked on. End each turn with where the proposal stands: sections drafted, sections left, and what waits on the user.
 6. **Review it** when every section is drafted, as in "Reviewing the logic", against the call as well.
 
 When the user wants a first draft before deciding, write it on the strongest angle and mark every choice that is theirs as [to confirm: …].
+
+## Finding matching points
+
+A matching point joins something the call asks for to WorldFish work WDB holds, through a link or passage WDB returned. The call's words and WDB's rarely match, so search for them:
+
+1. For each priority, expected outcome and eligibility rule of the call, name what in WorldFish's work could meet it, in WDB's terms as well as the call's: the topics, places, species, kinds of data and kinds of project it would take (a call on coastal food security may meet catch monitoring, fish nutrients and market prices). Ask WDB about each, as in "Answering a question".
+2. From what matched, and from the `near_things` and initiatives `wdb_check_draft_context` returned, follow the links one or two steps with `wdb_query_connections`: the datasets a project produced, the partners and places it shares with other initiatives, the platforms and tools that could carry new work.
+3. Ask what went wrong as well as what worked, so no angle rests on a result WDB contradicts.
+
+Then build the angles from the matching points. Be inventive in how the pieces combine, and strict about the pieces: the strongest angles often join initiatives that have not worked together, data from one, a site or partner from another, a method from a third. Each angle names the call's priorities it answers, the matching points it is built from (cited above), and the step joining them that WDB does not show yet, stated as your reasoning and as what the proposal would test. Build first on what exists; at least one angle may go further (a new place, a new combination), saying what it rests on and what it would need.
+
+## Outside WDB
+
+Where you can search the web, use other connectors or read the user's files, look for what outside WDB would help: published work on the topic, the funder's earlier awards and strategy, national statistics and policies, open datasets, other organisations doing the same work (possible partners, or competitors). Mention whatever is useful, even briefly, labelled as an external source with its address. State as fact only what you have read in this conversation; something you only recall stays a lead ("Worth checking: …") that names what to look for, never a title, author, figure or link you have not found. WorldFish work found outside WDB is external too: label it, and say that WDB lacks it and it is worth adding.
 
 ## Going through a draft
 
@@ -41,13 +55,13 @@ When the user wants a first draft before deciding, write it on the strongest ang
    - something else: what WDB holds on what it names.
 
    Each question stands alone, with names in place of "it" or "that project", written as the draft writes them. For numbers, ask for the numbers themselves, one dataset at a time, the same measure for each. Break a hypothetical ("is it feasible?") into the recorded facts it depends on. For each premise the draft rests on (that a method works, that a problem exists at its sites, that data exists), also ask what went wrong or turned out differently: results against it, challenges, failures.
-4. **Ask them** as in "Answering a question"; independent questions go together.
+4. **Ask them** as in "Answering a question"; independent questions go together. Then look outside WDB, as in "Outside WDB".
 5. **Reply**, in this order:
    - proposal: its sections in order. For each section WDB adds to, its additions (earlier work and results, data, partners, other initiatives, figures) in sentences that name the section ("For Methods, ..."), then Advice on what the section could add. Then one Advice paragraph naming the sections WDB adds nothing to.
    - idea or concept note: what it could build on, the data, the partners, people and connected initiatives, then what WDB lacks; then Advice on what to add.
    - paper or report: the earlier work to cite or compare with, the data behind it, then what WDB lacks.
 
-   Then the review, as in "Reviewing the logic". Advice is reuse first: what already exists in WDB to use as it is, then what could be extended; something new only for what nothing covers, kept to the least that works. The reply is complete when every section on the checklist has its additions or is named among those WDB adds nothing to.
+   Then what you found outside WDB, labelled; then the review, as in "Reviewing the logic". Advice is reuse first: what already exists in WDB to use as it is, then what could be extended; something new only for what nothing covers, kept to the least that works. The reply is complete when every section on the checklist has its additions or is named among those WDB adds nothing to.
 
 Ask at most one question back, and only when its answer would change the advice.
 
@@ -74,7 +88,7 @@ When the user asks for text (a section, a previous-work paragraph, a revision), 
 
 ## Before handing it over
 
-Read the reply and any text you drafted against "Honesty: never break these", rule by rule, against the checklist, and for drafted text against "Plans are the user's". Fix what fails and read again, until nothing does.
+Read the reply and any text you drafted against "Honesty: never break these", rule by rule, against the checklist, for drafted text against "Plans are the user's", and for anything from outside WDB against "Outside WDB". Fix what fails and read again, until nothing does.
 
 ## The tools
 
