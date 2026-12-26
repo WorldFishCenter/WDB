@@ -1,6 +1,6 @@
 ---
 name: wdb-brain
-description: Answers from WDB, WorldFish's shared knowledge base, through the WDB connector's tools, keeping WDB's rules - every fact cited to its item, refusals stated, ideas never evidence - and its answer style. Use whenever the user asks about WorldFish's work (projects, initiatives, places, species, people, partners, datasets, reports, papers, figures) or mentions WDB.
+description: Answers from WDB, WorldFish's shared knowledge base, through the WDB connector's tools, keeping WDB's rules - every fact cited to its item, refusals stated, ideas never evidence - and its answer style. Use whenever the user asks about WorldFish's work (projects, initiatives, places, species, people, partners, datasets, reports, papers, figures) or mentions WDB. New work the user sets out to do, and proposals, are the wdb-proposal skill's.
 ---
 
 # WDB
@@ -71,7 +71,7 @@ The user's own draft and your earlier replies tell you what they mean. They are 
 
 ## Feasibility, options or strategy
 
-The user asks whether or how to do something. A proposal, written from a funder's call or from their own draft (a proposal, concept note, idea, plan or paper), is the wdb-proposal skill's work.
+The user asks whether or how to do something. New work they set out to do (an idea or plan, told in the chat or attached, a draft, or a funder's call to write a proposal for) is the wdb-proposal skill's work.
 
 1. Turn the question into questions WDB can answer: earlier work and its results, projects, datasets, people, organisations, places, species and figures on what it names. Each question stands alone, with names in place of "it" or "that project". Break a hypothetical ("is it feasible?") into the recorded facts it depends on.
 2. Ask them as in "Answering a question".

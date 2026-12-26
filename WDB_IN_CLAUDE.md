@@ -57,8 +57,8 @@ Things you can ask:
   project for it, with the call and your latest draft in its files, so each chat starts from them.
   Once it is sent, add it to WDB, and later the funder's answer and the reviewers' comments: the next
   proposal starts from them.
-- **Your own work:** attach or paste your proposal or concept note and ask "What does WDB hold on
-  this?": Claude goes through it section by section with the earlier work, datasets, partners and
+- **Your own work:** describe your idea in the chat, or attach or paste your concept note or
+  proposal, and ask "What does WDB hold on this?": Claude goes through it section by section with the earlier work, datasets, partners and
   related projects WDB holds, and what is missing. It also points out, with WDB's evidence, where the
   plan is weak: earlier work that found otherwise, work already done, an objective with no method or
   data. Then ask it to draft or improve a section, such as
