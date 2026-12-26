@@ -106,10 +106,13 @@ too, for clients that look there). Each tool call logs its name, outcome, time a
 
 Claude answers with WDB's rules through the skill [`wdb_mcp/wdb-brain/SKILL.md`](wdb_mcp/wdb-brain/SKILL.md):
 [GUIDELINES.md](wdb_answer/GUIDELINES.md) and the honesty rules word for word (a test fails when they
-differ), how to use the tools, and consulting on a draft. The connector serves it zipped at
-`/wdb-brain.zip` (the web app's **Ask in Claude** dialog links to it). People upload it in Claude's
-settings, where skills are added (in December 2026, **Settings** → **Plugins** → **Add**, as for the
-connector); on Team an owner provisions it for everyone. Skills need Claude's code execution on.
+differ), how to use the tools, and consulting on a draft. The connector serves it to Claude as
+`skill://wdb-brain/SKILL.md` (MCP's Skills extension, protocol 2026-07-28, `mcp[skills]`), so whoever
+adds the connector gets it, updated with each deploy; on Team and Enterprise an Owner turns on
+**Skills over MCP** under the organisation's connector settings (on by default from 2027-01-21). For
+the Free plan and as a fallback it is also served zipped at `/wdb-brain.zip` (the web app's **Ask in
+Claude** dialog links to it), uploaded in Claude's settings where skills are added, with code
+execution on.
 
 ## Deploy
 

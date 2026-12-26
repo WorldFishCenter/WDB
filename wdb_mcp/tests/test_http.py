@@ -6,8 +6,13 @@ import os
 import time
 import zipfile
 
+import anyio
+import httpx2
 import jwt
 import pytest
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
+from mcp.extensions.skills.client import SkillsClientExtension
 from starlette.testclient import TestClient
 
 from wdb_answer.fixtures import BOBS, DOC, memory_backends, memory_kb
@@ -95,6 +100,25 @@ def test_a_tool_reads_as_the_tokens_user(client, token):
 
     assert opens("bob", BOBS) and not opens("ana", BOBS)
     assert opens("ana", DOC)
+
+
+def test_claude_gets_the_skill_from_the_connector(clerk_key, token):
+    """As Claude finds it: over HTTP, signed in, at the protocol version that carries skills."""
+    app = http_app(memory_backends(memory_kb()), URL, ISSUER, jwks_url=os.environ["CLERK_JWKS_URL"])
+
+    async def served():
+        async with (app.router.lifespan_context(app),
+                    httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app),
+                                       headers={"Authorization": f"Bearer {token()}"}) as http,
+                    Client(streamable_http_client(URL, http_client=http),
+                           extensions=[SkillsClientExtension()]) as c):
+            skills = c.extension(SkillsClientExtension)
+            listed = (await skills.list_skills()).skills
+            return [s.uri for s in listed], (await skills.read_file(listed[0])).content
+
+    uris, content = anyio.run(served)
+    assert uris == ["skill://wdb-brain/SKILL.md"]
+    assert content == (SKILL / "SKILL.md").read_bytes()
 
 
 def test_the_skill_downloads_as_claude_uploads_it_without_signing_in(client):
