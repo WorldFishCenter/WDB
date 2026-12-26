@@ -264,8 +264,11 @@ Read a reply like this:
   resting on many sources carries one range, such as 3–42.
 - **WDB's advice:** opens WDB's own advice, set smaller and in grey. It is not from the knowledge base, and WDB never puts a fact
   about WorldFish's work there.
-- **Colleagues' ideas on the same things** lists ideas other people have shared about what your
-  draft is about, with who had them. They are ideas, not sources: nothing in the reply rests on them.
+- **Ideas and proposals on the same things** lists every idea and proposal you may see about what
+  your draft is about, yours marked "added by you", with who had them (a proposal's authors). The
+  closest come first: sharing something few items mention counts more than sharing something most
+  do. Ten show at a time with how many there are; **Show more** shows the next ten. They are ideas,
+  not sources: nothing in the reply rests on them.
 - **Not in the knowledge base** lists what it could not find, rather than making it up.
 - **What WDB asked the knowledge base** shows the questions it asked for this reply.
 

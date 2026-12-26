@@ -9,12 +9,13 @@ links in the caller's scope without a model, each point citing its items:
   names it holds no thing for.
 
 An item of kind idea is never evidence (architecture §7), so every idea is left out of every
-section; colleagues' ideas about the same things are listed apart (:func:`related_ideas`). An empty
-section is a typed refusal, never filled from another.
+section; ideas and proposals about the same things, the reader's own included, are listed apart
+(:func:`related_ideas`). An empty section is a typed refusal, never filled from another.
 """
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
@@ -33,7 +34,6 @@ MAX_INITIATIVES = 8
 # ponytail: an item about more initiatives than this (an overview) says nothing about any one of
 # them; a fixed count, measured on one live draft only.
 MAX_HUB = 5
-MAX_IDEAS = 5
 WINDOWS = 8       # pieces of a text searched by meaning: one embedding call, one search each
 
 QUESTIONS = {
@@ -225,15 +225,24 @@ def link_sections(store, user: str, anchors: list[Thing], missing: list[dict],
 
 def related_ideas(store, user: str, anchors: list[Thing], exclude: frozenset[str] = frozenset(),
                   *, graph: connections.Graph | None = None) -> list[Idea]:
-    """Colleagues' ideas in scope about the things the text names, those sharing the most first:
-    shown as ideas, never evidence (architecture §7). ``exclude``: the idea being consulted about."""
+    """Every idea and proposal in scope about the things the text names, in one ranking, the reader's
+    own marked: each thing it shares with the text counts 1/log(1 + n), n the items in scope naming
+    that thing (Adamic-Adar), so a thing nearly every item names counts little and a rare one a lot,
+    and one person's many proposals on a common thing push no one out. None is cut: the caller pages.
+    Shown as ideas, never evidence (architecture §7), each credited to its authors, else to who added
+    it. ``exclude``: the idea being consulted about."""
     names = {t.id: t.name for t in anchors}
     g = graph or connections.load(store, user, SCOPE)
-    shares: dict[str, set[str]] = defaultdict(set)
+    naming: dict[str, set[str]] = defaultdict(set)   # a thing the text names → the items naming it
     for lk in g.links:
-        it = g.items[lk.item]
-        if it.kind == "idea" and it.owner != user and it.id not in exclude:
-            shares[it.id] |= {names[e] for e in (lk.subject, lk.object) if e in names}
-    ranked = sorted((i for i in shares if shares[i]), key=lambda i: (-len(shares[i]), g.items[i].title))
-    return [Idea(item=i, title=g.items[i].title, by=g.items[i].owner_name or "a colleague",
-                 shares=tuple(sorted(shares[i]))) for i in ranked[:MAX_IDEAS]]
+        for e in {lk.subject, lk.object} & names.keys():
+            naming[e].add(lk.item)
+    shares: dict[str, set[str]] = defaultdict(set)   # idea → the text's things it names
+    for e, its in naming.items():
+        for i in its:
+            if g.items[i].kind == "idea" and i not in exclude:
+                shares[i].add(e)
+    score = {i: math.fsum(1 / math.log(1 + len(naming[e])) for e in es) for i, es in shares.items()}
+    return [Idea(item=it.id, title=it.title, by=", ".join(it.authors) or it.owner_name or "a colleague",
+                 shares=tuple(sorted({names[e] for e in shares[it.id]})), own=it.owner == user)
+            for it in (g.items[i] for i in sorted(shares, key=lambda i: (-score[i], g.items[i].title)))]

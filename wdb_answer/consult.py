@@ -264,8 +264,8 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
             parts.append(Advice(text))
     reply_notice = (notice(kind, sections, {q["section"] for q in planned}) if first
                     else ADVISORY_NOTICE if advisory and parts else "")
-    colleagues_ideas = related_ideas(b.store, user, anchors, exclude) if advisory and parts and anchors else []
-    return Reply(parts=parts, unanswered=gaps, asked=asked, notice=reply_notice, ideas=colleagues_ideas)
+    related = related_ideas(b.store, user, anchors, exclude) if advisory and parts and anchors else []
+    return Reply(parts=parts, unanswered=gaps, asked=asked, notice=reply_notice, ideas=related)
 
 
 _BREAK = re.compile(r"(\n[ \t]*\n\s*)")
@@ -296,8 +296,8 @@ def opening(c: Conversation, user: str, b: Backends, message: str = OPENING) -> 
     """The turn a document arrives with: what the knowledge base holds on it. The things it names are
     matched like a question's, and the things it is about by meaning are found beside them; T27's link
     sections are read from both; then a turn on the person's message, or :data:`OPENING` when they
-    brought the document without one, whose plan says what the document is. Colleagues' ideas about
-    the same things are listed with the reply, never as evidence."""
+    brought the document without one, whose plan says what the document is. Ideas and proposals
+    about the same things, the reader's own included, are listed with the reply, never as evidence."""
     with ThreadPoolExecutor(max_workers=1) as pool:  # the two searches are independent: side by side
         routing = pool.submit(copy_context().run, route, b.store, user, SCOPE, c.document, b.claude, b.embedder,
                               b.reranker)

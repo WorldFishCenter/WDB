@@ -206,16 +206,18 @@ export interface Advice {
 
 export type ReplyPart = ReplyClaim | Advice;
 
-/** A colleague's idea about the same things as the draft: shown as an idea, never evidence. */
+/** An idea or proposal about the same things as the draft, the reader's own too: shown as an idea, never evidence. */
 export interface RelatedIdea {
   item: string;
   title: string;
   by: string;
   shares: string[];
+  /** The reader added it; absent from replies kept before it. */
+  own?: boolean;
 }
 
 /** One consultation turn's reply: its parts in order (their texts joined are the reply) and its gaps.
- * An opening also says what WDB did with the draft (`notice`) and lists colleagues' related ideas;
+ * An opening also says what WDB did with the draft (`notice`) and lists related ideas;
  * both are absent from replies kept before them. */
 export interface Reply {
   parts: ReplyPart[];

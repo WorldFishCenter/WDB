@@ -59,9 +59,10 @@ def document(turn: Turn) -> Doc:
             doc.blocks.append(("p", [(reply.notice + ".", False)]))
         _reply(doc, reply.parts)
         if reply.ideas:  # people's ideas, never sources: no number, nothing above rests on them
-            doc.blocks.append(("h", "Colleagues’ ideas on the same things"))
+            doc.blocks.append(("h", "Ideas and proposals on the same things"))
             doc.blocks.append(("p", [("Ideas, not sources: nothing above rests on them.", False)]))
-            doc.blocks.extend(("li", f"{i.title} — {i.by}, also about {', '.join(i.shares)}") for i in reply.ideas)
+            doc.blocks.extend(("li", f"{i.title} — {i.by}{' (added by you)' if i.own else ''}, also about "
+                                     f"{', '.join(i.shares)}") for i in reply.ideas)
         gaps, question = reply.unanswered, ""
     else:
         answer: RouterAnswer = from_wire(turn.asked[0])

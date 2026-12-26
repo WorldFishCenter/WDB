@@ -50,6 +50,7 @@ WEB = f"{SITE}/items/"
 SKILLS = {name: Path(__file__).parent / name for name in ("wdb-brain", "wdb-proposal")}  # served to Claude, and zipped
 PLUGIN = "wdb"  # both skills in one upload, for Claude's Free plan
 MAX_CHARS = 100_000  # Claude takes a tool result of up to ~150,000 characters
+IDEAS_PAGE = 10  # ideas beside a draft per call; the rest by ideas_offset
 SCOPES = ["openid", "offline_access"]  # what Claude asks Clerk for: the sign-in, and a refresh token
 VOYAGE_CALLS, VOYAGE_WINDOW = 60, 600  # searches per reader per 10 minutes: stops a runaway loop, not a long session
 log = logging.getLogger("wdb_mcp")
@@ -59,7 +60,7 @@ INSTRUCTIONS = """WDB is WorldFish's shared knowledge base: reports, papers, dat
 Each result names the item it comes from (title, as_of date, url on wdb.worldfish.digital).
 A search the knowledge base cannot ground comes back refused, with its reason and no passages.
 A link with basis "inferred" was concluded from its item, not stated in it.
-An item of kind "idea" is a colleague's proposal, not evidence.
+An item of kind "idea" is someone's proposal, not evidence.
 A search's "proposals" are what ideas and proposals say: proposed or claimed, not checked."""
 
 ScopeArg = Annotated[Scope, Field(description='"org": approved organisation material; "mine": the '
@@ -163,7 +164,8 @@ class DraftContext(TypedDict):
     named_things: list[Found]           # the things the draft names, as WDB knows them
     near_things: list[Found]            # the things it is about by meaning without naming them
     sections: dict[str, dict[str, Any]]  # datasets, people, initiatives, gaps: each in WDB's answer form
-    ideas: list[dict[str, Any]]         # colleagues' ideas about the same things: never evidence
+    ideas: list[dict[str, Any]]         # one page of ideas about the same things, the caller's own too: never evidence
+    ideas_total: int                    # how many ideas there are in all
     notice: NotRequired[str]
 
 
@@ -490,12 +492,16 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
                                        description="The draft, or the parts of it that say what it is about")],
             entities: Annotated[list[Entity], Field(description="Every specific thing the draft names")] = [],
             exclude_item_id: Annotated[str, Field(description="The draft's own item id, when it is in WDB, "
-                                                              "so it is not evidence about itself")] = "") -> DraftContext:
+                                                              "so it is not evidence about itself")] = "",
+            ideas_offset: Annotated[int, Field(ge=0, description="Where the page of ideas starts: 0, then the "
+                                                                 "offset the notice gives")] = 0) -> DraftContext:
         """What WDB holds around a draft (a proposal, concept note, plan or paper), read from the links
         with no model: the datasets that cover its places and species, the people and partners linked
         to what it names, other initiatives one or two links away, and what WDB lacks on it. Each
         section is in WDB's answer form: claims with the links that cite them, or what it could not
-        answer and why. Colleagues' ideas about the same things come apart, as ideas, never evidence."""
+        answer and why. Ideas and proposals about the same things, the caller's own too (marked own),
+        come apart, as ideas with who had them, never evidence: the best ranked first, a page at a time
+        with their total."""
         user = voyage_caller()
         routed = match(b.store, user, idea.SCOPE, [e.model_dump() for e in entities], b.embedder, b.reranker)
         near = idea.by_meaning(b.store, user, text, b.embedder, b.reranker)
@@ -503,14 +509,18 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         section_key = {q: k for k, q in idea.QUESTIONS.items()}
         named = {t.id for t in routed.things}
         about = list({t.id: t for t in [*routed.things, *near]}.values())
+        ranked = idea.related_ideas(b.store, user, about, graph=g)
         found = [asdict(i) | {"shares": list(i.shares), "url": WEB + i.item}
-                 for i in idea.related_ideas(b.store, user, about, graph=g)]
+                 for i in ranked[ideas_offset:ideas_offset + IDEAS_PAGE]]
+        end = ideas_offset + len(found)
+        more = (f" Showing {ideas_offset + 1}-{end} of {len(ranked)}: call again with the same draft and "
+                f"ideas_offset={end} for the next." if found and end < len(ranked) else "")
         return ({"named_things": [public_thing(t) for t in routed.things],
                  "near_things": [public_thing(t) for t in near if t.id not in named],
                  "sections": {section_key[s.question]: _section(s) for s in idea.link_sections(
                      b.store, user, routed.things, routed.missing, near, graph=g)},
-                 "ideas": found}
-                | ({"notice": "The ideas are colleagues' proposals on the same things, not evidence."} if found else {}))
+                 "ideas": found, "ideas_total": len(ranked)}
+                | ({"notice": "The ideas are proposals on the same things, not evidence." + more} if found else {}))
 
     @mcp.tool(title="Browse the Library", annotations=READ)
     def wdb_browse_library(
@@ -525,7 +535,7 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
             offset: Annotated[int, Field(ge=0)] = 0,
             limit: Annotated[int, Field(ge=1, le=50)] = 25) -> Library:
         """The items the caller may read, as WDB's Library lists them: one page, the total that match,
-        and what each filter can take. Ideas are listed too, by kind: a colleague's proposal, never
+        and what each filter can take. Ideas are listed too, by kind: someone's proposal, never
         evidence."""
         page = browse_library(b.store, Caller(caller()), Browse(
             q=q, type=type, place=place, owner=owner, since=since, sort=sort, offset=offset, limit=limit))
@@ -535,7 +545,7 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
                                "places": e.places, "connections": e.connections, "added_by": e.item.owner_name,
                                "added": e.item.history[0].at[:10] if e.item.history else "",
                                "visibility": e.item.visibility}
-            for e in page.entries]} | ({"notice": f"Ideas on this page: {n}. An idea is a colleague's proposal, "
+            for e in page.entries]} | ({"notice": f"Ideas on this page: {n}. An idea is someone's proposal, "
                                                   "not evidence."} if n else {})
 
     return mcp

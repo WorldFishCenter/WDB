@@ -55,7 +55,7 @@ def live_backends(store: Store, files, client_factory: Callable[[str], Any] | No
 def _answer(question: str, user: str, scope: Scope, b: Backends,
             exclude: frozenset[str] = frozenset()) -> tuple[RouterAnswer, list[Thing]]:
     """Run :func:`answer` and also return the matched :class:`Thing` anchors (for callers such as
-    consulting that surface related colleagues' ideas without re-routing)."""
+    consulting that surface related ideas without re-routing)."""
     routed = route(b.store, user, scope, question, b.claude, b.embedder, b.reranker)
     named = ", ".join(t.name for t in routed.things) or "nothing found"
     ra = RouterAnswer(question=question,
