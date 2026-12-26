@@ -11,15 +11,21 @@ from dataclasses import dataclass, field
 
 from wdb_contract import Answer, CitationA, Claim, UnansweredCode, refusal
 from wdb_process.claude import Claude, NoRecording
+from wdb_process.extract import part_of
 from wdb_store.models import Item, Link, Scope, Thing
 from wdb_store.store import Store
 
-from .cite import RULES, label, source_name
+from .cite import RULES, ideas, label, source_name
 
-MAX_EDGES = 150  # a subgraph the reasoner reads whole; stated links first when it is cut
+MAX_EDGES = 150  # the links the connector returns (wdb_mcp): its tool output stays small
+# The links the reasoner reads about one named thing, its parts included. Between several it reads
+# the paths between them, cut at MAX_EDGES: more links there drew it from the path asked about (T57).
+# ponytail: one count, measured on the largest whole (Peskas: 575 links with its parts); pick parts'
+# links by the question if a whole outgrows it.
+REASONER_EDGES = 450
 
 NOTE = """The links below were extracted from the items in the knowledge base; [INFERRED] links are concluded, not stated.
-If the things the question names meet only through a generic shared thing (a country, an organisation, a broad topic), set connected to false.
+If the things the question names meet only through a generic shared thing (a country, an organisation, a broad topic) or a whole they are both parts of, set connected to false.
 """ + RULES
 
 SYSTEM_PROMPT = """\
@@ -49,6 +55,11 @@ through a generic shared concept and decline to call it a substantive relationsh
 like "shares", "partnership", or "feeds into" for edges whose relation/rationale actually states \
 that (a shared dataset, one tool documented by another, the same site/species/measurement \
 subject). Name the substantive connections; do not upgrade a generic co-occurrence into one.
+7. A "part of" edge says its source is a part of its target (a country deployment of a platform, \
+a pipeline or an app of a deployment), and the subgraph holds the parts of the things the question \
+names. What an edge records about a part is recorded about that part: name the part, and do not \
+state it of the whole as if the whole did it directly. Two things that are both parts of one \
+whole meet through a shared parent (rule 5): they are not connected unless another edge joins them.
 
 Return ONE JSON object with keys:
   answer        : your prose answer (explain the relationship, grounded only in the edges)
@@ -104,6 +115,7 @@ class Graph:
     links: list[Link]
     names: dict[str, str]          # thing or item id → what a reader calls it
     items: dict[str, Item]
+    categories: dict[str, str] = field(default_factory=dict)   # thing id → its category
     adj: dict[str, list[Link]] = field(default_factory=lambda: defaultdict(list))
 
     def __post_init__(self) -> None:
@@ -119,7 +131,34 @@ class Graph:
         """Return a view of this graph with links from ``item_ids`` omitted."""
         if not item_ids:
             return self
-        return Graph([lk for lk in self.links if lk.item not in item_ids], self.names, self.items)
+        return Graph([lk for lk in self.links if lk.item not in item_ids], self.names, self.items,
+                     self.categories)
+
+    def is_part(self, link: Link) -> bool:
+        return part_of(link.relation, self.categories.get(link.subject, ""),
+                       self.categories.get(link.object, ""))
+
+    def part_links(self, ids: list[str], *, up: bool = False, within: set[str] | None = None) -> list[Link]:
+        """The "part of" links below ``ids`` (above them, with ``up``) at any depth, inside
+        ``within`` when given; a loop ends (architecture §4.4)."""
+        out, todo, seen = [], list(ids), set(ids)
+        while todo:
+            x = todo.pop(0)
+            for lk in self.adj[x]:
+                if not self.is_part(lk) or (lk.subject if up else lk.object) != x:
+                    continue
+                y = lk.object if up else lk.subject
+                if within is None or y in within:
+                    out.append(lk)
+                    if y not in seen:
+                        seen.add(y)
+                        todo.append(y)
+        return out
+
+    def family(self, ids: list[str], *, up: bool = False) -> list[str]:
+        """``ids`` and the things below them (above, with ``up``) through "part of", nearest first."""
+        return list(dict.fromkeys([*ids, *(lk.object if up else lk.subject
+                                           for lk in self.part_links(ids, up=up))]))
 
     def citation(self, link: Link) -> CitationA:
         item = self.items[link.item]
@@ -136,34 +175,71 @@ class Graph:
 
 def load(store: Store, user: str, scope: Scope, exclude: frozenset[str] = frozenset()) -> Graph:
     items = {i.id: i for i in store.items(user, scope, brief=True) if i.id not in exclude}
-    names = {t.id: t.name for t in store.things(user, scope, brief=True)} | {i: label(it) for i, it in items.items()}
+    things = store.things(user, scope, brief=True)
+    names = {t.id: t.name for t in things} | {i: label(it) for i, it in items.items()}
     links = [lk for lk in store.links(user, scope)
              if lk.subject in names and lk.object in names and lk.item in items]
-    return Graph(links, names, items)
+    return Graph(links, names, items, {t.id: t.category for t in things})
 
 
-def subgraph(g: Graph, anchors: list[str]) -> list[Link]:
-    """One thing: its links. Several: the links between each pair, directly or through one thing or
-    item between them (two things one item is about are connected through that item)."""
+def families(g: Graph, anchors: list[str]) -> dict[str, list[str]]:
+    """Each named thing with its parts at any depth (architecture §4.4), less the family of another
+    named thing below it, so "Peskas and Peskas Kenya" meet on the link between them."""
+    fam = {a: g.family([a]) for a in anchors}
+    for a in anchors:
+        for b in anchors:
+            if b != a and b in fam[a]:
+                below = set(fam[b]) - {a}
+                fam[a] = [x for x in fam[a] if x not in below]
+    return fam
+
+
+def direct(g: Graph, anchors: list[str], links: list[Link]) -> bool:
+    """A link joins two named things directly: one or its part to another or its part."""
+    whose = {m: a for a, members in families(g, anchors).items() for m in members}
+    return any(lk.subject in whose and lk.object in whose and whose[lk.subject] != whose[lk.object]
+               for lk in links)
+
+
+def subgraph(g: Graph, anchors: list[str], cap: int = MAX_EDGES) -> list[Link]:
+    """One thing: its links and its parts'. Several: the links between each pair's families (a thing
+    and its parts), directly or through one thing or item between them (two things one item is
+    about are connected through that item), with the "part of" links that tie each part met to the
+    named thing. When the subgraph is cut, one link per "part of" pair comes first, then stated
+    links, the other items stating a "part of" pair after the rest (many items state the same one),
+    then inferred links."""
+    fam = families(g, anchors)
     if len(anchors) == 1:
-        found = list(g.adj[anchors[0]])
+        found = [lk for m in fam[anchors[0]] for lk in g.adj[m]]
     else:
         found = []
         for i, a in enumerate(anchors):
             for b in anchors[i + 1:]:
-                for la in g.adj[a]:
-                    x = g.other(la, a)
-                    if x == b:
-                        found.append(la)
-                    for lb in g.adj[x] if x not in (a, b) else ():
-                        if g.other(lb, x) == b:
-                            found += [la, lb]
+                ends_a, ends_b = set(fam[a]), set(fam[b])
+                for x in fam[a]:
+                    for la in g.adj[x]:
+                        y = g.other(la, x)
+                        if y in ends_b:
+                            found.append(la)
+                        for lb in g.adj[y] if y not in ends_a | ends_b else ():
+                            if g.other(lb, y) in ends_b:
+                                found += [la, lb]
+        met = {e for lk in found for e in (lk.subject, lk.object)}
+        found += [lk for a in anchors
+                  for lk in g.part_links([m for m in fam[a] if m in met and m != a], up=True, within=set(fam[a]))]
+    pairs, chain, rest = set(), [], []
+    for lk in found:
+        if g.is_part(lk) and (lk.subject, lk.object) not in pairs:
+            pairs.add((lk.subject, lk.object))
+            chain.append(lk)
+        else:
+            rest.append(lk)
     seen, out = set(), []
-    for link in sorted(found, key=lambda lk: not stated(lk)):
+    for link in [*chain, *sorted(rest, key=lambda lk: (not stated(lk), g.is_part(lk)))]:
         if link.id not in seen:
             seen.add(link.id)
             out.append(link)
-    return out[:MAX_EDGES]
+    return out[:cap]
 
 
 def view(g: Graph, anchors: list[str], links: list[Link]):
@@ -241,26 +317,64 @@ def _listing(question: str, g: Graph, links: list[Link], why: str) -> Answer:
                   path=f"reasoning→enumeration (downgraded: {why})")
 
 
+def gate(g: Graph, anchors: list[str], links: list[Link]) -> tuple[UnansweredCode, str] | None:
+    """Why Mode A must refuse before any reasoning, or None if it may read ``links``.
+    NOT_CONNECTED is the verified negative: an answer, not a gap."""
+    if not anchors:
+        return UnansweredCode.NO_ENTITY_MATCH, "the question names nothing the knowledge base holds"
+    if links:
+        return None
+    if len(anchors) == 1:
+        return UnansweredCode.NO_RELATIONSHIP, f"the knowledge base holds {g.names[anchors[0]]} but records no link for it"
+    pair = " and ".join(g.names[a] for a in anchors)
+    return UnansweredCode.NOT_CONNECTED, (f"the knowledge base records no connection between {pair} "
+                                          "(no direct link, no path through one thing or item).")
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """What Mode A may read about the things asked, ideas left out (architecture §7), or why it
+    must refuse: answering's reasoner and the Claude connector both read it."""
+    graph: Graph
+    anchors: list[str]                          # the things asked that the reader's graph holds
+    unknown: list[str]                          # the things asked that it does not
+    links: list[Link]
+    refused: tuple[UnansweredCode, str] | None  # NOT_CONNECTED is a verified negative, not a gap
+    direct: bool = False                        # a link joins two of them, or their parts
+    via: list[str] = field(default_factory=list)  # the names of what they meet through
+
+
+def evidence(store: Store, user: str, scope: Scope, thing_ids: list[str], *, one_cap: int = MAX_EDGES,
+             exclude: frozenset[str] = frozenset()) -> Evidence:
+    """The links about ``thing_ids`` that ``user`` may read in ``scope``: around one thing at most
+    ``one_cap`` (the reasoner reads more, T57); between several, the paths between them, at most
+    MAX_EDGES. ``exclude``: other items that are never evidence (a consultation's own item)."""
+    g = load(store, user, scope, exclude | ideas(store, user, scope))
+    anchors = [t for t in dict.fromkeys(thing_ids) if t in g.names]
+    unknown = [t for t in thing_ids if t not in g.names]
+    links = subgraph(g, anchors, one_cap if len(anchors) == 1 else MAX_EDGES) if anchors else []
+    if why := gate(g, anchors, links):
+        return Evidence(g, anchors, unknown, links, why)
+    via = list(dict.fromkeys(g.names[x] for lk in links for x in (lk.subject, lk.object) if x not in anchors))
+    return Evidence(g, anchors, unknown, links, None, direct(g, anchors, links), via)
+
+
+def through(via: list[str]) -> str:
+    """What the things asked meet through, as a sentence names it."""
+    return f"{', '.join(via[:5])}{' and others' if len(via) > 5 else ''}"
+
+
 def answer(store: Store, user: str, scope: Scope, question: str, things: list[Thing],
            claude: Claude, exclude: frozenset[str] = frozenset()) -> Answer:
     if not things:
         return refusal(question, "A", UnansweredCode.NO_ENTITY_MATCH,
                        "the question names nothing the knowledge base holds")
-    g = load(store, user, scope, exclude)
-    anchors = [t.id for t in things if t.id in g.names]
-    if not anchors:
-        return refusal(question, "A", UnansweredCode.NO_ENTITY_MATCH,
-                       "the question names nothing the knowledge base holds")
-    links = subgraph(g, anchors)
-    if not links:
-        if len(anchors) == 1:
-            return refusal(question, "A", UnansweredCode.NO_RELATIONSHIP,
-                           f"the knowledge base holds {g.names[anchors[0]]} but records no link for it")
-        pair = " and ".join(g.names[a] for a in anchors)
-        ans = refusal(question, "A", UnansweredCode.NOT_CONNECTED,
-                      f"the knowledge base records no connection between {pair} "
-                      f"(no direct link, no path through one thing or item).")
-        ans.negative, ans.path = True, "reasoning"
+    ev = evidence(store, user, scope, [t.id for t in things], one_cap=REASONER_EDGES, exclude=exclude)
+    g, anchors, links = ev.graph, ev.anchors, ev.links
+    if ev.refused:
+        ans = refusal(question, "A", *ev.refused)
+        if ev.refused[0] is UnansweredCode.NOT_CONNECTED:
+            ans.negative, ans.path = True, "reasoning"
         return ans
 
     sid, shown, triples = view(g, anchors, links)
@@ -276,16 +390,13 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
     if failed:
         return _listing(question, g, links, f"cite-check failed [{','.join(failed)}]")
 
-    direct = any({lk.subject, lk.object} <= set(anchors) for lk in links)
-    if out.get("connected") is False and len(anchors) > 1 and not direct:
+    if out.get("connected") is False and len(anchors) > 1 and not ev.direct:
         # The reasoner judged the paths between them no connection, and no link joins them directly:
         # a verified negative, stated with what they meet through rather than as claims.
-        via = [g.names[n] for n in dict.fromkeys(e for lk in links for e in (lk.subject, lk.object))
-               if n not in anchors]
         pair = " and ".join(g.names[a] for a in anchors)
         ans = refusal(question, "A", UnansweredCode.NOT_CONNECTED,
                       f"the knowledge base records no direct connection between {pair}; they meet only "
-                      f"through {', '.join(via[:5])}{' and others' if len(via) > 5 else ''}.")
+                      f"through {through(ev.via)}.")
         ans.negative, ans.path = True, "reasoning"
         ans.associations = [g.association(lk) for lk in links]
         return ans

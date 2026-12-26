@@ -234,6 +234,23 @@ def test_two_things_merge_only_when_the_same_readers_read_both(store):
         store.merge_things(one.id, two.id, "admin")
 
 
+def test_only_things_nothing_names_are_dropped_and_never_while_an_item_is_read(store):
+    (item,), (linked,) = _twins(store, "u")
+    merged, aside, alone = (Thing(rule_version=1, category="topic", name=n, owners=["u"]) for n in "mal")
+    store.add_things([merged, aside, alone])
+    store._insert("merges", [Merge(item=item.id, thing=merged.id, mention={}, method="name", rule_version=1,
+                                   at="t", aliases=[], codes=[]).model_dump(mode="json")])
+    store._insert("removed_links", [Link(rule_version=1, subject=linked.id, relation="feeds", object=aside.id,
+                                         basis="extracted", model="m").model_dump(mode="json")])
+    assert [d["_id"] for d in store.unnamed_things()] == [alone.id]
+
+    with pytest.raises(ValueError):  # the item is still being read
+        store.drop_unnamed_things([alone.id])
+    store._update("items", {"_id": item.id}, {"$set": {"state": "private"}})
+    assert store.drop_unnamed_things([alone.id, linked.id]) == [alone.id]
+    assert store.things_by_ids([alone.id]) == [] and len(store.things_by_ids([linked.id, merged.id, aside.id])) == 3
+
+
 def test_putting_a_curated_link_again_replaces_it_and_only_curated_links_are_put(store):
     item = gate.receive("u")
     store.add_item(item)
@@ -410,3 +427,30 @@ def test_gcs_download_url_reuses_valid_credentials():
     creds.valid = False
     assert gf.download_url("a" * 32, "r.pdf", filename="r.pdf") == "https://signed"
     assert refreshes == 2 and signed[-1] == "tok-2"
+
+
+def test_a_new_rule_version_keeps_passages_curated_links_and_step_records_and_drops_merges(store):
+    # T57's rebuild (architecture §4.4): reading the items again then makes every thing afresh.
+    item = gate.receive("u")
+    store.add_item(item)
+    store.add_passages(item.id, [Passage(rule_version=1, text="t")])
+    whole, part = (Thing(rule_version=1, category="project", name=n, owners=["u"]) for n in ("Peskas", "Peskas Kenya"))
+    store.add_things([whole, part])
+    store.add_links(item.id, [
+        Link(id="found", rule_version=1, subject=item.id, relation="about", object=whole.id, basis="extracted", model="m"),
+        Link(id="mine", rule_version=1, subject=part.id, relation="part of", object=whole.id, basis="curated",
+             model="", note="n", author="u", at="2026-12-20")])
+    store._update("items", {"_id": item.id}, {"$set": {"steps": {"passages": {"rule_version": 1},
+                                                                  "things": {"rule_version": 1}}}})
+    store._insert("merges", [Merge(item=item.id, thing=whole.id, mention={}, method="name", rule_version=1,
+                                   at="t", aliases=[], codes=[]).model_dump(mode="json")])
+    with pytest.raises(ValueError):  # the item is still being read
+        store.next_rule_version()
+    gate.apply(store, item.id, "ready", by=None)
+
+    assert store.next_rule_version() == 2 and store.rule_version() == 2
+    assert store.all_things() == [] and [lk.id for lk in store.all_links()] == ["mine"]
+    assert [p.text for p in store.all_passages()] == ["t"]
+    steps = store.get_item(item.id).steps
+    assert (steps["passages"]["rule_version"], steps["things"]["rule_version"]) == (2, 1)
+    assert store.merges(item.id) == []

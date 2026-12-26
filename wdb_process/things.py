@@ -3,7 +3,8 @@ against the things already known, then store the item's links.
 
 Matching on arrival reads only what **the item's owner may read**: a thing with the same standard
 code is the same thing, and so is one that already holds the mention's name (T51); otherwise the
-closest things by meaning are candidates, and Claude decides "same" or "new". Every merge is logged
+closest things by meaning are candidates, and Claude decides "same" or "new". A part and its whole
+the item states never become one thing (architecture §4.4). Every merge is logged
 with enough to undo it, and a private item's names for an organisation thing wait in the log until
 the item is approved. This is the canonical-entity guard as code.
 """
@@ -23,7 +24,8 @@ from wdb_store.store import Store
 from .claude import Claude, ClaudeStopped, NoRecording, model
 from .describe import build_prompt
 from .embed import Embedder
-from .extract import SCHEMA as EXTRACT_SCHEMA, SYSTEM as EXTRACT_SYSTEM, ExtractError, check, format_blind, prompt, quoted
+from .extract import (SCHEMA as EXTRACT_SCHEMA, SYSTEM as EXTRACT_SYSTEM, ExtractError, check, format_blind,
+                      part_of, prompt, quoted)
 from .read import is_done, record
 
 CANDIDATES = 5
@@ -34,7 +36,8 @@ just found in a new item; its candidates are things already known that are close
 each mention, say which candidate is the same real-world entity (the same person, organisation, \
 place, project, publication, dataset, species or topic, under any name or language), or "" if \
 none is. Two different things that are merely alike (two districts, two species of one genus, a \
-project and its funder) are not the same. When unsure, answer ""."""
+project and its funder) are not the same, nor are a whole and its part (a platform and one country \
+deployment, a deployment and its app or pipeline). When unsure, answer ""."""
 
 MATCH_SCHEMA = {
     "type": "object",
@@ -86,15 +89,16 @@ def named(things: list[Thing], mention: dict) -> Thing | None:
 
     - Multiple matching things (homonyms such as Pemba in Mozambique vs Pemba Island in Zanzibar)
       return ``None`` so Claude disambiguates using descriptions.
-    - For ``place`` and ``person`` mentions without a confirming standard code, an alias-only match
-      also returns ``None`` so Claude checks descriptions rather than blind-merging homonyms.
+    - For ``place``, ``person`` and ``project`` mentions without a confirming standard code, an
+      alias-only match also returns ``None`` so Claude checks descriptions rather than blind-merging
+      homonyms, or a part that holds its whole's name (architecture §4.4).
     """
     hits = name_hits(things, mention)
     if len(hits) != 1:
         return None
     (hit,) = hits
     codes = set(mention["codes"])
-    if mention["category"] in ("place", "person") and not (codes & set(hit.codes)):
+    if mention["category"] in ("place", "person", "project") and not (codes & set(hit.codes)):
         if fold(mention["name"]) != fold(hit.name):
             return None
     return hit
@@ -119,14 +123,16 @@ def _merge(store: Store, item: Item, thing: Thing, mention: dict, method: str,
                             rule_version=store.rule_version(), at=_now(), aliases=aliases, codes=free))
 
 
-def things(store: Store, files, item_id: str, claude: Claude, embedder: Embedder) -> Item:
-    """Extract, match and link an item once per content, rule version and models; needs passages."""
+def things(store: Store, files, item_id: str, claude: Claude, embedder: Embedder,
+           *, force: bool = False) -> Item:
+    """Extract, match and link an item once per content, rule version and models, or again with
+    ``force``; needs passages."""
     item = store.get_item(item_id)
     rv = store.rule_version()
     want = {"content_hash": item.content_hash, "rule_version": rv,
             "model": model(store, "extract"),
             "match_model": model(store, "match"), "embedder": embedder.model}
-    if is_done(item, "things", want):
+    if not force and is_done(item, "things", want):
         return item
     if not is_done(item, "passages", {"content_hash": item.content_hash, "rule_version": rv}):
         raise RuntimeError(f"Item {item_id} has no passages under the current rule version.")
@@ -143,15 +149,17 @@ def things(store: Store, files, item_id: str, claude: Claude, embedder: Embedder
     mentions, relations, dropped = check(found, source)
 
     # 1. Same standard code, else a name already known → same thing, among what the owner may read.
+    # Merges wait until every mention is placed (step 4): mention → (thing, method, model).
     known = store.things(item.owner, "both")
     ids: list[str | None] = [None] * len(mentions)
+    merges: dict[int, tuple[Thing, str, str | None]] = {}
     for i, m in enumerate(mentions):
         if m["codes"] and (hit := store.things_by_codes(item.owner, m["codes"])):
             ids[i] = hit[0].id
-            _merge(store, item, hit[0], m, "code", None)
+            merges[i] = (hit[0], "code", None)
         elif by_name := named(known, m):
             ids[i] = by_name.id
-            _merge(store, item, by_name, m, "name", None)
+            merges[i] = (by_name, "name", None)
 
     # 2. Otherwise candidates by name-hits (for disambiguating homonyms/aliases) plus meaning,
     # inside what the owner may read, and Claude decides.
@@ -188,6 +196,16 @@ def things(store: Store, files, item_id: str, claude: Claude, embedder: Embedder
     # ponytail: two runs creating one name in the same instant still make two; Possible duplicates lists them.
     known = store.things(item.owner, "both")
     new: list[Thing] = []
+
+    def create(i: int) -> str:
+        m = mentions[i]
+        vector = vectors[i] if i in vectors else embedder([thing_text(m)], query=False)[0]
+        t = Thing(rule_version=rv, category=m["category"], name=m["name"], aliases=m["aliases"],
+                  codes=m["codes"], description=m["description"], embedding=vector, owners=[item.owner])
+        store.add_things([t])
+        new.append(t)
+        return t.id
+
     for i in rest:
         m = mentions[i]
         claimed = next((t for t in new if set(t.codes) & set(m["codes"])), None)
@@ -195,22 +213,28 @@ def things(store: Store, files, item_id: str, claude: Claude, embedder: Embedder
         unseen = [t for t in (*known, *new) if t.id not in rejected]
         if i in same:
             ids[i] = same[i].id
-            _merge(store, item, same[i], m, "model", matched_by)
+            merges[i] = (same[i], "model", matched_by)
         elif claimed:
             ids[i] = claimed.id
-            _merge(store, item, claimed, m, "code", None)
+            merges[i] = (claimed, "code", None)
         elif by_name := named(unseen, m):
             ids[i] = by_name.id
-            _merge(store, item, by_name, m, "name", None)
+            merges[i] = (by_name, "name", None)
         else:
-            t = Thing(rule_version=rv, category=m["category"], name=m["name"], aliases=m["aliases"],
-                      codes=m["codes"], description=m["description"], embedding=vectors[i],
-                      owners=[item.owner])
-            store.add_things([t])
-            new.append(t)
-            ids[i] = t.id
+            ids[i] = create(i)
 
-    # 4. Links: the item is about each thing; the things relate as the item states.
+    # 4. A part and its whole the item states are never one thing (architecture §4.4): the one merged
+    # into the other's thing is a thing of its own, the part when both were merged into a known one.
+    for r in relations:
+        s, o = r["subject"], r["object"]
+        if ids[s] == ids[o] and part_of(r["relation"], mentions[s]["category"], mentions[o]["category"]):
+            moved = s if s in merges else o
+            del merges[moved]
+            ids[moved] = create(moved)
+    for i, (thing, method, by) in merges.items():
+        _merge(store, item, thing, mentions[i], method, by)
+
+    # 5. Links: the item is about each thing; the things relate as the item states.
     passages = store.item_passages(item.id)
 
     def passage(quote: str) -> str | None:

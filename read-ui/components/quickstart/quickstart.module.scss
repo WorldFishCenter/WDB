@@ -100,6 +100,12 @@
   }
 }
 
+// The notice that a Claude API key is needed, when it is: as far below the lead as above the areas
+// (the notice's own bottom margin).
+.keyNotice {
+  margin-top: var(--wf-space-6);
+}
+
 .areas {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

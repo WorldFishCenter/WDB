@@ -28,7 +28,7 @@ R = TypeVar("R", bound=_Record)
 T = TypeVar("T")
 RRF_K = 60  # reciprocal rank fusion's usual constant
 COLLECTIONS = ("items", "passages", "things", "links", "removed_links", "merges", "settings",
-               "conversations", "dismissed_duplicates")
+               "conversations", "dismissed_duplicates", "claude_keys")
 RULE_VERSION = 1  # until settings names another
 FOUND = {"basis": {"$in": ["extracted", "inferred"]}}  # links processing found, not curated ones
 LISTED = ("text", "table", "steps", "versions")  # the bulk of an item: its page reads them, a list does not
@@ -251,7 +251,8 @@ class Store:
                                            rule_version=thing["rule_version"], at=_now(),
                                            aliases=[], codes=[]))], s)
 
-    # ---- system reads for processing and reports; a user's request never makes these ----
+    # ---- unscoped reads, for processing, reports and admin tools; a user's request reads by id only
+    # about an item it has opened (wdb_store.page), whose links and things follow the item ----
     def item_passages(self, item_id: str) -> list[Passage]:
         query = {"$and": [{"item": item_id}, {"rule_version": self.rule_version()}]}
         return [Passage.model_validate(d) for d in self._find("passages", query)]
@@ -296,6 +297,9 @@ class Store:
             self._delete("links", query, s)
             return True
         return self._run_tx(_do)
+
+    def removed_links(self, item_id: str) -> list[Link]:
+        return [Link.model_validate(d) for d in self._find("removed_links", {"item": item_id})]
 
     def removed_link(self, item_id: str, link_id: str) -> Link | None:
         docs = self._find("removed_links", {"$and": [{"_id": link_id}, {"item": item_id}]})
@@ -493,6 +497,49 @@ class Store:
             self._delete("items", {"_id": item_id}, s)
         self._run_tx(_do)
 
+    def unnamed_things(self, session: Any = None, *, skip: tuple[str, ...] = ()) -> list[dict]:
+        """The things no link, set-aside link or merge names (T56): reading an item again can leave
+        some behind, which questions and new mentions still find."""
+        named = {d[end] for coll in ("links", "removed_links")
+                 for d in self._find(coll, {}, session, skip=("quote",)) for end in ("subject", "object")}
+        named |= {d["thing"] for d in self._find("merges", {}, session, skip=("mention",))}
+        return self._find("things", {"_id": {"$nin": list(named)}}, session, skip=skip)
+
+    def drop_unnamed_things(self, ids: list[str]) -> list[str]:
+        """Delete those of ``ids`` that nothing names yet, in one transaction, and return them.
+        ``ValueError`` while an item is read: its new things have no links until it is done."""
+        def _do(s: Any) -> list[str]:
+            if self._find("items", {"state": State.PROCESSING.value}, s, skip=("text", "table", "steps")):
+                raise ValueError("An item is being read: delete once it is done.")
+            wanted = set(ids)
+            gone = [d["_id"] for d in self.unnamed_things(s, skip=("embedding",)) if d["_id"] in wanted]
+            self._delete("things", {"_id": {"$in": gone}}, s)
+            return gone
+        return self._run_tx(_do)
+
+    def next_rule_version(self) -> int:
+        """Start making every thing again (architecture §4.4), in one transaction, and return the new
+        rule version. Passages, curated links and the items' records of the steps before things move
+        to it; things and the links processing found stay in the old version, which no read sees, so
+        reading the items again makes them afresh. Merges undo things of the old version only, so
+        they are deleted. ``ValueError`` while an item is read."""
+        def _do(s: Any) -> int:
+            if self._find("items", {"state": State.PROCESSING.value}, s, skip=("text", "table", "steps")):
+                raise ValueError("An item is being read: start once it is done.")
+            old = self.rule_version()
+            new = old + 1
+            self._update("passages", {"rule_version": old}, {"$set": {"rule_version": new}}, s)
+            self._update("links", {"$and": [{"rule_version": old}, {"basis": "curated"}]},
+                         {"$set": {"rule_version": new}}, s)
+            for d in self._find("items", {}, s, skip=("text", "table")):
+                steps = {k: v | {"rule_version": new} if k != "things" and v.get("rule_version") == old else v
+                         for k, v in (d.get("steps") or {}).items()}
+                self._update("items", {"_id": d["_id"]}, {"$set": {"steps": steps}}, s)
+            self._delete("merges", {"rule_version": old}, s)
+            self._replace("settings", {"_id": "rule_version", "value": new}, s)
+            return new
+        return self._run_tx(_do)
+
     def save_move(self, item: Item) -> None:
         """Save a moved item and copy its visibility onto its passages and links, in one
         transaction; an organisation item makes the things it names organisation things.
@@ -664,6 +711,18 @@ class Store:
 
     def flag(self, conversation_id: str, turn: int, scorecard: bool) -> None:
         self._conversations.flag(conversation_id, turn, scorecard)
+
+    # ---- a person's own Claude API key, sealed (wdb_api.claude_key, T58): unversioned, as a conversation ----
+    def claude_key(self, user: str) -> dict | None:
+        docs = self._raw_find("claude_keys", {"_id": user})
+        return docs[0] if docs else None
+
+    def set_claude_key(self, user: str, sealed: str, hint: str) -> None:
+        self._raw_delete("claude_keys", {"_id": user})
+        self._raw_insert("claude_keys", [{"_id": user, "sealed": sealed, "hint": hint, "added": _now()}])
+
+    def delete_claude_key(self, user: str) -> None:
+        self._raw_delete("claude_keys", {"_id": user})
 
     def _read(self, coll: str, model: type[R], user: str, scope: Scope, match: dict, *,
               owner_field: str = "owner", versioned: bool = True, skip: tuple[str, ...] = ()) -> list[R]:

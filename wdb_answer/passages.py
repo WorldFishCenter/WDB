@@ -6,13 +6,16 @@ refusal."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from wdb_contract import Answer, CitationB, Claim, UnansweredCode, refusal
 from wdb_process.claude import Claude, NoRecording
 from wdb_process.embed import Embedder, Reranker
+from wdb_process.extract import PART_OF, part_of
 from wdb_store.models import Item, Passage, Scope, Thing
 from wdb_store.store import Store
 
-from .cite import RULES, flat, label, sentences, source_name, verify_cited_blocks
+from .cite import RULES, flat, ideas, label, sentences, source_name, verify_cited_blocks
 
 CANDIDATES = 30
 TOP_K = 8
@@ -44,7 +47,22 @@ def search(store: Store, user: str, scope: Scope, question: str, embedder: Embed
     return top, items
 
 
-def _location(p: Passage) -> str:
+def with_parts(store: Store, user: str, scope: Scope, ids: list[str]) -> list[str]:
+    """``ids`` and the things below them through "part of" in scope, at any depth (architecture
+    §4.4): one narrow read per level, never the whole graph."""
+    seen, frontier = dict.fromkeys(ids), set(ids)
+    while frontier:
+        lks = [lk for lk in store.links(user, scope, touching_things=sorted(frontier))
+               if lk.relation == PART_OF and lk.object in frontier]
+        cat = {t.id: t.category for t in store.things(user, scope, brief=True, thing_ids={lk.subject for lk in lks}
+                                                      | {lk.object for lk in lks})}
+        frontier = {lk.subject for lk in lks if lk.subject not in seen
+                    and part_of(lk.relation, cat.get(lk.subject, ""), cat.get(lk.object, ""))}
+        seen.update(dict.fromkeys(sorted(frontier)))
+    return list(seen)
+
+
+def location(p: Passage) -> str:
     return ", ".join(f"{k} {v}" for k, v in p.location.items()) if p.location else ""
 
 
@@ -68,7 +86,8 @@ def gate(store: Store, user: str, scope: Scope, hits: list[tuple[Passage, float]
     if absent:
         return UnansweredCode.NO_COVERAGE, f"the knowledge base holds nothing on {', '.join(absent)}"
     if things:
-        ids = [t.id for t in things]
+        # An item about one of a named thing's parts is about it too (architecture §4.4).
+        ids = with_parts(store, user, scope, [t.id for t in things])
         about = {lk.item for lk in store.links(user, scope, touching_things=ids)}
         # A passage naming the thing counts too, so a link extraction missed cannot refuse it.
         names = {flat(n) for t in things for n in (t.name, *t.aliases) if n.strip()}
@@ -79,12 +98,32 @@ def gate(store: Store, user: str, scope: Scope, hits: list[tuple[Passage, float]
     return None
 
 
+@dataclass(frozen=True)
+class Evidence:
+    """The passages Mode B may answer from, ideas left out (architecture §7), or why it must refuse:
+    answering and the Claude connector both read it."""
+    hits: list[tuple[Passage, float]]           # best first, with their reranker scores
+    items: dict[str, Item]                      # the brief items they are from
+    refused: tuple[UnansweredCode, str] | None
+
+
+def evidence(store: Store, user: str, scope: Scope, question: str, things: list[Thing], missing: list[dict],
+             embedder: Embedder, reranker: Reranker, exclude: frozenset[str] = frozenset()) -> Evidence:
+    """The best passages for ``question`` that ``user`` may read in ``scope``. ``things`` and
+    ``missing``: what the question names, found and not, which the coverage check needs.
+    ``exclude``: other items that are never evidence (a consultation's own item)."""
+    hits, items = search(store, user, scope, question, embedder, reranker, k=TOP_K,
+                         exclude=exclude | ideas(store, user, scope))
+    return Evidence(hits, items, gate(store, user, scope, hits, things, missing, items))
+
+
 def answer(store: Store, user: str, scope: Scope, question: str, things: list[Thing], missing: list[dict],
            embedder, reranker, claude: Claude, exclude: frozenset[str] = frozenset()) -> Answer:
-    hits, items = search(store, user, scope, question, embedder, reranker, k=TOP_K, exclude=exclude)
-    if why := gate(store, user, scope, hits, things, missing, items):
-        return refusal(question, "B", *why)
+    ev = evidence(store, user, scope, question, things, missing, embedder, reranker, exclude)
+    if ev.refused:
+        return refusal(question, "B", *ev.refused)
 
+    hits, items = ev.hits, ev.items
     passages = [p for p, _ in hits]
     results = [{"type": "search_result", "source": f"passage-{i}", "title": label(items[p.item]),
                 "content": [{"type": "text", "text": p.text}], "citations": {"enabled": True}}
@@ -98,7 +137,7 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
     def _cite(idx: int, quote: str) -> CitationB:
         p = passages[idx]
         item = items[p.item]
-        return CitationB(source_file=source_name(item), note="", location=_location(p),
+        return CitationB(source_file=source_name(item), note="", location=location(p),
                          quote=quote, nodes=(), item=item.id, title=item.title, as_of=item.as_of)
 
     pieces = verify_cited_blocks(blocks, [p.text for p in passages], _cite)

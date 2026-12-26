@@ -1,26 +1,29 @@
-# WDB 1.0.2
+# WDB 1.1.0
 
-Easier onboarding for new colleagues, cleaner mobile navigation, a smoother and more explorable
-knowledge Map, and the ability to stop an answer in progress.
+Ask WDB from Claude, on the web, the desktop app or your phone, with the same sources and the same
+rules on who sees what. Ask in WDB stays as it is, and now runs on your own Claude API key.
 
-* **NEW Quickstart guide and checklist.** First-time visitors see a short welcome overview on Ask
-  and a non-blocking sidebar checklist that ticks off automatically as they explore (returning
-  users skip the popup). Reopen Quickstart anytime from the **`?`** button in the top bar.
-* **NEW Explore connections on an upgraded Map.** Smooth interactive map with translucent topic
-  frames, floating hover previews for things and links, clickable lines to read the exact quote
-  behind a connection, a 1-click **Focus view** that arranges one thing's direct and 2-step
-  neighbours in concentric rings, and **Find how two things connect** to trace the shortest path
-  between any two things.
-* **NEW Jump from an item straight to the Map.** Open any item page and click **See on Map** to
-  highlight everything that item mentions.
-* **NEW Stop answering anytime.** Click **Stop** while WDB is working to cancel the request and
-  return your message (and any attached draft) straight to the box so you can edit or resend.
-* **IMPROVED Mobile navigation and Map controls.** Smaller screens now use a clean top bar with a
-  slide-over navigation drawer (including theme switching and admin counts). On the Map, category
-  filters gain **Clear all** / **Select all**, depth controls use plainer wording (**Direct** /
-  **Up to 2 steps**), and unlinked or cross-cluster links can be toggled cleanly from the canvas.
-* **FIXED Approving multiple items together.** Batch approvals in Review no longer collide when
-  selected items share topics or organisations.
+* **NEW Ask in Claude.** Under the question box, **Ask in Claude** shows how to add WDB to your own
+  Claude once: the address to copy, WDB's answer rules to download, and the privacy setting to turn
+  off. Claude then looks things up in WDB and cites every fact with a link back to its item here.
+* **NEW Bring a draft to Claude.** Ask Claude what WDB holds on your proposal or concept note:
+  datasets on its places and species, people and partners, related projects and what is missing,
+  with colleagues' ideas shown apart, never as evidence.
+* **NEW A guide to WDB in Claude** ([WDB_IN_CLAUDE.md](WDB_IN_CLAUDE.md)): setting up, asking,
+  reading an answer's sources, and privacy.
+* **NEW Your own Claude API key.** WDB answers your questions and reads what you add with your own
+  Claude API key: add it once, from the notice Ask and Add show until you do or from your account
+  menu (**Claude API key**). WDB keeps it encrypted and never shows it again ([USER_GUIDE.md](USER_GUIDE.md#your-claude-api-key)).
+* **IMPROVED Undo a wrong match at any time.** Admins see on an item's page which names WDB took
+  for things it already knew, and undo a wrong one, after approval too, not only while reviewing.
+* **IMPROVED Duplicates across kinds.** One name filed under two kinds, such as a project and a
+  dataset, now shows on the admins' Duplicates page and can be merged and undone.
+* **IMPROVED Projects and their parts.** A platform and what lives within it, such as a country's
+  deployment, its pipeline and its dashboard, are now kept apart and joined by "part of", so a
+  question about the whole also finds what its parts say.
+* **FIXED Connections join the right things.** In an item that names many things, a connection could
+  join the thing listed next to the right one. It now joins the things its quote names, and every
+  item was read again.
 
 ---
 

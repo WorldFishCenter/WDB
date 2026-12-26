@@ -28,6 +28,8 @@ import {
   isCurrentPath,
   sectionLabel,
 } from "./MobileNav";
+import { ClaudeDialog } from "./ClaudeDialog";
+import { ClaudeKeyDialog, openClaudeKey } from "./ClaudeKeyDialog";
 import { WelcomeDialog } from "./quickstart/WelcomeDialog";
 import { SearchPalette } from "./search/SearchPalette";
 import { ThemeMenu } from "./ThemeMenu";
@@ -172,7 +174,11 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
             </button>
             <ThemeMenu />
           </span>
-          <UserButton />
+          <UserButton>
+            <UserButton.MenuItems>
+              <UserButton.Action label="Claude API key" labelIcon={<Icon name="lock" size={16} />} onClick={openClaudeKey} />
+            </UserButton.MenuItems>
+          </UserButton>
           <button
             type="button"
             className={`${styles.iconBtn} ${styles.mobileMenuBtn}`}
@@ -188,6 +194,8 @@ export function Header({ health, status }: { health?: Health | null; status?: Re
       </header>
       <SearchPalette open={searching} onClose={() => setSearching(false)} />
       {health === undefined && <WelcomeDialog />}
+      <ClaudeDialog />
+      <ClaudeKeyDialog />
       <MobileNav
         open={navOpen}
         onClose={() => setNavOpen(false)}

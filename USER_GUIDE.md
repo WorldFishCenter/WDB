@@ -1,6 +1,6 @@
 # Using the WorldFish Digital Brain
 
-![Version](https://img.shields.io/badge/version-1.0.2-blue) · [CHANGELOG](CHANGELOG.md)
+![Version](https://img.shields.io/badge/version-1.1.0-blue) · [CHANGELOG](CHANGELOG.md)
 
 The Digital Brain (WDB) is a web app. You sign in with your email (you need an invitation: ask an
 admin), then **ask** questions and talk through your own work in one conversation window, browse
@@ -9,6 +9,28 @@ you are an admin, **review** what others share. **Search** from any page. The **
 top bar opens a short **Quickstart** overview anytime (new users also see a small checklist in the
 sidebar that hides once finished), and **About** explains how WDB reads items and answers, who sees
 what, how it is checked and its limits. Nothing needs installing.
+
+## Your Claude API key
+
+WDB uses Claude to answer and to read what people add, and it does so with **your own Claude API
+key**: before you ask or add anything, add yours once. Until you do, Ask, Add and the Quickstart
+say so, with an **Add your key** button; you can also open your account menu (your picture, top
+right) and choose **Claude API key**.
+
+1. In the [Claude Console](https://platform.claude.com/keys/api-keys), open **API keys** and create a
+   key linked to you, for one workspace ([Anthropic's steps](https://platform.claude.com/docs/en/get-api-key)).
+2. Make sure that workspace's organisation has credit: Anthropic bills it for every question you ask
+   and every item you add.
+3. Paste the key in WDB and press **Save key**.
+
+WDB checks the key with Anthropic, keeps it encrypted, and never shows it again, here or anywhere: the
+dialog shows only its last four characters. **Replace** it with another key, or **Remove key**, at
+any time. What you ask runs on your key; an item you add is read on yours, including when it is read
+again later (a new version, or a link that changed). If Claude refuses your key (a wrong key, or no
+credit left), WDB says so instead of answering; fix it in the Console, then try again.
+
+Asking WDB from Claude itself ([WDB in Claude](WDB_IN_CLAUDE.md)) needs no API key: it runs on your
+Claude plan.
 
 ## Ask
 
@@ -51,6 +73,10 @@ Under every answer and reply:
   **Send feedback**. An admin then sees that one answer: your message, WDB's answer and your reason,
   never the rest of the conversation or who you are. The form says so before you send. **Withdraw**
   takes the feedback back.
+
+**Ask in Claude**, under the question box, shows how to ask WDB from your own Claude instead, on the
+web, the desktop app or your phone: the same knowledge base and the same rules on who sees what,
+every fact cited with a link back to its item here. See [Using WDB in Claude](WDB_IN_CLAUDE.md).
 
 ## Search everywhere
 
@@ -160,7 +186,7 @@ state is shown in words:
 | Waiting for review | you shared it; an admin will look at it |
 | Returned to you | an admin sent it back with a reason; fix it and share again |
 | In the organisation | approved: everyone's answers can use it |
-| Could not be read | the item page says why; **Try again** reads it again (when WDB's AI service was down), or add a fixed copy |
+| Could not be read | the item page says why; **Try again** reads it again (when WDB's AI service was down, or once your [Claude API key](#your-claude-api-key) works), or add a fixed copy |
 
 On your own item you can correct its title and summary.
 
@@ -180,7 +206,9 @@ after.
 relate ("works in", "funds") and why. It is shown and cited with your name and the date, and
 answers treat it as stated. You can edit or remove it while you can edit the item; once the item
 is in the organisation, an admin can. A connection is about what things are, never a file's shape
-or format.
+or format. **Part of**, offered in the relation box, joins a project to the project it belongs to
+(a country deployment to its platform, a pipeline to its deployment): a question about the whole
+then reads what is known about the part.
 
 **As of**, at the top of an item's page, says when its content is from: the source's own date when
 WDB knows it (a repository's last change, a web page's last update, or the date the item states),
@@ -258,7 +286,8 @@ each tab: **To review** and **Deleted**. Each item shows its name, the start of 
 shared it and when; narrow the list by **Type**, **Shared by** or **Shared** (when). Open an item to
 check the summary, the connections and, for a dataset, what one row records; take off any that is
 wrong (**Not about this**, **Not right**; **Undo** puts it back), undo a wrong match (two different things taken for one), then **approve** it or
-**return** it with a reason the owner will see. To approve several at once, tick them (or **Select
+**return** it with a reason the owner will see. A wrong match found later is undone from the item's
+page too, once it is the organisation's. To approve several at once, tick them (or **Select
 all**) and press **Approve**: each is approved on its own and kept in its history; one that cannot
 be approved stays ticked, with the reason.
 
@@ -288,8 +317,9 @@ into the scorecard in the knowledge base yourself: scorecard questions never go 
 The **Duplicates** page lists what may be the same, and merges nothing by itself. It takes up to
 half a minute to look. **Things** pairs two things that share a name (case, accents and punctuation
 aside) or mean nearly the same, with how alike they are; only things the same people can read are
-paired. Press **Keep this one** on the one to keep: the other's names, codes and connections move to
-it and the other goes. **Merged** lists those merges; **Undo** puts the other thing back as it was.
+paired. One name filed under two kinds (a project and a dataset, say) is paired too. Press
+**Keep this one** on the one to keep: it keeps its kind, the other's names, codes and connections
+move to it and the other goes. **Merged** lists those merges; **Undo** puts the other thing back as it was.
 **Items** pairs items that share most of their wording or summary, such as two versions of a report
 or the PDF and Word file of one text; items are never merged, so open the copy and delete it.
 

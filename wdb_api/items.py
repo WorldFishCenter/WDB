@@ -21,19 +21,21 @@ from pydantic import BaseModel
 from wdb_answer import Backends
 from wdb_process import process
 from wdb_process.duplicates import cached_duplicates, claim_refresh, peek_counts, release_refresh
-from wdb_process.extract import format_blind
+from wdb_process.extract import curated_link, dataset_grain
 from wdb_process.receive import Unreadable, receive, receive_link
 from wdb_process.refresh import display_name, is_version_name, refresh, version_name
 from wdb_process.things import undo_merge
 from wdb_store import gate
 from wdb_store.files import object_path
 from wdb_store.gate import Caller
-from wdb_store.models import Item, ItemType, Link, State, Thing, kind_of
+from wdb_store.models import Item, ItemType, Link, State, kind_of
+from wdb_store.page import item_page, public_thing
 from wdb_store.store import Store
 
 from . import catalog
 from .auth import Caller as Who, Role, authorized_origins, current_user, from_queue
 from .catalog import Browse
+from .claude_key import NO_KEY, own_claude, with_own_key
 from .wiring import BackendsDep, FilesDep, StoreDep, backends
 
 
@@ -42,6 +44,15 @@ def _caller(who: Annotated[Who, Depends(current_user)]) -> Caller:
 
 
 By = Annotated[Caller, Depends(_caller)]
+
+
+def _admin(by: By) -> Caller:
+    if not by.admin:
+        raise HTTPException(403, "Only an admin may do this.")
+    return by
+
+
+Admin = Annotated[Caller, Depends(_admin)]
 router = APIRouter()
 
 
@@ -55,12 +66,6 @@ def _item(item: Item) -> dict:
 def _row(item: Item, by: Caller) -> dict:
     """An item in a list, with what the reader may do with it (the type picker needs ``edit``)."""
     return _item(item) | {"can": asdict(gate.allowed(item, by))}
-
-
-def _thing(t: Thing) -> dict:
-    # Never owners (who has private items about it) nor the embedding.
-    return t.model_dump(mode="json", by_alias=False, include={"id", "category", "name", "aliases",
-                                                              "codes", "description", "visibility"})
 
 
 def _link(link: Link) -> dict:
@@ -77,8 +82,15 @@ def _open(store: Store, by: Caller, item_id: str) -> Item:
 
 
 def _process(b: Backends, item_id: str, last: bool = True) -> Item | None:
-    """Without a queue nothing retries, so every try is the last."""
-    return process(b.store, b.files, item_id, b.claude, b.embedder, last=last)
+    """Read with its owner's own Claude API key (T58): without one, the item fails saying so.
+    Without a queue nothing retries, so every try is the last."""
+    item = b.store.get_item(item_id)
+    own = own_claude(b, item.owner) if item else b
+    if own is None:
+        if item.state is not State.PROCESSING:
+            return item
+        return gate.apply(b.store, item_id, "fail", by=None, note=f"{NO_KEY} Then try again.")
+    return process(own.store, own.files, item_id, own.claude, own.embedder, last=last)
 
 
 def _enqueue(b: Backends, item_id: str, tasks: BackgroundTasks) -> None:
@@ -109,7 +121,9 @@ class AddBody(BaseModel):
 @router.post("/items")
 def add(body: AddBody, b: BackendsDep, by: By, tasks: BackgroundTasks) -> dict:
     """Add something. A file returns where the browser uploads it; a link, note or idea is
-    processed at once. The same content the user can already see returns that item instead."""
+    processed at once. The same content the user can already see returns that item instead.
+    Without a Claude API key of their own nothing is added: WDB could not read it."""
+    with_own_key(b, by.user)
     try:
         if body.kind == "file":
             if not (body.name and body.hash and body.size):
@@ -139,7 +153,7 @@ def add(body: AddBody, b: BackendsDep, by: By, tasks: BackgroundTasks) -> dict:
 def uploaded(item_id: str, b: BackendsDep, by: By, tasks: BackgroundTasks) -> dict:
     """The browser finished uploading the original: process it."""
     item = _open(b.store, by, item_id)
-    if item.owner != by.user or item.state is not State.PROCESSING or not item.file:
+    if not gate.allowed(item, by).upload:
         raise HTTPException(409, "Nothing is waiting for an upload here.")
     _enqueue(b, item.id, tasks)
     return {"item": _item(item)}
@@ -244,12 +258,10 @@ UPLOADED_DAYS = 30  # how far back Review lists new versions people uploaded
 
 
 @router.get("/refreshes")
-def refreshes(store: StoreDep, by: By) -> dict:
+def refreshes(store: StoreDep, by: Admin) -> dict:
     """Admin: when the weekly check last ran (None before its first run), the links whose last check
     found a change or could not reach them, and the new versions people uploaded in the last
     :data:`UPLOADED_DAYS` days (none waits for review), latest first."""
-    if not by.admin:
-        raise HTTPException(403, "Only an admin sees what changed.")
     items = store.open_items(by.user, True, brief=True)
     checked = [i for i in items if i.refresh.get("at")]
     found = [i for i in checked if i.refresh.get("outcome") in ("changed", "failed")]
@@ -264,11 +276,9 @@ def refreshes(store: StoreDep, by: By) -> dict:
 
 
 @router.post("/requeue")
-def requeue(b: BackendsDep, by: By, tasks: BackgroundTasks, minutes: int = 60) -> dict:
+def requeue(b: BackendsDep, by: Admin, tasks: BackgroundTasks, minutes: int = 60) -> dict:
     """An admin reads again the items left being read for over ``minutes`` (an attempt takes at
     most 15)."""
-    if not by.admin:
-        raise HTTPException(403, "Only an admin re-queues items.")
     since = datetime.now(timezone.utc) - timedelta(minutes=minutes)
     stuck = [i.id for i in b.store.open_items(by.user, True, brief=True, state=State.PROCESSING.value)
              if datetime.fromisoformat(i.history[-1].at) < since]
@@ -305,7 +315,7 @@ def search(store: StoreDep, by: By, q: str = "", limit: Annotated[int, Query(ge=
     return {
         "items": [_row(i, by) for i in found.items],
         "total_items": found.total_items,
-        "things": [_thing(t) for t in found.things],
+        "things": [public_thing(t) for t in found.things],
         "conversations": [{"id": c.id, "title": c.title, "created": c.created} for c in found.conversations],
     }
 
@@ -317,12 +327,10 @@ def overview(f: Annotated[Browse, Query()], store: StoreDep, by: By) -> dict:
 
 
 @router.get("/review")
-def review(store: StoreDep, by: By,
+def review(store: StoreDep, by: Admin,
            state: Literal["pending", "deleted", "processing"] = "pending") -> list[dict]:
     """The admin queue: items waiting to join the organisation, deleted ones, or the ones being
     read (so the admin sees which are stuck), oldest first."""
-    if not by.admin:
-        raise HTTPException(403, "Only an admin reviews.")
     items = store.open_items(by.user, True, brief=True, state=state)
     return [_row(i, by) for i in sorted(items, key=lambda i: i.history[-1].at)]
 
@@ -330,18 +338,17 @@ def review(store: StoreDep, by: By,
 @router.get("/items/{item_id}")
 def page(item_id: str, store: StoreDep, by: By) -> dict:
     """An item's page: its description, the links found and the things they name, its merges."""
-    item = _open(store, by, item_id)
-    links = store.item_links(item.id)
-    ends = list({e for l in links for e in (l.subject, l.object)} - {item.id})
-    mine = by.admin or by.user == item.owner
+    try:
+        p = item_page(store, by, item_id)
+    except LookupError:
+        raise HTTPException(404, "No such item.") from None
     return {
-        "item": _item(item),
-        "links": [_link(l) | {"can_remove": gate.can_remove_link(item, l, by)} for l in links],
-        "things": {t.id: _thing(t) for t in store.things_by_ids(ends)},
+        "item": _item(p.item),
+        "links": [_link(l) | {"can_remove": gate.can_remove_link(p.item, l, by)} for l in p.links],
+        "things": {t.id: public_thing(t) for t in p.things},
         "merges": [m.model_dump(mode="json", by_alias=False, include={
-            "id", "thing", "mention", "method", "model", "at", "applied"})
-                   for m in store.merges(item.id)] if mine else [],
-        "can": asdict(gate.allowed(item, by)),
+            "id", "thing", "mention", "method", "model", "at", "applied"}) for m in p.merges],
+        "can": asdict(p.can),
     }
 
 
@@ -351,7 +358,7 @@ def graph(store: StoreDep, by: By) -> dict:
     mention it (an item's "about" links, and the links it states between things), ideas included."""
     data = catalog.graph_data(store, by)
     return {
-        "things": [_thing(t) | {"items": item_ids} for t, item_ids in data.things],
+        "things": [public_thing(t) | {"items": item_ids} for t, item_ids in data.things],
         "links": [_link(lk) | {"item": lk.item} for lk in data.links],
         "items": {i: {"title": item.title, "kind": item.kind} for i, item in data.items.items()},
     }
@@ -387,11 +394,10 @@ def edit(item_id: str, body: EditBody, store: StoreDep, by: By) -> dict:
         raise HTTPException(403, "You cannot edit this item now.")
     fields = body.model_dump(exclude_none=True)
     if "grain" in fields:
-        if item.table is None:
-            raise HTTPException(400, "Only a dataset has a grain.")
-        if why := format_blind(fields["grain"], relation=False):
-            raise HTTPException(400, f"Say what one row records, not the table's shape: {why}.")
-        fields |= {"grain": fields["grain"].strip() or None, "grain_by": by.name or by.user}
+        try:
+            fields |= {"grain": dataset_grain(fields["grain"], item), "grain_by": by.name or by.user}
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
     if "type" in fields:
         fields |= {"kind": kind_of(fields["type"]), "type_by": by.name or by.user}
     if fields:
@@ -411,7 +417,7 @@ def linkable(item_id: str, store: StoreDep, by: By, q: str = "") -> list[dict]:
     """Things a curated link on this item may join, whose name or other names hold ``q``; with no
     ``q``, the things the item already links."""
     item = _editable(store, by, item_id)
-    return [_thing(t) for t in catalog.linkable_things(store, item, q=q)]
+    return [public_thing(t) for t in catalog.linkable_things(store, item, q=q)]
 
 
 class CuratedBody(BaseModel):
@@ -421,27 +427,22 @@ class CuratedBody(BaseModel):
     note: str
 
 
-def _curated(store: Store, by: Caller, item: Item, body: CuratedBody, **fields) -> Link:
-    relation, note = body.relation.strip(), body.note.strip()
-    if not (relation and note):
-        raise HTTPException(400, "A connection needs a relation and a note saying why.")
-    if body.subject == body.object:
-        raise HTTPException(400, "A connection joins two different things.")
-    if why := format_blind(relation, relation=True):
-        raise HTTPException(400, f"Not a connection WDB keeps: {why}.")
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-    return Link(rule_version=store.rule_version(), subject=body.subject, relation=relation,
-                object=body.object, note=note, basis="curated", model="", author=by.user,
-                author_name=by.name, at=now, **fields)
+def _put(store: Store, by: Caller, item: Item, body: CuratedBody, **fields) -> Link:
+    """Keep a person's connection on ``item``: 400 saying why when its rules or the store refuse it."""
+    try:
+        link = curated_link(store, body.subject, body.relation, body.object, body.note,
+                            author=by.user, author_name=by.name, **fields)
+        store.put_curated_link(item.id, link)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    return link
 
 
 @router.post("/items/{item_id}/links")
 def add_link(item_id: str, body: CuratedBody, store: StoreDep, by: By) -> dict:
     """The owner or an admin adds a connection the item does not state in words (T24)."""
     item = _editable(store, by, item_id)
-    link = _curated(store, by, item, body)
-    _put(store, item, link)
-    return {"link": _link(link)}
+    return {"link": _link(_put(store, by, item, body))}
 
 
 @router.patch("/items/{item_id}/links/{link_id}")
@@ -450,16 +451,7 @@ def edit_link(item_id: str, link_id: str, body: CuratedBody, store: StoreDep, by
     item = _editable(store, by, item_id)
     if not any(lk.id == link_id and lk.basis == "curated" for lk in store.item_links(item.id)):
         raise HTTPException(404, "No such curated link on this item.")
-    link = _curated(store, by, item, body, id=link_id)
-    _put(store, item, link)
-    return {"link": _link(link)}
-
-
-def _put(store: Store, item: Item, link: Link) -> None:
-    try:
-        store.put_curated_link(item.id, link)
-    except ValueError as e:
-        raise HTTPException(400, str(e)) from e
+    return {"link": _link(_put(store, by, item, body, id=link_id))}
 
 
 class MoveBody(BaseModel):
@@ -522,11 +514,17 @@ def restore_link(item_id: str, link_id: str, store: StoreDep, by: By) -> dict:
     return {"restored": link_id}
 
 
-def _refresh_duplicates_bg(request: Request, store: Store, key: tuple) -> None:
+def _reviewer(b: Backends, admin: str):
+    """Claude for the duplicates review, on the admin's own key; without one the candidates stand unreviewed."""
+    own = own_claude(b, admin)
+    return own.claude if own else None
+
+
+def _refresh_duplicates_bg(request: Request, store: Store, key: tuple, admin: str) -> None:
     """Recompute the duplicates cache in the background; never raises into the ASGI server."""
     try:
         b = backends(request)
-        cached_duplicates(b.store, b.embedder, files=b.files, claude=b.claude)
+        cached_duplicates(b.store, b.embedder, files=b.files, claude=_reviewer(b, admin))
     except Exception:
         logging.getLogger("wdb_api.items").warning("background duplicate scan failed", exc_info=True)
     finally:
@@ -534,28 +532,24 @@ def _refresh_duplicates_bg(request: Request, store: Store, key: tuple) -> None:
 
 
 @router.get("/admin/counts")
-def admin_counts(request: Request, store: StoreDep, by: By, tasks: BackgroundTasks) -> dict:
+def admin_counts(request: Request, store: StoreDep, by: Admin, tasks: BackgroundTasks) -> dict:
     """Admin: counts for header notification badges (items waiting for review, and possible
     duplicates from the versioned cache). When the store changed since the last duplicate scan,
     returns the last cached count immediately and refreshes the cache in the background."""
-    if not by.admin:
-        raise HTTPException(403, "Only an admin sees review and duplicate counts.")
     review_n = len(store.open_items(by.user, True, brief=True, state=State.PENDING.value))
     dup_n, fresh, key = peek_counts(store)
     if not fresh:
         can_run = request.app.state.backends is not None or request.app.state.backend_mode == "live"
         if can_run and claim_refresh(store, key):
-            tasks.add_task(_refresh_duplicates_bg, request, store, key)
+            tasks.add_task(_refresh_duplicates_bg, request, store, key, by.user)
     return {"review": review_n, "duplicates": dup_n, "duplicates_stale": not fresh}
 
 
 @router.get("/duplicates")
-def duplicates(b: BackendsDep, by: By) -> dict:
+def duplicates(b: BackendsDep, by: Admin) -> dict:
     """An admin's list of things and items that may be the same (T51), dismissed pairs, and the
     merges of two things that stand, to undo. Nothing merges by itself."""
-    if not by.admin:
-        raise HTTPException(403, "Only an admin reviews duplicates.")
-    found = cached_duplicates(b.store, b.embedder, files=b.files, claude=b.claude)
+    found = cached_duplicates(b.store, b.embedder, files=b.files, claude=_reviewer(b, by.user))
     merged = b.store.thing_merges()
     raw_dismissed = b.store.dismissed_duplicates()
     thing_ids = list({m.thing for m in merged}
@@ -581,11 +575,11 @@ def duplicates(b: BackendsDep, by: By) -> dict:
     pair_thing_ids = {t.id for p in found["things"] for t in (p["a"], p["b"])}
     item_counts = b.store.thing_item_counts(pair_thing_ids)
     return {
-        "things": [p | {"a": _thing(p["a"]) | {"items": item_counts.get(p["a"].id, 0)},
-                        "b": _thing(p["b"]) | {"items": item_counts.get(p["b"].id, 0)}}
+        "things": [p | {"a": public_thing(p["a"]) | {"items": item_counts.get(p["a"].id, 0)},
+                        "b": public_thing(p["b"]) | {"items": item_counts.get(p["b"].id, 0)}}
                    for p in found["things"]],
         "items": [p | {"a": _item(p["a"]), "b": _item(p["b"])} for p in found["items"]],
-        "merged": [{"id": m.id, "kept": _thing(things_by_id[m.thing]) if m.thing in things_by_id else None,
+        "merged": [{"id": m.id, "kept": public_thing(things_by_id[m.thing]) if m.thing in things_by_id else None,
                     "gone": {k: m.mention[k] for k in ("name", "category")}, "at": m.at}
                    for m in merged],
         "dismissed": dismissed,
@@ -599,10 +593,8 @@ class DismissBody(BaseModel):
 
 
 @router.post("/duplicates/dismiss")
-def dismiss_duplicate(body: DismissBody, store: StoreDep, by: By) -> dict:
+def dismiss_duplicate(body: DismissBody, store: StoreDep, by: Admin) -> dict:
     """An admin says two things or items are NOT duplicates: keep both and hide the pair."""
-    if not by.admin:
-        raise HTTPException(403, "Only an admin dismisses duplicates.")
     try:
         doc = store.dismiss_duplicate(body.kind, body.a, body.b, by.user)
     except ValueError as e:
@@ -611,10 +603,8 @@ def dismiss_duplicate(body: DismissBody, store: StoreDep, by: By) -> dict:
 
 
 @router.delete("/duplicates/dismiss/{dismissal_id}")
-def undismiss_duplicate(dismissal_id: str, store: StoreDep, by: By) -> dict:
+def undismiss_duplicate(dismissal_id: str, store: StoreDep, by: Admin) -> dict:
     """Restore a dismissed duplicate pair."""
-    if not by.admin:
-        raise HTTPException(403, "Only an admin restores dismissed duplicates.")
     try:
         store.undismiss_duplicate(dismissal_id)
     except LookupError as e:
@@ -623,15 +613,13 @@ def undismiss_duplicate(dismissal_id: str, store: StoreDep, by: By) -> dict:
 
 
 @router.delete("/things/{thing_id}/aliases")
-def remove_thing_alias(thing_id: str, alias: str, store: StoreDep, by: By) -> dict:
+def remove_thing_alias(thing_id: str, alias: str, store: StoreDep, by: Admin) -> dict:
     """Admin: remove a misplaced alias from a thing."""
-    if not by.admin:
-        raise HTTPException(403, "Only an admin edits thing aliases.")
     try:
         thing = store.remove_thing_alias(thing_id, alias)
     except (LookupError, ValueError) as e:
         raise HTTPException(404, str(e)) from e
-    return {"thing": _thing(thing)}
+    return {"thing": public_thing(thing)}
 
 
 class MergeBody(BaseModel):
@@ -639,11 +627,9 @@ class MergeBody(BaseModel):
 
 
 @router.post("/things/{thing_id}/merge")
-def merge_things(thing_id: str, body: MergeBody, store: StoreDep, by: By) -> dict:
+def merge_things(thing_id: str, body: MergeBody, store: StoreDep, by: Admin) -> dict:
     """An admin says two things are one (T51): ``other`` goes and all it had moves to this thing.
     Undone at ``POST /merges/{id}/undo``."""
-    if not by.admin:
-        raise HTTPException(403, "Only an admin merges things.")
     try:
         merge = store.merge_things(thing_id, body.other, by.user)
     except LookupError as e:
@@ -654,14 +640,12 @@ def merge_things(thing_id: str, body: MergeBody, store: StoreDep, by: By) -> dic
 
 
 @router.post("/merges/{merge_id}/undo")
-def undo(merge_id: str, b: BackendsDep, by: By) -> dict:
+def undo(merge_id: str, b: BackendsDep, by: Admin) -> dict:
     """An admin undoes a wrong merge from the item's merge log, or a merge of two things."""
-    if not by.admin:
-        raise HTTPException(403, "Only an admin undoes merges.")
     try:
         thing = undo_merge(b.store, b.embedder, merge_id, by.user)
     except LookupError as e:
         raise HTTPException(404, str(e)) from e
     except ValueError as e:
         raise HTTPException(409, str(e)) from e
-    return {"thing": _thing(thing)}
+    return {"thing": public_thing(thing)}

@@ -49,6 +49,11 @@ update it in the same change. `read-ui/fixtures/*.json` must be the current wire
 Give every refusal an `UnansweredCode` (`wdb_contract.refusal`). Assert on the code, never on the
 prose, so rewording a message breaks no test.
 
+A mode's evidence decides what it may read and its refusals: `connections.evidence` (Mode A) and
+`passages.evidence` (Mode B) leave every idea out themselves (`cite.ideas`) and run the mode's gate.
+Answering and the Claude connector (`wdb_mcp`) read them; never wire `load`, `subgraph`, `search`
+and `gate` again in a caller.
+
 ## Seams
 
 Every Claude call in processing and answering goes through `wdb_process.claude`: one `Claude` Protocol with two
@@ -59,4 +64,5 @@ changed setting needs no restart); `ReplayClaude` returns recordings by job and 
 is its settings key, its cost line and its recordings: `describe`, `extract`, `match`, `route`, `connections`, `passages`, `numbers`,
 `consult_kind`, `consult_plan`, `consult_compose`. A mode keeps its prompt, builds its messages, reads the result and
 takes its own offline path on `NoRecording`; it never builds a client. `Embedder` and `Reranker` are
-Protocols with a Voyage and a fixed adapter. All of them sit in `wdb_answer.Backends`, passed in.
+Protocols with a Voyage and a fixed adapter. All of them sit in `wdb_answer.Backends`, passed in;
+deployed, its Claude runs on the asker's own key (`wdb_api.claude_key`, T58).

@@ -57,8 +57,8 @@ is done in the web app (R1); a few admins decide what enters the organisation's 
 ```
 
 Three stores, each with one job: **GCS** holds files, **Atlas** holds everything known about them,
-the **Anthropic API** does the reading and answering. DuckDB runs inside the API to compute numbers
-from tables.
+the **Anthropic API** does the reading and answering, on each person's own key (§5, T58). DuckDB runs
+inside the API to compute numbers from tables.
 
 ---
 
@@ -128,6 +128,11 @@ they brought one, and the turns (message, the answer or the questions asked of t
 the reply, the draft brought with it, and the owner's rating of it, T47), whether it is pinned.
 Read only by its owner, but for the turns they rated (§7.1); never evidence, outside every scope.
 
+**`claude_keys`** — each person's own Claude API key (T58), one per Clerk user id: sealed with
+AES-GCM under `WDB_KEY_SECRET` and bound to its owner's id, its last four characters, and when it was
+added. Only the API unseals one, to call Claude for its owner; it is never sent back to the browser,
+and it is outside every scope and the store's version, as a conversation is.
+
 **`settings`** — the current rule version, model ids per job, the reprocess history, and the store's
 version: every write but a conversation's moves it, so the API reuses what it read until then.
 
@@ -144,6 +149,141 @@ Two layers, as decided in [D10](platform-roadmap.md#d10-wdbs-own-extraction-and-
   when shown, never stored as a fact. It covers notes and ideas that name nothing specific.
 
 Both follow the **format-blind rule**: connect on content, never on file shape or format.
+
+### 4.4 Wholes and their parts (T57)
+
+**Designed 2026-12-24 from the owner's answers, approved the same day; built, rebuilt on a copy and
+scored the same day (results in the [T57 row](platform-roadmap.md#status)); not yet switched.** A platform or package of work and what
+lives within it (a country deployment, an app, a portal, a pipeline, a repository) were each a flat
+record, with nothing between them the code could follow, and three rules flattened them: extraction
+named a part by its whole's name, matching on arrival joined any thing holding one of a mention's
+names, and the duplicates review counted a country deployment's components as one thing. A part
+holding its whole's name as an alias then caught every later mention of the whole, and a question
+naming a country deployment resolved to its pipeline.
+
+**The relation.** *Part of* is the one relation between things that the code reads: a link
+`part —part of→ whole` from a part to its nearest whole, with its quote and basis like any link
+(extracted, inferred or curated). It is a link whose `relation` is exactly `part of`
+(`extract.PART_OF`) between two things of category `project`. No field or collection is added. A
+"part of" between things of other categories (a district and its country) stays an ordinary
+relation, read as text as today.
+
+| Question | Owner's answer |
+|---|---|
+| How deep | Any depth. Each part names its nearest whole (Peskas Kenya data pipeline —part of→ Peskas Kenya —part of→ Peskas). Answering walks the chain down and skips a thing it has seen, so a loop ends. Depth is never stored. |
+| Which categories | Project to project, and no new category. A part is a project: the extraction prompt's *project* names an initiative's country deployments, apps, portals, pipelines and repositories. A tool an item only uses stays a topic. Places and organisations nest in free text as today, until a question needs more. |
+| A whole's question | Includes its parts' links and items at every depth, never upward. A question about a part shows the part's own "part of" link, not the whole's other items. |
+| Two parts of one whole | Not connected by it. A shared whole is a shared parent, so Mode A answers with its verified negative ("they meet only through Peskas") and shows the two "part of" links. Only a link between the two parts connects them. |
+| What a project produced | Not a part, and no second fixed relation. A dataset or database is its own thing, named as itself, with the relation its item states ("produces"), read one step away as today. |
+| T51's merged components | Split by making every thing again under the new rules, on a copy of the database (below). No merge is undone by hand. |
+| Guessed "part of" | Followed like stated ones (owner, after the rebuild: 88 of 202 were inferred). Answers mark each as inferred, and following only stated ones would drop, for one, a country's pipeline from questions about the country deployment. |
+| By hand | An owner or admin states "part of" as a curated link (T24). T57 adds no category edit. If the rebuild's report shows a part filed as a topic, a follow-up adds an admin control for a thing's category, kept across rebuilds as `type_by` keeps an item's type. |
+
+**Extraction** (`extract.SYSTEM`, the first rule). The bare name is the whole's. A part is named as
+itself, with its whole's name in it where the item gives one ("Peskas Kenya", "Peskas Kenya data
+pipeline"), never by the whole's bare name. A repository's name is an alias of the part whose code
+it holds, not of the whole. Neither a part nor its whole gets the other's name as an alias. What a
+project produced is named as itself, never by its producer's name. A project that is part of
+another is stated from the part to its nearest whole, with exactly "part of"; `check()` writes "is
+part of" as `part of`.
+
+**Matching on arrival** (`things.py`, the second rule).
+- `named()` treats a project as it treats a place or a person: a hit on an alias alone, with no
+  shared code, goes to Claude instead of merging, because a part holding its whole's name is such a
+  hit.
+- `MATCH_SYSTEM` adds a whole and its part (a platform and one country deployment, a deployment and
+  its pipeline) to the things that are alike but not the same.
+- A part and its whole stated by one item never become one thing. Every match is decided before
+  anything merges, and a "part of" whose two ends resolved to one thing makes the part a new thing.
+  Today such a relation is dropped silently.
+
+**Duplicates** (`duplicates.py`, the third rule). `REVIEW_SYSTEM` loses its component rule (a
+country deployment's pipeline and dashboard were one record). A whole and its part are different
+things, and so are two parts of one whole. A repository's name and the part whose code it holds are
+still one thing. A pair joined by a "part of" link is never listed.
+
+**Answering.** One walk, `Graph.part_links` in `connections.py`, follows "part of" links down (or up)
+at any depth; `Graph.family` gives a thing with the things below it, and `families` each named
+thing's, less another named thing's below it. Mode B, which never loads the whole graph, walks down
+with one narrow read per level (`passages.with_parts`). Everything that answers about a named thing
+reads it with its parts:
+- **Mode A.** Each anchor stands for itself and its parts. With one anchor, the subgraph holds the
+  anchor's links and its parts' links. With several, it holds the links between two anchors'
+  families, directly or through one thing or item, plus the "part of" chain that ties each member to
+  its anchor. A link that joins two families directly counts as direct, so it gives no verified
+  negative. About one named thing the reasoner reads up to 450 links (`REASONER_EDGES`), so a whole
+  as big as Peskas (575 links with its parts) reaches its parts' facts; between several named things,
+  and in the connector's links tool, the cut stays at 150 (more links there drew the reasoner away
+  from the path the question asks about). When
+  either is cut, one link per "part of" pair is kept first, then stated links, then the other items
+  stating a "part of" pair. The reasoner's
+  prompt says what a "part of" edge means (a fact about a part is a fact about part of the whole,
+  so name the part). It also says that two parts of one whole meet through a shared parent (rule
+  5). The connector's links tool (§7.2) reads the same subgraph.
+- **Mode B.** Its gate counts an item about one of a named thing's parts as being about the thing.
+- **The opening (T27).** Its sections read a named thing with its parts. A named thing's parts and
+  wholes are never listed as other initiatives.
+- **The router and Mode C** do not change.
+
+**By hand.** A curated link (T24) whose relation is "part of" is the fixed relation. The item page's
+relation box offers it, and the API refuses one that does not join two projects.
+
+**Rebuild, checks and scorecard.** Reading items again in place (T55's `reread`) cannot split a
+merged thing: the thing keeps the names it was given, and the name match puts each mention back on
+it. The full reprocess (§8) is not built. The rebuild therefore runs on a copy of the database, which
+needs no code because `WDB_MONGODB_URI` names the database; rollback is pointing it back. It runs
+within one week, between two of the Monday link checks (T50).
+1. On the live store, count the things, links, curated links, links admins removed, dismissed
+   duplicate pairs and possible duplicates.
+2. Copy `wdb` to `wdb_t57`, collection by collection. The live database, untouched, is the saved
+   state. The cluster allows three Atlas Search indexes and `wdb` holds them all, so the copy cannot
+   have its own: steps 3 to 7 run on a copy in MongoDB Atlas Local (`mongodump`, `mongorestore`,
+   then `ensure_indexes()` and `ensure_search_indexes()`), which has no such limit.
+3. `python -m wdb_process.rebuild start` on the copy (`Store.next_rule_version`): rule version 2.
+   Passages, curated links and the items' step records before things move to it (T57 changes
+   none of them), the merges of version 1 are deleted, and version 1's things and found links stay
+   where no read sees them.
+4. Run `python -m wdb_process.reread` with the copy's URI on every item in use: a dry run, then
+   `--go`. At T55 this cost $5.51 for 48 items.
+5. `python -m wdb_process.rebuild carry`: each curated link's ends go to the one new thing of their
+   category holding the old name (its canonical name first), and a link with an end that matches
+   none is listed for the owner. This is the piece §8 still lacks.
+6. Run the checks on the copy and compare them with step 1:
+   - §11's checks;
+   - no "part of" loop;
+   - no part holding its whole's name, and no whole holding a part's;
+   - each Peskas country deployment and its pipeline and dashboard are distinct things joined by
+     "part of";
+   - the Duplicates page and the count of things.
+7. Run the scorecard with the copy's URI: the connection questions first, then all of them. Three
+   new connection questions on wholes and parts, written into the private knowledge base, run with
+   them: a whole answered from a part's item, two parts expected unconnected, and a question about
+   a part alone. The change passes when it is not worse than T55's run: 59/69 correct, refusal
+   recall 15/15, no errors, connection questions 11/13, and no question worse.
+8. The owner reads the report and approves the switch, made with the release that deploys the new
+   code (services deploy from `main`): the code reads the old data and the old code the new, but new
+   items must be read under the new rules.
+   - adding is paused from the copy to the switch;
+   - the live `conversations` and `claude_keys` collections are copied over the copy's;
+   - the rebuilt copy is restored into `wdb_t57` on Atlas, and the three search indexes move there
+     from `wdb` (search is down for the minutes they take to build);
+   - `WDB_MONGODB_URI` is pointed at `wdb_t57`, and `wdb-api` and `wdb-mcp` are redeployed with
+     the new code.
+   Rollback points the URI back at `wdb` and moves the search indexes back; `wdb` is dropped after
+   a month.
+
+Tests run offline on Replay backends and cover:
+- extraction's "part of" written one way;
+- matching never makes a part and its whole one thing, and a project's alias-only hit goes to
+  Claude;
+- the Duplicates page skips a part and its whole;
+- the walk at depth, and a loop that ends;
+- Mode A's families, its cut order and the negative for two parts of one whole;
+- Mode B's gate with an item about a part;
+- T27's initiatives without the named thing's family;
+- a curated "part of" between non-projects is refused;
+- the next rule version and curated links carried over, and the rebuild refusing the live
+  database.
 
 ---
 
@@ -177,8 +317,10 @@ safely.
    format-blind rule is in the instructions and checked automatically afterwards.
 6. **Match.** Each thing found is matched against the things the item's owner may read: same
    standard code → same thing; else a thing of its category that already holds one of its names,
-   case, accents and punctuation aside, unless their codes disagree (T51); otherwise a few close
-   candidates by meaning (Atlas Vector Search), and Claude decides "same" or "new". The names are
+   case, accents and punctuation aside, unless their codes disagree (T51), though a place, person
+   or project held by an alias alone goes to Claude (§4.4); otherwise a few close
+   candidates by meaning (Atlas Vector Search), and Claude decides "same" or "new". A part and its
+   whole that the item states never become one thing (§4.4). The names are
    read again just before a new thing is made, so an item read at the same time that made it
    meanwhile is found. Every merge is logged and can be undone. A private item's
    other names for an organisation thing wait in the log until the item is approved; at approval
@@ -195,10 +337,20 @@ source costs no model call. A changed one becomes the item's new version through
 `refresh` move and is read again from step 2, like anything added. A source WDB cannot reach is
 recorded on the item, which keeps the version it has; Review's admin tools list both.
 
+**Whose Claude key** (T58). WDB holds no Claude key of its own: following Anthropic's guidance for
+web apps, a person adds theirs in the web app, it stays on the back end (`claude_keys`, §4.2), and
+every Claude call runs on one person's key. An item is read with its **owner's** key, whoever moved
+it (an admin's new version, the weekly check, an admin's re-queue), so what someone added is always on
+their own bill; a question or a consultation with the **asker's**; Claude's review of possible
+duplicates (§6) with the admin's, or not at all without one. With no key nothing is added (the
+request says where to add one), and an item whose owner has none by the time it is read fails saying
+so, to be tried again once they add it. Embeddings and reranking stay on WDB's own Voyage key.
+
 Processing is triggered through a queue (Cloud Tasks) that calls the API's processing endpoint,
 so a failure that may pass (a timeout, a rate limit) is retried and the upload request returns at
 once. A call WDB's AI service refuses (no credit, a bad key) fails the item at once, and the queue's
-last attempt fails it too: no item stays in `processing` for good. In tests and on a laptop the steps
+last attempt fails it too: no item stays in `processing` for good. Claude refusing the owner's own
+key says so, and what to fix. In tests and on a laptop the steps
 run inline with Replay backends.
 
 ---
@@ -227,7 +379,10 @@ An item's `state`, moved only by `gate.apply()`:
 
 - **Duplicates** (T51). An admin's **Duplicates** page lists possible duplicates; nothing merges by
   itself. Things: pairs of one category the same readers read, with a name in common or at least
-  0.93 alike in meaning (their text embedded afresh). Items: pairs sharing most of their wording
+  0.93 alike in meaning (their text embedded afresh), and pairs of two categories with the same
+  name (T56); a pair a "part of" link joins is never listed (§4.4), and Claude's review then drops
+  homonyms, a whole vs its part and two parts of one whole. The kept thing keeps
+  its category; the merge log holds the other's. Items: pairs sharing most of their wording
   (passages) or near-identical summaries; a copy is deleted, never merged. An admin keeps one of two
   things (`Store.merge_things`): the other's links, curated ones included, item merges, names,
   codes and readers move to it and it goes; a link between the two is set aside; the merge is
@@ -252,15 +407,22 @@ An item's `state`, moved only by `gate.apply()`:
 - **Curated links** (T24). Whoever may edit an item (owner while private, pending or returned;
   admin while pending or in the organisation) adds, edits or removes a link thing —relation→ thing
   with a note saying why. It passes the format-blind check, is stamped and scoped like any link of
-  the item, and may join only things every reader of the item may read (organisation things on an
+  the item (its rules, and a grain's, sit with the format-blind rule: `extract.curated_link`,
+  `extract.dataset_grain`, T61), and may join only things every reader of the item may read (organisation things on an
   organisation item), so it never shows one reader another's private thing; the store refuses any
   other (`Store.put_curated_link`), whoever calls it. Reprocessing and an undone merge leave it as
   its author made it.
 - **Permissions** (`gate.allowed`). What a reader may do with an item now (edit, share, review,
-  consult about it, delete, restore, erase) and whether they may remove a link (`gate.can_remove_link`) are worked out by
+  consult about it, delete, restore, erase, see its merge log, say its file is uploaded) and whether they may remove a link (`gate.can_remove_link`) are worked out by
   the gate from its own tables, the same ones `gate.apply()` checks. The API sends them with the
   item and the web app only shows them. Only its owner consults about an idea that is not yet the
-  organisation's; anyone does once it is.
+  organisation's; anyone does once it is. Only an admin sees an item's merge log, in any state, as
+  only an admin undoes a merge (T59).
+- **An item's page** (`wdb_store.page`, T59). The web app's item page and the Claude connector's
+  **Open an item** read an item the same way: who may open it is decided once, at the item
+  (`scope.item_access`: their own and the organisation's; an admin, any), and its links and the
+  things they name follow it, read by id, since no scope holds a pending item's links for the
+  admin who reviews it. An item the reader may not open reads as one that does not exist.
 - `gate.apply()` sets the item's visibility from its state (`hidden` for processing, failed and
   retired and deleted; `private` for private, pending and returned; `org` for org), copies it onto its
   passages and links in the same transaction, and makes a thing `org` once an organisation item
@@ -280,11 +442,15 @@ An item's `state`, moved only by `gate.apply()`:
 question → router → connections · passages · numbers → answer contract → UI
 ```
 
+Every Claude call in answering and consulting runs on the asker's own key (§5, T58); without one the
+question is not asked, and a key Claude refuses is said to be the reason, never shown as no answer.
+
 - **Router.** Claude reads the question and returns which modes to ask, and the things it names,
   matched against `things` by name, alias and code — so a question in Portuguese or Swahili finds
   the same things. No initiative lists anywhere.
 - **Connections (Mode A).** Reads the links in scope into a small in-memory graph (a few thousand
-  links need no graph database) and reasons over it. Its cite-check verifies every cited link
+  links need no graph database) and reasons over it; a named thing is read with its parts (§4.4).
+  Its cite-check verifies every cited link
   exists, and now each link carries a quote. A curated link counts as stated (`EXTRACTED`), and
   its citation reads "Curated by <name>, <date>: <note>", so a reader sees a person stated it.
 - **Passages (Mode B).** Keyword and meaning search in Atlas, filtered by scope, then reranked.
@@ -295,7 +461,8 @@ question → router → connections · passages · numbers → answer contract �
   domains and grain, runs SQL with DuckDB over the Parquet copy, and cites the query and its result
   rows. It aggregates at the unit the question asks for, collapsing finer rows to it first, and its
   citation says what one row of the dataset is (`grain`) and what the query assumed (`assumptions`).
-  An empty or unresolvable query is a refusal, never a guessed number.
+  An empty or unresolvable query is a refusal, never a guessed number. A query runs with file
+  access off, as one SELECT, for at most 30 seconds, and returns at most 50 rows.
 - **Answer contract** (`wdb_contract`). Unchanged rules: every claim cites; a gap is stated, typed
   and never back-filled. One change: a citation points to an **item** (id, title, location) instead
   of a path in the knowledge-base folder, with the item's `as_of` date, which the web app shows beside it.
@@ -317,9 +484,14 @@ question → router → connections · passages · numbers → answer contract �
   changing only what was asked (§7.1). Like any change to answering, an edit merges when the
   scorecard is not worse.
 - **Evidence.** What an answer may cite: the items in the reader's scope except ideas and, in a
-  consultation, the item it is about. `wdb_answer.answer()` leaves every idea out of all three
-  modes, so an idea is never cited, whether asked or consulted; people find ideas on their pages
-  and in their lists. Notes are cited with kind, author and date.
+  consultation, the item it is about. Mode A's and Mode B's evidence is one module each
+  (`connections.evidence`, `passages.evidence`, T60): it leaves every idea out itself, reads the
+  links or passages, and runs the mode's gate, returning what the mode may read or why it refuses.
+  Answering and the Claude connector's links and passages tools both read it, so neither can let an
+  idea in or skip a refusal; the one thing that varies is Mode A's cut about one thing (the reasoner
+  450 links, the connector 150). Mode C reads only datasets. An idea is never cited, whether asked
+  or consulted; people find ideas on their pages and in their lists. Notes are cited with kind,
+  author and date.
 - **What the knowledge base holds around a text** (T27, `wdb_answer/idea.py`). From the things a
   text names, and those it is about by meaning (T52): datasets about its places and species, people
   and organisations linked to what it names, and other initiatives (things of category project) one
@@ -482,6 +654,34 @@ document + earlier turns + message
 Consulting delivers Phase 4's grounded chat and its `draft` answer kind (as `Advice`). The
 workspace editor and the Word export stay in Phase 4.
 
+### 7.2 Answering in Claude (T54)
+
+People can ask from their own Claude instead of Ask. Claude answers; WDB serves the evidence through
+`wdb_mcp`, a remote MCP server on its own Cloud Run service (`wdb-mcp`), so the API is not changed
+for it (D11).
+
+- **Who is asking.** Claude signs the person in with their WDB account through Clerk (OAuth, with
+  client ID metadata documents). Each request carries an access token issued for the connector's URL,
+  its `aud`; the reader is that token's Clerk id, never a tool argument. An admin reads as a member does.
+- **Read tools, no model.** Eight tools wrap the engines answering uses: things by name (the router's
+  matching), the links around things (Mode A's evidence: its subgraph, gate and verified negative), passages (Mode B's
+  evidence: its search and refusal gate), the datasets and one DuckDB query (Mode C's sandbox and empty-result
+  check), one item (the item page's read, `wdb_store.page`), the Library, and what the knowledge base holds around a draft (§7.1's sections, colleagues' ideas
+  apart). Every read is in the reader's scope; ideas are never evidence; a gate's refusal comes back
+  with its code and nothing in its place. Things that meet only through a third thing are not called
+  connected: Mode A leaves that to its reasoner, and in Claude it is Claude's to judge from the links.
+  No tool calls a model, so answering in Claude spends no Anthropic credit.
+- **WDB's rules.** The `wdb-brain` skill (`wdb_mcp/wdb-brain/SKILL.md`) gives Claude
+  [GUIDELINES.md](../wdb_answer/GUIDELINES.md) and the honesty rules word for word (a test fails when
+  they differ), when to use each tool, and how to cite, refuse and consult. The connector serves it at
+  `/wdb-brain.zip`.
+- **Weaker than Ask.** Claude writes the prose, so no mechanical check drops an uncited sentence, and
+  the model and its updates are Claude's. The refusal gates and the skill carry the rules; the
+  scorecard run through the connector measures the gap before Ask could be retired.
+- **Logged and capped.** Each tool call's name, time, outcome and the Voyage tokens it spent, never its
+  arguments or result. A reader's searches (the three tools that call Voyage) are capped at 60 per 10
+  minutes on each instance.
+
 ---
 
 ## 8. When the rules change: full reprocess
@@ -495,6 +695,7 @@ Curated links (§6) are written under the version they were made in, between tha
 things: the reprocess must carry them over by matching their ends to the new things, or they drop
 out of answers when the version switches (not built yet). Items
 added meanwhile are processed under both versions. Old versions are deleted after a month.
+Until this is built, T57's rebuild (§4.4) runs on a copy of the database and switches by its URI.
 
 ---
 
@@ -526,6 +727,14 @@ added meanwhile are processed under both versions. Old versions are deleted afte
 - Clerk login, the Next.js app, the Atlas connection and audit history from T10, the `wdb-kb`
   bucket from T01, the cost tracker.
 - The scorecard and its reviewed questions; offline, deterministic tests with Replay backends.
+- Each call site choosing whose Claude API key it uses (`wdb_api.claude_key.own_claude`): the
+  owner's to read an item, the asker's to answer, the admin's to review duplicates. An architecture
+  review (2026-12-25) weighed one shared lookup on `Backends` and kept these: whose key pays is each
+  call site's decision, the lookup is already one function, and the deployed setup, with no shared
+  Claude, is tested.
+- The store's conversation methods on `Store` and each storage adapter moving the version in its
+  four write primitives: the same review weighed exposing conversations apart and moving the version
+  above the adapters, and kept them, for about 8 lines saved against 17 call sites rewritten.
 
 **Removed at the switch-over (T21, done)**, in one pull request:
 

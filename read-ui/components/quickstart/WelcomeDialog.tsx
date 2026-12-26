@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import a from "@/components/answer/answer.module.scss";
 import {
   checklistProgress,
@@ -13,8 +13,10 @@ import {
   subscribeQuickstart,
 } from "@/lib/quickstartStore";
 import { BrandMark } from "../BrandMark";
+import { KeyNeeded } from "../ClaudeKeyDialog";
 import { Icon } from "../Icon";
 import q from "./quickstart.module.scss";
+import { useModalDialog } from "./useModalDialog";
 
 const ANSWER_SIGNS: { sq?: string; label: string; desc: string }[] = [
   { sq: `${a.sq} ${a.sqDoc}`, label: "Documents", desc: "cited verbatim passages" },
@@ -31,24 +33,11 @@ const ANSWER_SIGNS: { sq?: string; label: string; desc: string }[] = [
 export function WelcomeDialog() {
   const state = useSyncExternalStore(subscribeQuickstart, getQuickstartSnapshot, getQuickstartSnapshot);
   const progress = checklistProgress(state);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
   const pathname = usePathname();
   const router = useRouter();
 
-  useEffect(() => {
-    const el = dialogRef.current;
-    if (!el) return;
-    if (state.welcomeOpen && !el.open) {
-      openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      el.showModal();
-    } else if (!state.welcomeOpen && el.open) {
-      el.close();
-      openerRef.current?.focus();
-    }
-  }, [state.welcomeOpen]);
-
   const dismiss = () => closeWelcome();
+  const dialog = useModalDialog(state.welcomeOpen, dismiss);
 
   const startAsking = () => {
     closeWelcome();
@@ -73,17 +62,10 @@ export function WelcomeDialog() {
 
   return (
     <dialog
-      ref={dialogRef}
+      {...dialog}
       className={q.dialog}
       aria-labelledby="wdb-welcome-title"
       aria-describedby="wdb-welcome-lead"
-      onCancel={(e) => {
-        e.preventDefault();
-        dismiss();
-      }}
-      onClick={(e) => {
-        if (e.target === dialogRef.current) dismiss();
-      }}
     >
       <div className={q.dialogBody}>
         <div className={q.dialogHead}>
@@ -102,6 +84,8 @@ export function WelcomeDialog() {
           One shared knowledge base across WorldFish’s reports, datasets and projects. Every factual claim cites its
           source, and what the knowledge base does not hold is stated plainly.
         </p>
+
+        <KeyNeeded className={q.keyNotice} />
 
         <div className={q.areas}>
           <button type="button" className={q.area} onClick={startAsking}>

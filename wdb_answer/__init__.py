@@ -38,6 +38,8 @@ class Backends:
     reranker: Any     # wdb_process.embed.Reranker
     # Deployed: puts a task for an item on Cloud Tasks, "process" or "refresh" (wdb_api.wiring).
     queue: Callable[..., None] | None = None
+    # Live: Claude on one person's own API key (wdb_api.claude_key, T58); ``claude`` is then None.
+    claude_for: Callable[[str], Claude] | None = None
 
 
 def live_backends(store: Store, files, client_factory: Callable[[str], Any] | None = None,
@@ -50,16 +52,10 @@ def live_backends(store: Store, files, client_factory: Callable[[str], Any] | No
                     VoyageEmbedder(cost_log=cost_log), VoyageReranker(cost_log=cost_log))
 
 
-def ideas(store: Store, user: str, scope: Scope) -> frozenset[str]:
-    """The ideas ``user`` may read in ``scope``: never evidence for a factual claim (architecture §7)."""
-    return frozenset(i.id for i in store.items(user, scope, brief=True, kind="idea"))
-
-
 def _answer(question: str, user: str, scope: Scope, b: Backends,
             exclude: frozenset[str] = frozenset()) -> tuple[RouterAnswer, list[Thing]]:
     """Run :func:`answer` and also return the matched :class:`Thing` anchors (for callers such as
     consulting that surface related colleagues' ideas without re-routing)."""
-    exclude = exclude | ideas(b.store, user, scope)
     routed = route(b.store, user, scope, question, b.claude, b.embedder, b.reranker)
     named = ", ".join(t.name for t in routed.things) or "nothing found"
     ra = RouterAnswer(question=question,

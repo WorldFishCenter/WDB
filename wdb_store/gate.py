@@ -179,6 +179,8 @@ class Allowed:
     restore: bool  # undo a deletion
     erase: bool    # remove a deleted item for good
     download: bool  # its original: the stored file, or a link's source
+    merges: bool    # see its merge log: an admin, as only an admin undoes a merge (wdb_api.items.undo)
+    upload: bool    # say its file is uploaded: its owner, while it waits to be read
 
 
 def allowed(item: Item, by: Caller) -> Allowed:
@@ -191,7 +193,9 @@ def allowed(item: Item, by: Caller) -> Allowed:
                    revise=may("revise") and revisable(item, by),
                    consult=item.kind == "idea" and (seen == "org" or (seen == "private" and by.user == item.owner)),
                    delete=may("delete"), restore=may("restore"), erase=by.admin and item.state is S.DELETED,
-                   download=bool(item.file or item.url) and (by.user == item.owner or offered(item)))
+                   download=bool(item.file or item.url) and (by.user == item.owner or offered(item)),
+                   merges=by.admin,
+                   upload=by.user == item.owner and item.state is S.PROCESSING and bool(item.file))
 
 
 def offered(item: Item) -> bool:

@@ -28,12 +28,28 @@ GAVE_UP = ("WDB could not finish reading it after several tries. Try again later
            "again, ask an admin.")
 
 
+def key_refused(e: Exception) -> str | None:
+    """The note when Claude refused a person's own API key (T58): wrong, or out of credit. None for
+    anything else, Voyage's refusals included (its key is WDB's)."""
+    if not type(e).__module__.startswith("anthropic"):
+        return None
+    status = getattr(e, "status_code", None)
+    if status in (401, 403):
+        return ("Claude refused your API key. Check it in your account menu (top right, Claude API key), "
+                "then try again.")
+    if status in (400, 402) and "credit" in str(e).lower():
+        return "Claude refused your API key: its credit has run out. Add credit in the Claude Console, then try again."
+    return None
+
+
 def refused(e: Exception) -> str | None:
     """The note for an error a retry cannot fix: WDB's AI service (Anthropic or Voyage) refused the
     call with a 4xx. None for anything else, which may pass."""
     status = getattr(e, "status_code", None)
     if not isinstance(status, int) or not 400 <= status < 500 or status in PASSING:
         return None
+    if note := key_refused(e):
+        return note
     if status == 402 or "credit" in str(e).lower():
         return "WDB's AI service refused: its credit has run out. Try again later."
     if status in (401, 403):

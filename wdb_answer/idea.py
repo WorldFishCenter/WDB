@@ -22,8 +22,8 @@ from contextvars import copy_context
 from wdb_contract import Answer, Claim, Idea, Route, RouterAnswer, Unanswered, UnansweredCode, merge, refusal
 from wdb_store.models import Link, Thing
 
-from . import connections, ideas
-from .cite import label
+from . import connections
+from .cite import ideas, label
 from .route import search_matching_things
 
 SCOPE = "both"
@@ -95,8 +95,9 @@ def _datasets(g: connections.Graph, anchors: list[Thing]) -> Answer:
 
 def _people(g: connections.Graph, anchors: list[Thing], who: set[str]) -> Answer:
     """A person or organisation linked to a thing the idea names, or named in an item about one.
-    A stated link outranks any number of co-mentions: a few broad items name everyone at once."""
-    ids = {t.id for t in anchors}
+    A stated link outranks any number of co-mentions: a few broad items name everyone at once.
+    A named thing's parts count as named (architecture §4.4)."""
+    ids = set(g.family([t.id for t in anchors]))
     who = who - ids
     direct: dict[str, set[str]] = defaultdict(set)      # person → the idea's things a link joins them to
     named: dict[str, set[str]] = defaultdict(set)       # person → those an item about them also names
@@ -151,17 +152,21 @@ def _initiatives(g: connections.Graph, anchors: list[Thing], projects: set[str])
     """Projects one or two links from what the text names, not named themselves: the
     connections across initiatives a reader would not find by name. Two links go through one item
     about both, never through a shared thing (a standard, a country: a shape, not a meaning), and
-    never through an item about more than :data:`MAX_HUB` projects."""
+    never through an item about more than :data:`MAX_HUB` projects. The paths start from a named
+    thing and its parts, and a named thing's parts and wholes are not other initiatives
+    (architecture §4.4)."""
     q = QUESTIONS["initiatives"]
-    ids = {t.id for t in anchors}
-    if not ids:
+    named = [t.id for t in anchors]
+    if not named:
         return refusal(q, "A", UnansweredCode.NO_ENTITY_MATCH, "it names nothing the knowledge base holds")
+    whose = {m: a for a, members in connections.families(g, named).items() for m in members}
+    ids = set(whose) | set(g.family(named, up=True))
     paths: dict[str, dict[str, tuple[Link, ...]]] = defaultdict(dict)   # initiative → anchor → shortest path
-    for a in ids:
-        for la in g.adj[a]:
-            x = g.other(la, a)
-            if x in projects and x not in ids:
-                paths[x][a] = (la,)
+    for m, a in whose.items():
+        for la in g.adj[m]:
+            x = g.other(la, m)
+            if x in projects and x not in ids and len(paths[x].get(a, (la, la))) > 1:
+                paths[x][a] = (la,)  # a direct link outranks a path through an item
             if x not in g.items or len({g.other(lk, x) for lk in g.adj[x]} & projects) > MAX_HUB:
                 continue
             for lb in g.adj[x]:

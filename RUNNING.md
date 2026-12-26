@@ -21,7 +21,9 @@ with `uv run --env-file .env …`.
 | File | Variable | What |
 |---|---|---|
 | `.env` | `WDB_MONGODB_URI` | the store on Atlas, with the database name (`/wdb`) before the `?` |
-| `.env` | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` | Claude; Voyage embeddings and reranking |
+| `.env` | `VOYAGE_API_KEY` | Voyage embeddings and reranking |
+| `.env` | `WDB_KEY_SECRET` | seals each person's own Claude API key before it is stored (T58): 32 random bytes in base64, `openssl rand -base64 32`; a key sealed under one secret cannot be read under another, so a laptop on the live Atlas needs the live one |
+| `.env` | `ANTHROPIC_API_KEY` | optional, yours: only the tools you run yourself use it (scorecard, `wdb_process.reread`); the API never reads it |
 | `.env` | `CLERK_JWKS_URL` | Clerk's Frontend API URL + `/.well-known/jwks.json` |
 | `.env` | `CLERK_AUTHORIZED_PARTIES` | origins the web app runs on; default `http://localhost:3000` |
 | `.env` | `GITHUB_TOKEN` | optional: lets a link to a private WorldFish repository on GitHub be read (a fine-grained token, read-only *Contents* and *Metadata*); public repositories need none, and without it a private one fails saying so |
@@ -49,12 +51,20 @@ uv run --env-file .env uvicorn wdb_api.app:app     # the API → :8000
 cd read-ui && npm run dev                          # the web app → http://localhost:3000
 ```
 
-`GET :8000/health` returns `"backend": "live"` when `WDB_MONGODB_URI`, `ANTHROPIC_API_KEY` and
-`VOYAGE_API_KEY` are all set; otherwise `"off"`, and `/conversations` answers 503 naming what is missing.
+`GET :8000/health` returns `"backend": "live"` when `WDB_MONGODB_URI`, `VOYAGE_API_KEY` and
+`WDB_KEY_SECRET` are all set; otherwise `"off"`, and `/conversations` answers 503 ("WDB is not fully
+set up yet") while the API's log names what is missing: a person never sees a setting's name.
 Adding works with Atlas alone but then runs Replay with nothing recorded, so every item fails
-honestly; with both API keys, **each item added costs a describe, an extract and a match call, plus
-embeddings**. Processing runs in the API process after the response; deployed, it goes on the
-Cloud Tasks queue ([Deploy](#deploy)).
+honestly.
+
+**Each person's own Claude API key** (T58). WDB holds no Claude key of its own: everyone adds theirs
+from the account menu (top right, **Claude API key**), and WDB asks Claude with the asker's key and
+reads an item with its owner's ([architecture §5](docs/architecture.md#5-adding-an-item)). Each item
+added costs its owner a describe, an extract and a match call (embeddings are WDB's, on Voyage).
+The API checks a new key with Anthropic (listing one model, free), seals it with AES-GCM under
+`WDB_KEY_SECRET`, bound to its owner, and keeps it in Atlas `claude_keys`; the browser never gets it
+back. Without a key, asking and adding answer 409 saying where to add one. Processing runs in the API
+process after the response; deployed, it goes on the Cloud Tasks queue ([Deploy](#deploy)).
 
 Browsers upload files straight to GCS through an upload session the API opens with the page's
 origin; the bucket needs no CORS rule. After upgrading, run `MongoStore(uri).ensure_indexes()` once.
@@ -77,6 +87,30 @@ access list.
 started, and the reading of added items (describe, extract, match) on lines of their own; cache
 writes and reads are priced at their own rates (signed in: get a token with `await Clerk.session.getToken()` in the web app's console).
 
+**Claude connector** — [`wdb_mcp`](wdb_mcp/) is a remote MCP server that Claude reaches with the
+person's own Clerk sign-in. Its tools only read, in the reader's scope, and call no model (Voyage
+alone, for search). It is its own service, so the API is not changed for it:
+
+```bash
+WDB_MCP_URL=http://localhost:8001/mcp CLERK_ISSUER=<Clerk Frontend API URL> \
+  uv run --env-file .env uvicorn wdb_mcp.app:app --port 8001
+```
+
+`WDB_MCP_URL` is the connector URL exactly as Claude is given it: the tokens' audience, the only
+host the server answers and the route it serves. Clerk issues such tokens once its instance has, in
+`/instance/oauth_application_settings`, `client_id_metadata_documents_advertised` (Claude registers
+itself with a client ID metadata document) and `aud_claim_enabled` (the token's `aud` is the URL Claude
+asks for); dynamic client registration stays off. Without a token the server answers 401 and names
+its metadata, `/.well-known/oauth-protected-resource/mcp` (served at `/.well-known/oauth-protected-resource`
+too, for clients that look there). Each tool call logs its name, outcome, time and Voyage tokens.
+
+Claude answers with WDB's rules through the skill [`wdb_mcp/wdb-brain/SKILL.md`](wdb_mcp/wdb-brain/SKILL.md):
+[GUIDELINES.md](wdb_answer/GUIDELINES.md) and the honesty rules word for word (a test fails when they
+differ), how to use the tools, and consulting on a draft. The connector serves it zipped at
+`/wdb-brain.zip` (the web app's **Ask in Claude** dialog links to it). People upload it in Claude's
+settings, where skills are added (in December 2026, **Settings** → **Plugins** → **Add**, as for the
+connector); on Team an owner provisions it for everyone. Skills need Claude's code execution on.
+
 ## Deploy
 
 GCP project `worldfish-ai-services`, region `europe-west1` (with Atlas and the `wdb-kb` bucket).
@@ -84,18 +118,21 @@ GCP project `worldfish-ai-services`, region `europe-west1` (with Atlas and the `
 | Piece | What |
 |---|---|
 | API | Cloud Run `wdb-api`, image from [Dockerfile](Dockerfile) in Artifact Registry `wdb`; runs as service account `wdb-api`; public, but every endpoint except `/health` checks Clerk |
-| Secrets | Secret Manager `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `WDB_MONGODB_URI` and, optional, `GITHUB_TOKEN`, read by `wdb-api` only |
+| Secrets | Secret Manager `WDB_KEY_SECRET`, `VOYAGE_API_KEY`, `WDB_MONGODB_URI` and, optional, `GITHUB_TOKEN`, read by `wdb-api` only; no Claude key (each person adds their own, T58) |
 | Queue | Cloud Tasks `wdb-process` (3 attempts: `QUEUE_ATTEMPTS` in `wdb_api/items.py` must match) calls `POST /tasks/process/{id}` (and `/tasks/refresh/{id}`, the weekly check of one link) with a Google identity token for `wdb-api`; set by `WDB_TASKS_QUEUE`, `WDB_TASKS_URL` (the service URL), `WDB_TASKS_SA` |
 | Weekly check | Once switched on ([below](#the-weekly-check-of-links)), Cloud Scheduler job `wdb-refresh` calls `POST /tasks/refresh` with the same identity token, Mondays 03:00 UTC: one task per link on `wdb-process` |
 | Atlas access | all egress leaves through Cloud NAT `wdb-nat` (router `wdb-router`) from the static IP `wdb-egress`, the only address on Atlas's access list for Cloud Run |
 | Sign-in | Clerk application `WDB`, production instance on `wdb.worldfish.digital` as a secondary application, since another app holds the root domain (Frontend API `clerk.wdb.worldfish.digital`; DNS: the five CNAMEs Clerk lists under Domains), set up like development (invitation-only, email code, the session-token claims above); the API's `CLERK_JWKS_URL` points at it and `CLERK_AUTHORIZED_PARTIES` is `https://wdb.worldfish.digital` |
 | Web app | Vercel project `wdb` (team `worldfish`, root `read-ui/`) at `https://wdb.worldfish.digital`, its functions in `cdg1` (Paris, [read-ui/vercel.json](read-ui/vercel.json)) next to the API; `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` (Clerk's production instance) and `WDB_API_URL` in its production environment settings; DNS: `wdb` CNAME to the value Vercel shows under Domains |
+| Claude connector | Cloud Run `wdb-mcp`, the API's image started as `uvicorn wdb_mcp.app:app`; runs as service account `wdb-mcp`, which reads only `WDB_MONGODB_URI`, `VOYAGE_API_KEY` and the `wdb-kb` bucket; same egress as the API; public, but every MCP call checks a Clerk access token; deployed with the API |
 | Deploy from GitHub | [ci.yaml](.github/workflows/ci.yaml) signs in to Google with Workload Identity Federation (pool `github`, provider `wdb-github`, only this repository's `main`) as service account `wdb-deploy`; no key is stored in GitHub |
 
-Every push to `main` ships both. Vercel builds the web app. GitHub Actions
+Every push to `main` ships all three. Vercel builds the web app. GitHub Actions
 ([ci.yaml](.github/workflows/ci.yaml)) runs the [tests](#tests), builds the API image, deploys
 `wdb-api` and runs [.github/smoke.sh](.github/smoke.sh): `/health` is ok, and every API path the
-web app calls answers 401 signed out, never 404. A pull request runs the same tests. The deploy
+web app calls answers 401 signed out, never 404. It then deploys the same image to `wdb-mcp`, which
+keeps its own entrypoint, account, secrets and sign-in, and checks that its metadata answers and an
+unsigned call gets 401. A pull request runs the same tests. The deploy
 job runs once the repository variable `GCP_WIF_PROVIDER` is set (it is, since 2026-12-18).
 
 ### Versioning and releases
@@ -121,6 +158,10 @@ gcloud run services add-iam-policy-binding wdb-api --project $P --region $R \
   --member serviceAccount:$D --role roles/run.developer                    # deploy this one service
 gcloud iam service-accounts add-iam-policy-binding wdb-api@$P.iam.gserviceaccount.com --project $P \
   --member serviceAccount:$D --role roles/iam.serviceAccountUser           # it runs as wdb-api
+gcloud run services add-iam-policy-binding wdb-mcp --project $P --region $R \
+  --member serviceAccount:$D --role roles/run.developer                    # and the connector
+gcloud iam service-accounts add-iam-policy-binding wdb-mcp@$P.iam.gserviceaccount.com --project $P \
+  --member serviceAccount:$D --role roles/iam.serviceAccountUser           # it runs as wdb-mcp
 gcloud iam workload-identity-pools create github --project $P --location global
 gcloud iam workload-identity-pools providers create-oidc wdb-github --project $P --location global \
   --workload-identity-pool github --issuer-uri https://token.actions.githubusercontent.com \
@@ -142,6 +183,44 @@ P=worldfish-ai-services; IMG=europe-west1-docker.pkg.dev/$P/wdb/api:$(git rev-pa
 gcloud builds submit --project $P --region europe-west1 --tag $IMG .   # .gcloudignore keeps the KB out
 gcloud run deploy wdb-api --project $P --region europe-west1 --image $IMG
 .github/smoke.sh https://wdb-api-lhktrrddha-ew.a.run.app
+```
+
+The connector's service, created once by hand (CI deploys it after that; to try a branch, deploy its
+image the same way). Connector URL `https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp`, signing in on Clerk's
+production instance; for a trial on the development one, set `CLERK_ISSUER` to its Frontend API,
+`https://gentle-ant-2423.clerk.accounts.dev`:
+
+```bash
+P=worldfish-ai-services; IMG=europe-west1-docker.pkg.dev/$P/wdb/mcp:$(git rev-parse HEAD)
+gcloud builds submit --project $P --region europe-west1 --tag $IMG .
+gcloud run deploy wdb-mcp --project $P --region europe-west1 --image $IMG \
+  --service-account wdb-mcp@$P.iam.gserviceaccount.com \
+  --command uvicorn --args wdb_mcp.app:app,--host,0.0.0.0,--port,8080 \
+  --network default --subnet default --vpc-egress all-traffic \
+  --set-secrets WDB_MONGODB_URI=WDB_MONGODB_URI:latest,VOYAGE_API_KEY=VOYAGE_API_KEY:latest \
+  --set-env-vars WDB_MCP_URL=https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp,CLERK_ISSUER=https://clerk.wdb.worldfish.digital \
+  --allow-unauthenticated --cpu 1 --memory 1Gi --cpu-boost --min-instances 0 --max-instances 3 --timeout 300
+```
+
+**Each person's own Claude key** (T58), once, in two steps around the release that brings it to
+`main`. A new `WDB_KEY_SECRET` makes every stored key unreadable (people add theirs again), so it is
+made once and kept. When your `.env` already holds one and points at the live Atlas, give Secret
+Manager that same value (in place of `openssl rand …` below), so the laptop and the deployed API read
+the same keys. Before the merge, the secret that seals the keys (the code still live ignores it):
+
+```bash
+P=worldfish-ai-services; R=europe-west1
+openssl rand -base64 32 | tr -d '\n' | gcloud secrets create WDB_KEY_SECRET --project $P --data-file=-
+gcloud secrets add-iam-policy-binding WDB_KEY_SECRET --project $P \
+  --member serviceAccount:wdb-api@$P.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor
+gcloud run services update wdb-api --project $P --region $R --update-secrets WDB_KEY_SECRET=WDB_KEY_SECRET:latest
+```
+
+Once the release is deployed, the API without WDB's own Claude key (removed earlier, the code still
+live can neither answer nor read an item):
+
+```bash
+gcloud run services update wdb-api --project $P --region $R --remove-secrets ANTHROPIC_API_KEY
 ```
 
 Change a secret with
@@ -166,6 +245,35 @@ switching it on, or to see what a week would cost, ask every source without chan
 
 ```bash
 uv run --env-file .env python -m wdb_process.refresh   # each changed or unreachable link, and the cost of reading the changed ones
+```
+
+An item that did not change is never read again, so its links stay as the extraction of the day
+found them. To read chosen items' things and links again (people's own links stay; links someone
+removed are forgotten, and the estimate counts them):
+
+```bash
+uv run --env-file .env python -m wdb_process.reread ITEM_ID ...        # what each would cost; changes nothing
+uv run --env-file .env python -m wdb_process.reread --go ITEM_ID ...   # read them again, and what it cost
+```
+
+Reading again can leave things no link, set-aside link or merge names any more; questions and new
+mentions still find them. To delete them (about 30 s to list; refused while an item is being read):
+
+```bash
+uv run --env-file .env python -m wdb_process.prune        # lists them; changes nothing
+uv run --env-file .env python -m wdb_process.prune --go   # saves them to knowledge_base/.backups/, then deletes them
+```
+
+Reading again keeps the things an item names, with the names merges gave them. To make every thing
+again under changed extraction rules (T57, [architecture §4.4](docs/architecture.md#44-wholes-and-their-parts-t57)),
+work on a copy of the database: set `WDB_MONGODB_URI` to the copy in front of the command (it
+wins over `.env`'s); both commands refuse the live `wdb`. Each says what it would do; `--go` does it.
+
+```bash
+export COPY='mongodb+srv://…/wdb_t57?…'   # the live URI with the copy's database name
+WDB_MONGODB_URI=$COPY uv run --env-file .env python -m wdb_process.rebuild start --go       # next rule version: passages and curated links move to it, merges go
+WDB_MONGODB_URI=$COPY uv run --env-file .env python -m wdb_process.reread --go ITEM_ID ...  # every item in use: makes every thing afresh
+WDB_MONGODB_URI=$COPY uv run --env-file .env python -m wdb_process.rebuild carry --go       # curated links follow their ends' names to the new things
 ```
 
 Asking costs nothing (one request to the source, a few to GitHub when a repository was pushed);

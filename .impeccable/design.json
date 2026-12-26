@@ -756,6 +756,11 @@
         "section": "colors"
       },
       {
+        "name": "The Claude Button Rule",
+        "body": "The two buttons that open Claude (Ask in Claude under the question box, and Open Claude in its dialog) are filled in a deeper Claude orange, #b4532f (#a84e2c on hover), with white text at 5.0:1, the same in both themes: the owner's choice. It marks the way out to Claude, not evidence, and never leaves those two buttons; each names Claude in its words, so the Three Jobs Rule still holds wherever an answer is read.",
+        "section": "colors"
+      },
+      {
         "name": "The Advice Voice Rule",
         "body": "In a consultation reply, what the knowledge base holds is set in the reading voice with a numbered Reference Blue marker, its source in the margin; WDB's own advice is set inline, smaller (0.86em) and in Ink 3, with no colour, rule or marker, and each run of it opens with a visible label, \"WDB's advice:\" in 600 Ink 2. No key explains the difference: the label says it where it applies. Ochre is never used for advice: advice is not a gap to fill.",
         "section": "colors"

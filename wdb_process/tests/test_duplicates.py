@@ -1,8 +1,11 @@
 """Versioned duplicates cache, filtering (disagreeing codes, homonym thresholds, LLM review)
 and admin pair dismissal."""
 
+import json
+
 from wdb_process.claude import JsonReply
 from wdb_process.duplicates import CACHE_KEY, CACHE_SCHEMA, cached_duplicates, peek_counts, possible_duplicates
+from wdb_process.things import undo_merge
 from wdb_store.models import Thing
 from wdb_store.store import MemoryStore
 
@@ -148,3 +151,52 @@ def test_dismissing_pair_hides_it_and_drops_count_without_recomputing_cache():
     store.undismiss_duplicate(doc["_id"])
     assert peek_counts(store)[:2] == (1, True)
     assert len(cached_duplicates(store, emb)["things"]) == 1 and emb.calls == 1
+
+
+def test_one_name_under_two_categories_is_reviewed_merges_into_the_kept_category_and_undoes():
+    store = MemoryStore()
+    store.add_things([
+        Thing(id="c1", rule_version=1, category="project", name="Reef Census", visibility="org"),
+        Thing(id="c2", rule_version=1, category="dataset", name="reef census", aliases=["Reef census table"],
+              visibility="org"),
+        # Alike in meaning but named otherwise: across categories only the same name is listed.
+        Thing(id="c3", rule_version=1, category="topic", name="Reef census methods", visibility="org"),
+    ])
+    assert [{p["a"].id, p["b"].id} for p in possible_duplicates(store, _SameEmbedder())["things"]] == [{"c1", "c2"}]
+
+    class _Review:  # a system and its dataset of one name are two things: the review drops such a pair
+        def __init__(self, duplicate):
+            self.duplicate = duplicate
+
+        def json(self, job, key, **kw):
+            (pair,) = json.loads(kw["messages"][0]["content"])
+            assert {pair["a"]["category"], pair["b"]["category"]} == {"project", "dataset"}
+            return JsonReply(data={"decisions": [{"pair": 0, "duplicate": self.duplicate, "reason": ""}]}, model="m")
+
+    assert possible_duplicates(store, _SameEmbedder(), claude=_Review(False))["things"] == []
+    assert len(possible_duplicates(store, _SameEmbedder(), claude=_Review(True))["things"]) == 1
+
+    merge = store.merge_things("c1", "c2", "admin")
+    kept, = store.things_by_ids(["c1"])
+    assert (kept.category, kept.aliases) == ("project", ["Reef census table"])
+    undo_merge(store, _SameEmbedder(), merge.id, "admin")
+    back, = store.things_by_ids(["c2"])
+    assert (back.category, back.name) == ("dataset", "reef census")
+    assert store.things_by_ids(["c1"])[0].aliases == []
+
+
+def test_a_part_and_its_whole_are_never_possible_duplicates():
+    # T51's review kept a country deployment and its pipeline as one record (architecture §4.4).
+    from wdb_store.models import Item, Link, State
+    from wdb_store.store import _doc
+
+    store = MemoryStore()
+    store._insert("items", [_doc(Item(id="doc", owner="ana", state=State.ORG, visibility="org"))])
+    store.add_things([
+        Thing(id="ke", rule_version=1, category="project", name="Peskas Kenya", visibility="org"),
+        Thing(id="pipe", rule_version=1, category="project", name="Peskas Kenya data pipeline",
+              aliases=["Peskas Kenya"], visibility="org")])
+    assert len(possible_duplicates(store, _SameEmbedder())["things"]) == 1
+    store.add_links("doc", [Link(id="p", rule_version=1, subject="pipe", relation="part of", object="ke",
+                                 quote="q", basis="extracted", model="m")])
+    assert possible_duplicates(store, _SameEmbedder())["things"] == []

@@ -10,6 +10,7 @@ import json
 import logging
 import re
 import tempfile
+import threading
 
 from wdb_contract import Answer, CitationC, Claim, Figure, Unanswered, UnansweredCode, refusal
 from wdb_store.models import Item, Scope
@@ -19,10 +20,11 @@ from .cite import RULES, source_name
 from wdb_process.claude import Claude, NoRecording
 log = logging.getLogger(__name__)
 MAX_ROWS = 50
+TIMEOUT = 30  # seconds one query may run; past it, it fails like any other query
 TOP = 10  # bars a chart draws; every row stays in the table under it
 
 
-def _read_parquet(files, item: Item) -> bytes:
+def read_parquet(files, item: Item) -> bytes:
     if hasattr(files, "read_cached"):
         return files.read_cached(item.id, "table.parquet", item.content_hash)
     return files.read(item.id, "table.parquet")
@@ -70,7 +72,8 @@ class QueryError(Exception):
 
 def run(parquet: bytes, sql: str) -> list[dict]:
     """The query's rows, over the dataset as table ``t``, with file access off and the settings
-    locked: only one SELECT runs. More than :data:`MAX_ROWS` rows is an error, never a cut result."""
+    locked: only one SELECT runs. More than :data:`MAX_ROWS` rows is an error, never a cut result, and
+    so is running past :data:`TIMEOUT`."""
     import duckdb  # imported here: it is slow, and the API imports this module at every cold start
 
     con = duckdb.connect()
@@ -85,17 +88,29 @@ def run(parquet: bytes, sql: str) -> list[dict]:
             statements = con.extract_statements(sql)
             if len(statements) != 1 or statements[0].type != duckdb.StatementType.SELECT:
                 raise QueryError("only one SELECT statement may run")
-            rel = con.execute(sql)
-            names = [c[0] for c in rel.description]
-            rows = rel.fetchmany(MAX_ROWS + 1)
+            timer = threading.Timer(TIMEOUT, con.interrupt)
+            timer.start()
+            try:
+                rel = con.execute(sql)
+                names = [c[0] for c in rel.description]
+                rows = rel.fetchmany(MAX_ROWS + 1)
+            finally:
+                timer.cancel()
             if len(rows) > MAX_ROWS:
                 raise QueryError(f"it returned more than {MAX_ROWS} rows: group more coarsely, "
                                  f"or keep the largest {MAX_ROWS} with ORDER BY … LIMIT {MAX_ROWS} and say so")
             return [dict(zip(names, map(_plain, row))) for row in rows]
+        except duckdb.InterruptException as e:
+            raise QueryError(f"it ran longer than {TIMEOUT} s: ask for less at once") from e
         except duckdb.Error as e:
             raise QueryError(str(e)) from e
     finally:
         con.close()
+
+
+def empty(rows: list[dict]) -> bool:
+    """No row matched: none came back, or only counts of zero (``COUNT(*) AS n`` over nothing)."""
+    return not rows or all(r.get("n") == 0 for r in rows)
 
 
 def _plain(v):
@@ -181,7 +196,7 @@ def answer(store: Store, files, user: str, scope: Scope, question: str, claude: 
             return refusal(question, "C", UnansweredCode.NO_TABLE_RESOLVED,
                            plan.get("reason") or "no dataset holds what is asked")
         try:
-            rows = run(_read_parquet(files, item), plan["sql"])
+            rows = run(read_parquet(files, item), plan["sql"])
             break
         except QueryError as e:
             error = str(e)
@@ -190,7 +205,7 @@ def answer(store: Store, files, user: str, scope: Scope, question: str, claude: 
         return refusal(question, "C", UnansweredCode.EXECUTION_FAILED,
                        f"{item.title} holds this, but WDB could not compute it from that dataset")
 
-    if not rows or all(r.get("n") == 0 for r in rows):
+    if empty(rows):
         return refusal(question, "C", UnansweredCode.EMPTY_RESULT,
                        f"no rows in {item.title} match the question")
     # Several rows are a table, not a sentence: they stay in the citation for the reader to see.

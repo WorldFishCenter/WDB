@@ -301,7 +301,7 @@ North Star: "The Annotated Paper"
 Rules:
 - The Three Jobs Rule. Colour does three jobs only (document blue, data green, graph plum), and never alone: every evidence colour sits next to the words that name it.
 - The Dashed Lead Rule. Ochre and dashed means "not yet a stated fact", and carries exactly two meanings: on the Ask page, an inferred link (a lead, not a stated fact); on the write side, a gap the draft left that a person still has to fill.
-- (+9 more)
+- (+10 more)
 Elevation:
 - Control lift: 0 1px 2px rgba(16,24,40,0.06)
 - Soft: 0 1px 2px rgba(16,24,40,0.05), 0 2px 6px rgba(16,24,40,0.05)

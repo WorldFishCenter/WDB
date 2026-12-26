@@ -37,11 +37,14 @@ def test_a_conversation_needs_a_message_or_a_draft(client):
     assert client.post("/conversations", json={"message": "  "}).status_code == 422
 
 
-def test_without_atlas_or_keys_answering_says_what_it_needs(auth, monkeypatch):
+def test_without_atlas_or_keys_answering_says_it_is_not_set_up(auth, monkeypatch, caplog):
     monkeypatch.delenv("WDB_MONGODB_URI", raising=False)
     with TestClient(create_app(), headers=auth()) as c:
         assert c.get("/health").json()["backend"] == "off"
-        assert c.post("/conversations", json={"message": "Anything?"}).status_code == 503
+        r = c.post("/conversations", json={"message": "Anything?"})
+    assert r.status_code == 503
+    assert "WDB_MONGODB_URI" not in r.json()["detail"]  # a setting the person cannot change
+    assert "WDB_MONGODB_URI" in caplog.text             # the log names it for whoever runs WDB
 
 
 def test_the_read_api_needs_a_signed_in_user(auth):

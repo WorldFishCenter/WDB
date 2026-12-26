@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import datetime, timezone
 
-from wdb_store.models import Item
+from wdb_store.models import Item, Link
+from wdb_store.store import Store
 
 CATEGORIES = ("person", "organisation", "place", "project", "publication", "dataset", "species",
               "topic")
@@ -27,7 +29,8 @@ things.
 A thing is a real-world entity that another item could also mention. Each gets one category:
 - person; organisation (funders, partners, ministries, companies); place (countries, regions, \
 districts, sites, water bodies); project (initiatives, programmes and platforms that WorldFish \
-or its partners run); publication (a paper, report or book the item cites or is); dataset (a \
+or its partners run, and their parts: a country deployment, an app, a portal, a pipeline or a \
+repository of one); publication (a paper, report or book the item cites or is); dataset (a \
 named data collection); species (an organism or group of organisms); topic (everything else: \
 gear, nutrients, methods, policies, and a tool or service an item only uses, such as a survey app \
 or a data repository…).
@@ -40,6 +43,12 @@ functions, languages, libraries, services it runs on).
 ("Peskas", not "the Peskas platform"), the full name of an organisation or place, the common \
 English name of a species. Other names the item uses go in aliases (other languages, \
 abbreviations, scientific names).
+- A whole and its parts are different things. The bare name is the whole's: a part is named as \
+itself, with its whole's name in it where the item gives one ("Peskas Kenya", "Peskas Kenya data \
+pipeline"), never by its whole's bare name. A repository's name is an alias of the part whose code \
+it holds, not of the whole. Never give a part its whole's name as an alias, or a whole its part's. \
+What a project produced (a dataset, a database) is named as itself, never by the name of what \
+produced it.
 - codes: the standard codes you are sure of, as "scheme:value": iso3166 (country, e.g. \
 "iso3166:MZ"), gaul (FAO GAUL unit), asfis (FAO ASFIS 3-alpha species code, e.g. "asfis:TLN"), \
 fishbase (FishBase species id), doi, ror, orcid. Leave it empty rather than guess a code.
@@ -48,9 +57,13 @@ Africa."), not what this item says about it.
 - quote: words copied exactly from the item that show it is about this thing.
 
 Relations: the connections the item states between two things you listed (e.g. Peskas — operates \
-in → Mozambique), by their position in your list, with a short relation in plain words, basis \
+in → Mozambique), each thing named exactly as you named it in your list, with a short relation \
+in plain words, basis \
 "extracted" when the item states it or "inferred" when you conclude it from what it states, and \
-an exact quote.
+an exact quote. When one project is a part of another (a country deployment of a platform, an app \
+or a pipeline of a deployment), state it from the part to its nearest whole with exactly the \
+relation "part of". What a project produced is not a part of it: state it as the item says it \
+("produces").
 
 Format-blind rule. Connect things only on what they mean: the same study, shared variables, one \
 feeding another, the same site, species or subject. Never list a thing, or a relation, whose basis \
@@ -85,9 +98,9 @@ SCHEMA = {
             "additionalProperties": False,
             "required": ["subject", "relation", "object", "basis", "quote"],
             "properties": {
-                "subject": {"type": "integer"},
+                "subject": {"type": "string"},
                 "relation": {"type": "string"},
-                "object": {"type": "integer"},
+                "object": {"type": "string"},
                 "basis": {"type": "string", "enum": ["extracted", "inferred"]},
                 "quote": {"type": "string"},
             },
@@ -98,6 +111,21 @@ SCHEMA = {
 
 class ExtractError(Exception):
     """The call returned no usable extraction; the message is the reason its owner sees."""
+
+
+# ---- wholes and their parts (architecture §4.4) ----
+
+PART_OF = "part of"  # the one relation between things the code reads: a part to its nearest whole
+
+
+def as_part_of(relation: str) -> str:
+    """``relation``, with "is part of" (any case or spacing) written as :data:`PART_OF`."""
+    return PART_OF if _norm(relation) in (PART_OF, "is part of") else relation
+
+
+def part_of(relation: str, subject_category: str, object_category: str) -> bool:
+    """A link is *part of* only between two projects; between other things it is plain text."""
+    return relation == PART_OF and subject_category == object_category == "project"
 
 
 # ---- the format-blind rule, as code ----
@@ -122,6 +150,39 @@ def format_blind(text: str, *, relation: bool) -> str | None:
     if m := _SHAPE.search(text):
         return f"shape or format is not a connection ({m.group(0)!r})"
     return None
+
+
+# ---- what a person writes (architecture §6): a curated link (T24) and a dataset's grain (T25) ----
+
+def curated_link(store: Store, subject: str, relation: str, obj: str, note: str, *, author: str,
+                 author_name: str, **fields) -> Link:
+    """A connection a person adds to an item, stamped as theirs, under the rules of a link WDB finds:
+    ``ValueError`` saying why it may not be kept. Which things it may join is the store's to check
+    (:meth:`Store.put_curated_link`)."""
+    relation, note = relation.strip(), note.strip()
+    if not (relation and note):
+        raise ValueError("A connection needs a relation and a note saying why.")
+    if subject == obj:
+        raise ValueError("A connection joins two different things.")
+    if why := format_blind(relation, relation=True):
+        raise ValueError(f"Not a connection WDB keeps: {why}.")
+    if (relation := as_part_of(relation)) == PART_OF:
+        cats = {t.id: t.category for t in store.things_by_ids([subject, obj])}
+        if not part_of(relation, cats.get(subject, ""), cats.get(obj, "")):
+            raise ValueError("“Part of” joins two projects, from the part to its whole.")
+    at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return Link(rule_version=store.rule_version(), subject=subject, relation=relation, object=obj,
+                note=note, basis="curated", model="", author=author, author_name=author_name, at=at, **fields)
+
+
+def dataset_grain(text: str, item: Item) -> str | None:
+    """What one row of ``item`` records, as a person writes it (None clears it), or ``ValueError``:
+    only a dataset has a grain, and a grain is a subject, never the table's shape."""
+    if item.table is None:
+        raise ValueError("Only a dataset has a grain.")
+    if why := format_blind(text, relation=False):
+        raise ValueError(f"Say what one row records, not the table's shape: {why}.")
+    return text.strip() or None
 
 
 # ---- the quote check ----
@@ -158,25 +219,29 @@ def prompt(item: Item, body: str) -> str:
 def check(found: dict, source: str) -> tuple[list[dict], list[dict], dict]:
     """The things and relations that pass both checks, and how many of each were dropped."""
     dropped = {"format_blind": 0, "unquoted": 0}
-    keep: dict[int, int] = {}  # position in Claude's list → position in ours
     things: list[dict] = []
-    for i, t in enumerate(found["things"]):
+    for t in found["things"]:
         if t["category"] == "topic" and any(format_blind(n, relation=False)
                                             for n in (t["name"], *t["aliases"])):
             dropped["format_blind"] += 1
         elif not quoted(t["quote"], source):
             dropped["unquoted"] += 1
         else:
-            keep[i] = len(things)
             things.append({**t, "codes": sorted({c for c in map(_code, t["codes"]) if c})})
+    # Relations name their things: Claude miscounted positions in a long list and linked neighbours.
+    # ponytail: two kept things with one name resolve to the first; the category would tell them apart
+    at: dict[str, int] = {}
+    for i, t in enumerate(things):
+        at.setdefault(_norm(t["name"]), i)
     relations = []
     for r in found["relations"]:
-        if r["subject"] not in keep or r["object"] not in keep or r["subject"] == r["object"]:
-            continue  # names a thing that was dropped, or none
+        s, o = at.get(_norm(r["subject"])), at.get(_norm(r["object"]))
+        if s is None or o is None or s == o:
+            continue  # names a thing that was dropped or not listed, or one thing twice
         if format_blind(r["relation"], relation=True):
             dropped["format_blind"] += 1
         elif not quoted(r["quote"], source):
             dropped["unquoted"] += 1
         else:
-            relations.append({**r, "subject": keep[r["subject"]], "object": keep[r["object"]]})
+            relations.append({**r, "subject": s, "object": o, "relation": as_part_of(r["relation"])})
     return things, relations, dropped

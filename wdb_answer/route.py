@@ -77,9 +77,15 @@ def search_matching_things(store: Store, user: str, scope: Scope, query: str, ve
 def match(store: Store, user: str, scope: Scope, entities: list[dict], embedder, reranker) -> Routed:
     """Each named entity's thing: by exact name, alias or code first, else the nearest thing by
     meaning if the reranker scores it at least :data:`MATCH_FLOOR`."""
+    # A thing's own name or code outranks another thing's alias: "FASA" is FASA, not a part of it
+    # that also goes by its name (architecture §4.4).
+    things = store.things(user, scope)
     index: dict[str, Thing] = {}
-    for t in store.things(user, scope):
-        for k in (t.name, *t.aliases, *t.codes):
+    for t in things:
+        for k in (t.name, *t.codes):
+            index.setdefault(_key(k), t)
+    for t in things:
+        for k in t.aliases:
             index.setdefault(_key(k), t)
     resolved: list[Thing | None] = []
     unresolved: list[tuple[int, str]] = []

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { AdminCounts } from "@/lib/admin";
 import { openWelcome } from "@/lib/quickstartStore";
+import { openClaude } from "./ClaudeDialog";
 import { applyChoice, readChoice, type ThemeChoice } from "@/lib/theme";
 import { BrandMark } from "./BrandMark";
 import { Icon } from "./Icon";
@@ -184,6 +185,9 @@ export function MobileNav({
             <nav aria-label="Quickstart and about">
               <button type="button" className={styles.drawerItem} onClick={reopenWelcome}>
                 <span>Quickstart</span>
+              </button>
+              <button type="button" className={styles.drawerItem} onClick={() => (onClose(), openClaude())}>
+                <span>Use WDB in Claude</span>
               </button>
               <Link
                 href="/about"

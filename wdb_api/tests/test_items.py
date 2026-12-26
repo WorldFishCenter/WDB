@@ -77,7 +77,7 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     assert {t["name"] for t in note["things"].values()} == {"Peskas", "Mozambique"}
     assert note["can"] == {"edit": True, "share": True, "review": False, "retry": False, "revise": False,
                            "consult": False, "delete": True, "restore": False, "erase": False,
-                           "download": False}
+                           "download": False, "merges": False, "upload": False}
 
     # Nobody else opens it, or finds it in their list; adding it again finds it.
     assert bea.get(f"/items/{note['item']['id']}").status_code == 404
@@ -88,7 +88,9 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     idea_id = ana.post("/items", json={"kind": "idea", "text": IDEA, "share": True}).json()["item"]["id"]
     idea = ana.get(f"/items/{idea_id}").json()
     assert (idea["item"]["state"], idea["item"]["kind"]) == ("pending", "idea")
-    (merge,) = idea["merges"]
+    # Its merge log is the admin's, who alone undoes a merge.
+    assert idea["merges"] == [] and not idea["can"]["merges"]
+    (merge,) = admin.get(f"/items/{idea_id}").json()["merges"]
     assert merge["mention"]["name"] == "Moçambique" and merge["method"] == "code"
 
     # The owner edits; a member cannot review.
@@ -134,7 +136,7 @@ def test_add_review_and_approve_end_to_end(as_, setup):
     assert org["item"]["title"] == "Counting fishers" and org["merges"] == []
     assert org["can"] == {"edit": False, "share": False, "review": False, "retry": False, "revise": False,
                           "consult": True, "delete": False, "restore": False, "erase": False,
-                          "download": False}
+                          "download": False, "merges": False, "upload": False}
     for t in ana.get(f"/items/{note['item']['id']}").json()["things"].values():
         assert "owners" not in t and "embedding" not in t
 
@@ -153,7 +155,9 @@ def test_curated_links_are_added_edited_and_removed_by_who_may_edit_the_item(as_
 
     body = {"subject": things["Peskas"], "relation": "works in", "object": things["Mozambique"],
             "note": "I ran its Pemba survey."}
+    # "Part of" joins two projects (architecture §4.4): Mozambique is a place, however it is written.
     for bad in ({"relation": "same format as"}, {"relation": "similar to"}, {"note": " "},
+                {"relation": "part of"}, {"relation": "Is  Part Of"},
                 {"object": things["Peskas"]}, {"object": beas}, {"object": "no such thing"}):
         assert ana.post(f"/items/{note}/links", json=body | bad).status_code == 400, bad
     assert bea.post(f"/items/{note}/links", json=body).status_code == 404
@@ -361,7 +365,7 @@ def test_with_atlas_but_no_model_keys_items_fail_honestly_and_asking_is_off(auth
     """One setup decides both: processing replays nothing recorded, answering says what it needs."""
     store, files = MemoryStore(), MemoryFiles()
     monkeypatch.setenv("WDB_MONGODB_URI", "mongodb://atlas")
-    for key in ("ANTHROPIC_API_KEY", "VOYAGE_API_KEY"):
+    for key in ("ANTHROPIC_API_KEY", "VOYAGE_API_KEY", "WDB_KEY_SECRET"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr("wdb_store.store.MongoStore", lambda uri: store)
     monkeypatch.setattr("wdb_store.files.GcsFiles", lambda: files)
