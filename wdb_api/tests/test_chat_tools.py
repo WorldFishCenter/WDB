@@ -178,10 +178,12 @@ def test_an_opening_exports_what_wdb_did_and_related_ideas_never_as_sources():
                      title="Peskas overview")
     reply = Reply(parts=[Claim(text="Peskas records catch.", citations=(cite,), mode="B")],
                   notice="Read as a proposal: 2 of 3 sections checked",
-                  ideas=[Idea(item="c" * 32, title="Seaweed with Peskas", by="Bob", shares=("Peskas",))])
+                  ideas=[Idea(item="c" * 32, title="Seaweed with Peskas", by="Bob", shares=("Peskas",)),
+                         Idea(item="e" * 32, title="My own idea", by="Ana", shares=("Peskas",), own=True)])
     doc = export.document(Turn(message="", brought="draft.docx", reply=to_wire(reply)))
     out = export.markdown(doc)
     assert out.index("Read as a proposal: 2 of 3 sections checked.") < out.index("Peskas records catch. [1]")
     assert "Seaweed with Peskas — Bob, also about Peskas" in out and len(doc.sources) == 1
+    assert "My own idea — Ana (added by you), also about Peskas" in out
     words = "\n".join(p.text for p in Document(io.BytesIO(export.docx(doc))).paragraphs)
     assert "Ideas and proposals on the same things" in words and "Seaweed with Peskas" in export.text(doc)

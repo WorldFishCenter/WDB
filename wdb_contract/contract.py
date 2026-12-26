@@ -269,14 +269,15 @@ class Advice:
 
 @dataclass(frozen=True)
 class Idea:
-    """An idea or proposal about the same things as the draft, the reader's own included (architecture
-    §7.1): shown as an idea, with who had it (its authors, else who added it), and never evidence, so it
-    carries no citation and no claim rests on it."""
+    """An idea or proposal about the same things as the draft, the reader's own included and marked
+    (architecture §7.1): shown as an idea, with who had it (its authors, else who added it), and never
+    evidence, so it carries no citation and no claim rests on it."""
 
     item: str
     title: str
     by: str
     shares: tuple[str, ...] = ()   # the draft's things it is about too
+    own: bool = False              # the reader added it
 
 
 @dataclass(frozen=True)

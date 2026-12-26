@@ -262,8 +262,8 @@ def test_ideas_on_the_same_things_the_readers_own_included_are_listed_and_never_
                                           summary=title))])
         store.add_links(id, [Link(id=f"{id[0]}1", subject=id, relation="about", object="peskas", quote="Peskas", **LINK)])
     reply = opening(_conv(item="f" * 32), "ana", _b(kb, {OPENING: [CITED]}))
-    assert [(i.title, i.by, i.shares) for i in reply.ideas] == [("My own idea", "Ana", ("Peskas",)),
-                                                                ("Seaweed with Peskas", "Bob", ("Peskas",))]
+    assert [(i.title, i.by, i.shares, i.own) for i in reply.ideas] == [("My own idea", "Ana", ("Peskas",), True),
+                                                                       ("Seaweed with Peskas", "Bob", ("Peskas",), False)]
     every = [c.item for a in reply.asked for cl in a.claims for c in cl.citations] + \
             [c.item for cl in reply.claims for c in cl.citations]
     assert every and not set(every) & {"c" * 32, "e" * 32, "f" * 32, "g" * 32}
@@ -313,7 +313,7 @@ def test_advisory_message_consults_the_kb_advises_and_keeps_draft_slot_free(kb):
     assert ADVISORY_READING in _compose_text(b)
     # Shared ideas about the matched entities are listed as ideas, never cited.
     assert t.reply["ideas"] == [{"item": bob_idea, "title": "AI helper for Peskas",
-                                 "by": "Bob", "shares": ["Peskas"]}]
+                                 "by": "Bob", "shares": ["Peskas"], "own": False}]
     assert all(ct["item"] != bob_idea for p in t.reply["parts"] if p["type"] == "claim" for ct in p["citations"])
 
 

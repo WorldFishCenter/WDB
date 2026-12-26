@@ -212,6 +212,8 @@ export interface RelatedIdea {
   title: string;
   by: string;
   shares: string[];
+  /** The reader added it; absent from replies kept before it. */
+  own?: boolean;
 }
 
 /** One consultation turn's reply: its parts in order (their texts joined are the reply) and its gaps.

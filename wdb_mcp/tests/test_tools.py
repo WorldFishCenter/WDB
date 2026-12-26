@@ -183,6 +183,22 @@ def test_a_draft_gets_what_wdb_holds_on_it_with_ideas_apart(kb):
     assert r["sections"]["datasets"]["unanswered_detail"][0]["code"] == "NO_RELATIONSHIP"
 
 
+def test_a_drafts_ideas_come_a_page_at_a_time_with_their_total(kb):
+    store, _ = kb
+    for n in range(12):
+        id = f"{n:032x}"
+        store._insert("items", [_doc(Item(id=id, owner="bob", state=State.ORG, visibility="org",
+                                          title=f"Bob's idea {n:02d}", kind="idea", text="x"))])
+        store.add_links(id, [Link(id=f"i{n}", subject=id, relation="about", object="peskas", quote="Peskas", **LINK)])
+    draft = dict(text="Peskas in Mozambique.", entities=[{"as_written": "Peskas"}])
+    first = ask(kb, "ana", "wdb_check_draft_context", **draft)
+    assert len(first["ideas"]) == 10 and first["ideas_total"] == 13 and "ideas_offset=10" in first["notice"]
+    rest = ask(kb, "ana", "wdb_check_draft_context", ideas_offset=10, **draft)
+    assert len(rest["ideas"]) == 3 and rest["ideas_total"] == 13 and "ideas_offset" not in rest["notice"]
+    assert {i["item"] for i in first["ideas"] + rest["ideas"]} == {IDEA, *(f"{n:032x}" for n in range(12))}
+    assert not any(i["own"] for i in first["ideas"] + rest["ideas"])
+
+
 def test_the_library_lists_what_the_reader_may_read(kb):
     r = ask(kb, "ana", "wdb_browse_library")
     assert {i["item_id"] for i in r["items"]} == {DOC, DATA, IDEA} and r["total"] == 3
