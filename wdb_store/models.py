@@ -107,6 +107,7 @@ class Passage(_Record):
     item: str = ""
     owner: str = ""
     visibility: Visibility = "hidden"
+    kind: Kind | None = None  # its item's, so a search can keep ideas apart before it picks
     rule_version: int
     text: str
     location: dict = {}

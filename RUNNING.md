@@ -68,6 +68,15 @@ process after the response; deployed, it goes on the Cloud Tasks queue ([Deploy]
 
 Browsers upload files straight to GCS through an upload session the API opens with the page's
 origin; the bucket needs no CORS rule. After upgrading, run `MongoStore(uri).ensure_indexes()` once.
+A changed search index (`search_indexes` in [wdb_store/store.py](wdb_store/store.py)) is updated in
+place, since the cluster allows three: `ensure_search_indexes(1024)`, then `wait_for_search()`, which
+waits until each serves its new definition (Atlas serves the old one meanwhile, and a search on a new
+field fails until then). Passages carry their item's kind since T66; those stored before are given it
+once, and again after T66's deploy for any the code before it stored:
+
+```bash
+uv run --env-file .env python -c "import os; from wdb_store.store import MongoStore; s = MongoStore(os.environ['WDB_MONGODB_URI']); s.ensure_search_indexes(1024); s.wait_for_search(1200); print(s.stamp_passage_kinds(), 'items')"
+```
 
 **Sign-in (Clerk)** — invitation-only, email code. Every page and every endpoint except `/health`
 needs a signed-in user; the web app forwards the Clerk session token and

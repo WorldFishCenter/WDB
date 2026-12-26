@@ -1,17 +1,19 @@
 """Passage search: keyword and meaning, fused; always inside the scope filter and the rule version."""
 
+import pytest
+
 from wdb_store import gate
 from wdb_store.gate import Caller
 from wdb_store.models import Link, Merge, Passage, Thing
-from wdb_store.store import MongoStore
+from wdb_store.store import MongoStore, search_indexes
 
 A, B = "user_a", "user_b"
 ADMIN = Caller("admin_1", admin=True)
 SCOPES = ("org", "mine", "both")
 
 
-def _item(store, owner, texts, *, approve=False, rule_version=1):
-    item = gate.receive(owner, content_hash=owner + texts[0][0])
+def _item(store, owner, texts, *, approve=False, rule_version=1, kind=None):
+    item = gate.receive(owner, content_hash=owner + texts[0][0], kind=kind)
     store.add_item(item)
     store.add_passages(item.id, [Passage(rule_version=rule_version, text=t, embedding=v)
                                  for t, v in texts])
@@ -63,6 +65,53 @@ def test_search_reads_only_the_current_rule_version(store):
     assert _texts(store.search_passages(A, "mine", "octopus", [1, 0, 0], k=10)) == ["old octopus cut"]
     store.set_setting("rule_version", 2)
     assert _texts(store.search_passages(A, "mine", "octopus", [1, 0, 0], k=10)) == ["new octopus cut"]
+
+
+def test_ideas_and_evidence_are_searched_apart_each_with_its_own_candidates(store):
+    # The ideas' passages rank above the report's over every item, yet take none of its places.
+    _item(store, A, [(f"octopus plan {n}", [1, 0, 0]) for n in range(3)], kind="idea")
+    _item(store, A, [("octopus report", [0.6, 0.8, 0])], kind="document")
+    _item(store, A, [("octopus catch table", [0.6, 0.8, 0])])  # read before describe gave it a kind
+    _searchable(store)
+    assert set(_texts(store.search_passages(A, "mine", "octopus", [1, 0, 0], k=2))) == {
+        "octopus report", "octopus catch table"}
+    ideas = _texts(store.search_passages(A, "mine", "octopus", [1, 0, 0], k=2, ideas=True))
+    assert len(ideas) == 2 and all(t.startswith("octopus plan") for t in ideas)
+
+
+def test_a_passage_keeps_its_items_kind_when_the_type_changes(store):
+    item = _item(store, A, [("octopus proposal", [1, 0, 0])], kind="document")
+    store.update_item(item.id, {"type": "proposal", "kind": "idea"})
+    _searchable(store)
+    assert store.search_passages(A, "mine", "octopus", [1, 0, 0], k=5) == []
+    assert _texts(store.search_passages(A, "mine", "octopus", [1, 0, 0], k=5, ideas=True)) == ["octopus proposal"]
+
+
+def test_passages_stored_before_they_carried_a_kind_are_given_their_items(store):
+    item = _item(store, A, [("octopus proposal", [1, 0, 0])], kind="idea")
+    old = {"_id": "old", "item": item.id, "owner": A, "visibility": "private", "rule_version": 1,
+           "text": "octopus budget", "embedding": [1, 0, 0]}
+    store._insert("passages", [old])
+    assert store.stamp_passage_kinds() == 1  # items
+    _searchable(store)
+    assert set(_texts(store.search_passages(A, "mine", "octopus", [1, 0, 0], k=5, ideas=True))) == {
+        "octopus proposal", "octopus budget"}
+
+
+def test_both_passage_indexes_filter_on_kind():
+    vector, keyword = search_indexes(3)["passages"]
+    assert {"type": "filter", "path": "kind"} in vector.document["definition"]["fields"]
+    assert keyword.document["definition"]["mappings"]["fields"]["kind"] == {"type": "token"}
+
+
+def test_search_indexes_are_updated_in_place_never_added(store):
+    if not isinstance(store, MongoStore):
+        pytest.skip("Atlas Search only")
+    store.ensure_search_indexes(3)
+    store.ensure_search_indexes(3)  # again, as after a definition changes
+    store.wait_for_search()
+    assert sorted(i["name"] for c in store.collections.values() for i in c.list_search_indexes()) == [
+        "passages_text", "passages_vector", "things_vector"]
 
 
 def test_replacing_passages_leaves_other_rule_versions(store):

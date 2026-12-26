@@ -402,11 +402,8 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         routed = match(b.store, user, scope, [e.model_dump() for e in entities], b.embedder, b.reranker)
         ev = passages.evidence(b.store, user, scope, question, routed.things, routed.missing,
                                b.embedder, b.reranker)
-        # ponytail: ideas are kept from the store's 30 best passages of all items, so one ranked past them
-        # is missed; a kind filter on the passages' search indexes if documents come to crowd them out.
-        not_ideas = frozenset(i.id for i in b.store.items(user, scope, brief=True) if i.kind != "idea")
         hits, found = passages.search(b.store, user, scope, question, b.embedder, b.reranker,
-                                      k=passages.TOP_K, exclude=not_ideas)
+                                      k=passages.TOP_K, ideas=True)
         proposed = {"proposals": [
             _hit(p, s, found[p.item]) | {"authors": found[p.item].authors, "date": found[p.item].date or "",
                                          "mark": "proposed or claimed, not checked"}
