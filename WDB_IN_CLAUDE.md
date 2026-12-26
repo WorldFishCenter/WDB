@@ -23,7 +23,7 @@ button to copy the address and one to open Claude.
 WDB's rules come with the connector: Claude gets the WDB skills from it, which make Claude cite WDB
 the way WDB does and go through your drafts section by section, and keeps them up to date. On Claude's
 Free plan, download the two WDB skills, [for questions](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-brain.zip) and
-[for drafts](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-proposal.zip), and upload each in Claude's settings, where skills are added, with
+[for ideas and proposals](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-proposal.zip), and upload each in Claude's settings, where skills are added, with
 Claude's code execution turned on. On a Team or
 Enterprise plan the Owner turns on **Skills over MCP** once, in the organisation's connector
 settings (on by default from 21 January 2027).
@@ -57,8 +57,8 @@ Things you can ask:
   project for it, with the call and your latest draft in its files, so each chat starts from them.
   Once it is sent, add it to WDB, and later the funder's answer and the reviewers' comments: the next
   proposal starts from them.
-- **Your own work:** attach or paste your proposal or concept note and ask "What does WDB hold on
-  this?": Claude goes through it section by section with the earlier work, datasets, partners and
+- **Your own work:** describe your idea in the chat, or attach or paste your concept note or
+  proposal, and ask "What does WDB hold on this?": Claude goes through it section by section with the earlier work, datasets, partners and
   related projects WDB holds, and what is missing. It also points out, with WDB's evidence, where the
   plan is weak: earlier work that found otherwise, work already done, an objective with no method or
   data. Then ask it to draft or improve a section, such as

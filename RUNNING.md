@@ -115,7 +115,9 @@ whoever adds the connector gets them, updated with each deploy; on Team and Ente
 on **Skills over MCP** under the organisation's connector settings (on by default from 2027-01-21).
 For the Free plan and as a fallback each is also served zipped, at `/wdb-brain.zip` and
 `/wdb-proposal.zip` (the web app's **Ask in Claude** dialog links to both), uploaded in Claude's
-settings where skills are added, with code execution on.
+settings where skills are added, with code execution on. `/wdb.zip` holds both as one plugin
+(`.claude-plugin/plugin.json`, then `skills/`), for a single upload; it passes `claude plugin validate`,
+and the dialog moves to it once a Free-plan upload is confirmed.
 
 ## Deploy
 
