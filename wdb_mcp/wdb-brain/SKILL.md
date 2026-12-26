@@ -71,7 +71,7 @@ The user's own draft and your earlier replies tell you what they mean. They are 
 
 ## Feasibility, options or strategy
 
-The user asks whether or how to do something. Their own draft (a proposal, concept note, idea, plan or paper) is the wdb-proposal skill's work.
+The user asks whether or how to do something. A proposal, written from a funder's call or from their own draft (a proposal, concept note, idea, plan or paper), is the wdb-proposal skill's work.
 
 1. Turn the question into questions WDB can answer: earlier work and its results, projects, datasets, people, organisations, places, species and figures on what it names. Each question stands alone, with names in place of "it" or "that project". Break a hypothetical ("is it feasible?") into the recorded facts it depends on.
 2. Ask them as in "Answering a question".

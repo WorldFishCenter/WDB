@@ -105,8 +105,9 @@ its metadata, `/.well-known/oauth-protected-resource/mcp` (served at `/.well-kno
 too, for clients that look there). Each tool call logs its name, outcome, time and Voyage tokens.
 
 Claude answers with WDB's rules through two skills: [`wdb-brain`](wdb_mcp/wdb-brain/SKILL.md) for
-questions, and [`wdb-proposal`](wdb_mcp/wdb-proposal/SKILL.md) for a colleague's own draft, gone
-through section by section as Consult does and reviewed as a peer reviewer would. Each carries [GUIDELINES.md](wdb_answer/GUIDELINES.md) and
+questions, and [`wdb-proposal`](wdb_mcp/wdb-proposal/SKILL.md) for proposals: written with a colleague
+from a funder's call, or their own draft gone through section by section as Consult does, and
+reviewed as a peer reviewer would. Each carries [GUIDELINES.md](wdb_answer/GUIDELINES.md) and
 the honesty rules word for word, and what the two share they say word for word (tests fail when any
 differ). The connector serves them to Claude as `skill://wdb-brain/SKILL.md` and
 `skill://wdb-proposal/SKILL.md` (MCP's Skills extension, protocol 2026-07-28, `mcp[skills]`), so

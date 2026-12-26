@@ -675,9 +675,11 @@ for it (D11).
 - **WDB's rules.** Two skills give Claude [GUIDELINES.md](../wdb_answer/GUIDELINES.md) and the
   honesty rules word for word (a test fails when they differ): `wdb-brain`
   (`wdb_mcp/wdb-brain/SKILL.md`), when to use each tool and how to cite, refuse and advise, and
-  `wdb-proposal` (`wdb_mcp/wdb-proposal/SKILL.md`), how to go through a colleague's draft section by
-  section, as Consult's opening does (§7.1), review its logic as a peer reviewer would (evidence
-  against it, work already done, objectives without a method or data), and write cited text for it. What the two share they say
+  `wdb-proposal` (`wdb_mcp/wdb-proposal/SKILL.md`), how to write a proposal with a colleague from a
+  funder's call (the call's own structure and criteria, where WorldFish's work fits it, the project
+  left to the colleague) or go through their draft section by section, as Consult's opening does
+  (§7.1), review its logic as a peer reviewer would (evidence against it, work already done,
+  objectives without a method or data), and write cited text for it, every plan the colleague's. What the two share they say
   word for word. The connector serves them to Claude itself (MCP's Skills extension), and zipped at
   `/wdb-brain.zip` and `/wdb-proposal.zip` for upload.
 - **Weaker than Ask.** Claude writes the prose, so no mechanical check drops an uncited sentence, and
