@@ -104,15 +104,18 @@ asks for); dynamic client registration stays off. Without a token the server ans
 its metadata, `/.well-known/oauth-protected-resource/mcp` (served at `/.well-known/oauth-protected-resource`
 too, for clients that look there). Each tool call logs its name, outcome, time and Voyage tokens.
 
-Claude answers with WDB's rules through the skill [`wdb_mcp/wdb-brain/SKILL.md`](wdb_mcp/wdb-brain/SKILL.md):
-[GUIDELINES.md](wdb_answer/GUIDELINES.md) and the honesty rules word for word (a test fails when they
-differ), how to use the tools, and consulting on a draft. The connector serves it to Claude as
-`skill://wdb-brain/SKILL.md` (MCP's Skills extension, protocol 2026-07-28, `mcp[skills]`), so whoever
-adds the connector gets it, updated with each deploy; on Team and Enterprise an Owner turns on
-**Skills over MCP** under the organisation's connector settings (on by default from 2027-01-21). For
-the Free plan and as a fallback it is also served zipped at `/wdb-brain.zip` (the web app's **Ask in
-Claude** dialog links to it), uploaded in Claude's settings where skills are added, with code
-execution on.
+Claude answers with WDB's rules through two skills: [`wdb-brain`](wdb_mcp/wdb-brain/SKILL.md) for
+questions, and [`wdb-proposal`](wdb_mcp/wdb-proposal/SKILL.md) for proposals: written with a colleague
+from a funder's call, or their own draft gone through section by section as Consult does, and
+reviewed as a peer reviewer would. Each carries [GUIDELINES.md](wdb_answer/GUIDELINES.md) and
+the honesty rules word for word, and what the two share they say word for word (tests fail when any
+differ). The connector serves them to Claude as `skill://wdb-brain/SKILL.md` and
+`skill://wdb-proposal/SKILL.md` (MCP's Skills extension, protocol 2026-07-28, `mcp[skills]`), so
+whoever adds the connector gets them, updated with each deploy; on Team and Enterprise an Owner turns
+on **Skills over MCP** under the organisation's connector settings (on by default from 2027-01-21).
+For the Free plan and as a fallback each is also served zipped, at `/wdb-brain.zip` and
+`/wdb-proposal.zip` (the web app's **Ask in Claude** dialog links to both), uploaded in Claude's
+settings where skills are added, with code execution on.
 
 ## Deploy
 

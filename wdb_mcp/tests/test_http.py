@@ -16,7 +16,7 @@ from mcp.extensions.skills.client import SkillsClientExtension
 from starlette.testclient import TestClient
 
 from wdb_answer.fixtures import BOBS, DOC, memory_backends, memory_kb
-from wdb_mcp.server import SCOPES, SKILL, http_app
+from wdb_mcp.server import SCOPES, SKILLS, http_app
 
 ISSUER = "https://clerk.example.test"
 URL = "http://testserver/mcp"
@@ -102,7 +102,7 @@ def test_a_tool_reads_as_the_tokens_user(client, token):
     assert opens("ana", DOC)
 
 
-def test_claude_gets_the_skill_from_the_connector(clerk_key, token):
+def test_claude_gets_the_skills_from_the_connector(clerk_key, token):
     """As Claude finds it: over HTTP, signed in, at the protocol version that carries skills."""
     app = http_app(memory_backends(memory_kb()), URL, ISSUER, jwks_url=os.environ["CLERK_JWKS_URL"])
 
@@ -113,16 +113,19 @@ def test_claude_gets_the_skill_from_the_connector(clerk_key, token):
                     Client(streamable_http_client(URL, http_client=http),
                            extensions=[SkillsClientExtension()]) as c):
             skills = c.extension(SkillsClientExtension)
-            listed = (await skills.list_skills()).skills
-            return [s.uri for s in listed], (await skills.read_file(listed[0])).content
+            return {s.uri: (await skills.read_file(s)).content for s in (await skills.list_skills()).skills}
 
-    uris, content = anyio.run(served)
-    assert uris == ["skill://wdb-brain/SKILL.md"]
-    assert content == (SKILL / "SKILL.md").read_bytes()
+    assert anyio.run(served) == {f"skill://{name}/SKILL.md": (folder / "SKILL.md").read_bytes()
+                                 for name, folder in SKILLS.items()}
 
 
-def test_the_skill_downloads_as_claude_uploads_it_without_signing_in(client):
-    r = client.get("/wdb-brain.zip")
+@pytest.mark.parametrize("name", SKILLS)
+def test_each_skill_downloads_as_claude_uploads_it_without_signing_in(client, name):
+    r = client.get(f"/{name}.zip")
     z = zipfile.ZipFile(io.BytesIO(r.content))
-    assert r.status_code == 200 and z.namelist() == ["wdb-brain/SKILL.md"]
-    assert z.read("wdb-brain/SKILL.md") == (SKILL / "SKILL.md").read_bytes()
+    assert r.status_code == 200 and z.namelist() == [f"{name}/SKILL.md"]
+    assert z.read(f"{name}/SKILL.md") == (SKILLS[name] / "SKILL.md").read_bytes()
+
+
+def test_only_the_skills_download(client):
+    assert client.get("/server.zip").status_code == 404

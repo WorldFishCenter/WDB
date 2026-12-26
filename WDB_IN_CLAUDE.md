@@ -20,10 +20,11 @@ button to copy the address and one to open Claude.
    use your chats to improve Claude, and ask about sensitive private data only with WorldFish's
    approval.
 
-WDB's rules come with the connector: Claude gets the WDB skill from it, which makes Claude cite WDB
-the way WDB does, and keeps it up to date. On Claude's Free plan,
-[download the WDB skill](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-brain.zip) and upload it in
-Claude's settings, where skills are added, with Claude's code execution turned on. On a Team or
+WDB's rules come with the connector: Claude gets the WDB skills from it, which make Claude cite WDB
+the way WDB does and go through your drafts section by section, and keeps them up to date. On Claude's
+Free plan, download the two WDB skills, [for questions](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-brain.zip) and
+[for drafts](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-proposal.zip), and upload each in Claude's settings, where skills are added, with
+Claude's code execution turned on. On a Team or
 Enterprise plan the Owner turns on **Skills over MCP** once, in the organisation's connector
 settings (on by default from 21 January 2027).
 
@@ -33,7 +34,7 @@ matches, Anthropic's help has the current steps for
 [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 and [skills](https://support.claude.com/en/articles/12512180-using-skills-in-claude).
 
-Later, on WorldFish's Claude Team, the Team owner adds WDB and its skill for everyone, and you only
+Later, on WorldFish's Claude Team, the Team owner adds WDB and its skills for everyone, and you only
 click **Connect**.
 
 ## Asking
@@ -48,9 +49,20 @@ Things you can ask:
 - **How things connect:** "In WDB, which projects work in Mozambique?"
 - **What the documents say:** "What does WDB say about how Peskas estimates catch?"
 - **Figures from the data:** "Using WDB's datasets, what is the average catch per trip by landing site?"
+- **A call for proposals:** paste or attach what the funder publishes (or give its link) and ask for
+  help writing the proposal. Claude sums up what the call asks and how it scores, shows where
+  WorldFish's work in WDB fits it, including what that funder paid for before and projects that could
+  be combined, mentions useful sources outside WDB (labelled as such), and suggests a few angles. Once you have chosen, it builds the proposal with you section by section, in the call's own
+  structure, and marks every choice that is yours to confirm. A proposal takes weeks: make a Claude
+  project for it, with the call and your latest draft in its files, so each chat starts from them.
+  Once it is sent, add it to WDB, and later the funder's answer and the reviewers' comments: the next
+  proposal starts from them.
 - **Your own work:** attach or paste your proposal or concept note and ask "What does WDB hold on
-  this?": datasets on its places and species, people and partners, related projects, and what is
-  missing. Then ask Claude to draft or improve a section with WDB's evidence.
+  this?": Claude goes through it section by section with the earlier work, datasets, partners and
+  related projects WDB holds, and what is missing. It also points out, with WDB's evidence, where the
+  plan is weak: earlier work that found otherwise, work already done, an objective with no method or
+  data. Then ask it to draft or improve a section, such as
+  previous work, with WDB's evidence; where WDB holds nothing, it leaves a marked gap for you.
 
 ## Reading the answer
 
