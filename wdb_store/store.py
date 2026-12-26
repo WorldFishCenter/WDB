@@ -135,10 +135,27 @@ class Store:
         return [Item.model_validate(d) for d in self._find("items", {"content_hash": content_hash})]
 
     def update_item(self, item_id: str, fields: dict) -> None:
-        """Save what processing derived. State, visibility and owner move only through the gate."""
+        """Save what processing derived. State, visibility and owner move only through the gate. A
+        new kind reaches the item's passages in the same transaction: their search filters on it."""
         if fields.keys() & {"_id", "id", "owner", "state", "visibility", "history"}:
             raise ValueError("Only gate.apply moves an item.")
-        self._update("items", {"_id": item_id}, {"$set": fields})
+        if "kind" not in fields:
+            self._update("items", {"_id": item_id}, {"$set": fields})
+            return
+        def _do(s: Any) -> None:
+            self._update("items", {"_id": item_id}, {"$set": fields}, s)
+            self._update("passages", {"item": item_id}, {"$set": {"kind": fields["kind"]}}, s)
+        self._run_tx(_do)
+
+    def stamp_passage_kinds(self) -> int:
+        """Give every passage its item's kind, once, for those stored before passages carried it
+        (T66), and return how many items' passages were stamped. One write per kind."""
+        by_kind: dict[str | None, list[str]] = {}
+        for d in self._find("items", {}, skip=(*LISTED, "history")):
+            by_kind.setdefault(d.get("kind"), []).append(d["_id"])
+        for kind, ids in by_kind.items():
+            self._update("passages", {"item": {"$in": ids}}, {"$set": {"kind": kind}})
+        return sum(map(len, by_kind.values()))
 
     def add_passages(self, item_id: str, passages: list[Passage]) -> None:
         self._insert("passages", self._stamped(item_id, passages))
@@ -558,7 +575,8 @@ class Store:
         if item is None:
             raise LookupError(f"No item {item_id!r}")
         stamp = {"item": item.id, "owner": item.owner, "visibility": item.visibility}
-        return [_doc(r.model_copy(update=stamp)) for r in records]
+        return [_doc(r.model_copy(update=stamp | ({"kind": item.kind} if isinstance(r, Passage) else {})))
+                for r in records]
 
     # ---- scoped reads: typed filters only; Mongo operators stay private inside wdb_store ----
     def open_items(self, user: str, admin: bool, *, brief: bool = False,
@@ -663,9 +681,12 @@ class Store:
         return self._memo(("named", repr(query)), lambda: self._link_ends(query))
 
     def search_passages(self, user: str, scope: Scope, text: str, vector: list[float],
-                        k: int) -> list[Passage]:
-        """Keyword and meaning search in scope, fused by reciprocal rank (best first)."""
-        query = {"$and": [scope_filter(user, scope), {"rule_version": self.rule_version()}]}
+                        k: int, *, ideas: bool = False) -> list[Passage]:
+        """Keyword and meaning search in scope, fused by reciprocal rank (best first): over the
+        passages of every item but ideas, or with ``ideas`` over ideas' alone. The kind is filtered
+        before the ``k`` are picked, so neither takes the other's places."""
+        kind = {"kind": "idea"} if ideas else {"kind": {"$nin": ["idea"]}}
+        query = {"$and": [scope_filter(user, scope), {"rule_version": self.rule_version()}, kind]}
         ranked: dict[str, float] = {}
         docs: dict[str, dict] = {}
         for hits in (self._vector_search("passages", vector, query, k),
@@ -876,20 +897,20 @@ INDEXES = {
 
 def search_indexes(dimensions: int) -> dict[str, list[SearchIndexModel]]:
     """Atlas Search definitions: vector search on passages and things, keyword search on passages,
-    each able to filter by the scope filter's fields. ``dimensions`` is the embedder's
-    (``wdb_process.embed``)."""
-    def vector(name: str, owner_field: str) -> SearchIndexModel:
+    each able to filter by the scope filter's fields, and the passages' by their item's kind.
+    ``dimensions`` is the embedder's (``wdb_process.embed``)."""
+    def vector(name: str, owner_field: str, *more: str) -> SearchIndexModel:
         return SearchIndexModel(name=name, type="vectorSearch", definition={"fields": [
             {"type": "vector", "path": "embedding", "numDimensions": dimensions, "similarity": "cosine"},
-            *({"type": "filter", "path": p} for p in ("visibility", owner_field, "rule_version")),
+            *({"type": "filter", "path": p} for p in ("visibility", owner_field, "rule_version", *more)),
         ]})
 
     keyword = SearchIndexModel(name="passages_text", type="search", definition={"mappings": {
         "dynamic": False,
         "fields": {"text": {"type": "string"}, "visibility": {"type": "token"},
-                   "owner": {"type": "token"}, "rule_version": {"type": "number"}},
+                   "owner": {"type": "token"}, "rule_version": {"type": "number"}, "kind": {"type": "token"}},
     }})
-    return {"passages": [vector("passages_vector", "owner"), keyword],
+    return {"passages": [vector("passages_vector", "owner", "kind"), keyword],
             "things": [vector("things_vector", "owners")]}
 
 
@@ -897,8 +918,8 @@ VERSION = {"_id": "store_version"}  # in settings: MongoStore._version
 
 
 def _search_clause(query: dict) -> dict:
-    """A scope-filter query (equality, ``$in``, ``$and``, ``$or``) as an Atlas Search clause, so
-    keyword search filters by the same rule as every other read."""
+    """A scope-filter query (equality, ``$in``, ``$nin``, ``$and``, ``$or``) as an Atlas Search
+    clause, so keyword search filters by the same rule as every other read."""
     clauses = []
     for key, want in query.items():
         if key in ("$and", "$or"):
@@ -907,9 +928,10 @@ def _search_clause(query: dict) -> dict:
                             else {"should": parts, "minimumShouldMatch": 1}})
         elif isinstance(want, dict):
             (op, arg), = want.items()
-            if op != "$in":
+            if op not in ("$in", "$nin"):
                 raise NotImplementedError(op)
-            clauses.append({"in": {"path": key, "value": arg}})
+            match = {"in": {"path": key, "value": arg}}
+            clauses.append(match if op == "$in" else {"compound": {"mustNot": [match]}})
         else:
             clauses.append({"equals": {"path": key, "value": want}})
     return clauses[0] if len(clauses) == 1 else {"compound": {"filter": clauses}}
@@ -953,16 +975,25 @@ class MongoStore(Store):
             c.create_indexes(indexes)
 
     def ensure_search_indexes(self, dimensions: int) -> None:
+        """Create the search indexes, or update in place those that exist: the cluster allows
+        three, so a changed definition never adds one. Atlas serves the old one while it rebuilds."""
         for coll, indexes in search_indexes(dimensions).items():
-            self.collections[coll].create_search_indexes(indexes)
+            c = self.collections[coll]
+            have = {i["name"] for i in c.list_search_indexes()}
+            for i in indexes:
+                if i.document["name"] in have:
+                    c.update_search_index(i.document["name"], i.document["definition"])
+                else:
+                    c.create_search_indexes([i])
 
     def wait_for_search(self, timeout: float = 300) -> None:
-        """Atlas builds search indexes in the background; wait until every one can be queried."""
+        """Atlas builds search indexes in the background; wait until every one serves its latest
+        definition. An index being updated is queryable on its old one, which filters on less."""
         deadline = time.monotonic() + timeout
-        while not all(i.get("queryable") for c in self.collections.values()
+        while not all(i.get("status") == "READY" for c in self.collections.values()
                       for i in c.list_search_indexes()):
             if time.monotonic() > deadline:
-                raise TimeoutError("Search indexes are not queryable yet.")
+                raise TimeoutError("Search indexes are not ready yet.")
             time.sleep(1)
 
     def _version(self):

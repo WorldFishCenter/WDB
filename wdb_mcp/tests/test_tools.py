@@ -1,16 +1,19 @@
 """The read tools in-process, offline: what each reader may see, ideas never as evidence, and the
 honesty gates answering uses (refusals, the verified negative, the DuckDB sandbox)."""
 
+import json
+
 import anyio
 import pytest
 from mcp import Client
 
+from wdb_answer import passages
 from wdb_answer.fixtures import BOBS, DATA, DOC, TABLE, memory_backends, memory_kb, parquet
 from wdb_mcp import server
 from wdb_store.models import Item, Link, Passage, State, Thing
 from wdb_store.store import _doc
 
-BOBDATA, IDEA = "c" * 32, "e" * 32
+BOBDATA, IDEA, BOBIDEA, PROPOSAL = "c" * 32, "e" * 32, "f" * 32, "0" * 32
 LINK = dict(rule_version=1, basis="extracted", model="m")
 
 
@@ -22,7 +25,8 @@ def kb():
     store._insert("items", [_doc(Item(id=BOBDATA, owner="bob", state=State.PRIVATE, visibility="private",
                                       title="Bob's catch", kind="dataset", table=TABLE)),
                             _doc(Item(id=IDEA, owner="carol", state=State.ORG, visibility="org",
-                                      title="Peskas everywhere", kind="idea", text="x"))])
+                                      title="Peskas everywhere", kind="idea", text="x", authors=["Carol"],
+                                      date="2026-11"))])
     files.write(BOBDATA, "table.parquet", parquet())
     store.add_things([Thing(id="secret", rule_version=1, category="place", name="Secret Lagoon",
                             visibility="private", owners=["bob"])])
@@ -77,6 +81,52 @@ def test_ideas_are_never_evidence(kb):
     assert IDEA not in items(ask(kb, "ana", "wdb_query_connections", thing_ids=["peskas"]), "edges")
     # opened by id, it says what it is
     assert "not evidence" in ask(kb, "ana", "wdb_get_item", item_id=IDEA)["notice"]
+
+
+def test_a_search_gives_what_ideas_and_proposals_say_apart_marked_not_checked(kb):
+    r = ask(kb, "ana", "wdb_search_passages", question="Peskas Kenya")
+    assert IDEA not in items(r, "passages")                           # still never evidence
+    (p,) = r["proposals"]
+    assert (p["item_id"], p["text"], p["authors"], p["date"]) == (IDEA, "Peskas should cover Kenya.", ["Carol"], "2026-11")
+    assert p["url"].endswith(f"/items/{IDEA}") and p["mark"] == "proposed or claimed, not checked"
+    # a refusal stands, with what proposals say beside it; below the floor they say nothing
+    r = ask(kb, "ana", "wdb_search_passages", question="Peskas Kenya", entities=[{"as_written": "Atlantis"}])
+    assert r["code"] == "NO_COVERAGE" and "passages" not in r and items(r, "proposals") == {IDEA}
+    assert ask(kb, "ana", "wdb_search_passages", score=0.5, question="Peskas Kenya")["proposals"] == []
+
+
+def test_evidence_and_proposals_each_get_their_own_candidates(kb, monkeypatch):
+    # One candidate per search: proposals never take the documents' place, nor documents theirs.
+    monkeypatch.setattr(passages, "CANDIDATES", 1)
+    r = ask(kb, "ana", "wdb_search_passages", question="Peskas Kenya")
+    assert (items(r, "passages"), items(r, "proposals")) == ({DOC}, {IDEA})
+
+
+def test_a_search_gives_only_the_ideas_the_reader_may_read(kb):
+    store, _ = kb
+    store._insert("items", [_doc(Item(id=BOBIDEA, owner="bob", state=State.PRIVATE, visibility="private",
+                                      title="Bob's plan", kind="idea", text="y"))])
+    store.add_passages(BOBIDEA, [Passage(id="p4", rule_version=1, text="Peskas should cover Kenya soon.",
+                                         embedding=[1.0, 0.0])])
+    assert items(ask(kb, "ana", "wdb_search_passages", question="Peskas Kenya"), "proposals") == {IDEA}
+    assert BOBIDEA in items(ask(kb, "bob", "wdb_search_passages", question="Peskas Kenya"), "proposals")
+
+
+def test_an_idea_or_proposal_opens_with_its_text(kb, monkeypatch):
+    store, files = kb
+    store._insert("items", [_doc(Item(id=PROPOSAL, owner="ana", state=State.ORG, visibility="org", title="Kenya",
+                                      type="proposal", kind="idea", file="items/x/kenya.pdf"))])
+    files.write(PROPOSAL, "text.json", json.dumps([{"text": "We will cover Kenya.", "location": {"page": 1}},
+                                                   {"text": "We trained 500 people.", "location": {"page": 2}}]).encode())
+    r = ask(kb, "ana", "wdb_get_item", item_id=PROPOSAL)
+    assert r["text"] == "[page 1]\nWe will cover Kenya.\n\n[page 2]\nWe trained 500 people."
+    assert "proposed or claimed, not checked" in r["notice"]
+    assert ask(kb, "ana", "wdb_get_item", item_id=IDEA)["text"] == "x"       # an idea written in the app
+    assert "text" not in ask(kb, "ana", "wdb_get_item", item_id=DOC)         # a document's is searched, not handed over
+    monkeypatch.setattr(server, "MAX_CHARS", 2_000)
+    files.write(PROPOSAL, "text.json", json.dumps([{"text": "w " * 5_000, "location": {}}]).encode())
+    r = ask(kb, "ana", "wdb_get_item", item_id=PROPOSAL)
+    assert 0 < len(r["text"]) < 2_000 and "first" in r["notice"]
 
 
 def test_without_a_signed_in_reader_nothing_is_read(kb):

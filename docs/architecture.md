@@ -99,8 +99,9 @@ and the API streams it or signs a short-lived URL after checking.
 | `steps` | How each processing step last ran: content hash, rule version, model. A step whose record matches the current ones does not run again. |
 
 **`passages`** — the searchable pieces of an item's text: item id, text, location (page,
-section), embedding, and a copy of the item's `owner` and `visibility` so search can filter in the
-same query.
+section), embedding, and a copy of the item's `owner`, `visibility` and `kind` so search can filter
+in the same query: by scope, and ideas apart from every other item before its candidates are picked
+(T66). A change of the item's kind reaches its passages in the same transaction (`Store.update_item`).
 
 **`things`** — what items are about: one record per real-world entity.
 
@@ -454,7 +455,8 @@ question is not asked, and a key Claude refuses is said to be the reason, never 
   Its cite-check verifies every cited link
   exists, and now each link carries a quote. A curated link counts as stated (`EXTRACTED`), and
   its citation reads "Curated by <name>, <date>: <note>", so a reader sees a person stated it.
-- **Passages (Mode B).** Keyword and meaning search in Atlas, filtered by scope, then reranked.
+- **Passages (Mode B).** Keyword and meaning search in Atlas, filtered by scope and to the passages
+  of items that are not ideas before its 30 candidates are picked, then reranked.
   Claude answers with the Citations API, and a mechanical check confirms every quoted span is in
   its passage. Refuses when the best passages fall below a floor calibrated on the scorecard, or
   when no passage is about the things the question names.
@@ -490,8 +492,9 @@ question is not asked, and a key Claude refuses is said to be the reason, never 
   links or passages, and runs the mode's gate, returning what the mode may read or why it refuses.
   Answering and the Claude connector's links and passages tools both read it, so neither can let an
   idea in or skip a refusal; the one thing that varies is Mode A's cut about one thing (the reasoner
-  450 links, the connector 150). Mode C reads only datasets. An idea is never cited, whether asked
-  or consulted; people find ideas on their pages and in their lists. Notes are cited with kind,
+  450 links, the connector 150). Mode C reads only datasets. An idea (a proposal among them) is
+  never cited, whether asked or consulted; people find ideas on their pages and in their lists, and
+  in Claude what they say comes apart, marked not checked (§7.2, T65). Notes are cited with kind,
   author and date.
 - **What the knowledge base holds around a text** (T27, `wdb_answer/idea.py`). From the things a
   text names, and those it is about by meaning (T52): datasets about its places and species, people
@@ -678,9 +681,20 @@ for it (D11).
   with its code and nothing in its place. Things that meet only through a third thing are not called
   connected: Mode A leaves that to its reasoner, and in Claude it is Claude's to judge from the links.
   No tool calls a model, so answering in Claude spends no Anthropic credit.
+- **What proposals say, apart** (T65). Past proposals hold plans and track-record claims worth
+  reusing, so the passages tool also returns, in a list of its own (`proposals`), the best passages
+  of the ideas and proposals in the reader's scope, each above Mode B's floor and marked "proposed
+  or claimed, not checked", with or without a refusal: the evidence list and its gate are Mode B's,
+  unchanged. They come from a search of their own over ideas' passages (`passages.search` with `ideas`),
+  with its own 30 candidates, so neither list takes the other's places however many proposals the
+  knowledge base holds (T66). Opened by id, an
+  idea or proposal comes with its text (as written, or as read from its file, each block under its
+  page), cut to fit the result and saying so. The skills give what proposals say in a part of its
+  own, "Proposals say (not checked)", never as a fact and never in a refusal's place.
 - **WDB's rules.** Two skills give Claude [GUIDELINES.md](../wdb_answer/GUIDELINES.md) and the
   honesty rules word for word (a test fails when they differ): `wdb-brain`
-  (`wdb_mcp/wdb-brain/SKILL.md`), when to use each tool and how to cite, refuse and advise, and
+  (`wdb_mcp/wdb-brain/SKILL.md`), when to use each tool and how to cite, refuse, advise and give what
+  proposals say, and
   `wdb-proposal` (`wdb_mcp/wdb-proposal/SKILL.md`), how to write a proposal with a colleague from a
   funder's call (the call's own structure and criteria, where WorldFish's work fits it, the project
   left to the colleague) or go through their draft section by section, as Consult's opening does

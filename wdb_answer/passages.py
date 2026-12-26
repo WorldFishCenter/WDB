@@ -15,7 +15,7 @@ from wdb_process.extract import PART_OF, part_of
 from wdb_store.models import Item, Passage, Scope, Thing
 from wdb_store.store import Store
 
-from .cite import RULES, flat, ideas, label, sentences, source_name, verify_cited_blocks
+from .cite import RULES, flat, label, sentences, source_name, verify_cited_blocks
 
 CANDIDATES = 30
 TOP_K = 8
@@ -30,13 +30,14 @@ Cite every statement you make. If the results do not answer the question, or a p
 
 
 def search(store: Store, user: str, scope: Scope, question: str, embedder: Embedder,
-           reranker: Reranker, k: int = 10, exclude: frozenset[str] = frozenset()
+           reranker: Reranker, k: int = 10, exclude: frozenset[str] = frozenset(), *, ideas: bool = False
            ) -> tuple[list[tuple[Passage, float]], dict[str, Item]]:
-    """The ``k`` best passages ``user`` may read in ``scope``, with their reranker scores (best
-    first) and the brief :class:`Item` records already fetched for reranking so callers never run
-    a duplicate items query."""
-    found = [p for p in store.search_passages(user, scope, question, embedder([question], query=True)[0],
-                                              CANDIDATES) if p.item not in exclude]
+    """The ``k`` best passages ``user`` may read in ``scope``, of every item but ideas, or with
+    ``ideas`` of ideas alone, with their reranker scores (best first) and the brief :class:`Item`
+    records already fetched for reranking so callers never run a duplicate items query."""
+    vector = embedder([question], query=True)[0]
+    found = [p for p in store.search_passages(user, scope, question, vector, CANDIDATES, ideas=ideas)
+             if p.item not in exclude]
     if not found:
         return [], {}
     # The reranker reads each passage as it was embedded: under its item's title and summary.
@@ -112,8 +113,7 @@ def evidence(store: Store, user: str, scope: Scope, question: str, things: list[
     """The best passages for ``question`` that ``user`` may read in ``scope``. ``things`` and
     ``missing``: what the question names, found and not, which the coverage check needs.
     ``exclude``: other items that are never evidence (a consultation's own item)."""
-    hits, items = search(store, user, scope, question, embedder, reranker, k=TOP_K,
-                         exclude=exclude | ideas(store, user, scope))
+    hits, items = search(store, user, scope, question, embedder, reranker, k=TOP_K, exclude=exclude)
     return Evidence(hits, items, gate(store, user, scope, hits, things, missing, items))
 
 

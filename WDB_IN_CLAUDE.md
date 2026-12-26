@@ -73,6 +73,9 @@ Things you can ask:
 - **Paragraphs starting "Advice:"** are Claude's suggestions, not WDB facts.
 - **Anything from outside WDB** (the web, your files, other connectors) is labelled as such.
 - **An idea or proposal**, yours or a colleague's, is shown as an idea, never as evidence.
+- **"Proposals say (not checked)"** is what past proposals and ideas in WDB plan or claim, each with
+  its title, authors, date and link: worth building on, but nobody has checked it. Claude can also
+  open a past proposal's full text to reuse it.
 
 ## Good to know
 
