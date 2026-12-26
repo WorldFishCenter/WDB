@@ -89,7 +89,7 @@ export function ClaudeDialog() {
             </a>{" "}
             and{" "}
             <a href={skillUrl("wdb-proposal")} download>
-              for drafts
+              for ideas and proposals
             </a>
             , and upload each in Claude’s settings, where skills are added. Claude’s menus change from time to time. Anthropic’s help has the current steps for{" "}
             <a href={HELP.connectors} target="_blank" rel="noopener noreferrer">

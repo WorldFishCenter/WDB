@@ -47,6 +47,7 @@ from .auth import ClerkVerifier
 SITE = "https://wdb.worldfish.digital"
 WEB = f"{SITE}/items/"
 SKILLS = {name: Path(__file__).parent / name for name in ("wdb-brain", "wdb-proposal")}  # served to Claude, and zipped
+PLUGIN = "wdb"  # both skills in one upload, for Claude's Free plan
 MAX_CHARS = 100_000  # Claude takes a tool result of up to ~150,000 characters
 SCOPES = ["openid", "offline_access"]  # what Claude asks Clerk for: the sign-in, and a refresh token
 VOYAGE_CALLS, VOYAGE_WINDOW = 60, 600  # searches per reader per 10 minutes: stops a runaway loop, not a long session
@@ -249,13 +250,21 @@ def timed(b: Backends):
     return middleware
 
 
-def skill_zip(folder: Path) -> bytes:
-    """A skill as Claude uploads it: its folder, zipped."""
+def skill_zip(*folders: Path, plugin: str = "") -> bytes:
+    """Skills as Claude uploads them: one skill's folder, zipped; or, named ``plugin``, several as one
+    plugin (its manifest, then each skill under ``skills/``), so they are uploaded at once."""
     out = io.BytesIO()
+    under = f"{plugin}/skills/" if plugin else ""
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(folder.rglob("*")):
-            if f.is_file():
-                z.write(f, f.relative_to(folder.parent).as_posix())
+        if plugin:
+            z.writestr(f"{plugin}/.claude-plugin/plugin.json", json.dumps({
+                "name": plugin, "displayName": "WDB", "version": __version__, "author": {"name": "WorldFish"},
+                "description": "WDB's rules for Claude: answers from WorldFish's shared knowledge base, and "
+                               "ideas and proposals developed with it. Works with the WDB connector."}, indent=2))
+        for folder in folders:
+            for f in sorted(folder.rglob("*")):
+                if f.is_file():
+                    z.write(f, under + f.relative_to(folder.parent).as_posix())
     return out.getvalue()
 
 
@@ -292,12 +301,16 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
 
     @mcp.custom_route("/{name}.zip", methods=["GET"])
     async def skill(request: Request) -> Response:
-        """Each skill for the web app's download links: public, as the repository is, and always the
-        one these tools are described in."""
+        """The skills for the web app's download links, one each or all as one plugin: public, as the
+        repository is, and always the ones these tools are described in."""
         name = request.path_params["name"]
-        if name not in SKILLS:
+        if name == PLUGIN:
+            body = skill_zip(*SKILLS.values(), plugin=PLUGIN)
+        elif name in SKILLS:
+            body = skill_zip(SKILLS[name])
+        else:
             return Response(status_code=404)
-        return Response(skill_zip(SKILLS[name]), media_type="application/zip",
+        return Response(body, media_type="application/zip",
                         headers={"Content-Disposition": f'attachment; filename="{name}.zip"'})
 
     @mcp.tool(title="Find things by name", annotations=READ)

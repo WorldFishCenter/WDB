@@ -2,6 +2,7 @@
 root conftest's key pair, and what a request without a good one gets back."""
 
 import io
+import json
 import os
 import time
 import zipfile
@@ -125,6 +126,16 @@ def test_each_skill_downloads_as_claude_uploads_it_without_signing_in(client, na
     z = zipfile.ZipFile(io.BytesIO(r.content))
     assert r.status_code == 200 and z.namelist() == [f"{name}/SKILL.md"]
     assert z.read(f"{name}/SKILL.md") == (SKILLS[name] / "SKILL.md").read_bytes()
+
+
+def test_both_skills_download_as_one_plugin_for_a_single_upload(client):
+    r = client.get("/wdb.zip")
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    assert r.status_code == 200
+    assert z.namelist() == ["wdb/.claude-plugin/plugin.json", *(f"wdb/skills/{name}/SKILL.md" for name in SKILLS)]
+    assert json.loads(z.read("wdb/.claude-plugin/plugin.json"))["name"] == "wdb"
+    for name, folder in SKILLS.items():
+        assert z.read(f"wdb/skills/{name}/SKILL.md") == (folder / "SKILL.md").read_bytes()
 
 
 def test_only_the_skills_download(client):

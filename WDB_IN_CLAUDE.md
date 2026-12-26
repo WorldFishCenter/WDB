@@ -23,7 +23,7 @@ button to copy the address and one to open Claude.
 WDB's rules come with the connector: Claude gets the WDB skills from it, which make Claude cite WDB
 the way WDB does and go through your drafts section by section, and keeps them up to date. On Claude's
 Free plan, download the two WDB skills, [for questions](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-brain.zip) and
-[for drafts](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-proposal.zip), and upload each in Claude's settings, where skills are added, with
+[for ideas and proposals](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-proposal.zip), and upload each in Claude's settings, where skills are added, with
 Claude's code execution turned on. On a Team or
 Enterprise plan the Owner turns on **Skills over MCP** once, in the organisation's connector
 settings (on by default from 21 January 2027).
