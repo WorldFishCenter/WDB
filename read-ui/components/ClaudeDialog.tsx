@@ -21,7 +21,7 @@ export function openClaude() {
   window.dispatchEvent(new Event(OPEN));
 }
 
-/** How to ask WDB from Claude: connect once, add WDB's rules, keep chats private (WDB_IN_CLAUDE.md). */
+/** How to ask WDB from Claude: connect once and keep chats private; WDB’s rules come with the connector (WDB_IN_CLAUDE.md). */
 export function ClaudeDialog() {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -81,18 +81,13 @@ export function ClaudeDialog() {
               Anthropic use your chats to improve Claude, and ask about sensitive private data only with WorldFish’s
               approval.
             </li>
-            <li>
-              <strong>WDB’s rules come with it.</strong> The connector gives Claude the WDB skill, so Claude cites
-              WDB the way WDB does. On Team or Enterprise, the Owner turns on Skills over MCP once. On the Free
-              plan, or if Claude doesn’t use it,{" "}
-              <a href={SKILL_URL} download>
-                download the WDB skill
-              </a>{" "}
-              and upload it in Claude’s settings, where skills are added, with code execution turned on.
-            </li>
           </ol>
           <p className={c.help}>
-            Claude’s menus change from time to time. Anthropic’s help has the current steps for{" "}
+            WDB’s rules come with the connector. On Claude’s Free plan,{" "}
+            <a href={SKILL_URL} download>
+              download the WDB skill
+            </a>{" "}
+            and upload it in Claude’s settings, where skills are added. Claude’s menus change from time to time. Anthropic’s help has the current steps for{" "}
             <a href={HELP.connectors} target="_blank" rel="noopener noreferrer">
               custom connectors
             </a>{" "}
