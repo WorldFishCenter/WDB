@@ -180,6 +180,12 @@ def test_a_page_about_a_project_is_a_project_and_reads_as_a_document(store, file
     assert (item.type, item.kind) == ("project", "document")
 
 
+def test_a_proposal_reads_as_an_idea_so_what_it_plans_is_never_evidence(store, files, add, embedder):
+    replay = _claude(store, {content_hash(MD): DOC | {"type": "proposal"}})
+    item = process(store, files, add("ana", "survey.md", MD).id, replay, embedder)
+    assert (item.type, item.kind) == ("proposal", "idea")
+
+
 def test_a_note_is_what_its_writer_said_and_a_github_repository_is_a_code_repository(store, files, embedder):
     from wdb_process.receive import receive
 

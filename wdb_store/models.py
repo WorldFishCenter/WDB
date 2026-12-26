@@ -19,7 +19,10 @@ ItemType = Literal["scientific paper", "report", "proposal", "presentation", "pr
 
 def kind_of(item_type: str) -> Kind:
     """The kind processing and answering go by (a dataset feeds numbers, an idea is never
-    evidence), from the type: dataset, note and idea are their own kind, anything else a document."""
+    evidence), from the type: dataset, note and idea are their own kind, a proposal is an idea (what
+    it plans is not work done), anything else a document."""
+    if item_type == "proposal":
+        return "idea"
     return item_type if item_type in ("dataset", "note", "idea") else "document"
 
 
