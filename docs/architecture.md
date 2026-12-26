@@ -264,7 +264,7 @@ within one week, between two of the Monday link checks (T50).
    code (services deploy from `main`): the code reads the old data and the old code the new, but new
    items must be read under the new rules.
    - adding is paused from the copy to the switch;
-   - the live `conversations` collection is copied over the copy's;
+   - the live `conversations` and `claude_keys` collections are copied over the copy's;
    - the rebuilt copy is restored into `wdb_t57` on Atlas, and the three search indexes move there
      from `wdb` (search is down for the minutes they take to build);
    - `WDB_MONGODB_URI` is pointed at `wdb_t57`, and `wdb-api` and `wdb-mcp` are redeployed with

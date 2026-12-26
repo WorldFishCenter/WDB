@@ -202,19 +202,25 @@ gcloud run deploy wdb-mcp --project $P --region europe-west1 --image $IMG \
   --allow-unauthenticated --cpu 1 --memory 1Gi --cpu-boost --min-instances 0 --max-instances 3 --timeout 300
 ```
 
-**Each person's own Claude key** (T58), once, before the release that brings it reaches `main`:
-the secret that seals the keys, and the API without WDB's own Claude key. A new `WDB_KEY_SECRET` makes
-every stored key unreadable (people add theirs again), so it is made once and kept. When your `.env`
-already holds one and points at the live Atlas, give Secret Manager that same value (in place of
-`openssl rand …` below), so the laptop and the deployed API read the same keys:
+**Each person's own Claude key** (T58), once, in two steps around the release that brings it to
+`main`. A new `WDB_KEY_SECRET` makes every stored key unreadable (people add theirs again), so it is
+made once and kept. When your `.env` already holds one and points at the live Atlas, give Secret
+Manager that same value (in place of `openssl rand …` below), so the laptop and the deployed API read
+the same keys. Before the merge, the secret that seals the keys (the code still live ignores it):
 
 ```bash
 P=worldfish-ai-services; R=europe-west1
 openssl rand -base64 32 | tr -d '\n' | gcloud secrets create WDB_KEY_SECRET --project $P --data-file=-
 gcloud secrets add-iam-policy-binding WDB_KEY_SECRET --project $P \
   --member serviceAccount:wdb-api@$P.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor
-gcloud run services update wdb-api --project $P --region $R \
-  --update-secrets WDB_KEY_SECRET=WDB_KEY_SECRET:latest --remove-secrets ANTHROPIC_API_KEY
+gcloud run services update wdb-api --project $P --region $R --update-secrets WDB_KEY_SECRET=WDB_KEY_SECRET:latest
+```
+
+Once the release is deployed, the API without WDB's own Claude key (removed earlier, the code still
+live can neither answer nor read an item):
+
+```bash
+gcloud run services update wdb-api --project $P --region $R --remove-secrets ANTHROPIC_API_KEY
 ```
 
 Change a secret with

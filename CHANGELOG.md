@@ -1,7 +1,7 @@
 # WDB 1.1.0
 
 Ask WDB from Claude, on the web, the desktop app or your phone, with the same sources and the same
-rules on who sees what. Ask in WDB stays as it is.
+rules on who sees what. Ask in WDB stays as it is, and now runs on your own Claude API key.
 
 * **NEW Ask in Claude.** Under the question box, **Ask in Claude** shows how to add WDB to your own
   Claude once: the address to copy, WDB's answer rules to download, and the privacy setting to turn
@@ -18,6 +18,12 @@ rules on who sees what. Ask in WDB stays as it is.
   for things it already knew, and undo a wrong one, after approval too, not only while reviewing.
 * **IMPROVED Duplicates across kinds.** One name filed under two kinds, such as a project and a
   dataset, now shows on the admins' Duplicates page and can be merged and undone.
+* **IMPROVED Projects and their parts.** A platform and what lives within it, such as a country's
+  deployment, its pipeline and its dashboard, are now kept apart and joined by "part of", so a
+  question about the whole also finds what its parts say.
+* **FIXED Connections join the right things.** In an item that names many things, a connection could
+  join the thing listed next to the right one. It now joins the things its quote names, and every
+  item was read again.
 
 ---
 
