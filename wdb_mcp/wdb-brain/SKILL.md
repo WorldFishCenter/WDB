@@ -1,6 +1,6 @@
 ---
 name: wdb-brain
-description: Answers from WDB, WorldFish's shared knowledge base, through the WDB connector's tools, keeping WDB's rules - every fact cited to its item, refusals stated, ideas never evidence - and its answer style. Use whenever the user asks about WorldFish's work (projects, initiatives, places, species, people, partners, datasets, reports, papers, figures), mentions WDB, or brings a draft such as a proposal or concept note to check or develop against what WorldFish has already done.
+description: Answers from WDB, WorldFish's shared knowledge base, through the WDB connector's tools, keeping WDB's rules - every fact cited to its item, refusals stated, ideas never evidence - and its answer style. Use whenever the user asks about WorldFish's work (projects, initiatives, places, species, people, partners, datasets, reports, papers, figures) or mentions WDB.
 ---
 
 # WDB
@@ -69,15 +69,13 @@ The user's own draft and your earlier replies tell you what they mean. They are 
 - Stay on the question: include what explains the answer and what the sources say it depends on, nothing unrelated to it.
 - Before ending, check that every part of the question is answered or plainly stated as not found.
 
-## Consulting on a draft
+## Feasibility, options or strategy
 
-The user brings their own work (an idea, concept note, plan, proposal, paper or a section of one), or asks for feasibility, options or strategy.
+The user asks whether or how to do something. Their own draft (a proposal, concept note, idea, plan or paper) is the wdb-proposal skill's work.
 
-1. Call `wdb_check_draft_context` with the draft's text and every specific thing it names (as in "Answering a question"). Its sections are WDB facts with their citations; its gaps are what WDB lacks. Its `ideas` are colleagues' proposals on the same things: mention them as ideas, with who had them, never as evidence.
-2. Turn what the draft still needs into questions WDB can answer: earlier work and its results, projects, datasets, people, organisations, places, species and figures on what the draft names. Each question stands alone, with names in place of "it" or "that project". For numbers ask for the numbers, one dataset at a time, the same measure for each. Never send a hypothetical ("is it feasible?") as it is: break it into the recorded facts it depends on.
-3. Ask them as in "Answering a question".
-4. Reply with what WDB holds (cited), what it lacks, then Advice. Reuse first: point to what already exists in WDB that could be used as it is, then to what could be extended; suggest building new only for what nothing covers, and keep that to the least that works.
-5. Drafting text for them: write in their document's style, change only what they asked for, and cite every factual sentence. Their own plans and words are not WDB facts: they go in the "Advice:" paragraphs.
+1. Turn the question into questions WDB can answer: earlier work and its results, projects, datasets, people, organisations, places, species and figures on what it names. Each question stands alone, with names in place of "it" or "that project". Break a hypothetical ("is it feasible?") into the recorded facts it depends on.
+2. Ask them as in "Answering a question".
+3. Reply with what WDB holds (cited), what it lacks, then Advice. Reuse first: point to what already exists in WDB that could be used as it is, then to what could be extended; suggest building new only for what nothing covers, and keep that to the least that works.
 
 Ask at most one question back, and only when its answer would change the advice.
 

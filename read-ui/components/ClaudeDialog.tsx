@@ -8,7 +8,7 @@ import { useModalDialog } from "./quickstart/useModalDialog";
 
 /** The WDB connector's address, exactly as Claude is given it (wdb-mcp on Cloud Run, RUNNING.md). */
 export const CONNECTOR_URL = "https://wdb-mcp-lhktrrddha-ew.a.run.app/mcp";
-const SKILL_URL = new URL("/wdb-brain.zip", CONNECTOR_URL).href;
+const skillUrl = (name: string) => new URL(`/${name}.zip`, CONNECTOR_URL).href;
 const OPEN = "wdb:open-claude";
 // Anthropic keeps these current as Claude's menus change; the steps here name the actions, not the menus.
 const HELP = {
@@ -83,11 +83,15 @@ export function ClaudeDialog() {
             </li>
           </ol>
           <p className={c.help}>
-            WDB’s rules come with the connector. On Claude’s Free plan,{" "}
-            <a href={SKILL_URL} download>
-              download the WDB skill
+            WDB’s rules come with the connector. On Claude’s Free plan, download the two WDB skills,{" "}
+            <a href={skillUrl("wdb-brain")} download>
+              for questions
             </a>{" "}
-            and upload it in Claude’s settings, where skills are added. Claude’s menus change from time to time. Anthropic’s help has the current steps for{" "}
+            and{" "}
+            <a href={skillUrl("wdb-proposal")} download>
+              for drafts
+            </a>
+            , and upload each in Claude’s settings, where skills are added. Claude’s menus change from time to time. Anthropic’s help has the current steps for{" "}
             <a href={HELP.connectors} target="_blank" rel="noopener noreferrer">
               custom connectors
             </a>{" "}

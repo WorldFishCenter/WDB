@@ -46,7 +46,7 @@ from .auth import ClerkVerifier
 
 SITE = "https://wdb.worldfish.digital"
 WEB = f"{SITE}/items/"
-SKILL = Path(__file__).parent / "wdb-brain"
+SKILLS = {name: Path(__file__).parent / name for name in ("wdb-brain", "wdb-proposal")}  # served to Claude, and zipped
 MAX_CHARS = 100_000  # Claude takes a tool result of up to ~150,000 characters
 SCOPES = ["openid", "offline_access"]  # what Claude asks Clerk for: the sign-in, and a refresh token
 VOYAGE_CALLS, VOYAGE_WINDOW = 60, 600  # searches per reader per 10 minutes: stops a runaway loop, not a long session
@@ -249,13 +249,13 @@ def timed(b: Backends):
     return middleware
 
 
-def skill_zip() -> bytes:
-    """The wdb-brain skill as Claude uploads it: its folder, zipped."""
+def skill_zip(folder: Path) -> bytes:
+    """A skill as Claude uploads it: its folder, zipped."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(SKILL.rglob("*")):
+        for f in sorted(folder.rglob("*")):
             if f.is_file():
-                z.write(f, f.relative_to(SKILL.parent).as_posix())
+                z.write(f, f.relative_to(folder.parent).as_posix())
     return out.getvalue()
 
 
@@ -272,7 +272,7 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         validate_token_resource=False)  # the verifier checks the audience itself
     mcp = MCPServer("wdb", title="WDB", version=__version__, instructions=INSTRUCTIONS,
                     website_url=SITE, token_verifier=verifier, auth=auth,
-                    middleware=[timed(b)], extensions=[Skills(SKILL)])  # Claude loads the skill from here
+                    middleware=[timed(b)], extensions=[Skills(*SKILLS.values())])  # Claude loads the skills from here
     recent: defaultdict[str, deque[float]] = defaultdict(deque)
     lock = threading.Lock()
 
@@ -290,12 +290,15 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
             calls.append(now)
         return user
 
-    @mcp.custom_route("/wdb-brain.zip", methods=["GET"])
+    @mcp.custom_route("/{name}.zip", methods=["GET"])
     async def skill(request: Request) -> Response:
-        """The skill for the web app's Download button: public, as the repository is, and always the
+        """Each skill for the web app's download links: public, as the repository is, and always the
         one these tools are described in."""
-        return Response(skill_zip(), media_type="application/zip",
-                        headers={"Content-Disposition": 'attachment; filename="wdb-brain.zip"'})
+        name = request.path_params["name"]
+        if name not in SKILLS:
+            return Response(status_code=404)
+        return Response(skill_zip(SKILLS[name]), media_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="{name}.zip"'})
 
     @mcp.tool(title="Find things by name", annotations=READ)
     def wdb_resolve_entities(entities: list[Entity], scope: ScopeArg = "both") -> Resolved:

@@ -39,7 +39,7 @@ packages = ["wdb_contract", "wdb_store", "wdb_process", "wdb_answer", "wdb_api",
 
 [tool.setuptools.package-data]
 wdb_answer = ["GUIDELINES.md"]  # the answering guidelines every prompt reads
-wdb_mcp = ["wdb-brain/*"]       # the skill the connector serves for download
+wdb_mcp = ["wdb-brain/*", "wdb-proposal/*"]  # the skills the connector serves
 
 [tool.pytest.ini_options]
 # `--import-mode=importlib`: two suites share a test file name (test_search.py).

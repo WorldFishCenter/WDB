@@ -672,10 +672,14 @@ for it (D11).
   with its code and nothing in its place. Things that meet only through a third thing are not called
   connected: Mode A leaves that to its reasoner, and in Claude it is Claude's to judge from the links.
   No tool calls a model, so answering in Claude spends no Anthropic credit.
-- **WDB's rules.** The `wdb-brain` skill (`wdb_mcp/wdb-brain/SKILL.md`) gives Claude
-  [GUIDELINES.md](../wdb_answer/GUIDELINES.md) and the honesty rules word for word (a test fails when
-  they differ), when to use each tool, and how to cite, refuse and consult. The connector serves it to
-  Claude itself (MCP's Skills extension), and zipped at `/wdb-brain.zip` for upload.
+- **WDB's rules.** Two skills give Claude [GUIDELINES.md](../wdb_answer/GUIDELINES.md) and the
+  honesty rules word for word (a test fails when they differ): `wdb-brain`
+  (`wdb_mcp/wdb-brain/SKILL.md`), when to use each tool and how to cite, refuse and advise, and
+  `wdb-proposal` (`wdb_mcp/wdb-proposal/SKILL.md`), how to go through a colleague's draft section by
+  section, as Consult's opening does (§7.1), review its logic as a peer reviewer would (evidence
+  against it, work already done, objectives without a method or data), and write cited text for it. What the two share they say
+  word for word. The connector serves them to Claude itself (MCP's Skills extension), and zipped at
+  `/wdb-brain.zip` and `/wdb-proposal.zip` for upload.
 - **Weaker than Ask.** Claude writes the prose, so no mechanical check drops an uncited sentence, and
   the model and its updates are Claude's. The refusal gates and the skill carry the rules; the
   scorecard run through the connector measures the gap before Ask could be retired.
