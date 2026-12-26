@@ -574,9 +574,11 @@ document + earlier turns + message
   through the earlier work to cite and the data behind it. A line above the reply says what WDB
   did (`Reply.notice`, written in code from the plan: "Read as a proposal: 5 of 6 sections checked",
   a section counting as checked when a question was asked for it); it is a statement, not a
-  control. **Colleagues' ideas** (`Reply.ideas`): other people's ideas in the reader's scope about
-  the same things, read from the links, are listed with the reply as ideas, with who had them,
-  never as search results, so the composer never reads or cites them (§7: an idea is never
+  control. **Ideas and proposals on the same things** (`Reply.ideas`): the ideas in the reader's
+  scope about the same things, the reader's own included (a person can always recall what they
+  added) and only the draft consulted about left out, read from the links, are listed with the
+  reply as ideas, with who had them (a proposal's authors, else who added it), never as search
+  results, so the composer never reads or cites them (§7: an idea is never
   evidence). This replaces "Check this idea": the
   idea page's button is **Consult about this**, which opens the window with the idea brought as
   the draft; `POST /ideas/{id}/check` is gone.
@@ -617,11 +619,11 @@ document + earlier turns + message
   reader can check; **Markdown** and **Word** download the same (T47). One module writes all three
   from the kept turn (`wdb_api.export`): sources numbered once in reading order and listed at the
   end, advice labelled, and no draft among them, since a draft is never cited; an opening's notice
-  comes first and its colleagues' ideas are listed after the reply, never numbered as sources.
+  comes first and its related ideas are listed after the reply, never numbered as sources.
 - **Contract.** `wdb_contract` gains `Advice` (text only) and `Reply`, which holds the ordered
   parts (`Claim | Advice`), the `unanswered` from the asks, and the asks themselves, each a
   `RouterAnswer`, shown as "what WDB asked the knowledge base"; an opening's reply also carries its
-  `notice` and its colleagues' `ideas` (`Idea`: item, title, who, the shared things; no citation). `Claim` keeps rule 1: no claim
+  `notice` and its related `ideas` (`Idea`: item, title, who, the shared things; no citation). `Claim` keeps rule 1: no claim
   exists without a citation. A reply's claim that cites claims of several modes lists them in its
   `mode` ("BC"); each citation keeps its own shape, and rendering follows the citation's type.
 - **Private to its owner, admins included.** Conversations live in their own collection, and the
@@ -667,7 +669,7 @@ for it (D11).
 - **Read tools, no model.** Eight tools wrap the engines answering uses: things by name (the router's
   matching), the links around things (Mode A's evidence: its subgraph, gate and verified negative), passages (Mode B's
   evidence: its search and refusal gate), the datasets and one DuckDB query (Mode C's sandbox and empty-result
-  check), one item (the item page's read, `wdb_store.page`), the Library, and what the knowledge base holds around a draft (§7.1's sections, colleagues' ideas
+  check), one item (the item page's read, `wdb_store.page`), the Library, and what the knowledge base holds around a draft (§7.1's sections, related ideas
   apart). Every read is in the reader's scope; ideas are never evidence; a gate's refusal comes back
   with its code and nothing in its place. Things that meet only through a third thing are not called
   connected: Mode A leaves that to its reasoner, and in Claude it is Claude's to judge from the links.

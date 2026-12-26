@@ -58,7 +58,7 @@ INSTRUCTIONS = """WDB is WorldFish's shared knowledge base: reports, papers, dat
 Each result names the item it comes from (title, as_of date, url on wdb.worldfish.digital).
 A search the knowledge base cannot ground comes back refused, with its reason and no passages.
 A link with basis "inferred" was concluded from its item, not stated in it.
-An item of kind "idea" is a colleague's proposal, not evidence."""
+An item of kind "idea" is someone's proposal, not evidence."""
 
 ScopeArg = Annotated[Scope, Field(description='"org": approved organisation material; "mine": the '
                                               'caller\'s own; "both": either')]
@@ -154,7 +154,7 @@ class DraftContext(TypedDict):
     named_things: list[Found]           # the things the draft names, as WDB knows them
     near_things: list[Found]            # the things it is about by meaning without naming them
     sections: dict[str, dict[str, Any]]  # datasets, people, initiatives, gaps: each in WDB's answer form
-    ideas: list[dict[str, Any]]         # colleagues' ideas about the same things: never evidence
+    ideas: list[dict[str, Any]]         # ideas about the same things, the caller's own too: never evidence
     notice: NotRequired[str]
 
 
@@ -442,7 +442,7 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
                       for lk in links[:connections.MAX_EDGES]],
             "versions": [{"received": v.received, "replaced": v.replaced} for v in item.versions]}
         notes = ([f"Showing {connections.MAX_EDGES} of its {len(links)} links."] if len(links) > connections.MAX_EDGES else []) + (
-            ["This is an idea: a colleague's proposal, not evidence."] if item.kind == "idea" else [])
+            ["This is an idea: someone's proposal, not evidence."] if item.kind == "idea" else [])
         return out | ({"notice": " ".join(notes)} if notes else {})
 
     @mcp.tool(title="What WDB holds on a draft", annotations=READ)
@@ -456,7 +456,8 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         with no model: the datasets that cover its places and species, the people and partners linked
         to what it names, other initiatives one or two links away, and what WDB lacks on it. Each
         section is in WDB's answer form: claims with the links that cite them, or what it could not
-        answer and why. Colleagues' ideas about the same things come apart, as ideas, never evidence."""
+        answer and why. Ideas and proposals about the same things, the caller's own too, come apart, as
+        ideas with who had them, never evidence."""
         user = voyage_caller()
         routed = match(b.store, user, idea.SCOPE, [e.model_dump() for e in entities], b.embedder, b.reranker)
         near = idea.by_meaning(b.store, user, text, b.embedder, b.reranker)
@@ -471,7 +472,7 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
                  "sections": {section_key[s.question]: _section(s) for s in idea.link_sections(
                      b.store, user, routed.things, routed.missing, near, graph=g)},
                  "ideas": found}
-                | ({"notice": "The ideas are colleagues' proposals on the same things, not evidence."} if found else {}))
+                | ({"notice": "The ideas are proposals on the same things, not evidence."} if found else {}))
 
     @mcp.tool(title="Browse the Library", annotations=READ)
     def wdb_browse_library(
@@ -486,7 +487,7 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
             offset: Annotated[int, Field(ge=0)] = 0,
             limit: Annotated[int, Field(ge=1, le=50)] = 25) -> Library:
         """The items the caller may read, as WDB's Library lists them: one page, the total that match,
-        and what each filter can take. Ideas are listed too, by kind: a colleague's proposal, never
+        and what each filter can take. Ideas are listed too, by kind: someone's proposal, never
         evidence."""
         page = browse_library(b.store, Caller(caller()), Browse(
             q=q, type=type, place=place, owner=owner, since=since, sort=sort, offset=offset, limit=limit))
@@ -496,7 +497,7 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
                                "places": e.places, "connections": e.connections, "added_by": e.item.owner_name,
                                "added": e.item.history[0].at[:10] if e.item.history else "",
                                "visibility": e.item.visibility}
-            for e in page.entries]} | ({"notice": f"Ideas on this page: {n}. An idea is a colleague's proposal, "
+            for e in page.entries]} | ({"notice": f"Ideas on this page: {n}. An idea is someone's proposal, "
                                                   "not evidence."} if n else {})
 
     return mcp

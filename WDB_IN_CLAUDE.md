@@ -72,7 +72,7 @@ Things you can ask:
 - **"Inferred"** means WDB concluded a link rather than finding it stated: treat it as uncertain.
 - **Paragraphs starting "Advice:"** are Claude's suggestions, not WDB facts.
 - **Anything from outside WDB** (the web, your files, other connectors) is labelled as such.
-- **A colleague's idea** is shown as an idea, never as evidence.
+- **An idea or proposal**, yours or a colleague's, is shown as an idea, never as evidence.
 
 ## Good to know
 

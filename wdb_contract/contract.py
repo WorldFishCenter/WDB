@@ -269,8 +269,9 @@ class Advice:
 
 @dataclass(frozen=True)
 class Idea:
-    """A colleague's idea about the same things as the draft (architecture §7.1): shown as an idea,
-    with who had it, and never evidence, so it carries no citation and no claim rests on it."""
+    """An idea or proposal about the same things as the draft, the reader's own included (architecture
+    §7.1): shown as an idea, with who had it (its authors, else who added it), and never evidence, so it
+    carries no citation and no claim rests on it."""
 
     item: str
     title: str
@@ -322,7 +323,7 @@ class Reply:
     unanswered: list[Unanswered] = field(default_factory=list)
     asked: list[RouterAnswer] = field(default_factory=list)
     notice: str = ""    # what WDB did with the draft ("Read as a proposal: 6 sections checked")
-    ideas: list[Idea] = field(default_factory=list)   # colleagues' related ideas, never evidence
+    ideas: list[Idea] = field(default_factory=list)   # related ideas, never evidence
 
     @property
     def claims(self) -> list[Claim]:

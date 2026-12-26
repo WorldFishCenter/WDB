@@ -171,7 +171,7 @@ def test_the_reader_searches_renames_and_pins_only_their_own(c, auth):
     assert c.patch(f"/conversations/{first['id']}", json={"title": ""}).status_code == 422
 
 
-def test_an_opening_exports_what_wdb_did_and_colleagues_ideas_never_as_sources():
+def test_an_opening_exports_what_wdb_did_and_related_ideas_never_as_sources():
     from wdb_contract import Idea
 
     cite = CitationB(source_file="peskas.pdf", note="", nodes=(), quote="Peskas records catch.", location="page 2", item="d" * 32,
@@ -184,4 +184,4 @@ def test_an_opening_exports_what_wdb_did_and_colleagues_ideas_never_as_sources()
     assert out.index("Read as a proposal: 2 of 3 sections checked.") < out.index("Peskas records catch. [1]")
     assert "Seaweed with Peskas — Bob, also about Peskas" in out and len(doc.sources) == 1
     words = "\n".join(p.text for p in Document(io.BytesIO(export.docx(doc))).paragraphs)
-    assert "Colleagues’ ideas on the same things" in words and "Seaweed with Peskas" in export.text(doc)
+    assert "Ideas and proposals on the same things" in words and "Seaweed with Peskas" in export.text(doc)

@@ -9,8 +9,8 @@ links in the caller's scope without a model, each point citing its items:
   names it holds no thing for.
 
 An item of kind idea is never evidence (architecture §7), so every idea is left out of every
-section; colleagues' ideas about the same things are listed apart (:func:`related_ideas`). An empty
-section is a typed refusal, never filled from another.
+section; ideas and proposals about the same things, the reader's own included, are listed apart
+(:func:`related_ideas`). An empty section is a typed refusal, never filled from another.
 """
 
 from __future__ import annotations
@@ -225,15 +225,16 @@ def link_sections(store, user: str, anchors: list[Thing], missing: list[dict],
 
 def related_ideas(store, user: str, anchors: list[Thing], exclude: frozenset[str] = frozenset(),
                   *, graph: connections.Graph | None = None) -> list[Idea]:
-    """Colleagues' ideas in scope about the things the text names, those sharing the most first:
-    shown as ideas, never evidence (architecture §7). ``exclude``: the idea being consulted about."""
+    """Ideas and proposals in scope about the things the text names, the reader's own included, those
+    sharing the most first: shown as ideas, never evidence (architecture §7), each credited to its
+    authors, else to who added it. ``exclude``: the idea being consulted about."""
     names = {t.id: t.name for t in anchors}
     g = graph or connections.load(store, user, SCOPE)
     shares: dict[str, set[str]] = defaultdict(set)
     for lk in g.links:
         it = g.items[lk.item]
-        if it.kind == "idea" and it.owner != user and it.id not in exclude:
+        if it.kind == "idea" and it.id not in exclude:
             shares[it.id] |= {names[e] for e in (lk.subject, lk.object) if e in names}
     ranked = sorted((i for i in shares if shares[i]), key=lambda i: (-len(shares[i]), g.items[i].title))
-    return [Idea(item=i, title=g.items[i].title, by=g.items[i].owner_name or "a colleague",
-                 shares=tuple(sorted(shares[i]))) for i in ranked[:MAX_IDEAS]]
+    return [Idea(item=it.id, title=it.title, by=", ".join(it.authors) or it.owner_name or "a colleague",
+                 shares=tuple(sorted(shares[it.id]))) for it in (g.items[i] for i in ranked[:MAX_IDEAS])]

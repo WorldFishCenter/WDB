@@ -180,7 +180,7 @@ def test_the_guidelines_file_is_read_without_its_notes():
     assert STYLE.startswith("- Answer first") and "<!--" not in STYLE and "CLAUDE.md" not in STYLE
 
 
-# ---- developing the draft (T52): what it is, what it is about by meaning, colleagues' ideas ----
+# ---- developing the draft (T52): what it is, what it is about by meaning, ideas on the same things ----
 
 LINK = dict(rule_version=1, basis="extracted", model="m")
 PROPOSAL = {"kind": "proposal", "sections": ["Background", "Methods", "Budget"],
@@ -247,7 +247,7 @@ def test_things_found_by_meaning_reach_initiatives_two_links_away_but_not_throug
     assert s["gaps"].unanswered == []   # a thing found by meaning is never a gap: the draft did not name it
 
 
-def test_colleagues_ideas_are_listed_as_ideas_and_never_cited(kb):
+def test_ideas_on_the_same_things_the_readers_own_included_are_listed_and_never_cited(kb):
     from wdb_contract import from_wire
     from wdb_store.models import Item, State
     from wdb_store.store import _doc
@@ -262,7 +262,8 @@ def test_colleagues_ideas_are_listed_as_ideas_and_never_cited(kb):
                                           summary=title))])
         store.add_links(id, [Link(id=f"{id[0]}1", subject=id, relation="about", object="peskas", quote="Peskas", **LINK)])
     reply = opening(_conv(item="f" * 32), "ana", _b(kb, {OPENING: [CITED]}))
-    assert [(i.title, i.by, i.shares) for i in reply.ideas] == [("Seaweed with Peskas", "Bob", ("Peskas",))]
+    assert [(i.title, i.by, i.shares) for i in reply.ideas] == [("My own idea", "Ana", ("Peskas",)),
+                                                                ("Seaweed with Peskas", "Bob", ("Peskas",))]
     every = [c.item for a in reply.asked for cl in a.claims for c in cl.citations] + \
             [c.item for cl in reply.claims for c in cl.citations]
     assert every and not set(every) & {"c" * 32, "e" * 32, "f" * 32, "g" * 32}
@@ -310,7 +311,7 @@ def test_advisory_message_consults_the_kb_advises_and_keeps_draft_slot_free(kb):
     assert [p["type"] for p in t.reply["parts"]] == ["claim", "advice"]
     assert [a["question"] for a in t.asked] == [ASK]
     assert ADVISORY_READING in _compose_text(b)
-    # Colleagues' shared ideas about the matched entities are listed as ideas, never cited.
+    # Shared ideas about the matched entities are listed as ideas, never cited.
     assert t.reply["ideas"] == [{"item": bob_idea, "title": "AI helper for Peskas",
                                  "by": "Bob", "shares": ["Peskas"]}]
     assert all(ct["item"] != bob_idea for p in t.reply["parts"] if p["type"] == "claim" for ct in p["citations"])

@@ -15,8 +15,9 @@ import c from "./consult.module.scss";
 /**
  * One consultation reply (architecture §7.1): what WDB did with the draft, said once above an
  * opening; what the knowledge base holds, in the reading voice with a numbered source beside it;
- * WDB's own advice in the muted working voice; colleagues' related ideas, as ideas and never as
- * sources; what the knowledge base does not hold, stated; and the questions WDB asked it.
+ * WDB's own advice in the muted working voice; related ideas and proposals, the reader's own too,
+ * as ideas and never as sources; what the knowledge base does not hold, stated; and the questions
+ * WDB asked it.
  */
 export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scope: string }) {
   const { parts, unanswered_detail: gaps, notice, ideas = [] } = turn.reply;
@@ -66,7 +67,7 @@ export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scop
 
         {ideas.length > 0 && (
           <section className={c.ideas} aria-labelledby={`${scope}-ideas`}>
-            <h3 id={`${scope}-ideas`} className={c.ideasTitle}>Colleagues’ ideas on the same things</h3>
+            <h3 id={`${scope}-ideas`} className={c.ideasTitle}>Ideas and proposals on the same things</h3>
             <p className={c.ideasNote}>Ideas, not sources: nothing above rests on them.</p>
             <ul>
               {ideas.map((idea) => (

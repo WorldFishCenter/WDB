@@ -4,7 +4,7 @@ in-memory knowledge base."""
 import pytest
 
 from wdb_answer.fixtures import BOBS, DATA, DOC, memory_backends, memory_kb
-from wdb_answer.idea import QUESTIONS, link_sections
+from wdb_answer.idea import QUESTIONS, link_sections, related_ideas
 from wdb_answer.passages import search
 from wdb_contract import UnansweredCode, Verdict
 from wdb_store.models import Item, Link, Passage, State, Thing
@@ -15,8 +15,8 @@ LINK = dict(rule_version=1, basis="extracted", model="m")
 
 
 def _idea(store, id, title, owner="ana", text="x"):
-    store._insert("items", [_doc(Item(id=id, owner=owner, state=State.PRIVATE, visibility="private",
-                                      kind="idea", title=title, summary=title, text=text))])
+    store._insert("items", [_doc(Item(id=id, owner=owner, owner_name=owner.title(), state=State.PRIVATE,
+                                      visibility="private", kind="idea", title=title, summary=title, text=text))])
     return store.get_item(id)
 
 
@@ -99,3 +99,24 @@ def test_a_place_with_no_dataset_is_stated(kb):
     s = _run(kb, COVERED)
     (u,) = s["datasets"].unanswered
     assert u.code is UnansweredCode.NO_RELATIONSHIP and "Mozambique" in u.detail
+
+
+def _ideas(kb, idea_id, user="ana"):
+    store, _ = kb
+    named = [lk.object for lk in store.item_links(idea_id) if lk.relation == "about"]
+    return related_ideas(store, user, store.things(user, "both", thing_ids=named), frozenset({idea_id}))
+
+
+def test_the_readers_own_ideas_are_listed_but_not_the_one_consulted(kb):
+    assert [(i.item, i.by, i.shares) for i in _ideas(kb, COVERED)] == [(OTHER, "Ana", ("Mozambique",))]
+
+
+def test_a_proposal_is_credited_to_its_authors_not_to_who_added_it(kb):
+    store, _ = kb
+    sent = "p" * 32
+    store._insert("items", [_doc(Item(id=sent, owner="bob", owner_name="Bob", state=State.ORG, visibility="org",
+                                      kind="idea", type="proposal", title="Peskas in Kenya", summary="x",
+                                      authors=["Rui Costa", "Joana"]))])
+    store.add_links(sent, [Link(id="pp", subject=sent, relation="about", object="peskas", quote="Peskas", **LINK)])
+    assert [(i.title, i.by) for i in _ideas(kb, COVERED)] == [("Count boats in Mozambique", "Ana"),
+                                                              ("Peskas in Kenya", "Rui Costa, Joana")]
