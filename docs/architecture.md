@@ -153,7 +153,7 @@ Both follow the **format-blind rule**: connect on content, never on file shape o
 ### 4.4 Wholes and their parts (T57)
 
 **Designed 2026-12-24 from the owner's answers, approved the same day; built, rebuilt on a copy and
-scored the same day (results in the [T57 row](platform-roadmap.md#status)); not yet switched.** A platform or package of work and what
+scored the same day (results in the [T57 row](platform-roadmap.md#status)); switched 2026-12-26 with release 1.1.0.** A platform or package of work and what
 lives within it (a country deployment, an app, a portal, a pipeline, a repository) were each a flat
 record, with nothing between them the code could follow, and three rules flattened them: extraction
 named a part by its whole's name, matching on arrival joined any thing holding one of a mention's
@@ -270,7 +270,8 @@ within one week, between two of the Monday link checks (T50).
    - `WDB_MONGODB_URI` is pointed at `wdb_t57`, and `wdb-api` and `wdb-mcp` are redeployed with
      the new code.
    Rollback points the URI back at `wdb` and moves the search indexes back; `wdb` is dropped after
-   a month.
+   a month. Done on 2026-12-26: live reads `wdb_t57`, and `wdb`, without search indexes now, is kept
+   for rollback until 2027-01-26.
 
 Tests run offline on Replay backends and cover:
 - extraction's "part of" written one way;

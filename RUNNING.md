@@ -20,7 +20,7 @@ with `uv run --env-file .env …`.
 
 | File | Variable | What |
 |---|---|---|
-| `.env` | `WDB_MONGODB_URI` | the store on Atlas, with the database name (`/wdb`) before the `?` |
+| `.env` | `WDB_MONGODB_URI` | the store on Atlas, with the database name (`/wdb_t57`, since T57's switch) before the `?` |
 | `.env` | `VOYAGE_API_KEY` | Voyage embeddings and reranking |
 | `.env` | `WDB_KEY_SECRET` | seals each person's own Claude API key before it is stored (T58): 32 random bytes in base64, `openssl rand -base64 32`; a key sealed under one secret cannot be read under another, so a laptop on the live Atlas needs the live one |
 | `.env` | `ANTHROPIC_API_KEY` | optional, yours: only the tools you run yourself use it (scorecard, `wdb_process.reread`); the API never reads it |
