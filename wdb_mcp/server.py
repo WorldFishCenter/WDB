@@ -3,7 +3,8 @@
 Claude answers; these tools hand it what the knowledge base holds, through the engines and gates
 WDB's own answering uses (:mod:`wdb_answer`), so WDB spends no Anthropic credit on it. Every read is
 in the caller's scope (:func:`wdb_store.scope.scope_filter`), and the caller is the verified token's
-Clerk id, never an argument. Ideas are never evidence: no search, link or dataset tool returns one.
+Clerk id, never an argument. Ideas, proposals among them, are never evidence: no link or dataset tool
+returns one, and a search gives their passages in a list of their own, marked not checked.
 A gate's refusal comes back as ``status: "refused"`` with its code, and nothing in its place.
 """
 
@@ -39,7 +40,7 @@ from wdb_answer.route import match
 from wdb_api.catalog import Browse, browse_library
 from wdb_contract import RouterAnswer, UnansweredCode, __version__, to_wire
 from wdb_store.gate import Caller
-from wdb_store.models import Item, ItemType, Link, Scope
+from wdb_store.models import Item, ItemType, Link, Passage, Scope
 from wdb_store.page import item_page, public_thing
 
 from .auth import ClerkVerifier
@@ -58,7 +59,8 @@ INSTRUCTIONS = """WDB is WorldFish's shared knowledge base: reports, papers, dat
 Each result names the item it comes from (title, as_of date, url on wdb.worldfish.digital).
 A search the knowledge base cannot ground comes back refused, with its reason and no passages.
 A link with basis "inferred" was concluded from its item, not stated in it.
-An item of kind "idea" is a colleague's proposal, not evidence."""
+An item of kind "idea" is a colleague's proposal, not evidence.
+A search's "proposals" are what ideas and proposals say: proposed or claimed, not checked."""
 
 ScopeArg = Annotated[Scope, Field(description='"org": approved organisation material; "mine": the '
                                               'caller\'s own; "both": either')]
@@ -126,8 +128,15 @@ class Hit(Source):
     score: float
 
 
+class Proposed(Hit):
+    authors: list[str]
+    date: str
+    mark: Literal["proposed or claimed, not checked"]
+
+
 class Passages(Outcome):
     passages: NotRequired[list[Hit]]
+    proposals: list[Proposed]  # from ideas and proposals, apart: never evidence
 
 
 class Dataset(Source):
@@ -190,6 +199,7 @@ class ItemPage(Source):
     columns: list[dict[str, Any]]
     links: list[dict[str, Any]]
     versions: list[dict[str, str]]
+    text: NotRequired[str]    # an idea's or proposal's, to build on: never evidence
     notice: NotRequired[str]
 
 
@@ -204,6 +214,21 @@ def token_user() -> str:
 def _source(item: Item) -> dict:
     return {"item_id": item.id, "title": label(item), "source_file": source_name(item),
             "as_of": item.as_of, "url": WEB + item.id}
+
+
+def _hit(p: Passage, score: float, item: Item) -> dict:
+    return {"text": p.text, "location": passages.location(p), "score": round(score, 3)} | _source(item)
+
+
+def _text(files, item: Item) -> str:
+    """An idea's text as written in the app, else as read from its file or page, each block under its place."""
+    if item.text is not None:
+        return item.text
+    if not files.exists(item.id, "text.json"):
+        return ""  # not read yet
+    blocks = json.loads(files.read(item.id, "text.json"))
+    where = lambda b: ", ".join(f"{k} {v}" for k, v in b["location"].items())  # noqa: E731
+    return "\n\n".join(f"[{where(b)}]\n{b['text']}" if b["location"] else b["text"] for b in blocks)
 
 
 def _support(lk: Link) -> dict:
@@ -370,16 +395,25 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         meaning, reranked, best first, at most 8, verbatim with their location. Refused, with no
         passages, when nothing matched (NO_PASSAGE), the best passage scores below WDB's floor
         (THIN_RETRIEVAL), or no passage covers a thing the question names (NO_COVERAGE): that check
-        needs the entities."""
+        needs the entities. Apart, with or without a refusal, proposals: the best passages from ideas
+        and proposals, at most 8, each above the same floor: what they plan or claim, not checked,
+        never evidence."""
         user = voyage_caller()
         routed = match(b.store, user, scope, [e.model_dump() for e in entities], b.embedder, b.reranker)
         ev = passages.evidence(b.store, user, scope, question, routed.things, routed.missing,
                                b.embedder, b.reranker)
+        # ponytail: ideas are kept from the store's 30 best passages of all items, so one ranked past them
+        # is missed; a kind filter on the passages' search indexes if documents come to crowd them out.
+        not_ideas = frozenset(i.id for i in b.store.items(user, scope, brief=True) if i.kind != "idea")
+        hits, found = passages.search(b.store, user, scope, question, b.embedder, b.reranker,
+                                      k=passages.TOP_K, exclude=not_ideas)
+        proposed = {"proposals": [
+            _hit(p, s, found[p.item]) | {"authors": found[p.item].authors, "date": found[p.item].date or "",
+                                         "mark": "proposed or claimed, not checked"}
+            for p, s in hits if s >= passages.FLOOR]}
         if ev.refused:
-            return _refused(*ev.refused)
-        return {"status": "answered",
-                "passages": [{"text": p.text, "location": passages.location(p), "score": round(s, 3)}
-                             | _source(ev.items[p.item]) for p, s in ev.hits]}
+            return _refused(*ev.refused) | proposed
+        return {"status": "answered", "passages": [_hit(p, s, ev.items[p.item]) for p, s in ev.hits]} | proposed
 
     @mcp.tool(title="List the datasets", annotations=READ)
     def wdb_list_datasets(scope: ScopeArg = "both") -> Datasets:
@@ -424,7 +458,8 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
     @mcp.tool(title="Open an item", annotations=READ)
     def wdb_get_item(item_id: str) -> ItemPage:
         """One item the caller may open: its description, type, dates, a dataset's columns, the links
-        found in it with their quotes (at most 150), and when each earlier version was read."""
+        found in it with their quotes (at most 150), when each earlier version was read, and an idea's
+        or proposal's text, to build on, cut to fit and saying so: what it says is not checked."""
         # ponytail: an admin opens items here as a member does; admin reads come with the curator tools
         try:
             page = item_page(b.store, Caller(caller()), item_id)
@@ -441,8 +476,15 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
                        "object": names.get(lk.object, lk.object), "basis": lk.basis} | _support(lk)
                       for lk in links[:connections.MAX_EDGES]],
             "versions": [{"received": v.received, "replaced": v.replaced} for v in item.versions]}
-        notes = ([f"Showing {connections.MAX_EDGES} of its {len(links)} links."] if len(links) > connections.MAX_EDGES else []) + (
-            ["This is an idea: a colleague's proposal, not evidence."] if item.kind == "idea" else [])
+        notes = [f"Showing {connections.MAX_EDGES} of its {len(links)} links."] if len(links) > connections.MAX_EDGES else []
+        if item.kind == "idea":
+            text = _text(b.files, item)
+            room = max(0, MAX_CHARS - len(json.dumps(out, ensure_ascii=False)))
+            out["text"] = text[:room]
+            notes.append(f"This is {'a proposal' if item.type == 'proposal' else 'an idea'}: what it says is "
+                         "proposed or claimed, not checked, and not evidence.")
+            if len(text) > room:
+                notes.append(f"Its text is long: showing the first {room:,} of its {len(text):,} characters.")
         return out | ({"notice": " ".join(notes)} if notes else {})
 
     @mcp.tool(title="What WDB holds on a draft", annotations=READ)

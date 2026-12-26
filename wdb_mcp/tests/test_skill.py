@@ -50,5 +50,6 @@ def test_what_the_skills_share_they_say_word_for_word():
     brain, proposal = (sections(SKILLS[name] / "SKILL.md") for name in ("wdb-brain", "wdb-proposal"))
     shared = brain.keys() & proposal.keys()
     assert shared >= {"The tools", "Answering a question", "Honesty: never break these", "Figures",
-                      "Three kinds of source, kept apart", "Style"}
+                      "Four kinds of source, kept apart", "Style"}
     assert {h: proposal[h] for h in shared} == {h: brain[h] for h in shared}
+    assert '"Proposals say (not checked)"' in brain["Four kinds of source, kept apart"]
