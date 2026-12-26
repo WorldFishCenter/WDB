@@ -7,6 +7,7 @@ import anyio
 import pytest
 from mcp import Client
 
+from wdb_answer import passages
 from wdb_answer.fixtures import BOBS, DATA, DOC, TABLE, memory_backends, memory_kb, parquet
 from wdb_mcp import server
 from wdb_store.models import Item, Link, Passage, State, Thing
@@ -92,6 +93,13 @@ def test_a_search_gives_what_ideas_and_proposals_say_apart_marked_not_checked(kb
     r = ask(kb, "ana", "wdb_search_passages", question="Peskas Kenya", entities=[{"as_written": "Atlantis"}])
     assert r["code"] == "NO_COVERAGE" and "passages" not in r and items(r, "proposals") == {IDEA}
     assert ask(kb, "ana", "wdb_search_passages", score=0.5, question="Peskas Kenya")["proposals"] == []
+
+
+def test_evidence_and_proposals_each_get_their_own_candidates(kb, monkeypatch):
+    # One candidate per search: proposals never take the documents' place, nor documents theirs.
+    monkeypatch.setattr(passages, "CANDIDATES", 1)
+    r = ask(kb, "ana", "wdb_search_passages", question="Peskas Kenya")
+    assert (items(r, "passages"), items(r, "proposals")) == ({DOC}, {IDEA})
 
 
 def test_a_search_gives_only_the_ideas_the_reader_may_read(kb):
