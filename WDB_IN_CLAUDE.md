@@ -19,9 +19,12 @@ button to copy the address and one to open Claude.
 2. **Keep your chats private.** On a personal plan, turn off the privacy setting that lets Anthropic
    use your chats to improve Claude, and ask about sensitive private data only with WorldFish's
    approval.
-3. **Add WDB's rules.** [Download the WDB skill](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-brain.zip)
-   and upload it in Claude's settings, where skills are added. Skills need Claude's code execution
-   turned on. The skill is what makes Claude cite WDB the way WDB does.
+3. **WDB's rules come with it.** The connector gives Claude the WDB skill, which makes Claude cite
+   WDB the way WDB does, and keeps it up to date. On a Team or Enterprise plan the Owner turns
+   this on once (**Skills over MCP**, in the organisation's connector settings); it is on by
+   default from 21 January 2027. On the Free plan, or if Claude doesn't use it,
+   [download the WDB skill](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-brain.zip) and upload it
+   in Claude's settings, where skills are added, with Claude's code execution turned on.
 
 Claude's menus change from time to time, so these steps name what to do rather than where to click.
 In December 2026 connectors and skills are both under **Settings → Plugins → Add**. When that no longer

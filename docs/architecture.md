@@ -674,8 +674,8 @@ for it (D11).
   No tool calls a model, so answering in Claude spends no Anthropic credit.
 - **WDB's rules.** The `wdb-brain` skill (`wdb_mcp/wdb-brain/SKILL.md`) gives Claude
   [GUIDELINES.md](../wdb_answer/GUIDELINES.md) and the honesty rules word for word (a test fails when
-  they differ), when to use each tool, and how to cite, refuse and consult. The connector serves it at
-  `/wdb-brain.zip`.
+  they differ), when to use each tool, and how to cite, refuse and consult. The connector serves it to
+  Claude itself (MCP's Skills extension), and zipped at `/wdb-brain.zip` for upload.
 - **Weaker than Ask.** Claude writes the prose, so no mechanical check drops an uncited sentence, and
   the model and its updates are Claude's. The refusal gates and the skill carry the rules; the
   scorecard run through the connector measures the gap before Ask could be retired.

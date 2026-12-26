@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, NotRequired, TypedDict
 from urllib.parse import urlparse
 
+from mcp.extensions.skills.server import Skills
 from mcp.server import MCPServer
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.settings import AuthSettings
@@ -271,7 +272,7 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         validate_token_resource=False)  # the verifier checks the audience itself
     mcp = MCPServer("wdb", title="WDB", version=__version__, instructions=INSTRUCTIONS,
                     website_url=SITE, token_verifier=verifier, auth=auth,
-                    middleware=[timed(b)])
+                    middleware=[timed(b)], extensions=[Skills(SKILL)])  # Claude loads the skill from here
     recent: defaultdict[str, deque[float]] = defaultdict(deque)
     lock = threading.Lock()
 

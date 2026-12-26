@@ -82,12 +82,13 @@ export function ClaudeDialog() {
               approval.
             </li>
             <li>
-              <strong>Add WDB’s rules.</strong>{" "}
+              <strong>WDB’s rules come with it.</strong> The connector gives Claude the WDB skill, so Claude cites
+              WDB the way WDB does. On Team or Enterprise, the Owner turns on Skills over MCP once. On the Free
+              plan, or if Claude doesn’t use it,{" "}
               <a href={SKILL_URL} download>
-                Download the WDB skill
+                download the WDB skill
               </a>{" "}
-              and upload it in Claude’s settings, where skills are added. Skills need Claude’s code
-              execution turned on.
+              and upload it in Claude’s settings, where skills are added, with code execution turned on.
             </li>
           </ol>
           <p className={c.help}>
