@@ -265,7 +265,8 @@ Read a reply like this:
 - **WDB's advice:** opens WDB's own advice, set smaller and in grey. It is not from the knowledge base, and WDB never puts a fact
   about WorldFish's work there.
 - **Ideas and proposals on the same things** lists the ideas and proposals you may see about what
-  your draft is about, your own included, with who had them (a proposal's authors). They are
+  your draft is about, all of yours first, then up to ten in all, with who had them (a proposal's
+  authors). They are
   ideas, not sources: nothing in the reply rests on them.
 - **Not in the knowledge base** lists what it could not find, rather than making it up.
 - **What WDB asked the knowledge base** shows the questions it asked for this reply.

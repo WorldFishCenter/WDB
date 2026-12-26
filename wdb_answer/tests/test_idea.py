@@ -4,7 +4,7 @@ in-memory knowledge base."""
 import pytest
 
 from wdb_answer.fixtures import BOBS, DATA, DOC, memory_backends, memory_kb
-from wdb_answer.idea import QUESTIONS, link_sections, related_ideas
+from wdb_answer.idea import MAX_IDEAS, QUESTIONS, link_sections, related_ideas
 from wdb_answer.passages import search
 from wdb_contract import UnansweredCode, Verdict
 from wdb_store.models import Item, Link, Passage, State, Thing
@@ -120,3 +120,16 @@ def test_a_proposal_is_credited_to_its_authors_not_to_who_added_it(kb):
     store.add_links(sent, [Link(id="pp", subject=sent, relation="about", object="peskas", quote="Peskas", **LINK)])
     assert [(i.title, i.by) for i in _ideas(kb, COVERED)] == [("Count boats in Mozambique", "Ana"),
                                                               ("Peskas in Kenya", "Rui Costa, Joana")]
+
+
+def test_the_readers_own_ideas_always_come_first_and_others_fill_up_to_ten(kb):
+    store, _ = kb
+    for n in range(12):   # each shares two of the draft's things, more than Ana's own idea does
+        id = f"{n:032x}"
+        store._insert("items", [_doc(Item(id=id, owner="bob", owner_name="Bob", state=State.ORG, visibility="org",
+                                          kind="idea", title=f"Bob's idea {n:02d}", summary="x"))])
+        store.add_links(id, [Link(id=f"b{n}{t}", subject=id, relation="about", object=t, quote=t, **LINK)
+                             for t in ("peskas", "mz")])
+    listed = _ideas(kb, COVERED)
+    assert len(listed) == MAX_IDEAS == 10
+    assert [i.title for i in listed] == ["Count boats in Mozambique", *(f"Bob's idea {n:02d}" for n in range(9))]

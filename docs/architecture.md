@@ -575,9 +575,9 @@ document + earlier turns + message
   did (`Reply.notice`, written in code from the plan: "Read as a proposal: 5 of 6 sections checked",
   a section counting as checked when a question was asked for it); it is a statement, not a
   control. **Ideas and proposals on the same things** (`Reply.ideas`): the ideas in the reader's
-  scope about the same things, the reader's own included (a person can always recall what they
-  added) and only the draft consulted about left out, read from the links, are listed with the
-  reply as ideas, with who had them (a proposal's authors, else who added it), never as search
+  scope about the same things, read from the links: every one of the reader's own first (a person
+  can always recall what they added), then others' up to ten, and only the draft consulted about
+  left out. They are listed with the reply as ideas, with who had them (a proposal's authors, else who added it), never as search
   results, so the composer never reads or cites them (§7: an idea is never
   evidence). This replaces "Check this idea": the
   idea page's button is **Consult about this**, which opens the window with the idea brought as

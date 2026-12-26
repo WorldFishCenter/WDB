@@ -33,7 +33,7 @@ MAX_INITIATIVES = 8
 # ponytail: an item about more initiatives than this (an overview) says nothing about any one of
 # them; a fixed count, measured on one live draft only.
 MAX_HUB = 5
-MAX_IDEAS = 5
+MAX_IDEAS = 10   # listed beside a draft; the reader's own are always listed, past it if need be
 WINDOWS = 8       # pieces of a text searched by meaning: one embedding call, one search each
 
 QUESTIONS = {
@@ -225,9 +225,10 @@ def link_sections(store, user: str, anchors: list[Thing], missing: list[dict],
 
 def related_ideas(store, user: str, anchors: list[Thing], exclude: frozenset[str] = frozenset(),
                   *, graph: connections.Graph | None = None) -> list[Idea]:
-    """Ideas and proposals in scope about the things the text names, the reader's own included, those
-    sharing the most first: shown as ideas, never evidence (architecture §7), each credited to its
-    authors, else to who added it. ``exclude``: the idea being consulted about."""
+    """Ideas and proposals in scope about the things the text names: every one of the reader's own
+    first, then others' up to :data:`MAX_IDEAS`, those sharing the most first. Shown as ideas, never
+    evidence (architecture §7), each credited to its authors, else to who added it. ``exclude``: the
+    idea being consulted about."""
     names = {t.id: t.name for t in anchors}
     g = graph or connections.load(store, user, SCOPE)
     shares: dict[str, set[str]] = defaultdict(set)
@@ -235,6 +236,8 @@ def related_ideas(store, user: str, anchors: list[Thing], exclude: frozenset[str
         it = g.items[lk.item]
         if it.kind == "idea" and it.id not in exclude:
             shares[it.id] |= {names[e] for e in (lk.subject, lk.object) if e in names}
-    ranked = sorted((i for i in shares if shares[i]), key=lambda i: (-len(shares[i]), g.items[i].title))
+    ranked = sorted((i for i in shares if shares[i]),
+                    key=lambda i: (g.items[i].owner != user, -len(shares[i]), g.items[i].title))
+    own = sum(g.items[i].owner == user for i in ranked)
     return [Idea(item=it.id, title=it.title, by=", ".join(it.authors) or it.owner_name or "a colleague",
-                 shares=tuple(sorted(shares[it.id]))) for it in (g.items[i] for i in ranked[:MAX_IDEAS])]
+                 shares=tuple(sorted(shares[it.id]))) for it in (g.items[i] for i in ranked[:max(own, MAX_IDEAS)])]
