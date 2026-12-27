@@ -2,13 +2,14 @@
 gate, then Claude answers with the Citations API over the passages as search results, and a
 mechanical check confirms every quoted span is in its passage. A claim is a cited stretch of the
 answer; uncited text joins the claim it leads into, and an answer with no surviving citation is a
-refusal."""
+refusal. Apart, with or without a refusal, what ideas and proposals say on the question, quoted and
+never cited."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from wdb_contract import Answer, CitationB, Claim, UnansweredCode, refusal
+from wdb_contract import Answer, CitationB, Claim, Proposed, UnansweredCode, refusal
 from wdb_process.claude import Claude, NoRecording
 from wdb_process.embed import Embedder, Reranker
 from wdb_process.extract import PART_OF, part_of
@@ -117,11 +118,24 @@ def evidence(store: Store, user: str, scope: Scope, question: str, things: list[
     return Evidence(hits, items, gate(store, user, scope, hits, things, missing, items))
 
 
+def proposals(store: Store, user: str, scope: Scope, question: str, embedder: Embedder, reranker: Reranker,
+              exclude: frozenset[str] = frozenset()) -> tuple[list[tuple[Passage, float]], dict[str, Item]]:
+    """The best passages of the ideas and proposals ``user`` may read in ``scope``, each above
+    :data:`FLOOR`, from a search of their own: what they plan or claim, never evidence (architecture
+    §7). Answering and the Claude connector both read it."""
+    hits, items = search(store, user, scope, question, embedder, reranker, k=TOP_K, exclude=exclude, ideas=True)
+    return [(p, s) for p, s in hits if s >= FLOOR], items
+
+
 def answer(store: Store, user: str, scope: Scope, question: str, things: list[Thing], missing: list[dict],
            embedder, reranker, claude: Claude, exclude: frozenset[str] = frozenset()) -> Answer:
     ev = evidence(store, user, scope, question, things, missing, embedder, reranker, exclude)
+    ideas, of = proposals(store, user, scope, question, embedder, reranker, exclude)
+    said = [Proposed(item=p.item, title=of[p.item].title, authors=tuple(of[p.item].authors),
+                     date=of[p.item].date or "", quote=p.text, location=location(p), score=round(s, 3))
+            for p, s in ideas]
     if ev.refused:
-        return refusal(question, "B", *ev.refused)
+        return refusal(question, "B", *ev.refused, proposals=said)
 
     hits, items = ev.hits, ev.items
     passages = [p for p, _ in hits]
@@ -151,5 +165,5 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
             lead += text
     if not claims:
         return refusal(question, "B", UnansweredCode.NO_CITABLE_PASSAGE,
-                       "the answer cited no passage that could be checked")
-    return Answer(claims=claims)
+                       "the answer cited no passage that could be checked", proposals=said)
+    return Answer(claims=claims, proposals=said)

@@ -1,6 +1,7 @@
 """One turn of a conversation as a reader takes it away (T47): plain text to copy, Markdown or Word
 to download. Sources are numbered once, in reading order, and listed at the end; WDB's advice stays
-marked as advice; the person's draft is never a source, since it is never cited (architecture §7.1).
+marked as advice; the person's draft is never a source, since it is never cited, and neither is
+what proposals say (architecture §7.1).
 """
 
 from __future__ import annotations
@@ -10,10 +11,13 @@ import re
 from dataclasses import dataclass, field
 
 from wdb_answer.consult import OPENING
-from wdb_contract import Advice, CitationA, CitationB, Claim, RouterAnswer, Verdict, from_wire, source_line
+from wdb_contract import (Advice, CitationA, CitationB, Claim, Proposed, RouterAnswer, Verdict, from_wire,
+                          source_line)
 from wdb_store.models import Turn
 
 ADVICE = "WDB’s advice: "
+NOTE = "What ideas and proposals in WDB plan or claim, not checked: nothing above rests on it."
+REFUSED_NOTE = "WDB has no checked answer to this. These are plans or claims from past proposals, not checked."
 MARKER = re.compile(r"\[(\d+)\](?!\()")
 LINE = re.compile(r"(#{1,6})\s+(.*)|([-*+]|\d+[.)])\s+(.*)")  # a Markdown heading or list item
 
@@ -58,6 +62,7 @@ def document(turn: Turn) -> Doc:
         if reply.notice:
             doc.blocks.append(("p", [(reply.notice + ".", False)]))
         _reply(doc, reply.parts)
+        _proposals(doc, reply.proposals, refused=not reply.claims)
         if reply.ideas:  # people's ideas, never sources: no number, nothing above rests on them
             doc.blocks.append(("h", "Ideas and proposals on the same things"))
             doc.blocks.append(("p", [("Ideas, not sources: nothing above rests on them.", False)]))
@@ -67,11 +72,24 @@ def document(turn: Turn) -> Doc:
     else:
         answer: RouterAnswer = from_wire(turn.asked[0])
         _answer(doc, answer)
+        _proposals(doc, answer.proposals, refused=answer.verdict is Verdict.UNGROUNDED)
         gaps, question = answer.unanswered, answer.question
     if gaps:
         doc.blocks.append(("h", "Not in the knowledge base"))
         doc.blocks.extend(("li", _gap(u, question)) for u in gaps)
     return doc
+
+
+def _proposals(doc: Doc, proposals: list[Proposed], refused: bool) -> None:
+    """What ideas say, as the window shows it: each quoted with its item, never a numbered source."""
+    if not proposals:
+        return
+    doc.blocks.append(("h", "Proposals say (not checked)"))
+    doc.blocks.append(("p", [(REFUSED_NOTE if refused else NOTE, False)]))
+    for p in proposals:
+        quote = " ".join(re.sub(r"^#{1,6}\s+|\*\*|__", "", p.quote, flags=re.M).split())
+        doc.blocks.append(("li", f"“{quote}” — " + ", ".join(filter(None, (p.title, ", ".join(p.authors), p.date,
+                                                                          p.location)))))
 
 
 def _reply(doc: Doc, parts: list[Claim | Advice]) -> None:

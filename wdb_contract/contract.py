@@ -120,6 +120,21 @@ class Figure:
     result: list[dict]
 
 
+@dataclass(frozen=True)
+class Proposed:
+    """A passage of an idea or proposal in the reader's scope (architecture §7): what it plans or
+    claims, not checked. Shown apart from the answer as what its item says, never evidence, so it
+    carries no citation and no claim rests on it."""
+
+    item: str
+    title: str
+    authors: tuple[str, ...]
+    date: str              # the date the item states ("" if none)
+    quote: str             # the passage, verbatim
+    location: str = ""     # where in the item, e.g. "page 2"
+    score: float = 0.0     # the reranker's, against the question it was found for
+
+
 # --------------------------------------------------------------------------- #
 # verdict & unanswered
 # --------------------------------------------------------------------------- #
@@ -206,6 +221,7 @@ class Answer:
     unanswered: list[Unanswered] = field(default_factory=list)
     negative: bool = False                               # a verified "the answer is no"
     path: str = ""                                       # which path produced this (Mode A)
+    proposals: list[Proposed] = field(default_factory=list)  # Mode B: what ideas say, apart, never evidence
 
     @property
     def verdict(self) -> Verdict:
@@ -219,9 +235,12 @@ class Answer:
         return self.verdict is not Verdict.UNGROUNDED
 
 
-def refusal(question: str, mode: str, code: UnansweredCode, detail: str) -> Answer:
-    """§6 rule 4: state what could not be grounded, never back-fill by invention."""
-    return Answer(unanswered=[Unanswered(part=question, mode=mode, code=code, detail=detail)])
+def refusal(question: str, mode: str, code: UnansweredCode, detail: str,
+            proposals: list[Proposed] = ()) -> Answer:
+    """§6 rule 4: state what could not be grounded, never back-fill by invention. What ideas say
+    (``proposals``) may stand beside it, apart: it never fills the gap."""
+    return Answer(unanswered=[Unanswered(part=question, mode=mode, code=code, detail=detail)],
+                  proposals=list(proposals))
 
 
 def _edge_key(e: dict) -> tuple:
@@ -256,6 +275,7 @@ def merge(into: Answer, fragment: Answer) -> Answer:
     into.unanswered.extend(fragment.unanswered)
     into.negative = into.negative or fragment.negative
     into.path = into.path or fragment.path
+    into.proposals.extend(fragment.proposals)
     return into
 
 
@@ -325,6 +345,7 @@ class Reply:
     asked: list[RouterAnswer] = field(default_factory=list)
     notice: str = ""    # what WDB did with the draft ("Read as a proposal: 6 sections checked")
     ideas: list[Idea] = field(default_factory=list)   # related ideas, never evidence
+    proposals: list[Proposed] = field(default_factory=list)  # what ideas say on the asks, apart, never evidence
 
     @property
     def claims(self) -> list[Claim]:

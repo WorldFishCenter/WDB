@@ -271,6 +271,29 @@ def test_ideas_on_the_same_things_the_readers_own_included_are_listed_and_never_
     assert back.ideas == reply.ideas and back.notice == reply.notice
 
 
+def test_what_ideas_say_comes_apart_from_the_reply_once_and_never_the_one_consulted_about(kb):
+    from wdb_contract import from_wire
+    from wdb_store.models import Item, Passage, State
+    from wdb_store.store import _doc
+
+    store, _ = kb
+    for id, title in [("e" * 32, "Peskas in Kenya?"), ("f" * 32, "The idea consulted about")]:
+        store._insert("items", [_doc(Item(id=id, owner="ana", state=State.ORG, visibility="org", kind="idea",
+                                          title=title))])
+        store.add_passages(id, [Passage(id=f"p{id[0]}", rule_version=1, text=f"{title} Peskas.", embedding=[1.0, 0.0])])
+    also, refused = "What has Peskas found?", "What did Peskas find in Atlantis?"  # the last one refuses
+    b = memory_backends(kb, routes=ROUTES | {also: {"modes": ["B"], "entities": []},
+                                             refused: {"modes": ["B"], "entities": [ROUTES[DOCUMENT]["entities"][2]]}},
+                        written=WRITTEN | {also: WRITTEN[ASK]}, asks={OPENING: [ASK, also, refused]},
+                        replies={OPENING: [CITED]})
+    reply = opening(_conv(item="f" * 32), "ana", b)
+    assert [(p.item, p.quote) for p in reply.proposals] == [("e" * 32, "Peskas in Kenya? Peskas.")]  # three asks found it
+    (refusal,) = [a for a in reply.asked if a.question == refused]
+    assert refusal.unanswered and refusal.proposals == reply.proposals  # beside the refusal too
+    assert not {"e" * 32, "f" * 32} & {c.item for cl in reply.claims for c in cl.citations}
+    assert from_wire(to_wire(reply)).proposals == reply.proposals
+
+
 def test_drafting_a_section_keeps_the_colleagues_plans_as_advice_beside_cited_facts(kb):
     draft = "Draft the Methods section."
     own = {"text": "Advice: In Methods, we will survey seaweed farmers in Beira. ", "citations": []}

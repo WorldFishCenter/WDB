@@ -172,7 +172,7 @@ const LIMITS = [
   "A model reads every item, so a summary, a thing or a link can be wrong. Check the quote behind it; an admin can take a wrong one off.",
   "An inferred link is a lead, not a fact.",
   "Figures are computed only from datasets added as one clean table (CSV or Excel). A table inside a PDF is read as text, not computed.",
-  "An idea is never used as evidence; you find ideas on their pages and in the Library.",
+  "An idea is never used as evidence; you find ideas on their pages, in the Library, and quoted apart under an answer, marked not checked.",
   "A GitHub repository is read for what it is for (its description, README and short docs), never its code.",
   "The scorecard is small, and the score below which passage search refuses was set on its own questions. Consulting is not on it yet.",
   "Reading an item takes about a minute; a reply to a draft takes a minute or two.",

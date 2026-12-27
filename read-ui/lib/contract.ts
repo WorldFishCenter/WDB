@@ -127,6 +127,18 @@ export interface Route {
   reason: string; // the signal that selected the mode (transparency)
 }
 
+/** A passage of an idea or proposal in the reader's scope (wdb_contract.Proposed): what it plans or
+ * claims, not checked. Shown apart from the answer, never a source. */
+export interface Proposed {
+  item: string;
+  title: string;
+  authors: string[];
+  date: string; // the date the item states ("" if none)
+  quote: string; // the passage, verbatim
+  location: string; // where in the item, e.g. "page 2"
+  score: number; // the reranker's, best first
+}
+
 /** One whole answer, as a conversation turn carries it in `asked`. */
 export interface RouterAnswer {
   question: string;
@@ -140,6 +152,7 @@ export interface RouterAnswer {
   unanswered: string[]; // parts no mode could ground — stated, never hidden (§6 r4)
   verdict: Verdict; // GROUNDED | VERIFIED_NEGATIVE | UNGROUNDED
   unanswered_detail: UnansweredDetail[]; // the same parts, with a code to branch on
+  proposals?: Proposed[]; // what ideas say on it, apart (Mode B); absent from an API before it
 }
 
 // ---- narrowing: each citation names its type ----
@@ -225,4 +238,5 @@ export interface Reply {
   unanswered_detail: UnansweredDetail[];
   notice?: string;
   ideas?: RelatedIdea[];
+  proposals?: Proposed[]; // what ideas say on the asks, apart; absent from an API before it
 }

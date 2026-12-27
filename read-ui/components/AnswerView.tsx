@@ -9,12 +9,14 @@ import { WrittenAnswer } from "./answer/WrittenAnswer";
 import { Connections } from "./answer/Connections";
 import { NotFound, Refusal } from "./answer/Gaps";
 import { CoverageLine, Outline } from "./answer/Outline";
+import { Proposals } from "./answer/Proposals";
 import s from "./answer/answer.module.scss";
 
 /**
  * One answer, set as an annotated paper: the question as title, a line saying what it was drawn
  * from, anything not in the knowledge base, then the computed figures, the written answer with
- * its passages in the margin, and the recorded links. The outline rail sits to the left on wide screens.
+ * its passages in the margin, and the recorded links; then, apart, what proposals say, beside a
+ * refusal too. The outline rail sits to the left on wide screens.
  * `inThread`: an entry of a conversation, whose heading is the person's own words, so it has no
  * title and no rail; `scope` keeps its ids apart from the other entries'.
  */
@@ -94,6 +96,19 @@ function Paper({ answer, scope, inThread }: { answer: RouterAnswer; scope: strin
           )}
         </>
       )}
+
+      {answer.proposals?.length ? (
+        <div className={s.row}>
+          <div className={s.main}>
+            <Proposals
+              proposals={answer.proposals}
+              id={`${scope}proposals`}
+              level="h2"
+              refused={answer.verdict === "UNGROUNDED"}
+            />
+          </div>
+        </div>
+      ) : null}
 
       {!inThread && (
         <footer className={s.row}>

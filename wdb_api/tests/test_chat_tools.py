@@ -187,3 +187,29 @@ def test_an_opening_exports_what_wdb_did_and_related_ideas_never_as_sources():
     assert "My own idea — Ana (added by you), also about Peskas" in out
     words = "\n".join(p.text for p in Document(io.BytesIO(export.docx(doc))).paragraphs)
     assert "Ideas and proposals on the same things" in words and "Seaweed with Peskas" in export.text(doc)
+
+
+def test_what_proposals_say_exports_apart_after_the_answer_never_as_sources():
+    from wdb_contract import Idea, Proposed
+
+    cite = CitationB("peskas.pdf", "", "page 2", "Peskas records catch.", (), item="d1", title="Peskas overview")
+    said = Proposed(item="i1", title="Peskas in Kenya", authors=("Carol",), date="2021-03",
+                    quote="We **will** cover\nKenya.", location="page 4", score=0.8)
+    line = "- “We will cover Kenya.” — Peskas in Kenya, Carol, 2021-03, page 4"
+    answer = RouterAnswer(question="Q", claims=[Claim("Peskas records catch.", (cite,), "B")], proposals=[said])
+    doc = export.document(Turn(message="Q", asked=[to_wire(answer)]))
+    out = export.text(doc)
+    assert out.index("From the documents") < out.index("Proposals say (not checked)") < out.index(line) < out.index("Sources")
+    assert len(doc.sources) == 1
+    reply = Reply(parts=[Claim("Peskas records catch.", (cite,), "B")], proposals=[said],
+                  ideas=[Idea(item="c" * 32, title="Seaweed with Peskas", by="Bob", shares=("Peskas",))])
+    doc = export.document(Turn(message="Q", reply=to_wire(reply)))
+    md = export.markdown(doc)
+    assert md.index("## Proposals say (not checked)") < md.index(line) < md.index("## Ideas and proposals on the same things")
+    words = "\n".join(p.text for p in Document(io.BytesIO(export.docx(doc))).paragraphs)
+    assert "Proposals say (not checked)" in words and "“We will cover Kenya.” — Peskas in Kenya" in words
+    assert "nothing above rests on it" in md
+    # Beside a refusal, the note says WDB has no checked answer.
+    refused = RouterAnswer(question="Q", proposals=[said])
+    out = export.text(export.document(Turn(message="Q", asked=[to_wire(refused)])))
+    assert out.index("The knowledge base doesn’t cover this") < out.index(export.REFUSED_NOTE) < out.index(line)

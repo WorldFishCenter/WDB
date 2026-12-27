@@ -45,7 +45,7 @@ const FIXTURES: { key: string; label: string; data: RouterAnswer }[] = [
     label: "Needs disambiguation · Mode C",
     data: disambiguation_c as RouterAnswer,
   },
-  // answering on the new store: every citation points to an item page
+  // answering on the new store: every citation points to an item page; what a proposal says, apart
   { key: "items_blend", label: "New store · citations to items", data: items_blend as RouterAnswer },
 ];
 

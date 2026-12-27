@@ -8,6 +8,7 @@ import { cleanQuote } from "@/lib/answerFormat";
 import { markerRuns, numberCitations, paragraphs } from "@/lib/consultFormat";
 import { Chart } from "../answer/ComputedSection";
 import { GapList } from "../answer/Gaps";
+import { Proposals } from "../answer/Proposals";
 import { SourceLink } from "../SourceLink";
 import a from "../answer/answer.module.scss";
 import c from "./consult.module.scss";
@@ -17,12 +18,13 @@ const IDEAS_PAGE = 10;
 /**
  * One consultation reply (architecture §7.1): what WDB did with the draft, said once above an
  * opening; what the knowledge base holds, in the reading voice with a numbered source beside it;
- * WDB's own advice in the muted working voice; related ideas and proposals, the reader's own marked,
+ * WDB's own advice in the muted working voice; what proposals say on the questions asked, quoted apart;
+ * related ideas and proposals, the reader's own marked,
  * as ideas and never as sources, a page at a time; what the knowledge base does not hold, stated;
  * and the questions WDB asked it.
  */
 export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scope: string }) {
-  const { parts, unanswered_detail: gaps, notice, ideas = [] } = turn.reply;
+  const { parts, unanswered_detail: gaps, notice, ideas = [], proposals = [] } = turn.reply;
   const { refs, nums } = useMemo(() => numberCitations(parts), [parts]);
   const paras = useMemo(() => paragraphs(parts, nums), [parts, nums]);
   const figures = turn.asked.flatMap((q) => q.figures);
@@ -67,6 +69,15 @@ export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scop
         {figures.map((f, i) => (
           <Chart key={i} figure={f} index={i + 1} />
         ))}
+
+        {proposals.length > 0 && (
+          <Proposals
+            proposals={proposals}
+            id={`${scope}-proposals`}
+            level="h3"
+            refused={!parts.some((p) => p.type === "claim")}
+          />
+        )}
 
         {ideas.length > 0 && (
           <section className={c.ideas} aria-labelledby={`${scope}-ideas`}>

@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from wdb_contract import (Advice, CitationA, CitationB, CitationC, Claim, Figure, Reply, Route, RouterAnswer,
-                          Unanswered, UnansweredCode, from_wire, to_wire)
+from wdb_contract import (Advice, CitationA, CitationB, CitationC, Claim, Figure, Proposed, Reply, Route,
+                          RouterAnswer, Unanswered, UnansweredCode, from_wire, to_wire)
 
 LINK = CitationA(source_file="peskas.pdf", note="runs it", subject="WorldFish", relation="runs",
                  object="Peskas", confidence="INFERRED", item="d1", title="Peskas overview")
@@ -14,6 +14,8 @@ PASSAGE = CitationB(source_file="r.pdf", note="", location="page 2", quote="Pesk
                     nodes=(), item="d2", title="Report")
 QUERY = CitationC(source_file="t.csv", note="", sql="SELECT 1", result=[{"n": 3}], item="d3", title="Trips",
                   grain="one fishing trip", assumptions=("count each trip once", "Kwale only"))
+SAID = Proposed(item="i1", title="Peskas in Kenya", authors=("Carol", "Dan"), date="2021-03",
+                quote="We trained 500 fishers.", location="page 4", score=0.81)
 
 
 def _answer() -> RouterAnswer:
@@ -23,7 +25,8 @@ def _answer() -> RouterAnswer:
                 Claim("Trips in Kwale: n = 3.", (QUERY,), "C")],
         associations=[{"source": "WorldFish", "relation": "runs", "target": "Peskas", "confidence": "INFERRED"}],
         figures=[Figure(spec={"kind": "bar", "x": "a", "y": "n"}, query="SELECT 1", result=[{"n": 3}])],
-        unanswered=[Unanswered("which site", "C", UnansweredCode.NEEDS_DISAMBIGUATION, "two tables", ("a", "b"))])
+        unanswered=[Unanswered("which site", "C", UnansweredCode.NEEDS_DISAMBIGUATION, "two tables", ("a", "b"))],
+        proposals=[SAID])
 
 
 def test_an_answer_round_trips_through_json():
@@ -38,7 +41,8 @@ def test_two_assumptions_stay_two():
 
 
 def test_a_reply_round_trips():
-    reply = Reply(parts=[Claim("WorldFish runs Peskas.", (LINK, QUERY), "AC"), Advice("Build on it.")])
+    reply = Reply(parts=[Claim("WorldFish runs Peskas.", (LINK, QUERY), "AC"), Advice("Build on it.")],
+                  proposals=[SAID])
     assert from_wire(json.loads(json.dumps(to_wire(reply)))) == reply
 
 

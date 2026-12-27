@@ -97,5 +97,18 @@
   ],
   "figures": [],
   "unanswered": [],
-  "unanswered_detail": []
+  "unanswered_detail": [],
+  "proposals": [
+    {
+      "item": "ffffffffffffffffffffffffffffffff",
+      "title": "Peskas for more landing sites",
+      "authors": [
+        "A. Researcher"
+      ],
+      "date": "2021-05",
+      "quote": "We will train enumerators at twenty more landing sites and share the data each month.",
+      "location": "page 3",
+      "score": 0.72
+    }
+  ]
 }

@@ -117,6 +117,16 @@
   }
 }
 
+// What a proposal says: quoted in the working voice, cut at four lines; its item holds the rest.
+.said {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  color: var(--wf-ink-2);
+}
+
 .ideasTitle {
   font-size: var(--wf-text-body);
   font-weight: 650;
