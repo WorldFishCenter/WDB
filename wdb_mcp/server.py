@@ -404,12 +404,11 @@ def build(b: Backends, verifier: ClerkVerifier | None = None, caller: Callable[[
         routed = match(b.store, user, scope, [e.model_dump() for e in entities], b.embedder, b.reranker)
         ev = passages.evidence(b.store, user, scope, question, routed.things, routed.missing,
                                b.embedder, b.reranker)
-        hits, found = passages.search(b.store, user, scope, question, b.embedder, b.reranker,
-                                      k=passages.TOP_K, ideas=True)
+        hits, found = passages.proposals(b.store, user, scope, question, b.embedder, b.reranker)
         proposed = {"proposals": [
             _hit(p, s, found[p.item]) | {"authors": found[p.item].authors, "date": found[p.item].date or "",
                                          "mark": "proposed or claimed, not checked"}
-            for p, s in hits if s >= passages.FLOOR]}
+            for p, s in hits]}
         if ev.refused:
             return _refused(*ev.refused) | proposed
         return {"status": "answered", "passages": [_hit(p, s, ev.items[p.item]) for p, s in ev.hits]} | proposed

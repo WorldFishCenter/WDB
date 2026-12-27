@@ -459,7 +459,13 @@ question is not asked, and a key Claude refuses is said to be the reason, never 
   of items that are not ideas before its 30 candidates are picked, then reranked.
   Claude answers with the Citations API, and a mechanical check confirms every quoted span is in
   its passage. Refuses when the best passages fall below a floor calibrated on the scorecard, or
-  when no passage is about the things the question names.
+  when no passage is about the things the question names. **Proposals say (not checked)** (T68):
+  apart, with or without a refusal, the proposals search (`passages.proposals`) gives the best
+  passages of the ideas and proposals in scope, from 30 candidates of their own, each above the same
+  floor, at most 8, with no model call. They go in `Answer.proposals` (`Proposed`: the quote, where
+  in the item, its title, authors and date), shown under the answer and never cited: Claude never
+  reads them, and neither does the scorecard's judge (`render` leaves them out), so the gate and the
+  cited answer are as before.
 - **Numbers (Mode C).** Picks the table and columns from the items' column meanings, value
   domains and grain, runs SQL with DuckDB over the Parquet copy, and cites the query and its result
   rows. It aggregates at the unit the question asks for, collapsing finer rows to it first, and its
@@ -494,7 +500,8 @@ question is not asked, and a key Claude refuses is said to be the reason, never 
   idea in or skip a refusal; the one thing that varies is Mode A's cut about one thing (the reasoner
   450 links, the connector 150). Mode C reads only datasets. An idea (a proposal among them) is
   never cited, whether asked or consulted; people find ideas on their pages and in their lists, and
-  in Claude what they say comes apart, marked not checked (§7.2, T65). Notes are cited with kind,
+  what they say comes apart, marked not checked, under an answer in the web app (Mode B above,
+  T68) and in Claude (§7.2, T65). Notes are cited with kind,
   author and date.
 - **What the knowledge base holds around a text** (T27, `wdb_answer/idea.py`). From the things a
   text names, and those it is about by meaning (T52): datasets about its places and species, people
@@ -630,7 +637,10 @@ document + earlier turns + message
 - **Contract.** `wdb_contract` gains `Advice` (text only) and `Reply`, which holds the ordered
   parts (`Claim | Advice`), the `unanswered` from the asks, and the asks themselves, each a
   `RouterAnswer`, shown as "what WDB asked the knowledge base"; an opening's reply also carries its
-  `notice` and its related `ideas` (`Idea`: item, title, who, the shared things, whether the reader added it; no citation). `Claim` keeps rule 1: no claim
+  `notice` and its related `ideas` (`Idea`: item, title, who, the shared things, whether the reader added it; no citation).
+  Every reply carries `proposals` (T68): what Mode B's proposals search found for its asks, each
+  passage once at its best score, at most 8, shown under the reply as "Proposals say (not checked)";
+  the composer never reads them. `Claim` keeps rule 1: no claim
   exists without a citation. A reply's claim that cites claims of several modes lists them in its
   `mode` ("BC"); each citation keeps its own shape, and rendering follows the citation's type.
 - **Private to its owner, admins included.** Conversations live in their own collection, and the
@@ -685,7 +695,8 @@ for it (D11).
   reusing, so the passages tool also returns, in a list of its own (`proposals`), the best passages
   of the ideas and proposals in the reader's scope, each above Mode B's floor and marked "proposed
   or claimed, not checked", with or without a refusal: the evidence list and its gate are Mode B's,
-  unchanged. They come from a search of their own over ideas' passages (`passages.search` with `ideas`),
+  unchanged. They come from a search of their own over ideas' passages (`passages.proposals`, which Ask's
+  Mode B reads too),
   with its own 30 candidates, so neither list takes the other's places however many proposals the
   knowledge base holds (T66). Opened by id, an
   idea or proposal comes with its text (as written, or as read from its file, each block under its

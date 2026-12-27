@@ -57,6 +57,10 @@ each headed by where it comes from:
   Links marked **Inferred** are leads, not stated facts. "See them as a graph" draws them.
 - **Not in the knowledge base** — anything the brain cannot answer is listed, never made up.
 
+Under it, apart, **Proposals say (not checked)** quotes what ideas and proposals you may see say on
+the question, each with its title, authors and date. Nobody has checked it, and nothing in the answer
+rests on it; it shows even when the answer is that the knowledge base does not cover the question.
+
 Answers use only what you may see: the organisation's items and your own. Each source says **as
 of** when its content is from, so you can tell how current the evidence is.
 
@@ -264,6 +268,8 @@ Read a reply like this:
   resting on many sources carries one range, such as 3–42.
 - **WDB's advice:** opens WDB's own advice, set smaller and in grey. It is not from the knowledge base, and WDB never puts a fact
   about WorldFish's work there.
+- **Proposals say (not checked)** quotes what ideas and proposals say on the questions WDB asked,
+  with title, authors and date. Nothing in the reply rests on it.
 - **Ideas and proposals on the same things** lists every idea and proposal you may see about what
   your draft is about, yours marked "added by you", with who had them (a proposal's authors). The
   closest come first: sharing something few items mention counts more than sharing something most

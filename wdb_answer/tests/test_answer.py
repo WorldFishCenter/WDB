@@ -5,7 +5,7 @@ import pytest
 from wdb_answer import answer, numbers
 from wdb_answer.fixtures import DATA, DOC, QUOTE, memory_backends, memory_kb, parquet
 from wdb_answer.numbers import QueryError, chart, run
-from wdb_contract import UnansweredCode, Verdict, render
+from wdb_contract import Proposed, UnansweredCode, Verdict, render
 from wdb_store.models import Item, Link, Passage, State
 from wdb_store.store import _doc
 
@@ -316,6 +316,33 @@ def test_an_idea_is_never_evidence_when_asked(kb):
     assert IDEA not in {c.item for cl in ans.claims for c in cl.citations}
     assert offered and all(IDEA_QUOTE not in d["text"] for d in offered)
     assert all("Kenya" not in (e["source"], e["target"]) for e in ans.associations)
+
+
+def test_what_ideas_say_comes_apart_with_or_without_a_refusal_and_is_never_cited(kb):
+    """Mode B's proposals search (architecture §7): an idea's passages beside the answer, never in it."""
+    store, _ = kb
+    store._insert("items", [_doc(Item(id=IDEA, owner="ana", state=State.ORG, visibility="org", kind="idea",
+                                      title="Peskas in Kenya?", authors=["Carol"], date="2021-03")),
+                            _doc(Item(id="f" * 32, owner="bob", state=State.PRIVATE, visibility="private",
+                                      kind="idea", title="Bob's plan"))])
+    store.add_passages(IDEA, [Passage(id="pi", rule_version=1, text=IDEA_QUOTE, location={"page": 3},
+                                      embedding=[1.0, 0.0])])
+    store.add_passages("f" * 32, [Passage(id="pf", rule_version=1, text="Bob's Peskas plan.", embedding=[1.0, 0.0])])
+    q = "How does Peskas record catch?"
+
+    def ask(entities=(), score=0.9):
+        return answer(q, "ana", "both", backends(kb, routes={q: {"modes": ["B"], "entities": list(entities)}},
+                                                 written={q: _written(QUOTE)}, score=score))
+
+    ans = ask()
+    assert ans.proposals == [Proposed(item=IDEA, title="Peskas in Kenya?", authors=("Carol",), date="2021-03",
+                                      quote=IDEA_QUOTE, location="page 3", score=0.9)]  # Bob's private one: never
+    assert {c.item for cl in ans.claims for c in cl.citations} == {DOC}
+    assert IDEA_QUOTE not in render(ans)  # the judge grades the cited answer alone
+    refused = ask([entity("Norway")])
+    assert [u.code for u in refused.unanswered] == [UnansweredCode.NO_COVERAGE]
+    assert refused.verdict is Verdict.UNGROUNDED and refused.proposals == ans.proposals
+    assert ask(score=0.5).proposals == []  # below the floor they say nothing
 
 
 def test_a_result_past_the_row_cap_is_an_error_never_cut():

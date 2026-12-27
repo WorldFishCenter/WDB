@@ -27,5 +27,18 @@
       "text": "What is the impact of salmon cage farming on fjord water quality in Norway? — not available: no passage retrieved for this question",
       "candidates": []
     }
+  ],
+  "proposals": [
+    {
+      "item": "ffffffffffffffffffffffffffffffff",
+      "title": "Cage farming in cold fjords",
+      "authors": [
+        "A. Researcher"
+      ],
+      "date": "2021-05",
+      "quote": "We will monitor oxygen and nutrients below the cages each month.",
+      "location": "page 3",
+      "score": 0.72
+    }
   ]
 }
