@@ -71,8 +71,15 @@ def _docx(data: bytes) -> list[dict]:
     def pairs():
         for block in Document(io.BytesIO(data)).iter_inner_content():
             if isinstance(block, Table):
+                # A merged cell comes back once per grid column and row it spans: read it where it starts.
+                taken = set()
                 for row in block.rows:
-                    yield None, "  |  ".join(c.text.strip() for c in row.cells if c.text.strip())
+                    texts = []
+                    for c in row.cells:
+                        if c._tc not in taken and (t := c.text.strip()):
+                            texts.append(t)
+                        taken.add(c._tc)
+                    yield None, "  |  ".join(texts)
                 continue
             text = block.text.strip()
             if text and block.style is not None and block.style.name.startswith("Heading"):

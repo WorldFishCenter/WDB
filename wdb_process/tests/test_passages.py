@@ -89,3 +89,17 @@ def test_passages_need_the_describe_step_first(store, files, add):
     files.write(item.id, "text.json", json.dumps([{"text": "x", "location": {}}]).encode())
     with pytest.raises(RuntimeError):
         passages(store, files, item.id, Recording())
+
+
+def test_reading_text_again_redoes_text_and_passages_and_keeps_the_description(store, files, add, replay):
+    from wdb_process.reread import read_text_again
+
+    item = add("ana", "survey.md", MD)
+    process(store, files, item.id, replay, Recording())
+    files.write(item.id, "text.json", json.dumps([{"text": "stale", "location": {}}]).encode())
+    store.update_item(item.id, {"title": "Edited by Ana"})
+    again = Recording()
+    read_text_again(store, files, item.id, again)
+    assert b"stale" not in files.read(item.id, "text.json")
+    assert len(again.seen) == 2 and all(t.startswith("Edited by Ana\n") for t in again.seen)
+    assert len(store.data["passages"]) == 2 and store.get_item(item.id).title == "Edited by Ana"

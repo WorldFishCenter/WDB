@@ -73,6 +73,23 @@ def test_a_docx_table_stays_in_its_section(store, files, add):
     assert "lagoon  |  12 mm" in text_blocks(files, item)[1]["text"]
 
 
+def test_a_merged_docx_cell_is_read_once():
+    from docx import Document
+
+    from wdb_process.read import read_document
+
+    doc = Document()
+    t = doc.add_table(rows=3, cols=3)
+    t.cell(0, 0).merge(t.cell(0, 2)).text = "Deliverables"
+    t.cell(1, 0).merge(t.cell(2, 0)).text = "Phase 1"
+    for r in (1, 2):
+        t.cell(r, 1).text, t.cell(r, 2).text = f"task {r}", f"month {r}"
+    out = io.BytesIO()
+    doc.save(out)
+    text = read_document("tor.docx", out.getvalue())[0]["text"]
+    assert text.split("\n") == ["Deliverables", "Phase 1  |  task 1  |  month 1", "task 2  |  month 2"]
+
+
 def test_a_note_is_its_own_text(store, files):
     from wdb_process.receive import receive
 
