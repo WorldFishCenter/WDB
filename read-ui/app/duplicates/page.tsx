@@ -15,6 +15,7 @@ import {
   type DuplicateThing,
   type Duplicates,
 } from "@/lib/admin";
+import { refreshAdminCounts } from "@/lib/appRuntime";
 import { itemName, STATE_LABEL, when, type Item } from "@/lib/items";
 import s from "@/components/ingestion/ingest.module.scss";
 import x from "@/components/items/items.module.scss";
@@ -29,10 +30,16 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
  */
 export default function DuplicatesPage() {
   const [found, setFound] = useState<Duplicates | null>(() => duplicatesQuery().peek() ?? null);
-  const [tab, setTab] = useState<Tab>("things");
+  const [picked, setTab] = useState<Tab | null>(null);
+  // Open where the pairs are, so an empty Things tab never hides a waiting Items pair.
+  const tab: Tab = picked ?? (found && !found.things.length && found.items.length ? "items" : "things");
   const [outcome, setOutcome] = useState("");
 
-  const fetchDuplicates = useCallback(() => duplicates().then(setFound), []);
+  // The page's count is fresh, so the Admin badge takes it too instead of waiting on its own check.
+  const fetchDuplicates = useCallback(() => duplicates().then((d) => {
+    setFound(d);
+    void refreshAdminCounts();
+  }), []);
   const { busy, error, reload, run } = useBackgroundAction("duplicates", "/duplicates", fetchDuplicates);
   useEffect(() => {
     void reload();

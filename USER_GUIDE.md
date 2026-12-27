@@ -1,6 +1,6 @@
 # Using the WorldFish Digital Brain
 
-![Version](https://img.shields.io/badge/version-1.1.0-blue) · [CHANGELOG](CHANGELOG.md)
+![Version](https://img.shields.io/badge/version-1.2.0-blue) · [CHANGELOG](CHANGELOG.md)
 
 The Digital Brain (WDB) is a web app. You sign in with your email (you need an invitation: ask an
 admin), then **ask** questions and talk through your own work in one conversation window, browse
@@ -325,7 +325,8 @@ into the scorecard in the knowledge base yourself: scorecard questions never go 
 ## Duplicates (admins)
 
 The **Duplicates** page lists what may be the same, and merges nothing by itself. It takes up to
-half a minute to look. **Things** pairs two things that share a name (case, accents and punctuation
+half a minute to look, and opens on the tab with pairs waiting. The number beside **Duplicates** in
+the **Admin** menu counts those pairs. **Things** pairs two things that share a name (case, accents and punctuation
 aside) or mean nearly the same, with how alike they are; only things the same people can read are
 paired. One name filed under two kinds (a project and a dataset, say) is paired too. Press
 **Keep this one** on the one to keep: it keeps its kind, the other's names, codes and connections
