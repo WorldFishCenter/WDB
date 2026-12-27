@@ -271,7 +271,11 @@ removed are forgotten, and the estimate counts them):
 ```bash
 uv run --env-file .env python -m wdb_process.reread ITEM_ID ...        # what each would cost; changes nothing
 uv run --env-file .env python -m wdb_process.reread --go ITEM_ID ...   # read them again, and what it cost
+uv run --env-file .env python -m wdb_process.reread --go --text ITEM_ID ...  # after a change to reading: the text and passages too
 ```
+
+`--text` reads a document's file and cuts its passages again before its things and links; its title
+and summary stay. It skips tables, whose column meanings come from describe.
 
 Reading again can leave things no link, set-aside link or merge names any more; questions and new
 mentions still find them. To delete them (about 30 s to list; refused while an item is being read):
