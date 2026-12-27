@@ -1,3 +1,31 @@
+# WDB 1.2.0
+
+Claude now helps you write proposals from a funder's call. Answers also show what past proposals
+say, kept apart and marked as not checked.
+
+* **NEW Proposal help in Claude.** Paste a funder's call and ask for help. Claude shows where
+  WorldFish's work in WDB fits the call, builds the proposal with you in the call's own sections,
+  and reviews a draft the way the funder's reviewers would.
+* **NEW Ideas get the same help.** Describe an idea in a chat with WDB, and Claude helps you shape
+  it the same way.
+* **NEW Past proposals in answers.** Answers in WDB and in Claude now show what past proposals say,
+  in a separate part called **Proposals say (not checked)**. Nobody has checked it, and the answer
+  never relies on it. It shows even when WDB has no checked answer. Copy, Markdown and Word keep it.
+* **NEW Your own proposals beside your draft.** When you bring a draft, your own ideas and proposals
+  show too, marked "added by you" and credited to the people who wrote them.
+* **IMPROVED Easier setup in Claude.** WDB's skills now come with the connector, so most Claude plans
+  need no download. On the Free plan, download the two skills from **Ask in Claude**.
+* **IMPROVED Related ideas.** The ideas and proposals beside a draft are ranked by what they really
+  share with it, and none are left out: ten show at a time.
+* **FIXED Papers stay in answers.** Proposals no longer push papers and reports out of the sources
+  an answer uses, however many proposals are added.
+* **FIXED Word tables.** A merged cell in a Word table is read once, not once for every row and
+  column it covers. The Word files already in WDB were read again.
+* **FIXED Duplicates page.** It opens on the tab with pairs waiting, and the number on **Admin**
+  matches it.
+
+---
+
 # WDB 1.1.0
 
 Ask WDB from Claude, on the web, the desktop app or your phone, with the same sources and the same

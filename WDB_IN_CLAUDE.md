@@ -20,13 +20,15 @@ button to copy the address and one to open Claude.
    use your chats to improve Claude, and ask about sensitive private data only with WorldFish's
    approval.
 
-WDB's rules come with the connector: Claude gets the WDB skills from it, which make Claude cite WDB
-the way WDB does and go through your drafts section by section, and keeps them up to date. On Claude's
-Free plan, download the two WDB skills, [for questions](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-brain.zip) and
-[for ideas and proposals](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-proposal.zip), and upload each in Claude's settings, where skills are added, with
-Claude's code execution turned on. On a Team or
-Enterprise plan the Owner turns on **Skills over MCP** once, in the organisation's connector
-settings (on by default from 21 January 2027).
+WDB's skills come with the connector and stay up to date. They tell Claude how to cite WDB and how
+to help with your drafts and proposals.
+
+- **Free plan:** download the two WDB skills,
+  [for questions](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-brain.zip) and
+  [for ideas and proposals](https://wdb-mcp-lhktrrddha-ew.a.run.app/wdb-proposal.zip). Upload each
+  in Claude's settings, where skills are added, and turn on Claude's code execution.
+- **Team or Enterprise plan:** the Owner turns on **Skills over MCP** once, in the organisation's
+  connector settings. It is on by default from 21 January 2027.
 
 Claude's menus change from time to time, so these steps name what to do rather than where to click.
 In December 2026 connectors and skills are both under **Settings → Plugins → Add**. When that no longer
@@ -49,14 +51,21 @@ Things you can ask:
 - **How things connect:** "In WDB, which projects work in Mozambique?"
 - **What the documents say:** "What does WDB say about how Peskas estimates catch?"
 - **Figures from the data:** "Using WDB's datasets, what is the average catch per trip by landing site?"
-- **A call for proposals:** paste or attach what the funder publishes (or give its link) and ask for
-  help writing the proposal. Claude sums up what the call asks and how it scores, shows where
-  WorldFish's work in WDB fits it, including what that funder paid for before and projects that could
-  be combined, mentions useful sources outside WDB (labelled as such), and suggests a few angles. Once you have chosen, it builds the proposal with you section by section, in the call's own
-  structure, and marks every choice that is yours to confirm. A proposal takes weeks: make a Claude
-  project for it, with the call and your latest draft in its files, so each chat starts from them.
-  Once it is sent, add it to WDB, and later the funder's answer and the reviewers' comments: the next
-  proposal starts from them.
+- **A call for proposals:** paste or attach what the funder published, or give its link, and ask for
+  help writing the proposal. Claude:
+  - sums up what the call asks for and how it scores;
+  - shows where WorldFish's work in WDB fits, including what that funder paid for before and projects
+    that could be combined;
+  - mentions useful sources outside WDB, labelled as such;
+  - suggests a few angles.
+
+  Once you choose one, it builds the proposal with you section by section, in the call's own
+  structure, and marks every choice that is yours to confirm. To check a draft, paste it with the
+  call and ask Claude to review it as the funder's reviewers would.
+
+  A proposal takes weeks, so make a Claude project for it, with the call and your latest draft in
+  its files: each chat then starts from them. Once the proposal is sent, add it to WDB, and later
+  the funder's answer and the reviewers' comments. The next proposal starts from them.
 - **Your own work:** describe your idea in the chat, or attach or paste your concept note or
   proposal, and ask "What does WDB hold on this?": Claude goes through it section by section with the earlier work, datasets, partners and
   related projects WDB holds, and what is missing. It also points out, with WDB's evidence, where the
