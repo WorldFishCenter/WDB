@@ -193,8 +193,8 @@ def _title(claim: Claim) -> str:
 
 
 def _proposed(asked: list[RouterAnswer]) -> list[Proposed]:
-    """What ideas say on this turn's asks, each passage once at its best score, best first: shown
-    apart from the reply, never read by the composer."""
+    """What ideas say on this turn's answered asks, each passage once at its best score, best first:
+    shown apart from the reply, never read by the composer."""
     best: dict[tuple[str, str], Proposed] = {}
     for p in sorted((p for a in asked for p in a.proposals), key=lambda p: p.score, reverse=True):
         best.setdefault((p.item, p.quote), p)
@@ -240,14 +240,13 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
         results = [f.result() for f in futures]
     asked = [*extra, *(ra for ra, _ in results)]
     anchors = list({t.id: t for _, ts in results for t in ts}.values())
-    said = _proposed(asked)
 
     gaps = list({(u.part, u.code): u for a in asked for u in a.unanswered}.values())
     earlier = [cl for t in c.turns for a in t.asked for cl in from_wire(a).claims]
     evidence = (earlier + [cl for a in asked for cl in a.claims])[-MAX_EVIDENCE:]
     if not c.document and not evidence:
         # No draft and zero connection to anything in the KB: refuse without composing advice.
-        return Reply(parts=[], unanswered=gaps, asked=asked, proposals=said)
+        return Reply(parts=[], unanswered=gaps, asked=asked)
 
     docs = [{"title": _title(cl), "text": _support(cl)} for cl in evidence]
     reading = (READING[kind].format(sections="; ".join(sections)) if first
@@ -275,7 +274,8 @@ def turn(c: Conversation, message: str, user: str, b: Backends, *,
     reply_notice = (notice(kind, sections, {q["section"] for q in planned}) if first
                     else ADVISORY_NOTICE if advisory and parts else "")
     related = related_ideas(b.store, user, anchors, exclude) if advisory and parts and anchors else []
-    return Reply(parts=parts, unanswered=gaps, asked=asked, notice=reply_notice, ideas=related, proposals=said)
+    return Reply(parts=parts, unanswered=gaps, asked=asked, notice=reply_notice, ideas=related,
+                 proposals=_proposed(asked))
 
 
 _BREAK = re.compile(r"(\n[ \t]*\n\s*)")
@@ -394,8 +394,7 @@ def _no_evidence_turn(message: str, reply: Reply) -> Turn:
         detail="the knowledge base holds nothing related to this",
     )]
     routes = [r for a in reply.asked for r in a.routes]
-    return Turn(message=message, asked=[to_wire(RouterAnswer(question=message, routes=routes, unanswered=gaps,
-                                                             proposals=reply.proposals))])
+    return Turn(message=message, asked=[to_wire(RouterAnswer(question=message, routes=routes, unanswered=gaps))])
 
 
 def dispatch(c: Conversation, message: str, draft: Draft | None, user: str, b: Backends) -> Turn:

@@ -271,7 +271,7 @@ def test_ideas_on_the_same_things_the_readers_own_included_are_listed_and_never_
     assert back.ideas == reply.ideas and back.notice == reply.notice
 
 
-def test_what_ideas_say_comes_apart_from_the_reply_once_and_never_the_one_consulted_about(kb):
+def test_what_ideas_say_comes_apart_from_the_reply_once_never_beside_a_refusal_nor_the_one_consulted_about(kb):
     from wdb_contract import from_wire
     from wdb_store.models import Item, Passage, State
     from wdb_store.store import _doc
@@ -281,11 +281,14 @@ def test_what_ideas_say_comes_apart_from_the_reply_once_and_never_the_one_consul
         store._insert("items", [_doc(Item(id=id, owner="ana", state=State.ORG, visibility="org", kind="idea",
                                           title=title))])
         store.add_passages(id, [Passage(id=f"p{id[0]}", rule_version=1, text=f"{title} Peskas.", embedding=[1.0, 0.0])])
-    also = "What has Peskas found?"  # no recorded answer: it refuses, and what ideas say stands beside it
-    b = memory_backends(kb, routes=ROUTES | {also: {"modes": ["B"], "entities": []}}, written=WRITTEN,
-                        asks={OPENING: [ASK, also]}, replies={OPENING: [CITED]})
+    also, refused = "What has Peskas found?", "What did Peskas find in Atlantis?"  # the last one refuses
+    b = memory_backends(kb, routes=ROUTES | {also: {"modes": ["B"], "entities": []},
+                                             refused: {"modes": ["B"], "entities": [ROUTES[DOCUMENT]["entities"][2]]}},
+                        written=WRITTEN | {also: WRITTEN[ASK]}, asks={OPENING: [ASK, also, refused]},
+                        replies={OPENING: [CITED]})
     reply = opening(_conv(item="f" * 32), "ana", b)
-    assert [(p.item, p.quote) for p in reply.proposals] == [("e" * 32, "Peskas in Kenya? Peskas.")]  # both asks found it
+    assert [(p.item, p.quote) for p in reply.proposals] == [("e" * 32, "Peskas in Kenya? Peskas.")]  # two asks found it
+    assert [a.proposals for a in reply.asked if a.question == refused] == [[]]
     assert not {"e" * 32, "f" * 32} & {c.item for cl in reply.claims for c in cl.citations}
     assert from_wire(to_wire(reply)).proposals == reply.proposals
 

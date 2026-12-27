@@ -318,7 +318,7 @@ def test_an_idea_is_never_evidence_when_asked(kb):
     assert all("Kenya" not in (e["source"], e["target"]) for e in ans.associations)
 
 
-def test_what_ideas_say_comes_apart_with_or_without_a_refusal_and_is_never_cited(kb):
+def test_what_ideas_say_comes_apart_from_an_answer_never_cited_and_never_beside_a_refusal(kb):
     """Mode B's proposals search (architecture §7): an idea's passages beside the answer, never in it."""
     store, _ = kb
     store._insert("items", [_doc(Item(id=IDEA, owner="ana", state=State.ORG, visibility="org", kind="idea",
@@ -340,9 +340,9 @@ def test_what_ideas_say_comes_apart_with_or_without_a_refusal_and_is_never_cited
     assert {c.item for cl in ans.claims for c in cl.citations} == {DOC}
     assert IDEA_QUOTE not in render(ans)  # the judge grades the cited answer alone
     refused = ask([entity("Norway")])
-    assert [u.code for u in refused.unanswered] == [UnansweredCode.NO_COVERAGE]
-    assert refused.verdict is Verdict.UNGROUNDED and refused.proposals == ans.proposals
-    assert ask(score=0.5).proposals == []  # below the floor they say nothing
+    assert [u.code for u in refused.unanswered] == [UnansweredCode.NO_COVERAGE] and refused.proposals == []
+    uncited = answer(q, "ana", "both", backends(kb, routes={q: {"modes": ["B"], "entities": []}}))
+    assert [u.code for u in uncited.unanswered] == [UnansweredCode.NO_CITABLE_PASSAGE] and uncited.proposals == []
 
 
 def test_a_result_past_the_row_cap_is_an_error_never_cut():

@@ -460,7 +460,8 @@ question is not asked, and a key Claude refuses is said to be the reason, never 
   Claude answers with the Citations API, and a mechanical check confirms every quoted span is in
   its passage. Refuses when the best passages fall below a floor calibrated on the scorecard, or
   when no passage is about the things the question names. **Proposals say (not checked)** (T68):
-  apart, with or without a refusal, the proposals search (`passages.proposals`) gives the best
+  apart, beside an answer and never a refusal (a gap is never shown with ideas in its place), the
+  proposals search (`passages.proposals`) gives the best
   passages of the ideas and proposals in scope, from 30 candidates of their own, each above the same
   floor, at most 8, with no model call. They go in `Answer.proposals` (`Proposed`: the quote, where
   in the item, its title, authors and date), shown under the answer and never cited: Claude never
@@ -633,12 +634,13 @@ document + earlier turns + message
   reader can check; **Markdown** and **Word** download the same (T47). One module writes all three
   from the kept turn (`wdb_api.export`): sources numbered once in reading order and listed at the
   end, advice labelled, and no draft among them, since a draft is never cited; an opening's notice
-  comes first and its related ideas are listed after the reply, never numbered as sources.
+  comes first and its related ideas are listed after the reply, never numbered as sources; what
+  proposals say comes after the answer or the reply, each quoted with its item, never numbered (T68).
 - **Contract.** `wdb_contract` gains `Advice` (text only) and `Reply`, which holds the ordered
   parts (`Claim | Advice`), the `unanswered` from the asks, and the asks themselves, each a
   `RouterAnswer`, shown as "what WDB asked the knowledge base"; an opening's reply also carries its
   `notice` and its related `ideas` (`Idea`: item, title, who, the shared things, whether the reader added it; no citation).
-  Every reply carries `proposals` (T68): what Mode B's proposals search found for its asks, each
+  Every reply carries `proposals` (T68): what Mode B's proposals search found for its answered asks, each
   passage once at its best score, at most 8, shown under the reply as "Proposals say (not checked)";
   the composer never reads them. `Claim` keeps rule 1: no claim
   exists without a citation. A reply's claim that cites claims of several modes lists them in its

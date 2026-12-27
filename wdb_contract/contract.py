@@ -221,7 +221,7 @@ class Answer:
     unanswered: list[Unanswered] = field(default_factory=list)
     negative: bool = False                               # a verified "the answer is no"
     path: str = ""                                       # which path produced this (Mode A)
-    proposals: list[Proposed] = field(default_factory=list)  # Mode B: what ideas say, apart, never evidence
+    proposals: list[Proposed] = field(default_factory=list)  # Mode B, when it answers: what ideas say, apart
 
     @property
     def verdict(self) -> Verdict:
@@ -235,12 +235,9 @@ class Answer:
         return self.verdict is not Verdict.UNGROUNDED
 
 
-def refusal(question: str, mode: str, code: UnansweredCode, detail: str,
-            proposals: list[Proposed] = ()) -> Answer:
-    """§6 rule 4: state what could not be grounded, never back-fill by invention. What ideas say
-    (``proposals``) may stand beside it, apart: it never fills the gap."""
-    return Answer(unanswered=[Unanswered(part=question, mode=mode, code=code, detail=detail)],
-                  proposals=list(proposals))
+def refusal(question: str, mode: str, code: UnansweredCode, detail: str) -> Answer:
+    """§6 rule 4: state what could not be grounded, never back-fill by invention."""
+    return Answer(unanswered=[Unanswered(part=question, mode=mode, code=code, detail=detail)])
 
 
 def _edge_key(e: dict) -> tuple:

@@ -59,7 +59,8 @@ each headed by where it comes from:
 
 Under it, apart, **Proposals say (not checked)** quotes what ideas and proposals you may see say on
 the question, each with its title, authors and date. Nobody has checked it, and nothing in the answer
-rests on it; it shows even when the answer is that the knowledge base does not cover the question.
+rests on it. It shows only beside an answer: when the knowledge base does not cover the question,
+proposals are not offered in its place.
 
 Answers use only what you may see: the organisation's items and your own. Each source says **as
 of** when its content is from, so you can tell how current the evidence is.
@@ -72,7 +73,7 @@ Under every answer and reply:
 - **Copy** copies it as plain text, each statement with its source number and the numbered sources
   at the end, ready to paste into your document. **Markdown** and **Word** download it as a file,
   with the same numbered sources. WDB's advice stays marked as advice; a draft you brought is never
-  listed as a source.
+  listed as a source, and what proposals say comes after the answer, quoted, never as a source.
 - The **thumb up** and **thumb down** say whether it helped. Add a reason if you like, then
   **Send feedback**. An admin then sees that one answer: your message, WDB's answer and your reason,
   never the rest of the conversation or who you are. The form says so before you send. **Withdraw**
