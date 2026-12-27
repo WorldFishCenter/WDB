@@ -16,6 +16,8 @@ from wdb_contract import (Advice, CitationA, CitationB, Claim, Proposed, RouterA
 from wdb_store.models import Turn
 
 ADVICE = "WDB’s advice: "
+NOTE = "What ideas and proposals in WDB plan or claim, not checked: nothing above rests on it."
+REFUSED_NOTE = "WDB has no checked answer to this. These are plans or claims from past proposals, not checked."
 MARKER = re.compile(r"\[(\d+)\](?!\()")
 LINE = re.compile(r"(#{1,6})\s+(.*)|([-*+]|\d+[.)])\s+(.*)")  # a Markdown heading or list item
 
@@ -60,7 +62,7 @@ def document(turn: Turn) -> Doc:
         if reply.notice:
             doc.blocks.append(("p", [(reply.notice + ".", False)]))
         _reply(doc, reply.parts)
-        _proposals(doc, reply.proposals)
+        _proposals(doc, reply.proposals, refused=not reply.claims)
         if reply.ideas:  # people's ideas, never sources: no number, nothing above rests on them
             doc.blocks.append(("h", "Ideas and proposals on the same things"))
             doc.blocks.append(("p", [("Ideas, not sources: nothing above rests on them.", False)]))
@@ -70,7 +72,7 @@ def document(turn: Turn) -> Doc:
     else:
         answer: RouterAnswer = from_wire(turn.asked[0])
         _answer(doc, answer)
-        _proposals(doc, answer.proposals)
+        _proposals(doc, answer.proposals, refused=answer.verdict is Verdict.UNGROUNDED)
         gaps, question = answer.unanswered, answer.question
     if gaps:
         doc.blocks.append(("h", "Not in the knowledge base"))
@@ -78,13 +80,12 @@ def document(turn: Turn) -> Doc:
     return doc
 
 
-def _proposals(doc: Doc, proposals: list[Proposed]) -> None:
+def _proposals(doc: Doc, proposals: list[Proposed], refused: bool) -> None:
     """What ideas say, as the window shows it: each quoted with its item, never a numbered source."""
     if not proposals:
         return
     doc.blocks.append(("h", "Proposals say (not checked)"))
-    doc.blocks.append(("p", [("What ideas and proposals in WDB plan or claim, not checked: nothing above rests on it.",
-                              False)]))
+    doc.blocks.append(("p", [(REFUSED_NOTE if refused else NOTE, False)]))
     for p in proposals:
         quote = " ".join(re.sub(r"^#{1,6}\s+|\*\*|__", "", p.quote, flags=re.M).split())
         doc.blocks.append(("li", f"“{quote}” — " + ", ".join(filter(None, (p.title, ", ".join(p.authors), p.date,

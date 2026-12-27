@@ -59,8 +59,8 @@ each headed by where it comes from:
 
 Under it, apart, **Proposals say (not checked)** quotes what ideas and proposals you may see say on
 the question, each with its title, authors and date. Nobody has checked it, and nothing in the answer
-rests on it. It shows only beside an answer: when the knowledge base does not cover the question,
-proposals are not offered in its place.
+rests on it. When the knowledge base does not cover the question, it can still show, and then says
+so first: WDB has no checked answer, and these are plans or claims from past proposals.
 
 Answers use only what you may see: the organisation's items and your own. Each source says **as
 of** when its content is from, so you can tell how current the evidence is.

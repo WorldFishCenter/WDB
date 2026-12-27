@@ -208,3 +208,8 @@ def test_what_proposals_say_exports_apart_after_the_answer_never_as_sources():
     assert md.index("## Proposals say (not checked)") < md.index(line) < md.index("## Ideas and proposals on the same things")
     words = "\n".join(p.text for p in Document(io.BytesIO(export.docx(doc))).paragraphs)
     assert "Proposals say (not checked)" in words and "“We will cover Kenya.” — Peskas in Kenya" in words
+    assert "nothing above rests on it" in md
+    # Beside a refusal, the note says WDB has no checked answer.
+    refused = RouterAnswer(question="Q", proposals=[said])
+    out = export.text(export.document(Turn(message="Q", asked=[to_wire(refused)])))
+    assert out.index("The knowledge base doesn’t cover this") < out.index(export.REFUSED_NOTE) < out.index(line)

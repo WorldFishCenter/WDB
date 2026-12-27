@@ -2,8 +2,8 @@
 gate, then Claude answers with the Citations API over the passages as search results, and a
 mechanical check confirms every quoted span is in its passage. A claim is a cited stretch of the
 answer; uncited text joins the claim it leads into, and an answer with no surviving citation is a
-refusal. Apart, beside an answer and never a refusal, what ideas and proposals say on the question,
-quoted and never cited."""
+refusal. Apart, with or without a refusal, what ideas and proposals say on the question, quoted and
+never cited."""
 
 from __future__ import annotations
 
@@ -130,8 +130,12 @@ def proposals(store: Store, user: str, scope: Scope, question: str, embedder: Em
 def answer(store: Store, user: str, scope: Scope, question: str, things: list[Thing], missing: list[dict],
            embedder, reranker, claude: Claude, exclude: frozenset[str] = frozenset()) -> Answer:
     ev = evidence(store, user, scope, question, things, missing, embedder, reranker, exclude)
+    ideas, of = proposals(store, user, scope, question, embedder, reranker, exclude)
+    said = [Proposed(item=p.item, title=of[p.item].title, authors=tuple(of[p.item].authors),
+                     date=of[p.item].date or "", quote=p.text, location=location(p), score=round(s, 3))
+            for p, s in ideas]
     if ev.refused:
-        return refusal(question, "B", *ev.refused)
+        return refusal(question, "B", *ev.refused, proposals=said)
 
     hits, items = ev.hits, ev.items
     passages = [p for p, _ in hits]
@@ -161,8 +165,5 @@ def answer(store: Store, user: str, scope: Scope, question: str, things: list[Th
             lead += text
     if not claims:
         return refusal(question, "B", UnansweredCode.NO_CITABLE_PASSAGE,
-                       "the answer cited no passage that could be checked")
-    ideas, of = proposals(store, user, scope, question, embedder, reranker, exclude)
-    return Answer(claims=claims, proposals=[
-        Proposed(item=p.item, title=of[p.item].title, authors=tuple(of[p.item].authors), date=of[p.item].date or "",
-                 quote=p.text, location=location(p), score=round(s, 3)) for p, s in ideas])
+                       "the answer cited no passage that could be checked", proposals=said)
+    return Answer(claims=claims, proposals=said)

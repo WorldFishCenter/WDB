@@ -271,7 +271,7 @@ def test_ideas_on_the_same_things_the_readers_own_included_are_listed_and_never_
     assert back.ideas == reply.ideas and back.notice == reply.notice
 
 
-def test_what_ideas_say_comes_apart_from_the_reply_once_never_beside_a_refusal_nor_the_one_consulted_about(kb):
+def test_what_ideas_say_comes_apart_from_the_reply_once_and_never_the_one_consulted_about(kb):
     from wdb_contract import from_wire
     from wdb_store.models import Item, Passage, State
     from wdb_store.store import _doc
@@ -287,8 +287,9 @@ def test_what_ideas_say_comes_apart_from_the_reply_once_never_beside_a_refusal_n
                         written=WRITTEN | {also: WRITTEN[ASK]}, asks={OPENING: [ASK, also, refused]},
                         replies={OPENING: [CITED]})
     reply = opening(_conv(item="f" * 32), "ana", b)
-    assert [(p.item, p.quote) for p in reply.proposals] == [("e" * 32, "Peskas in Kenya? Peskas.")]  # two asks found it
-    assert [a.proposals for a in reply.asked if a.question == refused] == [[]]
+    assert [(p.item, p.quote) for p in reply.proposals] == [("e" * 32, "Peskas in Kenya? Peskas.")]  # three asks found it
+    (refusal,) = [a for a in reply.asked if a.question == refused]
+    assert refusal.unanswered and refusal.proposals == reply.proposals  # beside the refusal too
     assert not {"e" * 32, "f" * 32} & {c.item for cl in reply.claims for c in cl.citations}
     assert from_wire(to_wire(reply)).proposals == reply.proposals
 

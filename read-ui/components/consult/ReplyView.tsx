@@ -70,7 +70,14 @@ export function ReplyView({ turn, scope }: { turn: Turn & { reply: Reply }; scop
           <Chart key={i} figure={f} index={i + 1} />
         ))}
 
-        {proposals.length > 0 && <Proposals proposals={proposals} id={`${scope}-proposals`} level="h3" />}
+        {proposals.length > 0 && (
+          <Proposals
+            proposals={proposals}
+            id={`${scope}-proposals`}
+            level="h3"
+            refused={!parts.some((p) => p.type === "claim")}
+          />
+        )}
 
         {ideas.length > 0 && (
           <section className={c.ideas} aria-labelledby={`${scope}-ideas`}>
